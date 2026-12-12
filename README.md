@@ -1,4 +1,44 @@
-# Astronomie-Escape-Room V1.06
+# Astronomie-Escape-Room V1.09
+
+
+## V1.09 – Originaldateinamen und Miniaturen
+
+Die folgenden Pfade sind die verbindlichen neuen Ziele. Nicht aufgeführte Modelle (Mond, Asteroiden, SLS, Jupiter-C usw.) verbleiben an ihren bisherigen Pfaden. Keine GLB-Geometrie wurde verändert. Die Mondlandefähre verwendet den Namen `Apollo Lunar Module.glb`. Die sechs Lernziel-Tische bleiben erhalten; auf Tisch 4–6 je zwei echte GLB-Modelle, die übrigen Modelle auf zusätzlichen Sockeln. Jede GLB-Miniatur wird auf 0.45 m maximale Bounding-Box-Kantenlänge skaliert und mit der Unterkante auf der Tischplatte platziert. Der externe A7-L-Viewer bleibt ein separates Exponat, kein lokales GLB.
+
+- `assets/iss/International Space Station (ISS) (B).glb`
+- `assets/iss/cassini-huygens-a.glb`
+- `assets/models/Hubble Space Telescope (B).glb`
+- `assets/models/Cloud-Aerosol Lidar and Infrared Pathfinder Satellite (CALIPSO).glb`
+- `assets/models/Advanced Crew Escape Suit.glb`
+- `assets/models/apollo/saturn_v_-_nasa.glb`
+- `assets/models/apollo/Apollo Lunar Module.glb`
+- `assets/mars/mars-2020-perseverance-rover.glb`
+- `assets/mars/nasa-opportunity-rover.glb`
+- `assets/mars/mars-exploration-rover-spirit-and-opportunity.glb`
+- `assets/mars/mars-sojourner-rover-model.glb`
+- `assets/mars/Ingenuity Mars Helicopter.glb`
+- `assets/mars/24881_Mars_1_6792.glb`
+- `assets/mars/24878_Phobos_1_1000.glb`
+- `assets/mars/24879_Deimos_1_1000.glb`
+
+Tests: `node tests/check.mjs`, `node tests/check-v106.mjs`, `node tests/check-v107.mjs`, `node tests/check-v108.mjs`, `node tests/check-v109.mjs`. Historische Pfadangaben in älteren Abschnitten wurden auf die neuen Namen angepasst.
+
+## V1.08 – vollständige Modellausstellung und GLB-Diagnose
+- Arbeitsbasis: vollständiges V1.07-Archiv. Vollständiger Projektinhalt für GitHub Pages, keine externen Ephemeriden-/Modellserver. Three.js r170 und Draco-Decoder weiterhin per jsDelivr-CDN. Externer A7-L-Viewer unverändert als optionales Zusatzexponat.
+- Level 0: 44 × 44 m Halle. Sieben Steuerungsübungen am zentralen Tisch, danach sechs Lernziel-Tafeln. Drei astronomische Modelltische mit lokalen Planetentexturen und datumsabhängigen Körperachsen. Zusätzliche Sockel für sämtliche 32 lokalen GLBs, ein CSM-Detail des unveränderten Saturn-V-Modells (Knoten 4) und den externen A7-L-Viewer. Grössen und Abstände der Miniaturen sind nicht massstäblich. Alle Tafeln weiterhin in `LEARNING_GOALS` editierbar.
+- Level 0, 4, 5, 6 teilen `exhibits.js` (exakte Modellpfade) und `model-loader.js`. Jedes GLB wird über HTTP geladen, Header geprüft, mit GLTFLoader geparst und auf einen Sockel eingepasst. 9 Modelle benötigen Draco; der Decoderpfad lautet `https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/gltf/`. Fehler erscheinen mit Dateipfad und Originalfehlermeldung auf der Sockeltafel und in der Konsole; Klick auf die Tafel zeigt den vollständigen Text. Keine geometrischen Ersatzmodelle. Beim Levelwechsel werden laufende Abrufe abgebrochen, verspätete Ergebnisse verworfen und Ressourcen freigegeben. Nicht interaktive Modelle nehmen nicht an der Fadenkreuz-Strahlprüfung teil.
+- PBR: RoomEnvironment und PMREMGenerator, zusätzliche Hemisphere-/DirectionalLights; Wiederherstellung der Szene beim Levelwechsel. Keine Änderung von Original-GLBs, Materialien oder Texturen. Level 2: fachfremder Wiki-Arbeitsplatz und externe Wiki-UI entfernt, astronomische Modelle/Rätsel unverändert.
+- Alle 32 GLB-Pfade inklusive Gross-/Kleinschreibung und HTTP-Erreichbarkeit auf lokalem Server geprüft. Vier Node-Tests (check.mjs, check-v106.mjs, check-v107.mjs, check-v108.mjs). Browser-Test kann nicht abgeschlossen werden: cdn.jsdelivr.net ist in dieser Umgebung nicht auflösbar, Chromium blockiert zudem lokale HTTP- und file://-Navigation mit ERR_BLOCKED_BY_ADMINISTRATOR. Das bestätigt keine funktionierende WebGL-Dekodierung auf GitHub Pages; konkrete Browserursache der vorherigen Version ist nicht verifiziert.
+- CSM als Detailansicht der unveränderten Saturn-V-Datei, keine separat exportierte GLB. Curiosity, Mondauto und lokaler A7-L-Anzug fehlen weiterhin. Die vorhandene Astronautenfigur ist nicht als A7-L identifiziert. Moon-GLB bleibt 52 MB; Ladezeit und GPU-Speicherbedarf von Level 0 können erheblich sein.
+- Installation: Vollständiges ZIP entpacken, **Inhalt** in die Repository-Wurzel laden. Nicht `file://`; lokal `python -m http.server 8000` und im Browser `http://localhost:8000` verwenden. Alle GLB-Dateien einzeln unter 100 MiB. Für die öffentliche Weitergabe die unten dokumentierten Rechte der Drittanbietermodelle beachten.
+
+## Frühere Versionen (historische Änderungsprotokolle, nicht aktueller Funktionsstand)
+
+## V1.07 – Steuerungstutorial und Ausstellung
+- Nur Level 0, zugehörige Ablaufsteuerung, Dokumentation und Tests geändert. Level 1–6, Engine und alle Assets bleiben bytegleich.
+- Der mittlere Originaltisch enthält wieder Würfel, Zielfeld und Schreibtischlampe aus V5.25. Sieben praktische Übungen; kein Türcode im Raum. Lampenposition und Zielfeld sind leicht verschoben, um mehr Freiraum für die Würfeldrehung zu bieten. Die sechs seitlichen Ausstellungstische bleiben unverändert.
+- Erst nach Abschluss sämtlicher Tutorial-Schritte werden die sechs Lernziel-Tafeln für Klickbestätigungen freigeschaltet. Vorherige Klicks zählen nicht; Mehrfachklicks zählen nie. Erst die sechste unterschiedliche Bestätigung entriegelt die Tür. Beim Neustart werden beide Phasen zurückgesetzt.
+- Tests: `node tests/check.mjs`, `node tests/check-v106.mjs`, `node tests/check-v107.mjs`. Letzterer prüft die neue Phasen-/Besuchslogik. Kein interaktiver WebGL-Browsertest durchgeführt.
 
 ## V1.06 – Ausstellung, freie Plattform und einfache Türfreigaben
 - Basis: vollständiges lokales V1.05-Archiv. `engine.js`, `developer-mode.js`, `crypto.js`, `astro.js`, `ephemeris.js`, `ephemeris-data.js`, `wall-video.js` sowie sämtliche Assets bleiben bytegleich. Der Three.js-0.170.0-CDN bleibt unverändert.
@@ -12,7 +52,7 @@ Die folgenden Abschnitte dokumentieren historische Versionsstände. Frühere Ang
 
 ## V1.02 – Astronomische Grundlagen
 
-Eigenständiges GitHub-Pages-Projekt auf Basis von Optik-Labor V5.25. Das Original bleibt unangetastet. V1.02 übernimmt `engine.js`, `level0.js`, `level2.js`, `crypto.js` und `wall-video.js` bytegenau aus der Astronomie-V1.01. Level 2 ist weiterhin das frühere Planetarium aus V5.25.
+Eigenständiges GitHub-Pages-Projekt für Astronomie und Raumfahrt. V1.02 übernimmt `engine.js`, `level0.js`, `level2.js`, `crypto.js` und `wall-video.js` bytegenau aus der Astronomie-V1.01. Level 2 ist weiterhin das frühere Planetarium aus V5.25.
 
 ## Level 1: Erde, Sonne, Mond
 - Erdkugel Durchmesser 2.90 m, Mondradius im gleichen Massstab (Durchmesser ca. 0.79 m). Der Mondabstand variiert aus den Ephemeriden, typischerweise etwa 82–92 Modellmeter; der Mond liegt deshalb ausserhalb der begehbaren Plattform. Sonne visuell näher und kleiner dargestellt, mit ungefähr richtigem Winkelradius vom Erdzentrum; die Beleuchtung und Schattenrechnung benutzen dagegen den tatsächlichen Sonnenabstand und Sonnenradius.

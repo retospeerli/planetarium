@@ -1,5 +1,5 @@
 // Lokales Lernvideo als echte Three.js-VideoTexture auf der Laborwand.
-import {THREE,box} from './engine.js';
+import {THREE,box} from './engine.js?v=5.23';
 
 const M=(color,extra={})=>new THREE.MeshStandardMaterial({color,roughness:.6,...extra});
 function label(text,w,h,bg='#14242d',fg='#edf6f7'){
@@ -17,7 +17,7 @@ function messageTexture(title,lines,playIcon=false){
  const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;return tex;
 }
 
-export function installWallVideo(engine,{videoSrc='./assets/video1.mp4',videoTitle='LICHT UND SCHATTEN',wallZ=8.30}={}){
+export function installWallVideo(engine,{videoSrc='./assets/video3.mp4',videoTitle='SONNE, ERDE UND MOND',wallZ=8.30}={}){
  const width=3.20,height=width*9/16,center=new THREE.Vector3(0,2.0,wallZ),yaw=Math.PI;
  const wallOffset=wallZ-8.30;
  const panel=new THREE.Group();panel.name='Beamer-Leinwand';panel.position.copy(center);panel.rotation.y=yaw;

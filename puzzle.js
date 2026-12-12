@@ -17,3 +17,11 @@ export function createVisitProgress(count){
  const seen=new Set();
  return {get count(){return seen.size;},visit(i){if(!Number.isInteger(i)||i<0||i>=count||seen.has(i))return {added:false,complete:false};seen.add(i);return {added:true,complete:seen.size===count};}};
 }
+
+// Level 0: erst alle praktischen Schritte, danach sechs eindeutige Tafelbesuche.
+export function createTutorialSequence(steps,boards){
+ const visits=createVisitProgress(boards);let step=0;
+ return {get step(){return step;},get tutorialDone(){return step===steps;},get count(){return visits.count;},
+  advance(expected){if(expected!==step||step>=steps)return false;step++;return true;},
+  visit(i){return step===steps?visits.visit(i):{added:false,complete:false};}};
+}

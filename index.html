@@ -59,18 +59,6 @@
     #success { background:#000; backdrop-filter:none; }
     #fatal { background:#10171d; }
     /* Recherche-Browser: eigener modaler 2D-Bildschirm, keine HUD-Einblendung. */
-    #researchBrowser { width:85vw; height:85vh; max-width:96vw; max-height:96vh; padding:0; border:1px solid #7896b6; border-radius:12px; background:#fff; color:#17324f; color-scheme:light; box-shadow:0 24px 80px #0009; overflow:hidden; }
-    #researchBrowser::backdrop { background:#06101be8; }
-    #researchBrowser[open] { display:flex; flex-direction:column; }
-    #researchToolbar { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:10px; background:#e5eef9; border-bottom:1px solid #adc1d8; }
-    #researchBookmarks { display:flex; flex:1 1 auto; flex-wrap:wrap; gap:5px; }
-    #researchToolbar button { font-size:.87rem; font-weight:600; padding:8px 11px; background:#f8fbff; border:1px solid #b5c9e1; color:#174d89; border-radius:6px; }
-    #researchToolbar button[aria-pressed="true"] { background:#1959a3; color:#fff; border-color:#1959a3; }
-    #researchToolbar button:focus-visible { outline:3px solid #2368ba; outline-offset:2px; }
-    #researchToolbar #researchExternal { background:#1959a3; color:white; margin-left:auto; }
-    #researchToolbar #researchClose { font-size:1.25rem; line-height:1; padding:7px 12px; }
-    #researchFrame { flex:1 1 0; min-height:0; width:100%; border:0; background:white; }
-    @media(max-width:720px){#researchBrowser{width:96vw;height:92vh;}#researchToolbar button{font-size:.78rem;padding:6px 8px;}}
     #quizDialog { align-items:start; }
     #quizDialog .panel { width:min(100%,1040px); font-size:1.25rem; line-height:1.65; background:#15232d; }
     #quizDialog h2 { font-size:clamp(1.5rem,3vw,2rem); }
@@ -124,7 +112,7 @@
     <div class="panel start-panel">
       <div class="tag">Forschungslabor · Ausstellung + 6 Labore</div>
       <h1 id="startTitle">Astronomie-<br>Escape-Room</h1>
-      <p class="muted">Entdecke zuerst die sechs Ausstellungstische. Danach warten sechs Forschungslabore auf dich. Beobachte, experimentiere und entdecke astronomische Zusammenhänge in deinem eigenen Tempo.</p>
+      <p class="muted">Lerne zuerst die Steuerung und besuche danach die sechs Ausstellungstische. Anschliessend warten sechs Forschungslabore auf dich. Beobachte, experimentiere und entdecke astronomische Zusammenhänge in deinem eigenen Tempo.</p>
       <div class="forms">
         <form id="newForm" novalidate>
           <h2>Neues Spiel starten</h2>
@@ -148,7 +136,7 @@
         <h2>Entwicklermodus · Levelwahl</h2>
         <label for="masterLevel">Raum</label>
         <select id="masterLevel" style="width:100%;padding:10px;font:inherit;background:#20333e;color:white;border:1px solid #657b83;border-radius:8px">
-          <option value="0">0 · Ausstellung</option><option value="1">1 · Erde, Sonne und Mond</option><option value="2">2 · Planetarium</option><option value="3">3 · Sonnensystem</option><option value="4">4 · ISS</option><option value="5">5 · Apollo</option><option value="6">6 · Mars</option>
+          <option value="0">0 · Tutorial und Ausstellung</option><option value="1">1 · Erde, Sonne und Mond</option><option value="2">2 · Planetarium</option><option value="3">3 · Sonnensystem</option><option value="4">4 · ISS</option><option value="5">5 · Apollo</option><option value="6">6 · Mars</option>
         </select>
         <button type="submit">Raum direkt betreten</button>
         <button type="button" class="secondary" id="masterLogout">Entwicklermodus beenden</button>
@@ -200,20 +188,11 @@
       <div class="actions"><button id="quizCheck" type="button">Antworten überprüfen</button><button id="quizClose" type="button" class="secondary">Zurück ins Labor</button></div>
     </div>
   </section>
-  <dialog id="researchBrowser" aria-label="Licht- und Optik-Wiki">
-    <header id="researchToolbar">
-      <nav id="researchBookmarks" aria-label="Wiki-Lesezeichen"></nav>
-      <button id="researchExternal" type="button">Im neuen Browser-Tab öffnen</button>
-      <button id="researchClose" type="button" aria-label="Recherche schliessen" title="Schliessen (ESC)">×</button>
-    </header>
-    <iframe id="researchFrame" title="Licht- und Optik-Wiki" src="about:blank" referrerpolicy="strict-origin-when-cross-origin"></iframe>
-  </dialog>
   <section class="overlay" id="fatal" hidden><div class="panel"><h2>Das Labor konnte nicht geladen werden.</h2><p id="fatalText"></p><button onclick="location.reload()">Erneut laden</button></div></section>
   <noscript>Bitte aktiviere JavaScript, um das Labor zu spielen.</noscript>
 
   <script type="module">
     // Die HTML-Datei enthält nur die UI und die Ablaufsteuerung.
-    import {isMasterPassword} from "./developer-mode.js?v=1.04";
     let masterActive=false; // Nur für die laufende Sitzung, kein localStorage.
     const $ = id => document.getElementById(id);
     const screens = ['start','instructions','success','fatal','codeDialog','quizDialog'];
@@ -224,14 +203,16 @@
       $('masterChooser').hidden = !masterActive || screen !== 'start';
     }
     try {
+      if(location.protocol==='file:') throw new Error('Lokale Datei (file://): Bitte über GitHub Pages oder einen lokalen HTTP-Server öffnen. ES-Module und GLB-Dateien werden sonst durch Browser-CORS blockiert.');
+      const {isMasterPassword}=await import("./developer-mode.js?v=1.04");
       // Alle sieben Level-Module sind unabhängig. Vorladen erhält die synchrone
       // Startsequenz (wichtig für Pointer Lock und Audio nach einem Benutzerklick).
       const [{normalizeName, validateName, codeForLevel, levelFromCode, LEVEL_COUNT},
              {LabEngine}, ...levelModules] = await Promise.all([
         import('./crypto.js?v=1.03'), import('./engine.js?v=5.23'),
-        import('./level0.js?v=1.06'), import('./level1.js?v=1.06'), import('./level2.js?v=1.06'),
+        import('./level0.js?v=1.09'), import('./level1.js?v=1.06'), import('./level2.js?v=1.08'),
         import('./level3.js?v=1.06'),
-        import('./level4.js?v=1.06'), import('./level5.js?v=1.06'), import('./level6.js?v=1.06')
+        import('./level4.js?v=1.09'), import('./level5.js?v=1.09'), import('./level6.js?v=1.09')
       ]);
       const LEVEL_BUILDERS = Object.freeze(levelModules.map((module, number) => {
         if (typeof module.buildLevel !== 'function') {
@@ -254,48 +235,10 @@
       const engine = new LabEngine($('viewport'), {
         onWin: showSuccess,
         onExit: () => { $('reset').hidden=true; blackout.classList.add('black'); },
-        onTask: (step,text) => { $('taskBanner').hidden=step===null||(level===2&&step!=='exit'); $('taskStep').textContent=step===null?'':step==='exit'?'AUSGANG':step==='lab'?(level===0?'AUSSTELLUNG':`LABOR ${level} · FORSCHUNG`):`TUTORIAL · ${step} / 8`; $('taskText').textContent=text; },
+        onTask: (step,text) => { $('taskBanner').hidden=step===null||(level===2&&step!=='exit'); $('taskStep').textContent=step===null?'':step==='exit'?'AUSGANG':step==='lab'?(level===0?'AUSSTELLUNG':`LABOR ${level} · FORSCHUNG`):`TUTORIAL · ${step} / 7`; $('taskText').textContent=text; },
         onQuiz: openQuiz,
-        onResearch: openResearch,
         onCode: request => { activeCode=request; $('codeTitle').textContent=request.title; $('doorCode').value=''; $('doorError').textContent=''; $('doorLabel').textContent=request.numeric?`${request.length}-stelliger Zahlencode`:'Buchstabencode'; $('doorCode').maxLength=request.numeric?request.length:24; $('doorCode').inputMode=request.numeric?'numeric':'text'; $('doorCode').classList.toggle('numeric',!!request.numeric); $('doorCode').classList.toggle('longPin',!!request.numeric&&request.length>6); $('numberPad').hidden=!request.numeric; show('codeDialog'); $('doorCode').focus(); }
       });
-      // Der Browser startet bei jedem Öffnen auf der Wiki-Startseite.
-      const wikiBase='https://sites.google.com/view/licht-und-optik-wiki/';
-      const wikiPages=Object.freeze([
-        ['Startseite','startseite'],
-        ['Lichtquellen','lichtquellen'],
-        ['Strahlenmodell','lichtmodelle/das-strahlenmodell'],
-        ['Wellenmodell & Farben','lichtmodelle/das-wellenmodell']
-      ]);
-      let wikiIndex=0,researchSession=null;
-      const researchBrowser=$('researchBrowser'),researchFrame=$('researchFrame');
-      const wikiButtons=wikiPages.map(([label],index)=>{
-        const b=document.createElement('button');b.type='button';b.textContent=label;
-        b.setAttribute('aria-pressed','false');b.addEventListener('click',()=>navigateWiki(index));
-        $('researchBookmarks').append(b);return b;
-      });
-      function wikiUrl(){return wikiBase+wikiPages[wikiIndex][1];}
-      function navigateWiki(index){
-        if(!researchSession||!wikiPages[index])return;
-        wikiIndex=index;wikiButtons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===index)));
-        researchFrame.src=wikiUrl();
-      }
-      function openResearch(request){
-        researchSession=request;
-        try{researchBrowser.showModal();navigateWiki(0);$('researchClose').focus();}
-        catch(error){researchSession=null;if(researchBrowser.open)researchBrowser.close();researchFrame.src='about:blank';throw error;}
-        return ()=>{
-          researchSession=null;
-          if(researchBrowser.open)researchBrowser.close();
-          researchFrame.src='about:blank'; // keine laufende externe Seite im Hintergrund
-        };
-      }
-      $('researchClose').addEventListener('click',()=>researchSession?.close());
-      researchBrowser.addEventListener('cancel',e=>{e.preventDefault();researchSession?.close();});
-      researchBrowser.addEventListener('close',()=>{if(!researchBrowser.open)researchSession?.close();});
-      document.addEventListener('keydown',e=>{if(e.key==='Escape'&&researchSession){e.preventDefault();researchSession.close();}});
-      // Der neue Tab wird unmittelbar im Benutzer-Klick geöffnet, nicht asynchron.
-      $('researchExternal').addEventListener('click',()=>{if(researchSession)window.open(wikiUrl(),'_blank','noopener,noreferrer');});
       // Generische Quiz-Oberfläche. Antwortreihenfolge bleibt in der Level-Datei.
       let quizAnswers=[];
       function phaseIcon(fraction,waxing) {
@@ -346,7 +289,7 @@
       }
       function prepare(name, number, fromBlack=false) {
         pendingBlack=fromBlack; player = name; level = number;
-        $('instructionLevel').textContent = level===0?'Level 0 · Ausstellung':`Labor ${level} von ${LEVEL_COUNT}`;
+        $('instructionLevel').textContent = level===0?'Level 0 · Tutorial und Ausstellung':`Labor ${level} von ${LEVEL_COUNT}`;
         $('rideInstruction').hidden=number!==2;
         $('reachValue').textContent='1,80';
         $('instructionIntro').textContent=levelModules[number].INSTRUCTIONS ?? 'Erkunde das Labor und überprüfe deine Beobachtungen durch eigene Versuche.';

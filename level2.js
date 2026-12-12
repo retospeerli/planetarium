@@ -1,6 +1,6 @@
 // Level 3 – Sonne, Erde und Mond. Eigenständiges Modul für V5.20.
 import {THREE,TABLE,EYE,box,glassMaterial,createRoomDimmer,createDarkLabFloorMaterial} from './engine.js?v=5.23';
-import {installWallVideo} from './wall-video.js?v=5.21';
+import {installWallVideo} from './wall-video.js?v=1.08';
 export const INSTRUCTIONS='Erkunde das Planetarium, die Jahreszeiten, Mondphasen und Finsternisse. Beantworte am Ausgang eine einfache Frage; die Tür öffnet sich automatisch.';
 export const MEDIA=Object.freeze({videoSrc:'./assets/video3.mp4',videoTitle:'Sonnenstand Jahreszeiten: 04 Animation Erdbahn',sky:'./textures/milkyway.jpg',constellations:'./textures/constellations.jpg',earth:'./textures/earth_day.jpg',clouds:'./textures/earth_clouds.jpg',moon:'./textures/moon.jpg',moonBoard:'./assets/mondphasen.jpg'});
 const PI=Math.PI,TAU=2*PI, RAD=PI/180;
@@ -46,7 +46,7 @@ export function phaseAngleFor(a,index){
 }
 const choice=(prompt,options,correct,explain)=>({type:'choice',prompt,options:options.map((label,i)=>({id:String(i),label})),correct:String(correct),explain});
 const quiz=[
- {title:'Lichtquellen & Reflexion',short:'LICHTQUELLEN & REFLEXION',description:'Erkläre die Beobachtungen mit deinem Wissen über Licht.',items:[
+ {title:'Sonnenlicht, Mondlicht & Finsternisse',short:'SONNE, MOND & FINSTERNISSE',description:'Erkläre die Beobachtungen mit deinem Wissen über Licht.',items:[
  choice('Warum sehen wir den Mond nachts hell leuchten, obwohl er selbst kein sichtbares Licht erzeugt?',['Die Mondoberfläche reflektiert Sonnenlicht in Richtung Erde.','Der Mond speichert Sonnenlicht und gibt es erst nachts ab.','Die Mondoberfläche erzeugt Licht, sobald sie abkühlt.'],0,'Die beleuchtete Mondoberfläche streut Sonnenlicht in viele Richtungen. Ein Teil davon erreicht unsere Augen.'),
  choice('Warum erscheint der Mond bei einer totalen Mondfinsternis oft kupferrot?',['Der Mond wird durch den Erdschatten erhitzt.','Sonnenlicht wird in der Erdatmosphäre gebrochen; blaues Licht wird stärker gestreut, rotes Licht gelangt in den Kernschatten.','Der Mond reflektiert das rote Licht von Vulkanen auf der Erde.'],1,'Die Erdatmosphäre lenkt Sonnenlicht in den Kernschatten. Kurzwelliges blaues Licht wird stärker gestreut. Rötliches Licht erreicht den Mond. Unser Punktlichtmodell bildet die Atmosphäre nicht nach.')]},
  {title:'Tag, Nacht & Bezugssystem',short:'TAG, NACHT & BEZUGSSYSTEM',description:'Nutze den Mitfahr-Modus und betrachte den Himmel von der Mondoberfläche.',items:[
@@ -81,44 +81,6 @@ function orientGroup(position,yaw){const g=new THREE.Group();g.position.copy(pos
 function table(engine,x,z,yaw){const w=2.15,d=.88,g=orientGroup(V(x,0,z),yaw),metal=M(0x455763,{metalness:.4});g.add(box(w,.10,d,M(0x8b7358),0,.75,0));for(const a of [-.94,.94])for(const b of [-.32,.32])g.add(box(.09,.70,.09,metal,a,.35,b));g.updateMatrixWorld(true);engine.addFurniture(g,new THREE.Box3().setFromObject(g));return g;}
 function attachText(group,p,x,y,z){p.mesh.position.set(x,y,z);group.add(p.mesh);return p;}
 function button(engine,position,yaw,label,action,{w=.70,h=.25}={}){const g=orientGroup(position,yaw);g.name=label;const body=M(0x334d57,{emissive:0x153c45,emissiveIntensity:.35});body.userData.planetariumControl=true;g.add(box(w+.055,h+.06,.085,body));const face=attachText(g,textPanel(w,h,label,'#193d49','#bbf3ef'),0,0,.047);engine.register(g,{interactive:true,solid:false,onClick:action});return {g,face,body};}
-// Eigenständiger Recherche-Arbeitsplatz, ohne zusätzliche Raum-Beschriftungen.
-function installResearchComputer(engine){
- const x=4.82,z=2.72,yaw=-PI/2;
- table(engine,x,z,yaw);
- const pc=orientGroup(V(x,TABLE.y,z),yaw);pc.name='Recherche-Computer';
- const dark=M(0x26333e,{roughness:.48}),metal=M(0x586672,{metalness:.55,roughness:.42});
- const keys=M(0x53616d,{roughness:.8});
- // Monitor (27 Zoll), Ständer und Standfuss, zur Raumseite ausgerichtet.
- pc.add(box(.31,.025,.23,metal,0,.0125,-.22));
- pc.add(box(.046,.21,.048,metal,0,.13,-.22));
- pc.add(box(.65,.40,.055,dark,0,.40,-.22));
- const screen=makePanel(.608,.352,(c,W,H)=>{
-  c.fillStyle='#f5f8fc';c.fillRect(0,0,W,H);
-  c.fillStyle='#1554a0';c.fillRect(0,0,W,H*.22);
-  c.fillStyle='#ffffff';c.font=`600 ${Math.round(H*.092)}px system-ui`;c.textBaseline='middle';
-  c.fillText('Licht- und Optik-Wiki',W*.045,H*.11,W*.91);
-  c.fillStyle='#dce8f6';c.fillRect(0,H*.22,W,H*.105);
-  c.fillStyle='#164b85';c.font=`600 ${Math.round(H*.045)}px system-ui`;
-  c.fillText('Startseite',W*.045,H*.272);
-  // Schematischer blau-weisser Startbildschirm, kein Screenshot der Google Site.
-  c.fillStyle='#194f8a';c.font=`700 ${Math.round(H*.10)}px system-ui`;
-  c.fillText('Licht & Optik',W*.065,H*.465);
-  c.fillStyle='#dce9f8';c.fillRect(W*.065,H*.59,W*.87,H*.30);
-  c.fillStyle='#3877bf';c.beginPath();c.arc(W*.20,H*.74,H*.085,0,TAU);c.fill();
-  c.strokeStyle='#729aca';c.lineWidth=H*.012;
-  for(let i=0;i<4;i++){c.beginPath();c.moveTo(W*.31,H*(.635+i*.066));c.lineTo(W*(.83-i*.04),H*(.635+i*.066));c.stroke();}
- });
- screen.mesh.position.set(0,.407,-.191);pc.add(screen.mesh);
- // Flache Tastatur mit einzelnen Tasten und Maus.
- pc.add(box(.44,.022,.155,dark,-.025,.011,.12));
- for(let row=0;row<5;row++)for(let col=0;col<14;col++)
-  if(row!==4||col<3||col>10)pc.add(box(.025,.008,.021,keys,-.025+(col-6.5)*.030,.026,.12+(row-2)*.027));
- pc.add(box(.23,.008,.021,keys,-.025,.027,.178));
- const mouse=new THREE.Mesh(new THREE.SphereGeometry(.5,24,16),dark);mouse.scale.set(.065,.035,.11);mouse.position.set(.31,.0175,.12);mouse.castShadow=true;mouse.receiveShadow=true;pc.add(mouse);
- pc.add(box(.007,.003,.025,metal,.31,.035,.10));
- engine.register(pc,{interactive:true,solid:true,compoundCollider:true,
-  hoverHint:'Licht- und Optik-Wiki öffnen',onClick(){engine.requestResearch(pc);}});
-}
 function keypad(engine,verify){const g=orientGroup(V(1.99,1.66,-5.16),0);g.name='Türterminal · 4-stelliger Code';g.add(box(.65,.78,.18,M(0x263740)));attachText(g,textPanel(.55,.12,'PIN · ••••','#0b2523','#8be2b9'),0,.29,.092);for(let i=0;i<12;i++){const x=(i%3-1)*.165,y=.10-Math.floor(i/3)*.14;g.add(box(.13,.108,.036,M(0x697c83),x,y,.10));attachText(g,textPanel(.11,.087,['1','2','3','4','5','6','7','8','9','C','0','OK'][i]),x,y,.121);}engine.register(g,{interactive:true,onClick(){engine.requestCode({title:'Türterminal · Labor 3',numeric:true,length:4,source:g,check:verify});}});}
 function addDecor(engine,x,z,yaw,earthMap,kind){const g=orientGroup(V(x,TABLE.y,z),yaw);const metal=M(0x32454c),white=M(0xd8dedb);if(kind===0){g.add(box(.25,.05,.23,metal,0,.025,0),box(.055,.28,.07,white,-.07,.17,0),box(.15,.045,.18,metal,.04,.13,0));const tube=cylinder(.045,.18,white);tube.rotation.z=-.55;tube.position.set(.04,.30,0);g.add(tube);const eyepiece=cylinder(.05,.055,metal);eyepiece.rotation.z=-.55;eyepiece.position.set(-.005,.395,0);g.add(eyepiece);}else if(kind===1){g.add(box(.28,.04,.26,metal,0,.02,0));const globe=sphere(.145,M(0xffffff,{map:earthMap}));globe.position.y=.23;g.add(globe);const stand=cylinder(.018,.12,metal);stand.position.y=.09;g.add(stand);const ring=new THREE.Mesh(new THREE.TorusGeometry(.17,.012,12,64),metal);ring.rotation.z=.41;ring.position.y=.23;g.add(ring);}else{const c=makePanel(.36,.24,(ctx,w,h)=>{ctx.fillStyle='#122233';ctx.fillRect(0,0,w,h);ctx.fillStyle='#e6e9c9';for(let i=0;i<55;i++){const a=(i*379)%w,b=(i*127)%h;ctx.beginPath();ctx.arc(a,b,2+i%4,0,TAU);ctx.fill();}ctx.strokeStyle='#769cae';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(w*.2,h*.25);ctx.lineTo(w*.5,h*.42);ctx.lineTo(w*.7,h*.2);ctx.stroke();});c.mesh.rotation.x=-PI/2;c.mesh.position.y=.012;g.add(c.mesh);g.add(box(.38,.018,.26,M(0x465f6d),0,.009,0));}engine.add(g,{solid:true});}
 // Sofort sichtbare Canvas-Textur; lokale Originalbilder ersetzen sie asynchron.
@@ -680,7 +642,6 @@ export function buildLevel(engine){
  // Physische Forschungsaufträge ersetzen alle bisherigen Lehrtafeln.
  research=installResearchPuzzle(engine,earthMap,maps.moonBoard);let calendarShown=false;
  eclipseStation=installEclipseStation(engine,maps);
- installResearchComputer(engine);
  // Lokales MP4 als echte VideoTexture. Kein YouTube, kein Browserdialog.
  installWallVideo(engine,{videoSrc:MEDIA.videoSrc,videoTitle:MEDIA.videoTitle,wallZ:5.28});
  // Einfache Türfreigabe. Bestehende Forschungsstationen sind freiwillig.
