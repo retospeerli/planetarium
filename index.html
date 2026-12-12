@@ -116,14 +116,15 @@
   <div id="captureHint" hidden>Ins Labor klicken, um die Maussteuerung zu aktivieren.</div>
   <aside id="taskBanner" role="status" aria-live="polite" hidden><span id="taskStep"></span><p id="taskText"></p></aside>
   <aside id="rotationHint" hidden><strong>Objekt drehen · 90°</strong><br><kbd>Q / E</kbd> &nbsp; links / rechts (Y)<br><kbd>R / F</kbd> &nbsp; vorne / hinten (X)<br><span id="rotationZ"><kbd>T / G</kbd> &nbsp; seitlich links / rechts (Z)</span></aside>
+  <button id="masterReturn" type="button" hidden style="position:fixed;z-index:3;top:56px;right:16px;background:#0f1c24;color:#e0ecef;border:1px solid #7c9099;font-size:.8rem;padding:8px 12px">Levelwahl</button>
   <button id="reset" type="button" hidden title="Gegenstände und Versuchsanordnung zurücksetzen">↻ Raum zurücksetzen</button>
 
 
   <section class="overlay" id="start" aria-labelledby="startTitle">
     <div class="panel start-panel">
-      <div class="tag">Forschungslabor · Tutorial + 6 Labore</div>
+      <div class="tag">Forschungslabor · Ausstellung + 6 Labore</div>
       <h1 id="startTitle">Astronomie-<br>Escape-Room</h1>
-      <p class="muted">Lerne zuerst die Steuerung im Tutorial. Danach warten sechs Forschungslabore auf dich. Beobachte, experimentiere und entdecke astronomische Zusammenhänge in deinem eigenen Tempo.</p>
+      <p class="muted">Entdecke zuerst die sechs Ausstellungstische. Danach warten sechs Forschungslabore auf dich. Beobachte, experimentiere und entdecke astronomische Zusammenhänge in deinem eigenen Tempo.</p>
       <div class="forms">
         <form id="newForm" novalidate>
           <h2>Neues Spiel starten</h2>
@@ -143,6 +144,15 @@
           <p class="error" id="loginError" role="alert"></p>
         </form>
       </div>
+      <form id="masterChooser" hidden style="margin-top:18px" novalidate>
+        <h2>Entwicklermodus · Levelwahl</h2>
+        <label for="masterLevel">Raum</label>
+        <select id="masterLevel" style="width:100%;padding:10px;font:inherit;background:#20333e;color:white;border:1px solid #657b83;border-radius:8px">
+          <option value="0">0 · Ausstellung</option><option value="1">1 · Erde, Sonne und Mond</option><option value="2">2 · Planetarium</option><option value="3">3 · Sonnensystem</option><option value="4">4 · ISS</option><option value="5">5 · Apollo</option><option value="6">6 · Mars</option>
+        </select>
+        <button type="submit">Raum direkt betreten</button>
+        <button type="button" class="secondary" id="masterLogout">Entwicklermodus beenden</button>
+      </form>
     </div>
   </section>
 
@@ -203,11 +213,15 @@
 
   <script type="module">
     // Die HTML-Datei enthält nur die UI und die Ablaufsteuerung.
+    import {isMasterPassword} from "./developer-mode.js?v=1.04";
+    let masterActive=false; // Nur für die laufende Sitzung, kein localStorage.
     const $ = id => document.getElementById(id);
     const screens = ['start','instructions','success','fatal','codeDialog','quizDialog'];
     function show(screen) {
       for (const id of screens) $(id).hidden = id !== screen;
       $('reset').hidden = screen !== null;
+      $('masterReturn').hidden = !masterActive || screen !== null;
+      $('masterChooser').hidden = !masterActive || screen !== 'start';
     }
     try {
       // Alle sieben Level-Module sind unabhängig. Vorladen erhält die synchrone
@@ -215,9 +229,9 @@
       const [{normalizeName, validateName, codeForLevel, levelFromCode, LEVEL_COUNT},
              {LabEngine}, ...levelModules] = await Promise.all([
         import('./crypto.js?v=1.03'), import('./engine.js?v=5.23'),
-        import('./level0.js'), import('./level1.js?v=1.02'), import('./level2.js?v=5.25'),
-        import('./level3.js?v=1.02'),
-        import('./level4.js?v=1.03'), import('./level5.js?v=1.03'), import('./level6.js?v=1.03')
+        import('./level0.js?v=1.06'), import('./level1.js?v=1.06'), import('./level2.js?v=1.06'),
+        import('./level3.js?v=1.06'),
+        import('./level4.js?v=1.06'), import('./level5.js?v=1.06'), import('./level6.js?v=1.06')
       ]);
       const LEVEL_BUILDERS = Object.freeze(levelModules.map((module, number) => {
         if (typeof module.buildLevel !== 'function') {
@@ -240,7 +254,7 @@
       const engine = new LabEngine($('viewport'), {
         onWin: showSuccess,
         onExit: () => { $('reset').hidden=true; blackout.classList.add('black'); },
-        onTask: (step,text) => { $('taskBanner').hidden=step===null||level===2; $('taskStep').textContent=step===null?'':step==='exit'?'AUSGANG':step==='lab'?`LABOR ${level} · FORSCHUNG`:`TUTORIAL · ${step} / 8`; $('taskText').textContent=text; },
+        onTask: (step,text) => { $('taskBanner').hidden=step===null||(level===2&&step!=='exit'); $('taskStep').textContent=step===null?'':step==='exit'?'AUSGANG':step==='lab'?(level===0?'AUSSTELLUNG':`LABOR ${level} · FORSCHUNG`):`TUTORIAL · ${step} / 8`; $('taskText').textContent=text; },
         onQuiz: openQuiz,
         onResearch: openResearch,
         onCode: request => { activeCode=request; $('codeTitle').textContent=request.title; $('doorCode').value=''; $('doorError').textContent=''; $('doorLabel').textContent=request.numeric?`${request.length}-stelliger Zahlencode`:'Buchstabencode'; $('doorCode').maxLength=request.numeric?request.length:24; $('doorCode').inputMode=request.numeric?'numeric':'text'; $('doorCode').classList.toggle('numeric',!!request.numeric); $('doorCode').classList.toggle('longPin',!!request.numeric&&request.length>6); $('numberPad').hidden=!request.numeric; show('codeDialog'); $('doorCode').focus(); }
@@ -332,9 +346,9 @@
       }
       function prepare(name, number, fromBlack=false) {
         pendingBlack=fromBlack; player = name; level = number;
-        $('instructionLevel').textContent = level===0?'Level 0 · Tutorial':`Labor ${level} von ${LEVEL_COUNT}`;
+        $('instructionLevel').textContent = level===0?'Level 0 · Ausstellung':`Labor ${level} von ${LEVEL_COUNT}`;
         $('rideInstruction').hidden=number!==2;
-        $('reachValue').textContent=(number===0)?'2,40':'1,80';
+        $('reachValue').textContent='1,80';
         $('instructionIntro').textContent=levelModules[number].INSTRUCTIONS ?? 'Erkunde das Labor und überprüfe deine Beobachtungen durch eigene Versuche.';
         $('instructionLevel').textContent=number===2?`Labor 2 von ${LEVEL_COUNT} · Planetarium`:$('instructionLevel').textContent;
         show('instructions'); $('go').focus();
@@ -357,7 +371,7 @@
       }
       function showSuccess() {
         const last = level === LEVEL_COUNT;
-        $('successTag').textContent = levelModules[level].PLACEHOLDER?`Labor ${level} von ${LEVEL_COUNT} · Platzhalter durchlaufen`:level===0?'Tutorial geschafft':`Labor ${level} von ${LEVEL_COUNT} geschafft`;
+        $('successTag').textContent = levelModules[level].PLACEHOLDER?`Labor ${level} von ${LEVEL_COUNT} · Platzhalter durchlaufen`:level===0?'Ausstellung besucht':`Labor ${level} von ${LEVEL_COUNT} geschafft`;
         $('successTitle').textContent = last && levelModules[level].PLACEHOLDER ? 'Test der Level-Struktur beendet' : last ? 'Du hast alle Labore geschafft!' : 'Du hast das Labor verlassen!';
         $('successText').textContent = last && levelModules[level].PLACEHOLDER ? 'Apollo und Mars sind noch in Entwicklung.' : last ? 'Du hast den Astronomie-Escape-Room gelöst.' : `Dein Zugangscode für Labor ${level + 1}:`;
         $('codeBlock').hidden = last;
@@ -395,12 +409,21 @@
         e.preventDefault();
         try {
           $('loginError').textContent = '';
+          // Masterpasswort: nur diese Abfrage erlaubt den direkten Zugang.
+          if(isMasterPassword($('loginCode').value)){
+            masterActive=true; $('loginCode').value='';
+            if(!player)player='MASTERTEST';
+            $('masterChooser').hidden=false; $('masterLevel').focus(); return;
+          }
           const name = validateName($('loginName').value);
           const target = levelFromCode($('loginCode').value, name);
           if (!target) throw new Error('Der Code passt nicht zu diesem Spielernamen.');
           prepare(name, target);
         } catch (err) { $('loginError').textContent = err.message; }
       });
+      $('masterChooser').addEventListener('submit',e=>{e.preventDefault();if(!masterActive)return;const n=Number($('masterLevel').value);if(!Number.isInteger(n)||n<0||n>LEVEL_COUNT)return;level=n;pendingBlack=false;startLevel();});
+      $('masterReturn').addEventListener('click',()=>{if(masterActive){$('masterLevel').value=String(level);home();$('masterLevel').focus();}});
+      $('masterLogout').addEventListener('click',()=>{masterActive=false;$('masterChooser').hidden=true;$('masterReturn').hidden=true;$('loginCode').focus();});
       for(const key of ['1','2','3','4','5','6','7','8','9','C','0','⌫']){
         const b=document.createElement('button');b.type='button';b.textContent=key;
         b.addEventListener('click',()=>{if(!activeCode?.numeric)return;const input=$('doorCode');engine.audio.play('key');if(key==='C')input.value='';else if(key==='⌫')input.value=input.value.slice(0,-1);else if(input.value.length<activeCode.length)input.value+=key;input.focus();});$('numberPad').append(b);

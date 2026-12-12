@@ -35,3 +35,19 @@ export function research(engine,stations,level,half){
  const terminal=new THREE.Group();terminal.position.set(2.05,1.65,-half+.70);terminal.add(box(.78,.58,.14,mat(0x34444c)));engine.add(terminal,{solid:false});display(terminal,0,.11,.68,.16,`${stations.length}-stelliger PIN`).mesh.position.z=.078;
  button(engine,terminal,0,-.12,'Türterminal',()=>engine.requestCode({title:`Türterminal · Labor ${level}`,numeric:true,length:stations.length,source:terminal,check:progress.verify}),{w:.65,h:.18});return progress;
 }
+
+// Ein einzelner, freiwillig aufgesuchter Ausgangsauftrag; keine PINs oder Quizdialoge.
+// Aufruf erst, nachdem der Raum seine Türposition festgelegt hat.
+export function simpleExit(engine,{half=8.5,prompt,answers,correct,x=2.95,z=-half+.65}){
+ const g=new THREE.Group();g.position.set(x,1.5,z);engine.add(g,{solid:false});
+ g.add(box(2.65,.99,.10,mat(0x263842),0,0,-.075));
+ const heading=display(g,0,.33,2.48,.22,prompt);
+ const status=display(g,0,-.33,2.48,.18,'Antwort wählen');
+ let done=false;
+ answers.forEach((answer,i)=>button(engine,g,(i-(answers.length-1)/2)*1.25,0,answer,()=>{
+  if(done)return;
+  if(i!==correct){status.refresh('Noch einmal versuchen','#482b25','#ffe3d6');engine.audio.play('error');return;}
+  done=true;heading.refresh('Richtig!','#173c2c');status.refresh('Tür entriegelt','#173c2c');engine.completeLevel();
+ },{w:1.16,h:.31}));
+ return g;
+}

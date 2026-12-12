@@ -1,7 +1,7 @@
 // Level 3 – Sonne, Erde und Mond. Eigenständiges Modul für V5.20.
 import {THREE,TABLE,EYE,box,glassMaterial,createRoomDimmer,createDarkLabFloorMaterial} from './engine.js?v=5.23';
 import {installWallVideo} from './wall-video.js?v=5.21';
-export const INSTRUCTIONS='Erkunde das Planetarium. Beginne am beleuchteten Wandmonitor neben der Modellsteuerung. Lege die Jahreszeiten- und Monatskacheln in die Bodenfelder. Sortiere die Mondmodelle auf dem Wandtablar durch Aufnehmen und Tauschen; prüfe die Reihe am Knopf. Untersuche das grosse Himmelsmodell, den Finsternis-Experimentiertisch an der Westwand und den Mitfahr-Modus. Löse die Forschungsaufträge in deinem Tempo; die gesammelten vier Ziffern öffnen die Tür.';
+export const INSTRUCTIONS='Erkunde das Planetarium, die Jahreszeiten, Mondphasen und Finsternisse. Beantworte am Ausgang eine einfache Frage; die Tür öffnet sich automatisch.';
 export const MEDIA=Object.freeze({videoSrc:'./assets/video3.mp4',videoTitle:'Sonnenstand Jahreszeiten: 04 Animation Erdbahn',sky:'./textures/milkyway.jpg',constellations:'./textures/constellations.jpg',earth:'./textures/earth_day.jpg',clouds:'./textures/earth_clouds.jpg',moon:'./textures/moon.jpg',moonBoard:'./assets/mondphasen.jpg'});
 const PI=Math.PI,TAU=2*PI, RAD=PI/180;
 export const MODEL=Object.freeze({height:2.25,sunRadius:.36,earthRadius:.16,moonRadius:.05,earthOrbit:3.80,moonOrbit:.95,tilt:23.5*RAD,inclination:THREE.MathUtils.degToRad(14),year:365.256,earthSpin:.9972696,moonMonth:27.3217,dayPerSecond:.25});
@@ -683,7 +683,10 @@ export function buildLevel(engine){
  installResearchComputer(engine);
  // Lokales MP4 als echte VideoTexture. Kein YouTube, kein Browserdialog.
  installWallVideo(engine,{videoSrc:MEDIA.videoSrc,videoTitle:MEDIA.videoTitle,wallZ:5.28});
- keypad(engine,value=>research.verify(value));
+ // Einfache Türfreigabe. Bestehende Forschungsstationen sind freiwillig.
+ const exitPrompt=put(engine,multiPanel(.96,.35,['Was umkreist','die Erde?']),1.94,2.12,-5.21);
+ button(engine,V(1.94,1.75,-5.15),0,'Mond',()=>{exitPrompt.refresh(['Richtig','Tür offen'],'#12382b','#b7ffdb');engine.completeLevel();},{w:.62,h:.26});
+ button(engine,V(1.94,1.40,-5.15),0,'Sonne',()=>{exitPrompt.refresh(['Noch einmal','versuchen'],'#482b25','#ffe3d6');engine.audio.play('error');},{w:.62,h:.26});
  roomDimmer=createRoomDimmer(engine.scene,{exclude:[sunlight,eclipseStation.lamp],ambient:.018});
  // Beschriftungen und Cockpit-Tasten bleiben als schwache Eigenleuchter lesbar.
  // Andere Emissionen (z.B. grüne Stations-LEDs) werden beim Rendern begrenzt.
