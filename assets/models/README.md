@@ -1,0 +1,165 @@
+# Astronomie-Escape-Room V1.12
+
+## V1.12 – Finale: Schwarzes Loch
+
+Basis ist V1.10, **nicht** die verworfene FBX-Version V1.11. `engine.js`, `level0.js` bis `level6.js`, `developer-mode.js`, Zugangscodes, Modelle und Texturen sind gegenüber V1.10 unverändert. Das Finale (`level7.js`) ist ein zusätzlicher Belohnungsraum ohne Aufgabe, Zeitlimit oder weitere Tür. `black-hole-reward.js` verwendet den gelieferten Shader-Ansatz mit berechnetem Eintrittspunkt in das Raymarching-Volumen, angenäherter Schwarzschild-Strahlkrümmung, Sternfeld-Linsenwirkung und animierter Akkretionsscheibe. Die Darstellung ist ein nicht rotierendes Schwarzschild-Anschauungsmodell, keine exakte relativistische Strahlungssimulation; endliche Rechenschritte und ein begrenztes Volumen führen zu Näherungen. Alle Ressourcen werden beim Verlassen freigegeben. Kein FBX, keine zusätzlichen Modelldateien und keine weiteren CDN-Abhängigkeiten.
+
+- Normales Spiel: Die bestehende Aufgabe muss je Level bestanden und die Tür tatsächlich durchschritten werden. Erst dann wird der Abschluss vermerkt. Nach allen sieben Levels (0–6) erscheint «Belohnung betreten». Fehlende Level werden beim Verlassen von Level 6 angegeben. Die bisherigen personalisierten Codes bleiben gültig; der Abschlussstand wird pro Spielername in localStorage dieses Browsers gespeichert. «Neues Spiel» setzt den Stand dieses Namens zurück. Bei Wechsel des Browsers/Computers ist der alte Stand nicht verfügbar. Bei deaktiviertem localStorage bleibt der Stand während der laufenden Spielsequenz im Speicher. Das ist eine clientseitige Spielsperre, kein manipulationssicherer Schutz.
+- Admin: ASTROMASTER im Direkt-Login. Raum 0 wählen; F8 oder «Tür freigeben» (bei freigegebener Maus anklickbar) öffnet die jeweilige Tür ohne Aufgabe. Beim Durchgang folgt der nächste Raum automatisch, nach Level 6 das Finale. Alternativ «Finale · Schwarzes Loch» direkt auswählen. Admin-Durchgänge zählen nicht für den normalen Fortschritt. `DEV_MODE_ENABLED = false` in `developer-mode.js` deaktiviert den Masterzugang samt Überspringen.
+- `node tests/check.mjs` enthält neu `tests/check-v112.mjs` zur Prüfung der Freigabelogik. Alle bisherigen Node-Tests und die zusätzliche Abschlussprüfung bestanden. Vertex-/Fragmentshader für Schwarzes Loch und Sternfeld wurden separat in einer EGL/OpenGL-ES-Testumgebung kompiliert und gelinkt (Three.js-Farbspace-Chunk durch Testfunktion ersetzt). Vollständiger Three.js-Browsertest weiterhin nicht möglich: CDN-DNS nicht verfügbar, Headless-Chromium-Test blockiert. Erscheinungsbild und Performance auf Schulcomputern sind noch nicht visuell geprüft.
+- Das kleine Update ist für V1.10 bestimmt. Wer V1.11 installiert hat, muss wieder die V1.10-Fassung von `level1.js` verwenden und kann die FBX-Dateien sowie `black-hole.js` entfernen; alternativ das vollständige V1.12-Projekt installieren.
+
+## V1.10 – Sechs kompakte Lernziel-Tische
+
+- Level 0: 20 × 20 m, zentraler Tutorialtisch und genau sechs Ausstellungstische. Alle zusätzlichen Ausstellungssockel entfernt. Die 23 Lernziele sind wortgetreu nach Vorgabe in `LEARNING_GOALS` eingetragen. Automatischer Wortumbruch auf den Tafeln.
+- Tischreihenfolge: Erde und Himmelsobjekte; Planetarium; Planeten; Apollo; Mars; ISS. Die Reihenfolge der eigentlichen Spiellevel 1–6 bleibt unverändert (Level 4 ISS, Level 5 Apollo, Level 6 Mars).
+- Tisch 1: Sonne, Tag-/Nacht-Erde, Original-Bennu-STL mit grauem PBR-Material, gerahmtes Kometenbild. `assets/komet.jpg` ist nicht vorhanden; der Rahmen zeigt einen Dateihinweis. Sobald das Bild unter diesem Pfad liegt, wird es automatisch angezeigt.
+- Tisch 2: Erde mit 23,5° geneigter Achse, Mond und kleine Modellsonne/Lichtquelle. Tisch 3: Jupiter und Saturn mit Ringtextur. Die Ausstellungskörper sind nicht massstäblich.
+- Tisch 4: Saturn V und Apollo-Mondlandefähre. Tisch 5: Perseverance und Ingenuity. Tisch 6: ISS und Hubble. Gemeinsamer GLTFLoader/DRACOLoader, STLLoader für Bennu, Box3-Skalierung auf maximal 0,45 m und Unterkante bei Tischhöhe 0,80 m. Fehlerdiagnose am Tisch. Originalmodelle und Pfade der Museen unverändert.
+- Erst die sieben vorhandenen Tutorialübungen, dann sechs unterschiedliche bestätigte Lernziel-Tafeln, danach automatische Türöffnung. ASTROMASTER erlaubt weiterhin direkte Levelwahl (sofern Entwicklermodus aktiv).
+- Tests: `node tests/check.mjs` einschliesslich neuer Tischbelegungs-/Pfad-/STL-/Türlogik-Prüfung; alle früheren Testprogramme ebenfalls bestanden. Kein interaktiver WebGL-Test in dieser Version. Keine Änderung am GitHub-Repository vorgenommen.
+
+## Historische Änderungsprotokolle
+
+
+
+## V1.09 – Originaldateinamen und Miniaturen
+
+Die folgenden Pfade sind die verbindlichen neuen Ziele. Nicht aufgeführte Modelle (Mond, Asteroiden, SLS, Jupiter-C usw.) verbleiben an ihren bisherigen Pfaden. Keine GLB-Geometrie wurde verändert. Die Mondlandefähre verwendet den Namen `Apollo Lunar Module.glb`. Die sechs Lernziel-Tische bleiben erhalten; auf Tisch 4–6 je zwei echte GLB-Modelle, die übrigen Modelle auf zusätzlichen Sockeln. Jede GLB-Miniatur wird auf 0.45 m maximale Bounding-Box-Kantenlänge skaliert und mit der Unterkante auf der Tischplatte platziert. Der externe A7-L-Viewer bleibt ein separates Exponat, kein lokales GLB.
+
+- `assets/iss/International Space Station (ISS) (B).glb`
+- `assets/iss/cassini-huygens-a.glb`
+- `assets/models/Hubble Space Telescope (B).glb`
+- `assets/models/Cloud-Aerosol Lidar and Infrared Pathfinder Satellite (CALIPSO).glb`
+- `assets/models/Advanced Crew Escape Suit.glb`
+- `assets/models/apollo/saturn_v_-_nasa.glb`
+- `assets/models/apollo/Apollo Lunar Module.glb`
+- `assets/mars/mars-2020-perseverance-rover.glb`
+- `assets/mars/nasa-opportunity-rover.glb`
+- `assets/mars/mars-exploration-rover-spirit-and-opportunity.glb`
+- `assets/mars/mars-sojourner-rover-model.glb`
+- `assets/mars/Ingenuity Mars Helicopter.glb`
+- `assets/mars/24881_Mars_1_6792.glb`
+- `assets/mars/24878_Phobos_1_1000.glb`
+- `assets/mars/24879_Deimos_1_1000.glb`
+
+Tests: `node tests/check.mjs`, `node tests/check-v106.mjs`, `node tests/check-v107.mjs`, `node tests/check-v108.mjs`, `node tests/check-v109.mjs`. Historische Pfadangaben in älteren Abschnitten wurden auf die neuen Namen angepasst.
+
+## V1.08 – vollständige Modellausstellung und GLB-Diagnose
+- Arbeitsbasis: vollständiges V1.07-Archiv. Vollständiger Projektinhalt für GitHub Pages, keine externen Ephemeriden-/Modellserver. Three.js r170 und Draco-Decoder weiterhin per jsDelivr-CDN. Externer A7-L-Viewer unverändert als optionales Zusatzexponat.
+- Level 0: 44 × 44 m Halle. Sieben Steuerungsübungen am zentralen Tisch, danach sechs Lernziel-Tafeln. Drei astronomische Modelltische mit lokalen Planetentexturen und datumsabhängigen Körperachsen. Zusätzliche Sockel für sämtliche 32 lokalen GLBs, ein CSM-Detail des unveränderten Saturn-V-Modells (Knoten 4) und den externen A7-L-Viewer. Grössen und Abstände der Miniaturen sind nicht massstäblich. Alle Tafeln weiterhin in `LEARNING_GOALS` editierbar.
+- Level 0, 4, 5, 6 teilen `exhibits.js` (exakte Modellpfade) und `model-loader.js`. Jedes GLB wird über HTTP geladen, Header geprüft, mit GLTFLoader geparst und auf einen Sockel eingepasst. 9 Modelle benötigen Draco; der Decoderpfad lautet `https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/gltf/`. Fehler erscheinen mit Dateipfad und Originalfehlermeldung auf der Sockeltafel und in der Konsole; Klick auf die Tafel zeigt den vollständigen Text. Keine geometrischen Ersatzmodelle. Beim Levelwechsel werden laufende Abrufe abgebrochen, verspätete Ergebnisse verworfen und Ressourcen freigegeben. Nicht interaktive Modelle nehmen nicht an der Fadenkreuz-Strahlprüfung teil.
+- PBR: RoomEnvironment und PMREMGenerator, zusätzliche Hemisphere-/DirectionalLights; Wiederherstellung der Szene beim Levelwechsel. Keine Änderung von Original-GLBs, Materialien oder Texturen. Level 2: fachfremder Wiki-Arbeitsplatz und externe Wiki-UI entfernt, astronomische Modelle/Rätsel unverändert.
+- Alle 32 GLB-Pfade inklusive Gross-/Kleinschreibung und HTTP-Erreichbarkeit auf lokalem Server geprüft. Vier Node-Tests (check.mjs, check-v106.mjs, check-v107.mjs, check-v108.mjs). Browser-Test kann nicht abgeschlossen werden: cdn.jsdelivr.net ist in dieser Umgebung nicht auflösbar, Chromium blockiert zudem lokale HTTP- und file://-Navigation mit ERR_BLOCKED_BY_ADMINISTRATOR. Das bestätigt keine funktionierende WebGL-Dekodierung auf GitHub Pages; konkrete Browserursache der vorherigen Version ist nicht verifiziert.
+- CSM als Detailansicht der unveränderten Saturn-V-Datei, keine separat exportierte GLB. Curiosity, Mondauto und lokaler A7-L-Anzug fehlen weiterhin. Die vorhandene Astronautenfigur ist nicht als A7-L identifiziert. Moon-GLB bleibt 52 MB; Ladezeit und GPU-Speicherbedarf von Level 0 können erheblich sein.
+- Installation: Vollständiges ZIP entpacken, **Inhalt** in die Repository-Wurzel laden. Nicht `file://`; lokal `python -m http.server 8000` und im Browser `http://localhost:8000` verwenden. Alle GLB-Dateien einzeln unter 100 MiB. Für die öffentliche Weitergabe die unten dokumentierten Rechte der Drittanbietermodelle beachten.
+
+## Frühere Versionen (historische Änderungsprotokolle, nicht aktueller Funktionsstand)
+
+## V1.07 – Steuerungstutorial und Ausstellung
+- Nur Level 0, zugehörige Ablaufsteuerung, Dokumentation und Tests geändert. Level 1–6, Engine und alle Assets bleiben bytegleich.
+- Der mittlere Originaltisch enthält wieder Würfel, Zielfeld und Schreibtischlampe aus V5.25. Sieben praktische Übungen; kein Türcode im Raum. Lampenposition und Zielfeld sind leicht verschoben, um mehr Freiraum für die Würfeldrehung zu bieten. Die sechs seitlichen Ausstellungstische bleiben unverändert.
+- Erst nach Abschluss sämtlicher Tutorial-Schritte werden die sechs Lernziel-Tafeln für Klickbestätigungen freigeschaltet. Vorherige Klicks zählen nicht; Mehrfachklicks zählen nie. Erst die sechste unterschiedliche Bestätigung entriegelt die Tür. Beim Neustart werden beide Phasen zurückgesetzt.
+- Tests: `node tests/check.mjs`, `node tests/check-v106.mjs`, `node tests/check-v107.mjs`. Letzterer prüft die neue Phasen-/Besuchslogik. Kein interaktiver WebGL-Browsertest durchgeführt.
+
+## V1.06 – Ausstellung, freie Plattform und einfache Türfreigaben
+- Basis: vollständiges lokales V1.05-Archiv. `engine.js`, `developer-mode.js`, `crypto.js`, `astro.js`, `ephemeris.js`, `ephemeris-data.js`, `wall-video.js` sowie sämtliche Assets bleiben bytegleich. Der Three.js-0.170.0-CDN bleibt unverändert.
+- Level 0: sechs seitliche Ausstellungstische, zentraler freier Bereich für das spätere Steuerungstutorial. Lernzieltexte zentral in `level0.js` → `LEARNING_GOALS`; sechs unterschiedliche Klickbestätigungen öffnen die Tür. Zwei ISS-Originalmodule werden lokal geladen; falls der GLTFLoader nicht verfügbar ist, bleiben schematische Miniaturen sichtbar. Apollo und Mars verwenden vereinfachte Platzhalterminiaturen.
+- Level 1: alle Möbel und Interaktionen im äusseren Randstreifen. Freie Mitte, grosse Erde über Augenhöhe, Mond im bisherigen realen relativen Grössen- und Distanzmassstab. Keine alten Quiz-/Aufgabentafeln. Sonnenmodell mit 160×112 Segmenten in 190 m visueller Distanz, vorhandener 2048×1024 Sonnentextur, hellem Halo und vereinfachter Randverdunkelung. Normalansicht hat den korrekten Winkelradius vom Erdzentrum; die virtuelle Filteransicht ist bewusst sechsfach vergrössert und als solche beschriftet. Ephemeriden, Schattengeometrie, Sonnenradius und Sonnenentfernung in der Rechnung bleiben unverändert. Keine künstliche Erhöhung der Texturauflösung. Sonnenfilter einmal auf- und wieder absetzen öffnet die Tür; daher erst zum Abschluss der Erkundung wieder absetzen, wenn man ihn bereits genutzt hat. Der bestehende Engine-Zustand `escaping` beendet wie bisher die Interaktionen und lässt den Spieler selbst durch die Tür gehen.
+- Level 2: eine einfache Frage an der Tür ersetzt die PIN. Alte Forschungsstationen und ihre Modelle bleiben freiwillig vorhanden. Level 3: alte Forschungs-/PIN-Stationen entfernt, einfache Frage am Ausgang. Level 4–6: einfache Frage statt Weiter-Knopf. Alle Fragen sind in den jeweiligen Leveldateien leicht veränderbar. Personalisierte Zugangscodes **zwischen** den Leveln bleiben bestehen.
+- Masterpasswort weiterhin `ASTROMASTER`; in `developer-mode.js` deaktivierbar.
+- `node tests/check.mjs` unverändert erfolgreich; zusätzlich `node tests/check-v106.mjs` für Besuchszähler, Masterpasswort, Modulsyntax und Assetpfade. Kein WebGL-Browsertest: die Testumgebung kann den CDN-Host nicht auflösen. Bestehende externe Sketchfab-Ansicht bleibt optional und unverändert. Die vorhandenen optionalen fehlenden Medien in Level 2 sind unverändert.
+
+Die folgenden Abschnitte dokumentieren historische Versionsstände. Frühere Angaben zu verpflichtenden PINs und Platzhaltern sind durch die V1.06-Änderungen oben abgelöst.
+
+## V1.02 – Astronomische Grundlagen
+
+Eigenständiges GitHub-Pages-Projekt für Astronomie und Raumfahrt. V1.02 übernimmt `engine.js`, `level0.js`, `level2.js`, `crypto.js` und `wall-video.js` bytegenau aus der Astronomie-V1.01. Level 2 ist weiterhin das frühere Planetarium aus V5.25.
+
+## Level 1: Erde, Sonne, Mond
+- Erdkugel Durchmesser 2.90 m, Mondradius im gleichen Massstab (Durchmesser ca. 0.79 m). Der Mondabstand variiert aus den Ephemeriden, typischerweise etwa 82–92 Modellmeter; der Mond liegt deshalb ausserhalb der begehbaren Plattform. Sonne visuell näher und kleiner dargestellt, mit ungefähr richtigem Winkelradius vom Erdzentrum; die Beleuchtung und Schattenrechnung benutzen dagegen den tatsächlichen Sonnenabstand und Sonnenradius.
+- Tages-/Nachttextur, Wolkenmaske `assets/level3-clouds.png` (Alpha-Kanal), Terminator aus der astronomischen Sonnenrichtung, Erdrotation aus Datum und UTC, Mondrotation mit periodischen IAU-Librationstermen. Geometrischer Kern-/Halbschatten aus überdeckten Winkelscheiben. Schwaches, didaktisch aufgehelltes Erdscheinmodell. Keine atmosphärische Strahlentransportrechnung (z.B. kupferroter Mond in einer totalen Mondfinsternis), keine Wetterhistorie, keine Präzisionssimulation lokaler Finsterniskontakte.
+- Physische Sonnenbeobachtungsbrille schaltet zwischen heller weisser Darstellung mit optischem Halo und Sonnentextur um; diese rein virtuelle Darstellung ist keine Schutzanleitung.
+- Fernrohr zeigt den Mond aus Sicht des Erdmittelpunkts. Datum und Uhrzeit (UTC) frei von 1900 bis heute wählbar. Simulation startet bei aktuellem Datum und kann als berechnete Vorschau bis 01.01.2050 laufen. Pause, Zeitstufen, Zeitsprünge und Heute.
+- Karte: `earth_map.tif` aus dem Upload ist eine blauviolette Normalenkarte, keine politische/geografische Beschriftungskarte. Die TIFF-Datei ist unverändert als `assets/earth_map.tiff` enthalten; die Browserdarstellung zeigt ihre auf 4096×2048 verkleinerte PNG-Fassung. Keine erfundenen Ländergrenzen.
+- Komet mit räumlicher semitransparenter Koma, Ionenschweif und gekrümmtem Staubschweif (didaktisches Modell, kein konkreter historischer Komet). Meteoroid, Meteor-Lichtspur und Meteorit sind schematische Modelle. Sternhimmel ist eine schematische Kulisse, keine datumsgetreue Sternkarte.
+- Drei Forschungsstationen: Tag/Nacht, Mond, Sonne/Komet. Mondbeobachtungen an zwei vorgegebenen Daten sind zwingend; die Tür akzeptiert den dreistelligen PIN nur nach Lösung aller Stationen. Keine automatische Freigabe.
+
+## Level 3: Sonnensystem
+- 30×30 m begehbare Plattform mit Sternkuppel. Sonne und acht Planeten mit den gelieferten Texturen. Venus: Wolkenschicht blendet beim Nähern aus; Oberfläche ist die eingefärbte bereitgestellte Textur. Saturn: Ringtextur radial abgebildet mit Originalalpha. Keine vollständige Ring-Schattenrechnung. Modelle sind vereinfachte Kugeln, keine abgeplatteten Rotationsellipsoide.
+- Vier Modi: Reihung (bewusst nicht massstäblich), Simulieren (individuell komprimierte Bahnen, Ellipsen und Neigungen aus den JPL-Elementen), Grössen (alle Körper im gleichen Grössenmassstab), Distanzen (einheitlicher Massstab der mittleren Sonnenabstände / grossen Halbachsen, Körper separat verkleinert). Keine Vermischung der beiden Massstäbe.
+- Datumswahl, echte relative Umlaufgeschwindigkeiten, zeitabhängige Eigenrotation. IAU-Mittelwerte für Planetenpole und Meridianwinkel; kleine periodische Korrekturen ausser beim Mond und Neptun nicht vollständig modelliert. Jupiter/Saturn verwenden repräsentative Rotationssysteme, keine differentielle Atmosphärenrotation. Polrichtung und retrograde Rotation sind getrennt behandelt. Keine exakten historischen Wolkenbilder, keine N-Körper-Integration.
+- Drei Forschungsstationen: Grössen, Reihenfolge/Distanzen (inkl. Sortieraufgabe), Umlauf/Rotation (inkl. Venusbeobachtung). Nutzung der Modelle ist Voraussetzung für die Codefreigabe. Personalisierte Zugangscodes zwischen den Leveln wie bisher; drei zufällige Stationsziffern je Level, PIN wird erst bei drei erledigten Stationen akzeptiert.
+
+## Astronomische Quellen und Berechnung
+- **NASA/JPL Solar System Dynamics:** https://ssd.jpl.nasa.gov/planets/approx_pos.html – Kepler-Elemente Tabelle 1 (1800–2050). V1.01 enthielt irrtümlich Zusatzterme der Tabelle 2b; in V1.02 entfernt. Erde in der Simulation nutzt den geozentrischen Sonnenvektor mit umgekehrtem Vorzeichen, statt den Erde-Mond-Baryzentrumspunkt der JPL-Tabelle.
+- **Swiss Ephemeris 2.10.03 / Moshier:** https://www.astro.com/swisseph/swisseph.htm – Offline berechnete geometrische geozentrische Sonnen- und Mondvektoren (J2000-Ekliptik, 12-Stunden-Raster, 1899-12-30 bis 2050-01-03 als Interpolationspuffer). Die Datei `ephemeris-data.js` enthält nur berechnete Positionswerte; keine Swiss-Ephemeris-Bibliothek im Browser und kein externer Ephemeridenabruf. Kubische Interpolation; Mondquantisierung 0.1 km, Sonne 10^-8 AE. Genauigkeit ist für den Unterricht, nicht für Forschung oder Navigation gedacht. UTC/UT und TT werden bei den einfachen Rotationsformeln nicht vollständig getrennt.
+- **NASA/JPL NAIF PCK00011 (2022):** https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/pck00011.tpc – IAU-Pole, Meridiane, periodische Mondterme; https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/req/pck.html – Definition der Rotationsparameter.
+- Texturen: vom Benutzer geliefert bzw. aus dem Originalprojekt; keine neue Herkunfts-/Lizenzbehauptung. Bei öffentlicher Verbreitung Nutzungsrechte der Texturen prüfen.
+
+## Installation
+ZIP entpacken und Inhalt (index.html, Module, assets, textures) direkt ins Hauptverzeichnis des eigenen GitHub-Repositories hochladen. GitHub Pages auf `main` und `/ (root)` setzen. Three.js 0.170.0 über den unveränderten jsDelivr-CDN. Kein eigener Server und kein externer Ephemeridendienst. Lokaler Betrieb über HTTP, z.B. `python -m http.server 8000`; nicht per file:// öffnen.
+
+## Tests und Grenzen
+`node tests/check.mjs` prüft 1001 Zeitpunkte, J2000-Datum, Mondabstände, Phasen, orthonormale Körperachsen, nahseitige Mondorientierung, JPL-Ellipsen, rückläufige Rotation, Fortschrittssperren, PIN mit führender Null, Zugangscodes und statische Assetpfade. 400 zusätzliche stichprobenartige Zwischenzeitpunkte wurden gegen die Moshier-Berechnung geprüft (maximaler beobachteter Interpolationsfehler: Mond 12.6 km, Sonne 2.6 km; nicht gleichbedeutend mit absoluter Ephemeridengenauigkeit). JavaScript-Syntax geprüft. Kein vollständiger WebGL-/Pointer-Lock-Test möglich, Three.js-CDN in Testumgebung nicht erreichbar. Keine Aussage über gemessene FPS oder tatsächliche Shaderdarstellung.
+
+Level 2 bleibt unverändert, inklusive bestehender didaktischer Modellvereinfachungen. `assets/video3.mp4`, `assets/mondphasen.jpg` und optionale Stern-/Planetariumskarten waren bereits im V5.25-Archiv nicht enthalten; die bestehenden Pfade und Fallbacks bleiben erhalten.
+
+## V1.03 – Raumfahrtmuseum
+
+- Level 0–3: unveränderte Module aus V1.02. Engine unverändert; die Levelzahl wird durch die Ablaufsteuerung auf sechs gesetzt.
+- Level 4: ISS-Museum, 17 × 17 m, acht drehbare Originalexponate mit einzeln angepasster Ausstellungsgrösse (kein gemeinsamer Massstab). NASA-Gesamtansichten der geplanten Konfiguration 2011. Museumsausgang provisorisch ohne Rätsel; keine zusätzliche Rätsellogik vorweggenommen.
+- Level 5 (Apollo) und 6 (Marsrover) sind ausdrücklich Platzhalter mit manuellem Testausgang. Die Abschlussanzeige nennt den Test statt eines vollständig gelösten Spiels.
+- 3D-Daten: NASA Johnson Space Center, Visual Communications Lab, Februar 2011, aus dem hochgeladenen Archiv „International Space Station (ISS) (C) (High Res)“. Courtesy: NASA. Originalhinweise in `assets/iss/NASA-README.txt`; Konvertierungsprotokoll in `assets/iss/conversion.json`. Die Geometrien blieben unverändert. Externe JPG/TIF/TGA-Bilder wurden als PNG in die GLB-Container eingebettet. Eine nicht vorhandene `$texture.png` im Sarja-Modell wurde durch eine neutrale weisse Textur ersetzt. Historische Frachtermodelle sind als solche beschriftet; das Archiv enthält keine Innenraumrekonstruktion.
+- Die Gesamtstation im Archiv liegt als LightWave-Szene mit LWO-Objekten vor und wurde nicht als vollständiges GLB konvertiert. Die beiden NASA-Ansichten dienen als Überblick. Ein alternatives offizielles Gesamtmodell ist unter https://science.nasa.gov/3d-resources/international-space-station-iss-b/ verfügbar; der Download war in der Erstellungsumgebung nicht möglich.
+- Sachquellen: https://www.nasa.gov/international-space-station/international-space-station-assembly-elements/ und https://www.nasa.gov/international-space-station/cupola/ .
+- GLTFLoader wird erst beim Betreten von Level 4 geladen (Three.js 0.170.0, gleicher CDN wie die Engine). Alle GLB-Modelle und NASA-Ansichten liegen lokal im Projekt. Bei fehlendem Loader oder fehlgeschlagenem Modell wird am Sockel eine Statusmeldung angezeigt.
+- Browser-/WebGL-Test nicht möglich: kein Zugriff auf CDN in dieser Umgebung. Syntax, Archiv, GLB-Struktur, lokale Bildreferenzen, Zugangscodes und unveränderte frühere Module wurden geprüft.
+
+## V1.04 – Raumfahrtmuseum vollständig begehbar
+
+- Level 4: ISS-Gesamtmodell (GLB B), acht bisherige NASA-Exponate und historische ISS-Bilder bleiben erhalten. Zusätzliche Raumfahrt-Ausstellung: Hubble, CALIPSO, Cassini-Huygens, Jupiter-C, ACES, SLS Block 1. Die zusätzlichen Geräte sind **keine ISS-Bauteile**. Halle 28 × 28 m, Standard-Tür und -Steuerung.
+- Level 5: Saturn V (angenäherte Zusammenstellung der neun tragenden STL-Druckteile, ohne Druckverbinder/Fins und ohne historisch originale Lackierung), Apollo-Mondlandefähre, Apollo-11-Landegebiet, Astronaut, Handschuh, texturierter Mondglobus. Der hochgeladene USDZ enthält binäres USDC und kann hier nicht zuverlässig konvertiert werden; der vorhandene Mondglobus ist kein Ersatz für das reale Höhenrelief. Generischer Astronaut und Handschuh sind nicht als Apollo-Originale identifiziert.
+- Level 6: Sojourner, MER-Bauform (Spirit/Opportunity), Opportunity, Ingenuity, Mars, Phobos, Deimos. Bennu, Kleopatra, Geographos sind getrennte Asteroidenexponate, keine Marsmonde. Halle 24 × 24 m. Rover ungefähr nach grösster horizontaler Abmessung normiert, kein einheitlicher Massstab für Himmelskörper.
+- GLB-Originale bleiben unverändert; STL-Modelle sind als GLB mit neutraler Ausstellungsfarbe konvertiert. Die Draco-komprimierten NASA-Modelle benötigen GLTFLoader/DRACOLoader und Decoder-Dateien vom bestehenden Three.js-CDN (Version 0.170.0). Die Geometrie ist lokal. Statische Standardpose, keine Originalanimationen abgespielt. Drei Museumsräume sind freie Erkundungslevel; vorläufiger Weiter-Knopf entriegelt die Tür, keine Rätsel vorweggenommen.
+
+### Entwicklermodus
+
+Im Direkt-Login in das Feld «Verschlüsselter Level-Code» `ASTROMASTER` eingeben und «Labor betreten» drücken. Spielername ist dafür nicht erforderlich. Danach Raum 0–6 auswählen und direkt betreten. Im Spiel ESC drücken, dann auf «Levelwahl» klicken. Die Freigabe gilt nur für die aktuelle Seiten-Sitzung. Normale Levelcodes sind unverändert.
+
+Vor Veröffentlichung in `developer-mode.js` die Konstante `DEV_MODE_ENABLED = true` auf `false` setzen. Alternativ die markierte if-Zeile in `isMasterPassword` auskommentieren. Das ist eine lokale Entwicklungsfunktion und keine Authentifizierung; alle clientseitigen Codes sind öffentlich einsehbar.
+
+### Quellen / Lizenzhinweise
+
+Die Original-GLB-Dateien stammen aus den Uploads. Die NASA-Kennzeichnung dient der Quellenangabe, nicht der Behauptung einer NASA-Unterstützung. Die Herkunft und Weitergaberechte der STL-Dateien und der übrigen nicht eindeutig ausgewiesenen Modelle müssen vor öffentlicher Veröffentlichung geklärt werden.
+
+Sojourner: "Mars Sojourner Rover Model" by Dan (https://sketchfab.com/danthemodeler), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Quelle: https://sketchfab.com/3d-models/mars-sojourner-rover-model-8b3810e7cd804bd6b0009520c67984c6 . Bearbeitung laut eingebetteter Originalmetadaten: Cleaned up (centered, grounded, renamed), converted to GLB/FBX/OBJ/BLEND; distributed by AiZity (https://aizity.com). In diesem Projekt ist die Original-GLB-Datei unverändert; Darstellung wird lediglich skaliert/positioniert.
+
+### Noch benötigt
+
+Apollo: Kommando-/Servicemodul (CSM), Lunar Roving Vehicle, Apollo-A7L-Anzug, möglichst Saturn V als vollständig montiertes und texturiertes GLB sowie Mond mit LRO-Relief im GLB-Format. Mars: Curiosity, Perseverance, optional ein separat ausgewiesenes Spirit-Modell, Zhurong und Landestationen. Die Uploads für ISS und Ingenuity sind jetzt integriert.
+
+### Prüfung V1.04
+
+Syntax, GLB-Header/JSON/interne Ressourcen, Zugangscode- und Entwicklerpasswort-Logik (aktiv/inaktiv), bestehende astronomische Tests, Dateipfade und ZIP-Integrität. Kein vollständiger WebGL-Test möglich, da der jsDelivr-CDN im Testsystem nicht aufgelöst wird; die Draco-Dekodierung, visuelle Modellorientierung und Interaktion wurden daher nicht im Browser verifiziert.
+
+
+## V1.05 – Aktualisierte Raumfahrtmodelle
+
+- Level 4: Cassini-Huygens (A) ersetzt die bisherige Variante B.
+- Level 5: texturierte, vollständig montierte Saturn V von Stanley Creative ersetzt die angenäherte STL-Montage. Das unveränderte GLB enthält bereits das Apollo-Kommando- und Servicemodul als Teil der Rakete. Kein separates CSM-Exponat daraus extrahiert (ND-Lizenz). Der neu hochgeladene Mondglobus hat tatsächlich räumliche Oberflächengeometrie (ca. 1,49 Mio. Dreiecke und eine 4096 × 4096 Textur); Herkunft und absolute Höhengenauigkeit sind nicht durch eingebettete Metadaten belegt.
+- A7-L Apollo 11: Rekonstruktion von Andriano Milanovic, als externer Sketchfab-Viewer am eigenen Ausstellungssockel. Lädt erst nach Klick auf «3D-Viewer öffnen», mit Schaltfläche zum Schliessen und Link zum Original. Internetzugang erforderlich. Kein lokales 3D-Modell; kein verifizierter Download. https://sketchfab.com/3d-models/spacesuit-a7-l-apollo-11-355750b2ce914f08bd4f751f55ad0cfb
+- Level 6: neue MER- und Opportunity-Modelle ersetzen die vorherigen Dateien; Perseverance neu auf eigenem Sockel. Die zwei Perseverance-Uploads sind bytegenau identisch, nur einer wurde übernommen. Die Ausstellungsmasse sind näherungsweise; die MER-Bauform wird mit ca. 2,3 m grösster horizontaler Abmessung (ausgeklappte Solarpaneele) dargestellt, Perseverance mit ca. 3,1 m. Originalanimationen des Perseverance-Modells sind enthalten, werden aber wie bei den anderen Exponaten nicht abgespielt.
+- Engine, Level 0–3, Spielcodes und Entwicklermodus unverändert. Masterpasswort: ASTROMASTER. Deaktivierung in developer-mode.js.
+- Noch benötigt: separates Apollo-Kommando-/Servicemodul, Lunar Roving Vehicle, Curiosity, optional ein lokales A7-L-Modell mit Weitergaberecht. Für das neue Mondmodell Herkunft und Lizenz vor Veröffentlichung nachweisen.
+- Browser-/WebGL-Funktionstest und tatsächliche Anzeige des externen Viewers nicht durchgeführt. Neue GLB-Dateien auf Header, interne Ressourcen, Geometrie und Texturmasse geprüft; die Originaldateien sind unverändert eingebunden.
+
+### Quellen und Namensnennung V1.05
+
+Die folgenden Angaben stammen aus den eingebetteten Metadaten der neu hochgeladenen GLB-Dateien. Sie sind keine unabhängige Lizenzprüfung. Bei Saturn V ist die Originaldatei bytegenau erhalten, lediglich die Ausstellungstransformation wird zur Laufzeit angepasst. Keine Ableitungen zur Weitergabe erzeugt.
+
+- Saturn V - NASA — Stanley Creative (https://sketchfab.com/Stanley_Creative). Lizenz: CC-BY-ND-4.0 (http://creativecommons.org/licenses/by-nd/4.0/). Quelle: https://sketchfab.com/3d-models/saturn-v-nasa-7a2c9709ff8144c8b3b18ec84b5e112e.
+- "Cassini-Huygens (A)" by NASA/Brian E. Kumanchik is marked with Public Domain Mark 1.0 (https://creativecommons.org/publicdomain/mark/1.0/). Source: https://science.nasa.gov/3d-resources/cassini-huygens-a/. Changes: Cleaned up (centered, grounded, renamed), converted to GLB/FBX/OBJ/BLEND. Distributed by AiZity (https://aizity.com).
+- "Mars Exploration Rover - Spirit and Opportunity" by NASA is marked with Public Domain Mark 1.0 (https://creativecommons.org/publicdomain/mark/1.0/). Source: https://science.nasa.gov/3d-resources/mars-exploration-rover-spirit-and-opportunity/. Changes: Cleaned up (centered, grounded, renamed), converted to GLB/FBX/OBJ/BLEND. Distributed by AiZity (https://aizity.com).
+- "NASA Opportunity Rover" by clgreene86 (https://sketchfab.com/clgreene86) is licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Source: https://sketchfab.com/3d-models/nasa-opportunity-rover-448474b302be4035baa2895878d6b29b. Changes: Cleaned up (centered, grounded, renamed), converted to GLB/FBX/OBJ/BLEND. Distributed by AiZity (https://aizity.com).
+- "Mars 2020 Perseverance Rover" by NASA/Jet Propulsion Laboratory is marked with Public Domain Mark 1.0 (https://creativecommons.org/publicdomain/mark/1.0/). Source: https://science.nasa.gov/3d-resources/mars-2020-perseverance-rover/. Changes: Cleaned up (centered, grounded, renamed), converted to GLB/FBX/OBJ/BLEND. Distributed by AiZity (https://aizity.com).
