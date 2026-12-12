@@ -1,8 +1,8 @@
 import {THREE,box} from './engine.js?v=5.23';
 import {planetHeliocentric,PLANET_INFO} from './astro.js';
 import {ephemeris,eclToWorld,advance,MAX_DATE} from './ephemeris.js';
-import {V,TAU,texture,mat,room,consoleStand,display,button,solarVisual,litMaterial,orientBody,dateText,dateDialog,changeDate,question,research} from './astro-room.js';
-export const INSTRUCTIONS='Erkunde die acht Planeten. Nutze das Kontrollpanel für die Reihung, die Datumspositionen sowie den Vergleich der Grössen und Distanzen. Löse die drei Forschungsstationen; ihre Ziffern öffnen die Tür.';
+import {V,TAU,texture,mat,room,consoleStand,display,button,solarVisual,litMaterial,orientBody,dateText,dateDialog,changeDate,simpleExit} from './astro-room.js?v=1.06';
+export const INSTRUCTIONS='Erkunde die acht Planeten. Nutze das Kontrollpanel für die Reihung, die Datumspositionen sowie den Vergleich der Grössen und Distanzen. Beantworte am Ausgang eine einfache Frage.';
 export const PLACEHOLDER=false;
 const DAY=864e5,HALF=15,Y=2.75,KEYS=Object.keys(PLANET_INFO);
 // Mean radii (km), semi-major axes (AU); separate size and distance models.
@@ -31,12 +31,7 @@ export function buildLevel(engine){
  button(engine,control,-1.88,1.19,'Datum / UTC',()=>dateDialog(engine,state,()=>{state.mode='orbit';apply(true);}),{w:1.14});button(engine,control,-.63,1.19,'−1 Tag',()=>{changeDate(state,-DAY);state.mode='orbit';apply(true);},{w:1.14});button(engine,control,.62,1.19,'+1 Tag',()=>{changeDate(state,DAY);state.mode='orbit';apply(true);},{w:1.14});button(engine,control,1.87,1.19,'Pause',()=>{state.running=false;apply(false);},{w:1.14});
  [1,5,30].forEach((v,i)=>button(engine,control,-1.88+i*1.25,.92,`${v} Tag${v===1?'':'e'}/s`,()=>{state.speed=v;state.mode='orbit';state.running=true;apply(true);},{w:1.14,h:.20}));button(engine,control,1.87,.92,'Heute',()=>{state.date=new Date();state.running=false;state.mode='orbit';apply(true);},{w:1.14,h:.20});
  const sunLabel=display(sun.root,0,-1.7,1.35,.22,'Sonne');const sunMetric=display(sun.root,0,-1.95,1.55,.20,'');sunMetric.mesh.visible=false;
- // Quiz stations: each returns one random digit only once the associated model has been used.
- research(engine,[
- {title:'Grössen',ready:()=>seen.size,description:'Vergleiche die Planetenkörper im Grössenmodus.',items:[question('Welcher Planet hat den grössten Durchmesser?',['Saturn','Jupiter','Neptun'],1),question('Welche beiden Planeten haben ungefähr denselben Durchmesser?',['Erde und Venus','Merkur und Jupiter','Mars und Saturn'],0),question('Welches ist der kleinste der acht Planeten?',['Mars','Merkur','Uranus'],1)]},
- {title:'Distanzen',ready:()=>seen.distance,description:'Untersuche die Reihenfolge und Abstände im Distanzmodus.',items:[{type:'order',prompt:'Ordne die acht Planeten nach ihrem mittleren Sonnenabstand (innen nach aussen).',options:KEYS.map(key=>({id:key,label:PLANET_INFO[key].name})),correct:[...KEYS]},question('Welcher Planet liegt zwischen Erde und Jupiter?',['Mars','Venus','Saturn'],0),question('Welches Paar ist im mittleren Sonnenabstand weiter voneinander entfernt?',['Erde und Mars','Merkur und Venus','Uranus und Neptun'],2),question('Welche Aussage trifft auf die Distanzen zu?',['Die Abstände zwischen benachbarten Planeten sind gleich.','Die Planeten liegen in unterschiedlich grossen Abständen zur Sonne.','Alle Planeten sind gleich weit von der Sonne entfernt.'],1)]},
- {title:'Umlauf & Rotation',ready:()=>seen.sim&&seen.venus,description:'Lass die Umlaufsimulation laufen und nähere dich der Venus, bis du ihre Oberfläche erkennst.',items:[question('Welcher Planet benötigt am wenigsten Zeit für einen Umlauf um die Sonne?',['Merkur','Neptun','Erde'],0),question('Welche Aussage über die Bahnebenen trifft zu?',['Alle Bahnen liegen exakt in einer Ebene.','Die Bahnebenen sind unterschiedlich stark geneigt.','Alle Planeten umlaufen die Sonne senkrecht zueinander.'],1),question('Welcher Planet besitzt eine fast liegende Rotationsachse?',['Jupiter','Uranus','Merkur'],1),question('Was zeigt sich beim Annähern an die Venus im Modell?',['Eine feste Oberfläche unter der Wolkendecke.','Ein Ring aus Eis.','Ein zweiter Planet.'],0)]}
- ],3,HALF);
+ simpleExit(engine,{half:HALF,prompt:'Welcher Planet ist der grösste?',answers:['Jupiter','Mars'],correct:0});
  const center=V(0,Y,0);let lastOrbitDate=NaN;
  function layout(){const m=state.mode;const sizeScale=.26/RADII.Jupiter; // common size scale for every body, including the Sun
  const distanceScale=25/AXES.Neptune;const sunScale=m==='size'?RADII.Sun*sizeScale/1.35:m==='distance'?.14/1.35:1;

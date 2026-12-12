@@ -11,3 +11,9 @@ export function createResearchProgress(stations, digits=stations.map(()=>String(
  }
  return {done,completed:i=>done[i]?{ok:true,station:i+1,digit:digits[i],message:'Station bereits gelöst.'}:null,submit,verify:value=>typeof value==='string'&&done.every(Boolean)&&value===digits.join('')};
 }
+
+// Ein Besuch zählt genau einmal. Die Freigabe erfolgt nur beim letzten neuen Besuch.
+export function createVisitProgress(count){
+ const seen=new Set();
+ return {get count(){return seen.size;},visit(i){if(!Number.isInteger(i)||i<0||i>=count||seen.has(i))return {added:false,complete:false};seen.add(i);return {added:true,complete:seen.size===count};}};
+}
