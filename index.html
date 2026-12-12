@@ -121,9 +121,9 @@
 
   <section class="overlay" id="start" aria-labelledby="startTitle">
     <div class="panel start-panel">
-      <div class="tag">Forschungslabor · Tutorial + 3 Labore</div>
+      <div class="tag">Forschungslabor · Tutorial + 6 Labore</div>
       <h1 id="startTitle">Astronomie-<br>Escape-Room</h1>
-      <p class="muted">Lerne zuerst die Steuerung im Tutorial. Danach warten drei Forschungslabore auf dich. Beobachte, experimentiere und entdecke astronomische Zusammenhänge in deinem eigenen Tempo.</p>
+      <p class="muted">Lerne zuerst die Steuerung im Tutorial. Danach warten sechs Forschungslabore auf dich. Beobachte, experimentiere und entdecke astronomische Zusammenhänge in deinem eigenen Tempo.</p>
       <div class="forms">
         <form id="newForm" novalidate>
           <h2>Neues Spiel starten</h2>
@@ -210,13 +210,14 @@
       $('reset').hidden = screen !== null;
     }
     try {
-      // Alle vier Level-Module sind unabhängig. Vorladen erhält die synchrone
+      // Alle sieben Level-Module sind unabhängig. Vorladen erhält die synchrone
       // Startsequenz (wichtig für Pointer Lock und Audio nach einem Benutzerklick).
       const [{normalizeName, validateName, codeForLevel, levelFromCode, LEVEL_COUNT},
              {LabEngine}, ...levelModules] = await Promise.all([
-        import('./crypto.js'), import('./engine.js?v=5.23'),
+        import('./crypto.js?v=1.03'), import('./engine.js?v=5.23'),
         import('./level0.js'), import('./level1.js?v=1.02'), import('./level2.js?v=5.25'),
-        import('./level3.js?v=1.02')
+        import('./level3.js?v=1.02'),
+        import('./level4.js?v=1.03'), import('./level5.js?v=1.03'), import('./level6.js?v=1.03')
       ]);
       const LEVEL_BUILDERS = Object.freeze(levelModules.map((module, number) => {
         if (typeof module.buildLevel !== 'function') {
@@ -230,6 +231,7 @@
         }
         engine.clearLevel();
         engine.setLevelNumber(levelNumber);
+        if(levelNumber>0)engine.sign.draw(`LABOR ${levelNumber} / ${LEVEL_COUNT}`);
         LEVEL_BUILDERS[levelNumber](engine);
       }
       let player = '', level = 0, activeCode = null, activeQuiz = null, fadeRevision = 0, pendingBlack=false;
@@ -356,8 +358,8 @@
       function showSuccess() {
         const last = level === LEVEL_COUNT;
         $('successTag').textContent = levelModules[level].PLACEHOLDER?`Labor ${level} von ${LEVEL_COUNT} · Platzhalter durchlaufen`:level===0?'Tutorial geschafft':`Labor ${level} von ${LEVEL_COUNT} geschafft`;
-        $('successTitle').textContent = last ? 'Du hast alle Labore geschafft!' : 'Du hast das Labor verlassen!';
-        $('successText').textContent = last ? 'Du hast den Astronomie-Escape-Room gelöst.' : `Dein Zugangscode für Labor ${level + 1}:`;
+        $('successTitle').textContent = last && levelModules[level].PLACEHOLDER ? 'Test der Level-Struktur beendet' : last ? 'Du hast alle Labore geschafft!' : 'Du hast das Labor verlassen!';
+        $('successText').textContent = last && levelModules[level].PLACEHOLDER ? 'Apollo und Mars sind noch in Entwicklung.' : last ? 'Du hast den Astronomie-Escape-Room gelöst.' : `Dein Zugangscode für Labor ${level + 1}:`;
         $('codeBlock').hidden = last;
         $('nextCode').textContent = last ? '' : codeForLevel(level + 1, player);
         $('codeHint').textContent = last ? '' : `Notiere: Labor ${level + 1}, Code und Spielername ${player}.`;

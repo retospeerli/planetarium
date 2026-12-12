@@ -1,0 +1,44 @@
+{
+  "cupola": {
+    "source": "cupola/cupola_open.glb",
+    "missingTextures": [],
+    "bytes": 2134096
+  },
+  "columbus": {
+    "source": "columbus/columbus.glb",
+    "missingTextures": [],
+    "bytes": 997796
+  },
+  "quest": {
+    "source": "al/al-ext.glb",
+    "missingTextures": [],
+    "bytes": 4345828
+  },
+  "ams": {
+    "source": "ams/AMS2.glb",
+    "missingTextures": [],
+    "bytes": 1610964
+  },
+  "atv": {
+    "source": "atv/ATV_temp.glb",
+    "missingTextures": [],
+    "bytes": 1296052
+  },
+  "htv": {
+    "source": "htv/HTV_temp.glb",
+    "missingTextures": [],
+    "bytes": 1187956
+  },
+  "zarya": {
+    "source": "fgb/fgb-ext_closed.glb",
+    "missingTextures": [
+      "$texture.png"
+    ],
+    "bytes": 4526516
+  },
+  "elc": {
+    "source": "express ELC/ELC1.glb",
+    "missingTextures": [],
+    "bytes": 1015212
+  }
+}

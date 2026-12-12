@@ -3,9 +3,12 @@
 export const LEVEL_WORDS = Object.freeze({
   1: 'ERDACHSE',
   2: 'MONDBAHN',
-  3: 'PLANETEN'
+  3: 'PLANETEN',
+  4: 'RAUMSTATION',
+  5: 'MONDLANDUNG',
+  6: 'MARSROVER'
 });
-export const LEVEL_COUNT = 3;
+export const LEVEL_COUNT = 6;
 
 export function normalizeName(value) {
   return String(value ?? '').normalize('NFC')
@@ -46,7 +49,7 @@ export function codeForLevel(level, playerName) {
 export function levelFromCode(code, playerName) {
   const key = validateName(playerName);
   const input = String(code ?? '').trim().replace(/[a-z]/g, c => c.toUpperCase());
-  if (!/^[A-Z]{8,9}$/.test(input)) return null;
+  if (!/^[A-Z]+$/.test(input) || !Object.values(LEVEL_WORDS).some(w => w.length === input.length)) return null;
   const word = decrypt(input, key);
   return Number(Object.keys(LEVEL_WORDS).find(n => LEVEL_WORDS[n] === word)) || null;
 }
