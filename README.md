@@ -1,4 +1,17 @@
-# Astronomie-Escape-Room V1.09
+# Astronomie-Escape-Room V1.10
+
+## V1.10 – Sechs kompakte Lernziel-Tische
+
+- Level 0: 20 × 20 m, zentraler Tutorialtisch und genau sechs Ausstellungstische. Alle zusätzlichen Ausstellungssockel entfernt. Die 23 Lernziele sind wortgetreu nach Vorgabe in `LEARNING_GOALS` eingetragen. Automatischer Wortumbruch auf den Tafeln.
+- Tischreihenfolge: Erde und Himmelsobjekte; Planetarium; Planeten; Apollo; Mars; ISS. Die Reihenfolge der eigentlichen Spiellevel 1–6 bleibt unverändert (Level 4 ISS, Level 5 Apollo, Level 6 Mars).
+- Tisch 1: Sonne, Tag-/Nacht-Erde, Original-Bennu-STL mit grauem PBR-Material, gerahmtes Kometenbild. `assets/komet.jpg` ist nicht vorhanden; der Rahmen zeigt einen Dateihinweis. Sobald das Bild unter diesem Pfad liegt, wird es automatisch angezeigt.
+- Tisch 2: Erde mit 23,5° geneigter Achse, Mond und kleine Modellsonne/Lichtquelle. Tisch 3: Jupiter und Saturn mit Ringtextur. Die Ausstellungskörper sind nicht massstäblich.
+- Tisch 4: Saturn V und Apollo-Mondlandefähre. Tisch 5: Perseverance und Ingenuity. Tisch 6: ISS und Hubble. Gemeinsamer GLTFLoader/DRACOLoader, STLLoader für Bennu, Box3-Skalierung auf maximal 0,45 m und Unterkante bei Tischhöhe 0,80 m. Fehlerdiagnose am Tisch. Originalmodelle und Pfade der Museen unverändert.
+- Erst die sieben vorhandenen Tutorialübungen, dann sechs unterschiedliche bestätigte Lernziel-Tafeln, danach automatische Türöffnung. ASTROMASTER erlaubt weiterhin direkte Levelwahl (sofern Entwicklermodus aktiv).
+- Tests: `node tests/check.mjs` einschliesslich neuer Tischbelegungs-/Pfad-/STL-/Türlogik-Prüfung; alle früheren Testprogramme ebenfalls bestanden. Kein interaktiver WebGL-Test in dieser Version. Keine Änderung am GitHub-Repository vorgenommen.
+
+## Historische Änderungsprotokolle
+
 
 
 ## V1.09 – Originaldateinamen und Miniaturen
