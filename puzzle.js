@@ -1,0 +1,13 @@
+// Pure research progress; no scene or UI dependency. The PIN cannot unlock early.
+export function createResearchProgress(stations, digits=stations.map(()=>String(Math.floor(Math.random()*10)))){
+ if(digits.length!==stations.length||digits.some(d=>!/^\d$/.test(d)))throw new Error('Ungültiger Stationscode');
+ const done=stations.map(()=>false);
+ function submit(i,answers){const st=stations[i];if(!st)return {ok:false,message:'Unbekannte Station.'};
+  if(done[i])return {ok:true,station:i+1,digit:digits[i],message:'Station bereits gelöst.'};
+  if(st.ready&&!st.ready())return {ok:false,message:st.description||'Führe zuerst die Beobachtung durch.'};
+  const ok=Array.isArray(answers)&&answers.length===st.items.length&&st.items.every((q,j)=>q.type==='order'?Array.isArray(answers[j])&&q.correct.length===answers[j].length&&q.correct.every((id,k)=>id===answers[j][k]):q.correct===answers[j]);
+  if(!ok)return {ok:false,message:'Überprüfe deine Beobachtungen und Antworten.'};
+  done[i]=true;return {ok:true,station:i+1,digit:digits[i],message:'Station gelöst.'};
+ }
+ return {done,completed:i=>done[i]?{ok:true,station:i+1,digit:digits[i],message:'Station bereits gelöst.'}:null,submit,verify:value=>typeof value==='string'&&done.every(Boolean)&&value===digits.join('')};
+}

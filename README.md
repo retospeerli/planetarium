@@ -1,20 +1,32 @@
-# Astronomie-Escape-Room V1.00
+# Astronomie-Escape-Room V1.02
 
-Eigenständiges GitHub-Pages-Projekt auf Basis von Optik-Labor V5.25. Das ursprüngliche Projekt wird nicht verändert.
+Eigenständiges GitHub-Pages-Projekt auf Basis von Optik-Labor V5.25. Das Original bleibt unangetastet. V1.02 übernimmt `engine.js`, `level0.js`, `level2.js`, `crypto.js` und `wall-video.js` bytegenau aus der Astronomie-V1.01. Level 2 ist weiterhin das frühere Planetarium aus V5.25.
 
-## Level
-- `level0.js`: ursprüngliches Tutorial; nur Projektbezeichnung angepasst.
-- `level1.js`: Platzhalter für Erde, Tag/Nacht, weitere Himmelsobjekte (Meteore, Kometen, Sterne usw.). Bilder oder 3D-Objekte; Kometen als 3D-Modell nur mit räumlichem, semitransparentem Schweif.
-- `level2.js`: byteidentische Kopie von `level3.js` der V5.25 (Planetarium, inklusive Mitfahrmodus). Die ursprünglichen Asset-Pfade und das bisherige Recherche-Wiki bleiben erhalten.
-- `level3.js`: Platzhalter für Planeten: Grössenverhältnisse und separate Darstellung von Reihenfolge und relativen Distanzen mit verkleinerten, nicht distanzmassstäblichen Planetenkörpern.
+## Level 1: Erde, Sonne, Mond
+- Erdkugel Durchmesser 2.90 m, Mondradius im gleichen Massstab (Durchmesser ca. 0.79 m). Der Mondabstand variiert aus den Ephemeriden, typischerweise etwa 82–92 Modellmeter; der Mond liegt deshalb ausserhalb der begehbaren Plattform. Sonne visuell näher und kleiner dargestellt, mit ungefähr richtigem Winkelradius vom Erdzentrum; die Beleuchtung und Schattenrechnung benutzen dagegen den tatsächlichen Sonnenabstand und Sonnenradius.
+- Tages-/Nachttextur, Wolkenmaske `assets/level3-clouds.png` (Alpha-Kanal), Terminator aus der astronomischen Sonnenrichtung, Erdrotation aus Datum und UTC, Mondrotation mit periodischen IAU-Librationstermen. Geometrischer Kern-/Halbschatten aus überdeckten Winkelscheiben. Schwaches, didaktisch aufgehelltes Erdscheinmodell. Keine atmosphärische Strahlentransportrechnung (z.B. kupferroter Mond in einer totalen Mondfinsternis), keine Wetterhistorie, keine Präzisionssimulation lokaler Finsterniskontakte.
+- Physische Sonnenbeobachtungsbrille schaltet zwischen heller weisser Darstellung mit optischem Halo und Sonnentextur um; diese rein virtuelle Darstellung ist keine Schutzanleitung.
+- Fernrohr zeigt den Mond aus Sicht des Erdmittelpunkts. Datum und Uhrzeit (UTC) frei von 1900 bis heute wählbar. Simulation startet bei aktuellem Datum und kann als berechnete Vorschau bis 01.01.2050 laufen. Pause, Zeitstufen, Zeitsprünge und Heute.
+- Karte: `earth_map.tif` aus dem Upload ist eine blauviolette Normalenkarte, keine politische/geografische Beschriftungskarte. Die TIFF-Datei ist unverändert als `assets/earth_map.tiff` enthalten; die Browserdarstellung zeigt ihre auf 4096×2048 verkleinerte PNG-Fassung. Keine erfundenen Ländergrenzen.
+- Komet mit räumlicher semitransparenter Koma, Ionenschweif und gekrümmtem Staubschweif (didaktisches Modell, kein konkreter historischer Komet). Meteoroid, Meteor-Lichtspur und Meteorit sind schematische Modelle. Sternhimmel ist eine schematische Kulisse, keine datumsgetreue Sternkarte.
+- Drei Forschungsstationen: Tag/Nacht, Mond, Sonne/Komet. Mondbeobachtungen an zwei vorgegebenen Daten sind zwingend; die Tür akzeptiert den dreistelligen PIN nur nach Lösung aller Stationen. Keine automatische Freigabe.
 
-Level 1 und 3 öffnen zu Testzwecken automatisch die Tür. Keine fertigen Forschungsaufträge. Das normale Durchschreiten der Tür und das Zugangssystem bleiben aktiv. Neue astronomische Zugangswörter; die Vigenère-Mechanik ist unverändert. `engine.js` ist bis auf Projektbeschriftung und Levelanzahl unverändert.
+## Level 3: Sonnensystem
+- 30×30 m begehbare Plattform mit Sternkuppel. Sonne und acht Planeten mit den gelieferten Texturen. Venus: Wolkenschicht blendet beim Nähern aus; Oberfläche ist die eingefärbte bereitgestellte Textur. Saturn: Ringtextur radial abgebildet mit Originalalpha. Keine vollständige Ring-Schattenrechnung. Modelle sind vereinfachte Kugeln, keine abgeplatteten Rotationsellipsoide.
+- Vier Modi: Reihung (bewusst nicht massstäblich), Simulieren (individuell komprimierte Bahnen, Ellipsen und Neigungen aus den JPL-Elementen), Grössen (alle Körper im gleichen Grössenmassstab), Distanzen (einheitlicher Massstab der mittleren Sonnenabstände / grossen Halbachsen, Körper separat verkleinert). Keine Vermischung der beiden Massstäbe.
+- Datumswahl, echte relative Umlaufgeschwindigkeiten, zeitabhängige Eigenrotation. IAU-Mittelwerte für Planetenpole und Meridianwinkel; kleine periodische Korrekturen ausser beim Mond und Neptun nicht vollständig modelliert. Jupiter/Saturn verwenden repräsentative Rotationssysteme, keine differentielle Atmosphärenrotation. Polrichtung und retrograde Rotation sind getrennt behandelt. Keine exakten historischen Wolkenbilder, keine N-Körper-Integration.
+- Drei Forschungsstationen: Grössen, Reihenfolge/Distanzen (inkl. Sortieraufgabe), Umlauf/Rotation (inkl. Venusbeobachtung). Nutzung der Modelle ist Voraussetzung für die Codefreigabe. Personalisierte Zugangscodes zwischen den Leveln wie bisher; drei zufällige Stationsziffern je Level, PIN wird erst bei drei erledigten Stationen akzeptiert.
 
-## GitHub Pages
-ZIP entpacken, alle Dateien und Ordner in das Hauptverzeichnis eines eigenen Repositorys kopieren, GitHub Pages für den Branch `main`, Ordner `/ (root)` aktivieren. Three.js wird wie im Original über das CDN geladen.
+## Astronomische Quellen und Berechnung
+- **NASA/JPL Solar System Dynamics:** https://ssd.jpl.nasa.gov/planets/approx_pos.html – Kepler-Elemente Tabelle 1 (1800–2050). V1.01 enthielt irrtümlich Zusatzterme der Tabelle 2b; in V1.02 entfernt. Erde in der Simulation nutzt den geozentrischen Sonnenvektor mit umgekehrtem Vorzeichen, statt den Erde-Mond-Baryzentrumspunkt der JPL-Tabelle.
+- **Swiss Ephemeris 2.10.03 / Moshier:** https://www.astro.com/swisseph/swisseph.htm – Offline berechnete geometrische geozentrische Sonnen- und Mondvektoren (J2000-Ekliptik, 12-Stunden-Raster, 1899-12-30 bis 2050-01-03 als Interpolationspuffer). Die Datei `ephemeris-data.js` enthält nur berechnete Positionswerte; keine Swiss-Ephemeris-Bibliothek im Browser und kein externer Ephemeridenabruf. Kubische Interpolation; Mondquantisierung 0.1 km, Sonne 10^-8 AE. Genauigkeit ist für den Unterricht, nicht für Forschung oder Navigation gedacht. UTC/UT und TT werden bei den einfachen Rotationsformeln nicht vollständig getrennt.
+- **NASA/JPL NAIF PCK00011 (2022):** https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/pck00011.tpc – IAU-Pole, Meridiane, periodische Mondterme; https://naif.jpl.nasa.gov/pub/naif/toolkit_docs/C/req/pck.html – Definition der Rotationsparameter.
+- Texturen: vom Benutzer geliefert bzw. aus dem Originalprojekt; keine neue Herkunfts-/Lizenzbehauptung. Bei öffentlicher Verbreitung Nutzungsrechte der Texturen prüfen.
 
-## Vorhandene Medien
-Sämtliche Assets des gelieferten ZIP sind enthalten. `assets/video3.mp4`, `assets/mondphasen.jpg` und optionale Originaltexturen im Ordner `textures/` lagen im Ausgangsarchiv nicht vor; die ursprünglichen Pfade und vorhandenen Fallbacks wurden belassen. Siehe `textures/README.txt`. Bei vorhandenem Originalvideo und Sternkarten diese unter den bisherigen Dateinamen ergänzen. Das Planetarium wurde nicht astronomisch neu kalibriert; die bisherigen didaktischen Modellvereinfachungen bleiben bestehen.
+## Installation
+ZIP entpacken und Inhalt (index.html, Module, assets, textures) direkt ins Hauptverzeichnis des eigenen GitHub-Repositories hochladen. GitHub Pages auf `main` und `/ (root)` setzen. Three.js 0.170.0 über den unveränderten jsDelivr-CDN. Kein eigener Server und kein externer Ephemeridendienst. Lokaler Betrieb über HTTP, z.B. `python -m http.server 8000`; nicht per file:// öffnen.
 
-## Prüfungen
-JS-Syntax sämtlicher Module und des HTML-Modulskripts, Modulpfade, Zugangscode-Rundlauf für alle drei Levels und Platzhalter-Ablauf mit Test-Engine erfolgreich geprüft. Planetarium und Originalmedien per Bytevergleich geprüft. Kein vollständiger WebGL-Browsertest: CDN in der Testumgebung nicht erreichbar.
+## Tests und Grenzen
+`node tests/check.mjs` prüft 1001 Zeitpunkte, J2000-Datum, Mondabstände, Phasen, orthonormale Körperachsen, nahseitige Mondorientierung, JPL-Ellipsen, rückläufige Rotation, Fortschrittssperren, PIN mit führender Null, Zugangscodes und statische Assetpfade. 400 zusätzliche stichprobenartige Zwischenzeitpunkte wurden gegen die Moshier-Berechnung geprüft (maximaler beobachteter Interpolationsfehler: Mond 12.6 km, Sonne 2.6 km; nicht gleichbedeutend mit absoluter Ephemeridengenauigkeit). JavaScript-Syntax geprüft. Kein vollständiger WebGL-/Pointer-Lock-Test möglich, Three.js-CDN in Testumgebung nicht erreichbar. Keine Aussage über gemessene FPS oder tatsächliche Shaderdarstellung.
+
+Level 2 bleibt unverändert, inklusive bestehender didaktischer Modellvereinfachungen. `assets/video3.mp4`, `assets/mondphasen.jpg` und optionale Stern-/Planetariumskarten waren bereits im V5.25-Archiv nicht enthalten; die bestehenden Pfade und Fallbacks bleiben erhalten.

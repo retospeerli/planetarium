@@ -1,0 +1,20 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {ephemeris,moonFraction,bodyBasis,orientation,MIN_DATE,MAX_DATE,advance,EARTH_KM,MOON_KM,eclToWorld} from '../ephemeris.js';
+import {planetHeliocentric,julianDay} from '../astro.js';
+import {createResearchProgress} from '../puzzle.js';
+import {codeForLevel,levelFromCode,LEVEL_COUNT} from '../crypto.js';
+const date=s=>new Date(s),dot=(a,b)=>a.reduce((sum,x,i)=>sum+x*b[i],0),norm=a=>Math.hypot(...a),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+assert.equal(julianDay(date('2000-01-01T12:00Z')),2451545);
+const names=['Mercury','Venus','Earth','Mars','Jupiter','Saturn','Uranus','Neptune','Moon'];
+for(let j=0;j<=1000;j++){
+ const d=new Date(MIN_DATE+(MAX_DATE-MIN_DATE)*j/1000),e=ephemeris(d);assert(norm(e.moon)>345000&&norm(e.moon)<410000);assert(norm(e.sun)>145e6&&norm(e.sun)<153e6);assert(moonFraction(d)>=0&&moonFraction(d)<=1);
+ for(const name of names){const [x,y,z]=bodyBasis(name,d);for(const v of [x,y,z])assert(Math.abs(norm(v)-1)<1e-10);assert(Math.abs(dot(x,y))<1e-10);assert(dot(cross(x,y),z)>.999999);if(name!=='Moon'){const p=planetHeliocentric(name,d);assert(Number.isFinite(p.x+p.y+p.z));assert(norm([p.x,p.y,p.z])>p.a*(1-p.e)-1e-7&&norm([p.x,p.y,p.z])<p.a*(1+p.e)+1e-7);}}
+ const m=bodyBasis('Moon',d)[0],toEarth=eclToWorld(e.moon).map(x=>-x/norm(e.moon));assert(dot(m,toEarth)>.97,'lunar near side');
+}
+assert(moonFraction(date('2024-04-08T18:00Z'))<.001);assert(moonFraction(date('2024-04-23T23:00Z'))>.999);assert(Math.abs(MOON_KM/EARTH_KM-.2727)<.001);
+const p=planetHeliocentric('Mercury',date('2024-01-01'));assert(p.I>6.9*Math.PI/180);assert(orientation('Venus',date('2024-01-02')).w<orientation('Venus',date('2024-01-01')).w);assert(orientation('Uranus',date('2024-01-02')).w<orientation('Uranus',date('2024-01-01')).w);assert(+advance(new Date(MAX_DATE),1,1)===MAX_DATE);
+let gate=false;const progress=createResearchProgress([{ready:()=>gate,items:[{correct:'1'}]},{items:[{type:'order',correct:['a','b']}]},{items:[{correct:'2'}]}],['0','7','4']);assert(!progress.verify('074'));assert(!progress.submit(0,['1']).ok);gate=true;assert(!progress.submit(0,['0']).ok);assert(progress.submit(0,['1']).ok);assert(!progress.verify('074'));assert(!progress.submit(1,[['b','a']]).ok);assert(progress.submit(1,[['a','b']]).ok);assert(progress.submit(2,['2']).ok);assert(progress.verify('074'));assert(!progress.verify('740'));assert(!progress.verify(74));assert(progress.completed(0).digit==='0');
+for(let n=1;n<=LEVEL_COUNT;n++)assert.equal(levelFromCode(codeForLevel(n,'RETOABC'),'RETOABC'),n);
+for(const f of ['level1.js','level3.js','astro-room.js','ephemeris.js','astro.js']){const source=readFileSync(new URL('../'+f,import.meta.url),'utf8');for(const m of source.matchAll(/['"](\.\/assets\/[^'"]+)['"]/g))assert(readFileSync(new URL('../'+m[1],import.meta.url)).length>0,m[1]);}
+console.log('PASS: 1001 Zeitpunkte; orthonormale Körperachsen, Mondabstand/Libration, Mondphasen 2024, planetare Ellipsen, retrograde Rotation, Stationssperren/PIN mit führender Null, Zugangscodes, Asset-Pfade.');

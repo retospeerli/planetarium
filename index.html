@@ -123,7 +123,7 @@
     <div class="panel start-panel">
       <div class="tag">Forschungslabor · Tutorial + 3 Labore</div>
       <h1 id="startTitle">Astronomie-<br>Escape-Room</h1>
-      <p class="muted">Lerne zuerst die Steuerung im Tutorial. Danach warten drei Forschungslabore auf dich. Beobachte, experimentiere und entdecke astronomische Zusammenhänge in deinem eigenen Tempo. Level 1 und 3 sind in dieser Entwicklungsversion noch Platzhalter.</p>
+      <p class="muted">Lerne zuerst die Steuerung im Tutorial. Danach warten drei Forschungslabore auf dich. Beobachte, experimentiere und entdecke astronomische Zusammenhänge in deinem eigenen Tempo.</p>
       <div class="forms">
         <form id="newForm" novalidate>
           <h2>Neues Spiel starten</h2>
@@ -215,8 +215,8 @@
       const [{normalizeName, validateName, codeForLevel, levelFromCode, LEVEL_COUNT},
              {LabEngine}, ...levelModules] = await Promise.all([
         import('./crypto.js'), import('./engine.js?v=5.23'),
-        import('./level0.js'), import('./level1.js'), import('./level2.js?v=5.25'),
-        import('./level3.js')
+        import('./level0.js'), import('./level1.js?v=1.02'), import('./level2.js?v=5.25'),
+        import('./level3.js?v=1.02')
       ]);
       const LEVEL_BUILDERS = Object.freeze(levelModules.map((module, number) => {
         if (typeof module.buildLevel !== 'function') {
@@ -332,7 +332,7 @@
         pendingBlack=fromBlack; player = name; level = number;
         $('instructionLevel').textContent = level===0?'Level 0 · Tutorial':`Labor ${level} von ${LEVEL_COUNT}`;
         $('rideInstruction').hidden=number!==2;
-        $('reachValue').textContent=(number===2)?'1,80':'2,40';
+        $('reachValue').textContent=(number===0)?'2,40':'1,80';
         $('instructionIntro').textContent=levelModules[number].INSTRUCTIONS ?? 'Erkunde das Labor und überprüfe deine Beobachtungen durch eigene Versuche.';
         $('instructionLevel').textContent=number===2?`Labor 2 von ${LEVEL_COUNT} · Planetarium`:$('instructionLevel').textContent;
         show('instructions'); $('go').focus();
@@ -356,8 +356,8 @@
       function showSuccess() {
         const last = level === LEVEL_COUNT;
         $('successTag').textContent = levelModules[level].PLACEHOLDER?`Labor ${level} von ${LEVEL_COUNT} · Platzhalter durchlaufen`:level===0?'Tutorial geschafft':`Labor ${level} von ${LEVEL_COUNT} geschafft`;
-        $('successTitle').textContent = last ? 'Ende der Entwicklungsversion' : 'Du hast das Labor verlassen!';
-        $('successText').textContent = last ? 'Du hast die aktuelle Level-Reihenfolge durchlaufen. Level 1 und 3 sind noch in Entwicklung.' : `Dein Zugangscode für Labor ${level + 1}:`;
+        $('successTitle').textContent = last ? 'Du hast alle Labore geschafft!' : 'Du hast das Labor verlassen!';
+        $('successText').textContent = last ? 'Du hast den Astronomie-Escape-Room gelöst.' : `Dein Zugangscode für Labor ${level + 1}:`;
         $('codeBlock').hidden = last;
         $('nextCode').textContent = last ? '' : codeForLevel(level + 1, player);
         $('codeHint').textContent = last ? '' : `Notiere: Labor ${level + 1}, Code und Spielername ${player}.`;
