@@ -105,6 +105,8 @@
   <aside id="taskBanner" role="status" aria-live="polite" hidden><span id="taskStep"></span><p id="taskText"></p></aside>
   <aside id="rotationHint" hidden><strong>Objekt drehen · 90°</strong><br><kbd>Q / E</kbd> &nbsp; links / rechts (Y)<br><kbd>R / F</kbd> &nbsp; vorne / hinten (X)<br><span id="rotationZ"><kbd>T / G</kbd> &nbsp; seitlich links / rechts (Z)</span></aside>
   <button id="masterReturn" type="button" hidden style="position:fixed;z-index:3;top:56px;right:16px;background:#0f1c24;color:#e0ecef;border:1px solid #7c9099;font-size:.8rem;padding:8px 12px">Levelwahl</button>
+  <button id="masterSkip" type="button" hidden style="position:fixed;z-index:3;top:98px;right:16px;background:#0f1c24;color:#e0ecef;border:1px solid #7c9099;font-size:.8rem;padding:8px 12px">Tür freigeben (F8)</button>
+  <button id="rewardHome" type="button" hidden style="position:fixed;z-index:3;top:16px;right:16px;background:#0f1c24;color:#e0ecef;border:1px solid #7c9099;font-size:.8rem;padding:8px 12px">Zum Startbildschirm</button>
   <button id="reset" type="button" hidden title="Gegenstände und Versuchsanordnung zurücksetzen">↻ Raum zurücksetzen</button>
 
 
@@ -136,7 +138,7 @@
         <h2>Entwicklermodus · Levelwahl</h2>
         <label for="masterLevel">Raum</label>
         <select id="masterLevel" style="width:100%;padding:10px;font:inherit;background:#20333e;color:white;border:1px solid #657b83;border-radius:8px">
-          <option value="0">0 · Tutorial und Ausstellung</option><option value="1">1 · Erde, Sonne und Mond</option><option value="2">2 · Planetarium</option><option value="3">3 · Sonnensystem</option><option value="4">4 · ISS</option><option value="5">5 · Apollo</option><option value="6">6 · Mars</option>
+          <option value="0">0 · Tutorial und Ausstellung</option><option value="1">1 · Erde, Sonne und Mond</option><option value="2">2 · Planetarium</option><option value="3">3 · Sonnensystem</option><option value="4">4 · ISS</option><option value="5">5 · Apollo</option><option value="6">6 · Mars</option><option value="7">Finale · Schwarzes Loch</option>
         </select>
         <button type="submit">Raum direkt betreten</button>
         <button type="button" class="secondary" id="masterLogout">Entwicklermodus beenden</button>
@@ -201,18 +203,21 @@
       $('reset').hidden = screen !== null;
       $('masterReturn').hidden = !masterActive || screen !== null;
       $('masterChooser').hidden = !masterActive || screen !== 'start';
+      $('masterSkip').hidden = !masterActive || screen !== null;
+      $('rewardHome').hidden = true;
     }
     try {
       if(location.protocol==='file:') throw new Error('Lokale Datei (file://): Bitte über GitHub Pages oder einen lokalen HTTP-Server öffnen. ES-Module und GLB-Dateien werden sonst durch Browser-CORS blockiert.');
       const {isMasterPassword}=await import("./developer-mode.js?v=1.04");
+      const {createRewardProgress,canEnterReward,nextRoom,FINAL_REWARD}=await import('./reward-progress.js?v=1.12');
       // Alle sieben Level-Module sind unabhängig. Vorladen erhält die synchrone
       // Startsequenz (wichtig für Pointer Lock und Audio nach einem Benutzerklick).
       const [{normalizeName, validateName, codeForLevel, levelFromCode, LEVEL_COUNT},
              {LabEngine}, ...levelModules] = await Promise.all([
         import('./crypto.js?v=1.03'), import('./engine.js?v=5.23'),
-        import('./level0.js?v=1.10'), import('./level1.js?v=1.06'), import('./level2.js?v=1.08'),
+        import('./level0.js?v=1.10'), import('./level1.js?v=1.13'), import('./level2.js?v=1.08'),
         import('./level3.js?v=1.06'),
-        import('./level4.js?v=1.09'), import('./level5.js?v=1.09'), import('./level6.js?v=1.09')
+        import('./level4.js?v=1.09'), import('./level5.js?v=1.09'), import('./level6.js?v=1.09'), import('./level7.js?v=1.12')
       ]);
       const LEVEL_BUILDERS = Object.freeze(levelModules.map((module, number) => {
         if (typeof module.buildLevel !== 'function') {
@@ -226,10 +231,24 @@
         }
         engine.clearLevel();
         engine.setLevelNumber(levelNumber);
-        if(levelNumber>0)engine.sign.draw(`LABOR ${levelNumber} / ${LEVEL_COUNT}`);
+        if(levelNumber>0&&levelNumber<=LEVEL_COUNT)engine.sign.draw(`LABOR ${levelNumber} / ${LEVEL_COUNT}`);
         LEVEL_BUILDERS[levelNumber](engine);
       }
       let player = '', level = 0, activeCode = null, activeQuiz = null, fadeRevision = 0, pendingBlack=false;
+      let progress=createRewardProgress(LEVEL_COUNT), successor=0;
+      const progressKey=name=>'planetarium.completed.v1:'+name;
+      function restoreProgress(name,fresh=false){
+        let saved=[];
+        if(!fresh){try{saved=JSON.parse(localStorage.getItem(progressKey(name))||'[]');}catch{}}
+        progress=createRewardProgress(LEVEL_COUNT,saved);
+        if(fresh)saveProgress();
+      }
+      function saveProgress(){try{localStorage.setItem(progressKey(player),JSON.stringify(progress.snapshot()));}catch{/* Spielstand bleibt im Arbeitsspeicher. */}}
+      function skipCurrent(){
+        if(!masterActive||level>LEVEL_COUNT||engine.state!=='playing'||engine.dialogOpen)return false;
+        if(engine.ride)engine.leaveRide();
+        return engine.completeLevel();
+      }
       const blackout=$('blackout');
       function clearFade(){fadeRevision++;blackout.classList.remove('black');}
       const engine = new LabEngine($('viewport'), {
@@ -298,12 +317,14 @@
       }
       function startLevel(fromBlack=false) {
         try {
+          if(level===FINAL_REWARD&&!canEnterReward(progress,masterActive))throw new Error('Das Finale wird erst nach Abschluss aller Level freigeschaltet.');
           const revision=++fadeRevision;
           if(fromBlack!==true)blackout.classList.remove('black');
           engine.audio.unlock(); activeCode=null; activeQuiz=null;
           engine.stop(); engine.resetRoom();
           loadLevel(level, engine);
           show(null); engine.start(); engine.canvas.focus({preventScroll:true});
+          if(level===FINAL_REWARD){$('reset').hidden=true;$('masterSkip').hidden=true;$('masterReturn').hidden=true;$('rewardHome').hidden=false;}
           if(fromBlack===true){
             // Erst nach einem gerenderten Frame des neuen Raums aufblenden.
             requestAnimationFrame(()=>requestAnimationFrame(()=>{
@@ -313,16 +334,22 @@
         } catch (err) { clearFade(); show('fatal'); $('fatalText').textContent = err.message; console.error(err); }
       }
       function showSuccess() {
-        const last = level === LEVEL_COUNT;
-        $('successTag').textContent = levelModules[level].PLACEHOLDER?`Labor ${level} von ${LEVEL_COUNT} · Platzhalter durchlaufen`:level===0?'Ausstellung besucht':`Labor ${level} von ${LEVEL_COUNT} geschafft`;
-        $('successTitle').textContent = last && levelModules[level].PLACEHOLDER ? 'Test der Level-Struktur beendet' : last ? 'Du hast alle Labore geschafft!' : 'Du hast das Labor verlassen!';
-        $('successText').textContent = last && levelModules[level].PLACEHOLDER ? 'Apollo und Mars sind noch in Entwicklung.' : last ? 'Du hast den Astronomie-Escape-Room gelöst.' : `Dein Zugangscode für Labor ${level + 1}:`;
-        $('codeBlock').hidden = last;
-        $('nextCode').textContent = last ? '' : codeForLevel(level + 1, player);
-        $('codeHint').textContent = last ? '' : `Notiere: Labor ${level + 1}, Code und Spielername ${player}.`;
-        $('next').hidden = last;
-        show('success');
-        (last ? $('success').querySelector('.home') : $('next')).focus();
+        // onWin wird von der Engine erst nach dem tatsächlichen Türdurchgang ausgelöst.
+        if(level>LEVEL_COUNT)return;
+        if(masterActive){level=nextRoom(level,LEVEL_COUNT,progress,true);startLevel(true);return;}
+        progress.record(level);saveProgress();
+        successor=nextRoom(level,LEVEL_COUNT,progress);
+        const reward=successor===FINAL_REWARD;
+        const revisiting=level===LEVEL_COUNT&&!reward;
+        $('successTag').textContent=reward?'Alle sieben Level bestanden':level===0?'Ausstellung besucht':`Labor ${level} von ${LEVEL_COUNT} geschafft`;
+        $('successTitle').textContent=reward?'Du hast alle Labore geschafft!':'Du hast das Labor verlassen!';
+        $('successText').textContent=reward?'Deine Belohnung wartet: Betritt das Finale und erkunde das Schwarze Loch.':revisiting?`Noch nicht abgeschlossen: Level ${progress.missing.join(', ')}. Hole diese Räume nach, um die Belohnung freizuschalten.`:`Dein Zugangscode für Labor ${successor}:`;
+        const showCode=!reward&&successor>0;
+        $('codeBlock').hidden=!showCode;
+        $('nextCode').textContent=showCode?codeForLevel(successor,player):'';
+        $('codeHint').textContent=showCode?`Notiere: Labor ${successor}, Code und Spielername ${player}.`:'';
+        $('next').hidden=false;$('next').textContent=reward?'Belohnung betreten':revisiting?`Level ${successor} betreten`:'Nächstes Labor betreten';
+        show('success');$('next').focus();
       }
       for (const id of ['newName','loginName']) {
         $(id).addEventListener('input', e => {
@@ -345,7 +372,7 @@
       });
       $('newForm').addEventListener('submit', e => {
         e.preventDefault();
-        try { $('newError').textContent = ''; player=validateName($('newName').value); level=0; startLevel(); }
+        try { $('newError').textContent = ''; player=validateName($('newName').value); masterActive=false; restoreProgress(player,true); level=0; startLevel(); }
         catch (err) { $('newError').textContent = err.message; }
       });
       $('loginForm').addEventListener('submit', e => {
@@ -355,17 +382,20 @@
           // Masterpasswort: nur diese Abfrage erlaubt den direkten Zugang.
           if(isMasterPassword($('loginCode').value)){
             masterActive=true; $('loginCode').value='';
-            if(!player)player='MASTERTEST';
+            player='MASTERTEST'; progress=createRewardProgress(LEVEL_COUNT);
             $('masterChooser').hidden=false; $('masterLevel').focus(); return;
           }
           const name = validateName($('loginName').value);
           const target = levelFromCode($('loginCode').value, name);
           if (!target) throw new Error('Der Code passt nicht zu diesem Spielernamen.');
-          prepare(name, target);
+          masterActive=false; player=name; restoreProgress(name); prepare(name, target);
         } catch (err) { $('loginError').textContent = err.message; }
       });
-      $('masterChooser').addEventListener('submit',e=>{e.preventDefault();if(!masterActive)return;const n=Number($('masterLevel').value);if(!Number.isInteger(n)||n<0||n>LEVEL_COUNT)return;level=n;pendingBlack=false;startLevel();});
+      $('masterChooser').addEventListener('submit',e=>{e.preventDefault();if(!masterActive)return;const n=Number($('masterLevel').value);if(!Number.isInteger(n)||n<0||n>FINAL_REWARD)return;level=n;pendingBlack=false;startLevel();});
       $('masterReturn').addEventListener('click',()=>{if(masterActive){$('masterLevel').value=String(level);home();$('masterLevel').focus();}});
+      $('masterSkip').addEventListener('click',()=>{if(skipCurrent())engine.captureMouse();});
+      document.addEventListener('keydown',e=>{if(masterActive&&e.code==='F8'&&!e.repeat&&level<=LEVEL_COUNT&&engine.state==='playing'&&!engine.dialogOpen){e.preventDefault();skipCurrent();}});
+      $('rewardHome').addEventListener('click',home);
       $('masterLogout').addEventListener('click',()=>{masterActive=false;$('masterChooser').hidden=true;$('masterReturn').hidden=true;$('loginCode').focus();});
       for(const key of ['1','2','3','4','5','6','7','8','9','C','0','⌫']){
         const b=document.createElement('button');b.type='button';b.textContent=key;
@@ -383,7 +413,7 @@
       $('go').addEventListener('click',()=>{const fromBlack=pendingBlack;pendingBlack=false;startLevel(fromBlack);});
       const restart=()=>{engine.stop();if(level===1)prepare(player,level);else startLevel();};
       $('reset').addEventListener('click',restart);
-      $('next').addEventListener('click', () => { if (level < LEVEL_COUNT) { prepare(player,level+1,true); } });
+      $('next').addEventListener('click', () => { if(engine.state!=='won')return; if(successor===FINAL_REWARD){if(canEnterReward(progress,masterActive)){level=FINAL_REWARD;startLevel(true);}}else prepare(player,successor,true); });
       document.querySelectorAll('.home').forEach(b => b.addEventListener('click', home));
       show('start');
     } catch (err) {

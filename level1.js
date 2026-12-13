@@ -1,50 +1,115 @@
 import {THREE,box} from './engine.js?v=5.23';
 import {ephemeris,EARTH_KM,MOON_KM,eclToWorld,advance,moonFraction,MAX_DATE} from './ephemeris.js';
-import {V,TAU,texture,mat,room,display,button,solarVisual,litMaterial,orientBody,dateText,dateDialog,changeDate} from './astro-room.js?v=1.06';
-export const INSTRUCTIONS='Erkunde Erde, Mond und Sonne in Ruhe. Setze zum Abschluss die Sonnenbeobachtungsbrille einmal auf und wieder ab; die Tür öffnet sich automatisch.';
+import {V,TAU,texture,mat,room,panel,display,button,solarVisual,litMaterial,orientBody,dateText,dateDialog,changeDate} from './astro-room.js?v=1.06';
+export const INSTRUCTIONS='Erkunde Erde, Mond, Sonne und die Ausstellung in Ruhe. Mit dem Schalter am Ausgang öffnest du die Tür zum nächsten Raum.';
 export const PLACEHOLDER=false;
 const R=1.45,KM=R/EARTH_KM,DAY=864e5,HOUR=36e5;
 function meshSphere(r,m){return new THREE.Mesh(new THREE.SphereGeometry(r,128,96),m);}
-function cometModel(){const g=new THREE.Group();const nucleus=new THREE.Mesh(new THREE.IcosahedronGeometry(.115,2),mat(0x77736c,{roughness:1}));g.add(nucleus);let seed=227;const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
- // Three-dimensional, semi-transparent ion tail and curved dust tail. +X is anti-solar.
- const canvas=document.createElement('canvas');canvas.width=canvas.height=64;const c=canvas.getContext('2d'),grad=c.createRadialGradient(32,32,0,32,32,32);grad.addColorStop(0,'rgba(255,255,255,.75)');grad.addColorStop(1,'rgba(255,255,255,0)');c.fillStyle=grad;c.fillRect(0,0,64,64);const sprite=new THREE.CanvasTexture(canvas);
- for(let tail=0;tail<2;tail++){const pos=[],col=[];for(let i=0;i<2100;i++){const t=rand(),r=(.025+t*(tail?.20:.075))*Math.sqrt(rand()),a=rand()*TAU;pos.push(.07+t*(tail?1.65:2.1),r*Math.cos(a),r*Math.sin(a)+(tail?.52*t*t:0));const f=(1-t)*.65+.12;col.push(f*(tail?1:.35),f*(tail?.78:.65),f*(tail?.47:1));}const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.add(new THREE.Points(geo,new THREE.PointsMaterial({map:sprite,vertexColors:true,size:tail?.045:.032,transparent:true,opacity:.65,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false})));}
- const coma=new THREE.Sprite(new THREE.SpriteMaterial({map:sprite,color:0x9fc7db,transparent:true,opacity:.35,depthWrite:false,blending:THREE.AdditiveBlending}));coma.scale.set(.64,.64,1);g.add(coma);return g;}
+// Ausschliesslich die vorgeschriebenen Texturen; keine Ersatzkarten.
+export const LEVEL1_ASSETS=Object.freeze({
+ day:'./assets/level3-earth.jpg',clouds:'./assets/level3-clouds.jpg',night:'./assets/earth_night.webp',
+ moon:'./assets/level3-moon.jpg',sun:'./assets/level3-sun.jpg',
+ bennu:'./assets/models/Asteroid 101955 Bennu.stl',comet:'./assets/kometen.jpg',meteor:'./assets/meteor.jpg'
+});
+// Feste, montierte 3D-Schilder; keine HUD-Texte oder schwebenden Quiztafeln.
+function plaque(parent,x,y,z,w,h,lines,{stand=false,base=.80}={}){
+ const g=new THREE.Group();g.position.set(x,y,z);g.name=lines[0];
+ const backing=box(w+.045,h+.045,.055,mat(0x34444c,{metalness:.30}));g.add(backing);
+ const p=panel(w,h,lines);p.mesh.position.z=.031;g.add(p.mesh);parent.add(g);
+ if(stand){const height=Math.max(.04,y-h/2-base);for(const dx of [-w*.34,w*.34])parent.add(box(.045,height,.065,mat(0x586773),x+dx,base+height/2,z-.02));}
+ return p;
+}
+function exhibitTable(engine){
+ const g=new THREE.Group();g.name='Ausstellungstisch · Asteroid, Komet, Meteor';g.position.set(-7.68,0,4.05);g.rotation.y=Math.PI/2;
+ const base=new THREE.Group();base.add(box(5.05,.10,1.05,mat(0x83949e,{metalness:.2}),0,.75,0));
+ for(const x of [-2.32,2.32])for(const z of [-.40,.40])base.add(box(.12,.70,.12,mat(0x53636b),x,.35,z));
+ g.add(base);g.updateWorldMatrix(true,true);engine.addFurniture(g,new THREE.Box3().setFromObject(base));return g;
+}
+// Bilder werden lokal geladen, Seitenverhältnis bleibt erhalten. Bei fehlender
+// Datei nur ein lesbarer Dateihinweis, niemals ein erfundenes Ersatzbild.
+function pictureFrame(parent,x,file,alive){
+ const g=new THREE.Group();g.position.set(x,1.16,-.03);parent.add(g);
+ const w=1.24,h=.65;g.add(box(w+.07,h+.07,.06,mat(0x48545b),0,0,-.025));
+ const status=panel(w,h,['Bild wird geladen …']);status.mesh.position.z=.009;g.add(status.mesh);
+ parent.add(box(.33,.04,.46,mat(0x48545b),x,.82,-.04));
+ new THREE.TextureLoader().load(new URL(file,document.baseURI).href,t=>{
+  if(!alive()){t.dispose();return;}t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;
+  const aspect=t.image.width/t.image.height,iw=Math.min(w,h*aspect),ih=iw/aspect;
+  const image=new THREE.Mesh(new THREE.PlaneGeometry(iw,ih),new THREE.MeshBasicMaterial({map:t,toneMapped:false}));image.position.z=.021;g.add(image);status.mesh.visible=false;
+ },undefined,error=>{if(alive()){status.refresh(['Bild fehlt',file.replace('./','')],'#482b25','#ffe3d6');console.error('Level 1: Bild fehlt oder kann nicht geladen werden:',file,error);}});
+}
+async function addBennu(table,alive,signal,status){
+ let geo=null;
+ try{
+  const {STLLoader}=await import('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/STLLoader.js');
+  if(!alive())return;
+  const url=new URL(LEVEL1_ASSETS.bennu,document.baseURI),res=await fetch(url,{signal});
+  if(!res.ok)throw new Error(`HTTP ${res.status} ${res.statusText}`);
+  const data=await res.arrayBuffer();if(!alive())return;
+  geo=new STLLoader().parse(data);geo.computeVertexNormals();
+  const mesh=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:0x888888,roughness:.93,metalness:0}));mesh.name='Asteroid Bennu';
+  mesh.rotation.x=-Math.PI/2;mesh.updateMatrixWorld(true);
+  let b=new THREE.Box3().setFromObject(mesh),size=b.getSize(V()),max=Math.max(size.x,size.y,size.z);
+  if(!(max>0&&Number.isFinite(max)))throw new Error('Ungültige Modellabmessungen');
+  mesh.scale.setScalar(.45/max);mesh.updateMatrixWorld(true);b=new THREE.Box3().setFromObject(mesh);const c=b.getCenter(V());
+  mesh.position.set(-1.67-c.x,.80-b.min.y,-.05-c.z);mesh.castShadow=mesh.receiveShadow=true;table.add(mesh);
+  status.refresh(['Asteroid Bennu','Ein kleiner Himmelskörper aus Gestein.']);
+ }catch(e){geo?.dispose();if(alive()){status.refresh(['Bennu: Modell fehlt / Ladefehler',String(e.message||e)],'#482b25','#ffe3d6');console.error('Level 1: STLLoader',LEVEL1_ASSETS.bennu,e);}}
+}
 // Alle Möbel liegen ausschliesslich im äusseren Randstreifen. Der Collider wird erst nach der Drehung berechnet.
 function edgeConsole(engine,x,z,width,yaw){const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=yaw;g.add(box(width,.12,.60,mat(0x35444c),0,.74,0),box(.20,.68,.40,mat(0x53636b),-width*.38,.34,0),box(.20,.68,.40,mat(0x53636b),width*.38,.34,0),box(width,1.35,.16,mat(0x263842),0,1.52,-.08));g.updateWorldMatrix(true,true);engine.addFurniture(g,new THREE.Box3().setFromObject(g));return g;}
 export function buildLevel(engine){
  const {root,restore}=room(engine,8.5,310);engine.interactionReach=1.8;engine.camera.position.set(0,1.7,6.8);engine.yaw=0;engine.pitch=.24;engine.applyView();
- const earthCenter=V(0,4.65,0);const state={date:new Date(),running:true,speed:1/24,map:false,filter:false};
- let filterUsed=false;
- const earthDay=texture('./assets/earth_day.webp'),earthNight=texture('./assets/earth_night.webp'),earthMap=texture('./assets/earth_map.png'),cloudMap=texture('./assets/level3-clouds.png',true),moonTex=texture('./assets/level3-moon.jpg'),sunTex=texture('./assets/level3-sun.jpg');
- for(const t of [earthDay,earthNight,earthMap,cloudMap,moonTex,sunTex]){t.anisotropy=Math.min(16,engine.renderer.capabilities.getMaxAnisotropy());t.wrapS=THREE.RepeatWrapping;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;}
- const earth=new THREE.Group();earth.position.copy(earthCenter);root.add(earth);const earthMat=litMaterial(earthDay,{night:earthNight,map:earthMap});const cloudMat=litMaterial(earthDay,{cloud:cloudMap,cloudOnly:true});earth.add(meshSphere(R,earthMat),meshSphere(R*1.007,cloudMat));
- const moonMat=litMaterial(moonTex),moon=meshSphere(MOON_KM*KM,moonMat);root.add(moon);moon.layers.enable(1);
- // Echte, texturierte Sonnenkugel. Normale Ansicht hat den astronomischen Winkelradius.
- // Filteransicht vergrössert die Fotosphäre rein virtuell um Faktor 6, ohne die Licht- oder Schattengeometrie zu verändern.
+ const earthCenter=V(0,4.65,0);const state={date:new Date(),running:true,speed:1/24,filter:false};
+ let alive=true;const abort=new AbortController();
+ const earthDay=texture(LEVEL1_ASSETS.day),earthNight=texture(LEVEL1_ASSETS.night),cloudMap=texture(LEVEL1_ASSETS.clouds,true),moonTex=texture(LEVEL1_ASSETS.moon),sunTex=texture(LEVEL1_ASSETS.sun);
+ for(const t of [earthDay,earthNight,cloudMap,moonTex,sunTex]){t.anisotropy=Math.min(16,engine.renderer.capabilities.getMaxAnisotropy());t.wrapS=THREE.RepeatWrapping;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;}
+ const earth=new THREE.Group();earth.name='Erde';earth.position.copy(earthCenter);root.add(earth);
+ const earthMat=litMaterial(earthDay,{night:earthNight});
+ const cloudMat=litMaterial(earthDay,{cloud:cloudMap,cloudOnly:true});
+ // JPG hat keinen Alphakanal: die Graustufen entsprechen dem Alpha-Kanal der Original-PNG.
+ cloudMat.fragmentShader=cloudMat.fragmentShader.replace('texture2D(cloud,vUv).a','texture2D(cloud,vUv).r');
+ cloudMat.uniforms.alpha.value=.85;
+ const globe=meshSphere(R,earthMat),clouds=meshSphere(R*1.007,cloudMat);clouds.renderOrder=1;earth.add(globe,clouds);
+ const moonMat=litMaterial(moonTex),moon=meshSphere(MOON_KM*KM,moonMat);root.add(moon);moon.name='Mond';moon.layers.enable(1);
+ // Echte texturierte Sonnenkugel. Die sichtbare Sonne ist vergrössert,
+ // ihre physikalische Position und ihr Radius für Beleuchtung/Finsternisse bleiben unverändert.
  const solar=solarVisual(1,sunTex);const lowGeo=solar.surface.geometry;const hiGeo=new THREE.SphereGeometry(1,160,112);solar.root.children.filter(o=>o.isMesh).forEach(o=>o.geometry=hiGeo);lowGeo.dispose();
  // Blickabhängige Randverdunkelung der Fotosphäre (vereinfachtes sichtbares Spektrum).
  // Kein künstliches Schattieren der selbstleuchtenden Sonne durch die Raumlampen.
  solar.surface.material.dispose();solar.surface.material=new THREE.ShaderMaterial({toneMapped:false,uniforms:{photo:{value:sunTex}},vertexShader:`varying vec2 vUv;varying vec3 nView,pView;void main(){vUv=uv;nView=normalize(normalMatrix*normal);vec4 p=modelViewMatrix*vec4(position,1.);pView=p.xyz;gl_Position=projectionMatrix*p;}`,fragmentShader:`uniform sampler2D photo;varying vec2 vUv;varying vec3 nView,pView;void main(){float mu=max(0.,dot(normalize(nView),normalize(-pView)));vec3 surface=texture2D(photo,vUv).rgb;gl_FragColor=vec4(surface*(.43+.57*mu),1.);
  #include <colorspace_fragment>
  }`});
- root.add(solar.root);const light=new THREE.DirectionalLight(0xffffff,1.45);root.add(light,light.target);light.target.position.copy(earthCenter);
+ solar.root.name='Sonne';root.add(solar.root);const light=new THREE.DirectionalLight(0xffffff,1.45);root.add(light,light.target);light.target.position.copy(earthCenter);
  // Physical controls remain on a laboratory console, not an overlaid HUD.
- const control=edgeConsole(engine,7.85,-1.25,4.2,-Math.PI/2);const screen=display(control,-.8,1.95,2.35,.37,'');const statePanel=display(control,1.13,1.95,1.35,.37,'');
+ const control=edgeConsole(engine,7.85,-1.25,4.2,-Math.PI/2);plaque(control,0,2.29,.06,3.85,.23,['Datum und Zeit · Erdrotation']);const screen=display(control,-.8,1.95,2.35,.37,'');const statePanel=display(control,1.13,1.95,1.35,.37,'');
  const refresh=()=>{apply();};
  button(engine,control,-1.55,1.55,'Datum / UTC',()=>dateDialog(engine,state,()=>{refresh();}),{w:.95});
  button(engine,control,-.51,1.55,'−1 Tag',()=>{changeDate(state,-DAY);refresh();},{w:.9});button(engine,control,.49,1.55,'+1 Tag',()=>{changeDate(state,DAY);refresh();},{w:.9});button(engine,control,1.48,1.55,'Pause',()=>{state.running=false;refresh();},{w:.88});
  button(engine,control,-1.55,1.19,'−1 Stunde',()=>{changeDate(state,-HOUR);refresh();},{w:.95});button(engine,control,-.51,1.19,'+1 Stunde',()=>{changeDate(state,HOUR);refresh();},{w:.9});button(engine,control,.49,1.19,'1 h/s',()=>{state.speed=1/24;state.running=true;refresh();},{w:.9});button(engine,control,1.48,1.19,'6 h/s',()=>{state.speed=.25;state.running=true;refresh();},{w:.88});
- const mapButton=button(engine,control,-1.55,.92,'Karte',()=>{state.map=!state.map;refresh();},{w:.95,h:.20});button(engine,control,-.51,.92,'1 Tag/s',()=>{state.speed=1;state.running=true;refresh();},{w:.9,h:.20});button(engine,control,.49,.92,'7 Tage/s',()=>{state.speed=7;state.running=true;refresh();},{w:.9,h:.20});button(engine,control,1.48,.92,'Heute',()=>{state.date=new Date();state.running=false;refresh();},{w:.88,h:.20});
+ button(engine,control,-.51,.92,'1 Tag/s',()=>{state.speed=1;state.running=true;refresh();},{w:.9,h:.20});button(engine,control,.49,.92,'7 Tage/s',()=>{state.speed=7;state.running=true;refresh();},{w:.9,h:.20});button(engine,control,1.48,.92,'Heute',()=>{state.date=new Date();state.running=false;refresh();},{w:.88,h:.20});
  // Telescope screen shows the Moon from the Earth's centre without changing the model scale.
- const scope=edgeConsole(engine,-7.85,-1.25,2.7,Math.PI/2);const rt=new THREE.WebGLRenderTarget(512,512);rt.texture.colorSpace=THREE.SRGBColorSpace;const scopeCam=new THREE.PerspectiveCamera(1.15,1,.1,260);scopeCam.layers.set(1);const scopeScreen=new THREE.Mesh(new THREE.PlaneGeometry(1.02,1.02),new THREE.MeshBasicMaterial({map:rt.texture,toneMapped:false}));scopeScreen.position.set(-.58,1.51,.018);scope.add(scopeScreen);display(scope,.64,1.95,1.06,.24,'Mond · Fernrohr');const scopeInfo=display(scope,.64,1.55,1.08,.30,'');
+ const scope=edgeConsole(engine,-7.85,-1.25,2.7,Math.PI/2);const rt=new THREE.WebGLRenderTarget(512,512);rt.texture.colorSpace=THREE.SRGBColorSpace;const scopeCam=new THREE.PerspectiveCamera(1.15,1,.1,260);scopeCam.layers.set(1);const scopeScreen=new THREE.Mesh(new THREE.PlaneGeometry(1.02,1.02),new THREE.MeshBasicMaterial({map:rt.texture,toneMapped:false}));scopeScreen.position.set(-.58,1.51,.018);scope.add(scopeScreen);plaque(scope,0,2.29,.06,2.45,.23,['Fernrohr']);plaque(scope,.64,1.95,.06,.99,.25,['Mond','Unser natürlicher Begleiter']);const scopeInfo=display(scope,.64,1.55,1.08,.30,'');
  // Physical solar-viewing glasses: toggle only the rendered photosphere/glare.
- const stand=edgeConsole(engine,7.85,4.45,1.9,-Math.PI/2);const glasses=new THREE.Group();glasses.position.set(0,1.7,.19);glasses.name='Sonnenbeobachtungsbrille';const frame=mat(0x161b22,{metalness:.1}),lens=mat(0x191e2b,{roughness:.22});for(const x of [-.15,.15]){const f=box(.28,.16,.045,frame,x,0,0);glasses.add(f,box(.225,.115,.047,lens,x,0,.014));}glasses.add(box(.08,.035,.04,frame));stand.add(glasses);engine.register(glasses,{interactive:true,solid:false,hoverHint:'Sonnenbeobachtungsbrille auf-/absetzen',onClick(){state.filter=!state.filter;if(state.filter)filterUsed=true;refresh();if(!state.filter&&filterUsed)engine.completeLevel();}});display(stand,0,1.99,1.75,.23,'Sonnenbeobachtungsbrille');const filterInfo=display(stand,0,1.34,1.67,.26,'Sonnenfilter AUS');
- const exhibit=new THREE.Group();exhibit.position.set(-5.4,2.5,-7.4);const comet=cometModel();exhibit.add(comet);root.add(exhibit);const cometLabel=display(exhibit,0,-.55,1.35,.18,'Komet · Modell');cometLabel.mesh.position.z=.4;
- const meteorStand=edgeConsole(engine,-7.85,4.5,1.6,Math.PI/2);display(meteorStand,0,1.96,1.32,.22,'Meteorit · Modell');const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(.18,1),mat(0x66615a,{roughness:1}));rock.position.set(0,1.47,.38);meteorStand.add(rock);const meteorGroup=new THREE.Group();meteorGroup.position.set(5.8,2.45,-7.4);const stone=new THREE.Mesh(new THREE.IcosahedronGeometry(.12,1),mat(0x8c8272));meteorGroup.add(stone);display(meteorGroup,0,-.34,1.30,.20,'Meteoroid · Modell');root.add(meteorGroup);const trail=new THREE.Group();trail.position.set(4.3,2.45,-7.4);trail.rotation.z=-.50;const head=new THREE.Mesh(new THREE.SphereGeometry(.075,24,16),new THREE.MeshBasicMaterial({color:0xfff4da,toneMapped:false}));trail.add(head);for(let j=0;j<18;j++){const t=j/18;const m=new THREE.Mesh(new THREE.SphereGeometry(.068*(1-t)+.008,16,12),new THREE.MeshBasicMaterial({color:0xffae55,transparent:true,opacity:.38*(1-t),depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false}));m.scale.set(2.2,.9,.9);m.position.x=-.08-j*.06;trail.add(m);}root.add(trail);const meteorLabel=new THREE.Group();meteorLabel.position.set(4.3,1.92,-7.4);display(meteorLabel,0,0,1.42,.20,'Meteor · Lichtspur');root.add(meteorLabel);
+ const stand=edgeConsole(engine,7.85,4.45,1.9,-Math.PI/2);const glasses=new THREE.Group();glasses.position.set(0,1.7,.19);glasses.name='Sonnenbeobachtungsbrille';const frame=mat(0x161b22,{metalness:.1}),lens=mat(0x191e2b,{roughness:.22});for(const x of [-.15,.15]){const f=box(.28,.16,.045,frame,x,0,0);glasses.add(f,box(.225,.115,.047,lens,x,0,.014));}glasses.add(box(.08,.035,.04,frame));stand.add(glasses);engine.register(glasses,{interactive:true,solid:false,hoverHint:'Sonnenbeobachtungsbrille auf-/absetzen',onClick(){state.filter=!state.filter;refresh();}});plaque(stand,0,2.29,.06,1.80,.25,['Sonne · Unser Stern','Ansicht vergrössert']);plaque(stand,0,1.99,.06,1.70,.23,['Sonnenbeobachtungsbrille']);const filterInfo=display(stand,0,1.34,1.67,.26,'Sonnenfilter AUS');
+ // Festes Beobachtungsschild am Nordrand; Mitte und Türdurchgang bleiben frei.
+ const earthSign=edgeConsole(engine,-4.5,-7.85,2.65,0);
+ plaque(earthSign,0,1.90,.06,2.42,.38,['Erde · Unser Heimatplanet','Sie dreht sich in rund 24 Stunden.']);
+ // Nur diese drei Kleinkörper-Exponate, zusammen auf einem Randtisch.
+ const table=exhibitTable(engine);
+ const bennuStatus=plaque(table,-1.67,1.70,-.11,1.50,.31,['Asteroid Bennu','Modell wird geladen …'],{stand:true});
+ void addBennu(table,()=>alive,abort.signal,bennuStatus);
+ plaque(table,0,1.70,-.11,1.50,.31,['Komet','Eis und Staub bilden einen Schweif.'],{stand:true});
+ pictureFrame(table,0,LEVEL1_ASSETS.comet,()=>alive);
+ plaque(table,1.67,1.70,-.11,1.50,.31,['Meteor · Sternschnuppe','Eine Lichtspur in unserer Atmosphäre.'],{stand:true});
+ pictureFrame(table,1.67,LEVEL1_ASSETS.meteor,()=>alive);
+ // Einfacher physischer Ausgangsschalter neben der Tür, ohne Aufgaben-/PIN-Sperre.
+ const exit=edgeConsole(engine,3.05,-7.85,1.50,0);
+ plaque(exit,0,1.93,.06,1.35,.24,['Ausgang · Level 2']);
+ button(engine,exit,0,1.48,'Tür öffnen',()=>engine.completeLevel(),{w:1.18,h:.32});
  let elapsed=0,dirtyScope=true;
- function apply(){const eph=ephemeris(state.date),sunVec=V(...eclToWorld(eph.sun)),moonVec=V(...eclToWorld(eph.moon));const dir=sunVec.clone().normalize();orientBody(earth,'Earth',state.date);moon.position.copy(earthCenter).addScaledVector(moonVec,KM);orientBody(moon,'Moon',state.date);earthMat.uniforms.sunDir.value.copy(dir);earthMat.uniforms.mapOn.value=state.map?1:0;cloudMat.uniforms.sunDir.value.copy(dir);cloudMat.uniforms.mapOn.value=state.map?1:0;moonMat.uniforms.sunDir.value.copy(sunVec.clone().sub(moonVec).normalize());moonMat.uniforms.earthshine.value=.026*(1-moonFraction(state.date));const actualSun=earthCenter.clone().addScaledVector(sunVec,KM);for(const material of [earthMat,cloudMat,moonMat]){material.uniforms.sunCenter.value.copy(actualSun);material.uniforms.sunRadius.value=695700*KM;material.uniforms.occCenter.value.copy(material===moonMat?earthCenter:moon.position);material.uniforms.occRadius.value=material===moonMat?R:MOON_KM*KM;}solar.root.position.copy(earthCenter).addScaledVector(dir,190);const visualRadius=190*695700/Math.sqrt(sunVec.lengthSq()-695700**2);solar.root.scale.setScalar(visualRadius);solar.surface.scale.setScalar(state.filter?6:1);orientBody(solar.surface,'Sun',state.date);solar.filter(state.filter);light.position.copy(solar.root.position);comet.quaternion.setFromUnitVectors(V(1,0,0),dir.clone().negate());screen.refresh([dateText(state.date),`Simulation: ${state.running?'AN':'PAUSE'}`]);statePanel.refresh([state.speed>=1?`${state.speed} Tag/e pro s`:`${state.speed*24} h/s`,state.map?'Karte AN':'Karte AUS']);filterInfo.refresh(state.filter?'Filter AN · Ansicht 6×':'Sonnenfilter AUS');mapButton.refresh(state.map?'Karte AUS':'Karte AN');scopeInfo.refresh([`${Math.round(moonVec.length()).toLocaleString('de-CH')} km`,'Erde – Mond']);scopeCam.position.copy(earthCenter);scopeCam.up.set(0,1,0);scopeCam.lookAt(moon.position);dirtyScope=true;}
+ function apply(){const eph=ephemeris(state.date),sunVec=V(...eclToWorld(eph.sun)),moonVec=V(...eclToWorld(eph.moon));const dir=sunVec.clone().normalize();orientBody(earth,'Earth',state.date);moon.position.copy(earthCenter).addScaledVector(moonVec,KM);orientBody(moon,'Moon',state.date);earthMat.uniforms.sunDir.value.copy(dir);cloudMat.uniforms.sunDir.value.copy(dir);moonMat.uniforms.sunDir.value.copy(sunVec.clone().sub(moonVec).normalize());moonMat.uniforms.earthshine.value=.026*(1-moonFraction(state.date));const actualSun=earthCenter.clone().addScaledVector(sunVec,KM);for(const material of [earthMat,cloudMat,moonMat]){material.uniforms.sunCenter.value.copy(actualSun);material.uniforms.sunRadius.value=695700*KM;material.uniforms.occCenter.value.copy(material===moonMat?earthCenter:moon.position);material.uniforms.occRadius.value=material===moonMat?R:MOON_KM*KM;}solar.root.position.copy(earthCenter).addScaledVector(dir,190);const visualRadius=190*695700/Math.sqrt(sunVec.lengthSq()-695700**2);solar.root.scale.setScalar(visualRadius*4);orientBody(solar.surface,'Sun',state.date);solar.filter(state.filter);light.position.copy(solar.root.position);screen.refresh([dateText(state.date),`Simulation: ${state.running?'AN':'PAUSE'}`]);statePanel.refresh([state.speed>=1?`${state.speed} Tag/e pro s`:`${state.speed*24} h/s`,state.running?'Läuft':'Pause']);filterInfo.refresh(state.filter?'Sonnenfilter AN':'Sonnenfilter AUS');scopeInfo.refresh([`${Math.round(moonVec.length()).toLocaleString('de-CH')} km`,'Erde – Mond']);scopeCam.position.copy(earthCenter);scopeCam.up.set(0,1,0);scopeCam.lookAt(moon.position);dirtyScope=true;}
  function renderScope(){const old=engine.renderer.getRenderTarget(),visible=scopeScreen.visible,filter=solar.root.visible;scopeScreen.visible=false;solar.root.visible=false;try{engine.renderer.setRenderTarget(rt);engine.renderer.render(engine.scene,scopeCam);}finally{engine.renderer.setRenderTarget(old);scopeScreen.visible=visible;solar.root.visible=filter;}}
  apply();engine.setUpdate(dt=>{if(state.running){state.date=advance(state.date,dt,state.speed);if(+state.date>=MAX_DATE)state.running=false;apply();}elapsed+=dt;if(dirtyScope&&elapsed>.10){elapsed=0;dirtyScope=false;renderScope();}});
- engine.setCleanup(()=>{rt.dispose();[earthDay,earthNight,earthMap,cloudMap,moonTex,sunTex].forEach(t=>t.dispose());restore();});
+ engine.setCleanup(()=>{alive=false;abort.abort();rt.dispose();[earthDay,earthNight,cloudMap,moonTex,sunTex].forEach(t=>t.dispose());restore();});
 }
