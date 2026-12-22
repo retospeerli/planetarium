@@ -1,7 +1,7 @@
 // Shared museum display machinery. No changes to the original engine.
-import {THREE,box,createDarkLabFloorMaterial} from './engine.js?v=5.23';
-import {mat,panel,button,display,simpleExit} from './astro-room.js?v=1.06';
-import {exhibitionLighting,modelStatus,startModelLoading} from './model-loader.js?v=1.09';
+import {THREE,box,createDarkLabFloorMaterial} from './engine.js?v=5.24';
+import {mat,panel,button,display,simpleExit} from './astro-room.js?v=1.15';
+import {exhibitionLighting,modelStatus,startModelLoading} from './model-loader.js?v=1.15';
 function put(parent,p,x,y,z){p.mesh.position.set(x,y,z);parent.add(p.mesh);return p;}
 export function wallPhoto(root,x,z,file,label){const g=new THREE.Group();g.position.set(x,3.65,z);root.add(g);g.add(box(5.35,4.05,.12,mat(0x26343c)));const t=new THREE.TextureLoader().load(file);t.colorSpace=THREE.SRGBColorSpace;const pic=new THREE.Mesh(new THREE.PlaneGeometry(5.10,3.825),new THREE.MeshBasicMaterial({map:t,toneMapped:false}));pic.position.z=.07;g.add(pic);put(g,panel(5.15,.26,label),0,-2.18,.08);}
 export function hall(engine,half,root){
@@ -42,17 +42,18 @@ export function addExhibit(engine,meta){
  const status=modelStatus(width*.94,.52,meta.name);status.mesh.position.set(0,Math.max(.30,height-.29),.035);control.add(status.mesh);
  const statusGroup=new THREE.Group();statusGroup.name=meta.name+' · Modellstatus';statusGroup.position.copy(status.mesh.position);control.add(statusGroup);status.mesh.position.set(0,0,0);statusGroup.add(status.mesh);
  engine.register(statusGroup,{interactive:true,solid:false,hoverHint:'Modellinformationen / Fehler anzeigen',onClick(){engine.showInteractionNotice(meta.name+' — '+meta.kind+'\n'+status.message);}});
- const ex={meta,pivot,status,loaded:false,rotating:false};
+ const ex={meta,pivot,status,control,loaded:false,rotating:false};
  if(meta.embed){status.refresh(meta.credit+' · externer Viewer');button(engine,control,0,height+.14,'3D-Viewer öffnen',()=>openExternalExhibit(engine,meta),{w:Math.min(width*.9,2.1),h:.24});return null;}
  const ctl=button(engine,control,0,height+.14,'Drehen',()=>{if(!ex.loaded)return;ex.rotating=!ex.rotating;ctl.refresh(ex.rotating?'Stopp':'Drehen');},{w:1.10,h:.24});
  return ex;
 }
-export function buildMuseum(engine,{title,half=8.5,exhibits,decorate,exitTask}){
+export function buildMuseum(engine,{title,half=8.5,exhibits,decorate,exitTask,configureExhibit}){
  engine.setTask(null,'');const root=new THREE.Group();engine.add(root,{solid:false});const restore=hall(engine,half,root);const restoreLighting=exhibitionLighting(engine,root);
  put(root,panel(7,.52,title),0,6.16,-half+.18);decorate?.(root,half);
  const objects=exhibits.map(meta=>addExhibit(engine,meta)).filter(Boolean);
  if(exitTask)simpleExit(engine,{half,...exitTask});
+ for(const ex of objects)configureExhibit?.(ex,engine);
  const loading=startModelLoading(objects);
- engine.setUpdate(dt=>{for(const ex of objects)if(ex.loaded&&ex.rotating)ex.pivot.rotation.y+=dt*.55;});
- engine.setCleanup(()=>{loading.stop();restoreLighting();restore();});
+ engine.setUpdate(dt=>{for(const ex of objects){if(ex.loaded&&ex.rotating)ex.pivot.rotation.y+=dt*.55;ex.animation?.update(dt);}});
+ engine.setCleanup(()=>{loading.stop();for(const ex of objects)ex.animation?.dispose();restoreLighting();restore();});
 }

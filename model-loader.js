@@ -1,5 +1,5 @@
 // Einheitlicher GLB-Loader für alle Ausstellungen, Three.js r170.
-import {THREE} from './engine.js?v=5.23';
+import {THREE} from './engine.js?v=5.24';
 export const THREE_ADDONS='https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/';
 // DRACOLoader hängt Dateinamen an den Pfad an. Deshalb vollständiges Verzeichnis mit /,
 // NICHT die Domain https://jsdelivr.net ohne Decoder-Dateien.
@@ -47,10 +47,14 @@ export function fitModel(ex,gltf){
  const bounds=new THREE.Box3().setFromObject(detail),s=bounds.getSize(new THREE.Vector3()),c=bounds.getCenter(new THREE.Vector3());
  const span=Math.hypot(s.x,s.z),max=meta.miniature?Math.max(s.x,s.y,s.z):meta.fit==='horizontal'?Math.max(s.x,s.z):meta.fit==='height'?s.y:Math.max(s.y,span);
  if(bounds.isEmpty()||!Number.isFinite(max)||max<=0||![c.x,c.y,c.z].every(Number.isFinite))throw new Error('GLB enthält keine darstellbare Geometrie oder ungültige Bounding Box');
- const k=Math.min((meta.size??2.2)/max,Math.min(meta.width??2.8,meta.depth??2.7)*.94/Math.max(.000001,span),(6.9-(meta.height??.8))/Math.max(.000001,s.y));
+ const k=meta.worldScale??(meta.lifeSize?meta.size/max:Math.min((meta.size??2.2)/max,Math.min(meta.width??2.8,meta.depth??2.7)*.94/Math.max(.000001,span),(6.9-(meta.height??.8))/Math.max(.000001,s.y)));
+ if(!Number.isFinite(k)||k<=0)throw new Error('Ungültiger Modellmassstab');
  const holder=new THREE.Group();holder.add(axis);holder.scale.setScalar(k);holder.position.set(-c.x*k,-bounds.min.y*k,-c.z*k);pivot.add(holder);
- model.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false;o.raycast=()=>{};}});
+ model.traverse(o=>{if(o.isMesh){o.castShadow=!!meta.groundModel;o.receiveShadow=!!meta.groundModel;o.raycast=()=>{};}});
+ ex.modelHolder=holder;ex.modelScale=k;ex.modelBounds=bounds.clone();
  ex.loaded=true;ex.status.refresh(meta.credit??'3D-Modell · hochgeladen');
+ // Optionaler, levelbezogener Zugriff auf die eingebetteten Originalanimationen.
+ ex.onModelLoaded?.(gltf);
 }
 export function startModelLoading(objects){
  let alive=true,decoder=null;const abort=new AbortController();

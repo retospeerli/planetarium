@@ -138,7 +138,7 @@
         <h2>Entwicklermodus · Levelwahl</h2>
         <label for="masterLevel">Raum</label>
         <select id="masterLevel" style="width:100%;padding:10px;font:inherit;background:#20333e;color:white;border:1px solid #657b83;border-radius:8px">
-          <option value="0">0 · Tutorial und Ausstellung</option><option value="1">1 · Erde, Sonne und Mond</option><option value="2">2 · Planetarium</option><option value="3">3 · Sonnensystem</option><option value="4">4 · ISS</option><option value="5">5 · Apollo</option><option value="6">6 · Mars</option><option value="7">Finale · Schwarzes Loch</option>
+          <option value="0">0 · Tutorial und Ausstellung</option><option value="1">1 · Erde, Sonne und Mond</option><option value="2">2 · Planetarium</option><option value="3">3 · Sonnensystem</option><option value="4">4 · Mond / Apollo</option><option value="5">5 · Mars</option><option value="6">6 · ISS</option><option value="7">Finale · Schwarzes Loch</option>
         </select>
         <button type="submit">Raum direkt betreten</button>
         <button type="button" class="secondary" id="masterLogout">Entwicklermodus beenden</button>
@@ -214,10 +214,10 @@
       // Startsequenz (wichtig für Pointer Lock und Audio nach einem Benutzerklick).
       const [{normalizeName, validateName, codeForLevel, levelFromCode, LEVEL_COUNT},
              {LabEngine}, ...levelModules] = await Promise.all([
-        import('./crypto.js?v=1.03'), import('./engine.js?v=5.23'),
-        import('./level0.js?v=1.10'), import('./level1.js?v=1.13'), import('./level2.js?v=1.08'),
-        import('./level3.js?v=1.06'),
-        import('./level4.js?v=1.09'), import('./level5.js?v=1.09'), import('./level6.js?v=1.09'), import('./level7.js?v=1.12')
+        import('./crypto.js?v=1.03'), import('./engine.js?v=5.24'),
+        import('./level0.js?v=1.15'), import('./level1.js?v=1.15'), import('./level2.js?v=1.15'),
+        import('./level3.js?v=1.15'),
+        import('./level4.js?v=1.15'), import('./level5.js?v=1.15'), import('./level6.js?v=1.15'), import('./level7.js?v=1.15')
       ]);
       const LEVEL_BUILDERS = Object.freeze(levelModules.map((module, number) => {
         if (typeof module.buildLevel !== 'function') {
@@ -236,12 +236,21 @@
       }
       let player = '', level = 0, activeCode = null, activeQuiz = null, fadeRevision = 0, pendingBlack=false;
       let progress=createRewardProgress(LEVEL_COUNT), successor=0;
-      const progressKey=name=>'planetarium.completed.v1:'+name;
+      const progressKey=name=>'planetarium.completed.v2:'+name;
+      const oldProgressKey=name=>'planetarium.completed.v1:'+name;
       function restoreProgress(name,fresh=false){
         let saved=[];
-        if(!fresh){try{saved=JSON.parse(localStorage.getItem(progressKey(name))||'[]');}catch{}}
+        if(!fresh){try{
+          const current=localStorage.getItem(progressKey(name));
+          if(current!==null)saved=JSON.parse(current);
+          else{
+            // V1.14: 4=ISS, 5=Apollo, 6=Mars. Carry completion over by topic.
+            const old=JSON.parse(localStorage.getItem(oldProgressKey(name))||'[]');
+            if(Array.isArray(old))saved=old.map(n=>n===4?6:n===5?4:n===6?5:n);
+          }
+        }catch{}}
         progress=createRewardProgress(LEVEL_COUNT,saved);
-        if(fresh)saveProgress();
+        saveProgress();
       }
       function saveProgress(){try{localStorage.setItem(progressKey(player),JSON.stringify(progress.snapshot()));}catch{/* Spielstand bleibt im Arbeitsspeicher. */}}
       function skipCurrent(){

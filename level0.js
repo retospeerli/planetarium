@@ -1,9 +1,9 @@
 // Level 0: Steuerungstutorial und exakt sechs Lernziel-Tische.
-import {THREE,TABLE,box} from './engine.js?v=5.23';
-import {mat,texture,V,litMaterial} from './astro-room.js?v=1.06';
-import {hall} from './museum.js?v=1.09';
+import {THREE,TABLE,box} from './engine.js?v=5.24';
+import {mat,texture,V,litMaterial} from './astro-room.js?v=1.15';
+import {hall} from './museum.js?v=1.15';
 import {ALL_EXHIBITS} from './exhibits.js?v=1.09';
-import {exhibitionLighting,startModelLoading,modelStatus,fitModel,disposeModel,THREE_ADDONS} from './model-loader.js?v=1.09';
+import {exhibitionLighting,startModelLoading,modelStatus,fitModel,disposeModel,THREE_ADDONS} from './model-loader.js?v=1.15';
 import {createTutorialSequence} from './puzzle.js?v=1.07';
 export const INSTRUCTIONS='Lerne zuerst die Maus- und Tastatursteuerung am Tisch in der Mitte. Besuche danach die sechs Ausstellungsbereiche, lies die Lernziele und bestätige jede Tafel. Anschliessend öffnet sich die Tür automatisch.';
 // Texte pro Tisch hier bearbeiten. Die Tischreihenfolge ist unabhängig von der Level-Reihenfolge.

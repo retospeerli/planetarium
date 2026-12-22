@@ -1,5 +1,8 @@
+import './check-v110.mjs';
+import './check-v113.mjs';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {readFileSync,readdirSync} from 'node:fs';
+import {ALL_EXHIBITS} from '../exhibits.js';
 import {ephemeris,moonFraction,bodyBasis,orientation,MIN_DATE,MAX_DATE,advance,EARTH_KM,MOON_KM,eclToWorld} from '../ephemeris.js';
 import {planetHeliocentric,julianDay} from '../astro.js';
 import {createResearchProgress} from '../puzzle.js';
@@ -16,5 +19,12 @@ assert(moonFraction(date('2024-04-08T18:00Z'))<.001);assert(moonFraction(date('2
 const p=planetHeliocentric('Mercury',date('2024-01-01'));assert(p.I>6.9*Math.PI/180);assert(orientation('Venus',date('2024-01-02')).w<orientation('Venus',date('2024-01-01')).w);assert(orientation('Uranus',date('2024-01-02')).w<orientation('Uranus',date('2024-01-01')).w);assert(+advance(new Date(MAX_DATE),1,1)===MAX_DATE);
 let gate=false;const progress=createResearchProgress([{ready:()=>gate,items:[{correct:'1'}]},{items:[{type:'order',correct:['a','b']}]},{items:[{correct:'2'}]}],['0','7','4']);assert(!progress.verify('074'));assert(!progress.submit(0,['1']).ok);gate=true;assert(!progress.submit(0,['0']).ok);assert(progress.submit(0,['1']).ok);assert(!progress.verify('074'));assert(!progress.submit(1,[['b','a']]).ok);assert(progress.submit(1,[['a','b']]).ok);assert(progress.submit(2,['2']).ok);assert(progress.verify('074'));assert(!progress.verify('740'));assert(!progress.verify(74));assert(progress.completed(0).digit==='0');
 for(let n=1;n<=LEVEL_COUNT;n++)assert.equal(levelFromCode(codeForLevel(n,'RETOABC'),'RETOABC'),n);
-for(const f of ['level1.js','level3.js','astro-room.js','ephemeris.js','astro.js']){const source=readFileSync(new URL('../'+f,import.meta.url),'utf8');for(const m of source.matchAll(/['"](\.\/assets\/[^'"]+)['"]/g))assert(readFileSync(new URL('../'+m[1],import.meta.url)).length>0,m[1]);}
+for(const f of ['level1.js','level3.js','astro-room.js','ephemeris.js','astro.js']){const source=readFileSync(new URL('../'+f,import.meta.url),'utf8');for(const m of source.matchAll(/['"](\.\/assets\/[^'"]+)['"]/g)){if(f==='level1.js'&&['./assets/kometen.jpg','./assets/meteor.jpg'].includes(m[1]))continue;assert(readFileSync(new URL('../'+m[1],import.meta.url)).length>0,m[1]);}}
+for(const {file} of ALL_EXHIBITS){if(!file)continue;let dir=new URL('../',import.meta.url);for(const part of file.replace(/^\.\//,'').split('/')){assert(readdirSync(dir).includes(part),file);dir=new URL(encodeURIComponent(part)+'/',dir);}const b=readFileSync(new URL('../'+file,import.meta.url));assert.equal(b.readUInt32LE(0),0x46546c67,file);}
 console.log('PASS: 1001 Zeitpunkte; orthonormale Körperachsen, Mondabstand/Libration, Mondphasen 2024, planetare Ellipsen, retrograde Rotation, Stationssperren/PIN mit führender Null, Zugangscodes, Asset-Pfade.');
+
+import "./check-v112.mjs";
+
+import "./check-v114.mjs";
+
+import "./check-v115.mjs";

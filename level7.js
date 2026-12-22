@@ -1,5 +1,5 @@
-import {THREE,box} from './engine.js?v=5.23';
-import {room,mat} from './astro-room.js?v=1.10';
+import {THREE,box} from './engine.js?v=5.24';
+import {room,mat} from './astro-room.js?v=1.15';
 import {createBlackHoleReward,rewardSkyMaterial} from './black-hole-reward.js';
 export const INSTRUCTIONS='Du hast den Astronomie-Escape-Room abgeschlossen. Erkunde das Schwarze Loch aus verschiedenen Perspektiven.';
 export function buildLevel(engine){

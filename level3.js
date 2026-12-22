@@ -1,10 +1,10 @@
-import {THREE,box} from './engine.js?v=5.23';
+import {THREE,box} from './engine.js?v=5.24';
 import {planetHeliocentric,PLANET_INFO} from './astro.js';
 import {ephemeris,eclToWorld,advance,MAX_DATE} from './ephemeris.js';
-import {V,TAU,texture,mat,room,consoleStand,display,button,solarVisual,litMaterial,orientBody,dateText,dateDialog,changeDate,simpleExit} from './astro-room.js?v=1.06';
+import {V,TAU,texture,mat,room,consoleStand,display,button,solarVisual,litMaterial,orientBody,dateText,dateDialog,changeDate,simpleExit} from './astro-room.js?v=1.15';
 export const INSTRUCTIONS='Erkunde die acht Planeten. Nutze das Kontrollpanel für die Reihung, die Datumspositionen sowie den Vergleich der Grössen und Distanzen. Beantworte am Ausgang eine einfache Frage.';
 export const PLACEHOLDER=false;
-const DAY=864e5,HALF=15,Y=2.75,KEYS=Object.keys(PLANET_INFO);
+const DAY=864e5,HALF=19,Y=2.75,KEYS=Object.keys(PLANET_INFO);
 // Mean radii (km), semi-major axes (AU); separate size and distance models.
 export const RADII={Sun:695700,Mercury:2439.7,Venus:6051.8,Earth:6371.0,Mars:3389.5,Jupiter:69911,Saturn:58232,Uranus:25362,Neptune:24622};
 export const AXES={Mercury:.38709927,Venus:.72333566,Earth:1.00000261,Mars:1.52371034,Jupiter:5.202887,Saturn:9.53667594,Uranus:19.18916464,Neptune:30.06992276};

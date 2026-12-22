@@ -474,6 +474,7 @@ export class LabEngine {
   // bleiben unverändert; der gesamte Ausgang samt Durchgang wird verschoben.
   setPlanetariumMode(enabled=false) {
     this.roomHalf=enabled?5.5:ROOM;
+    this.circularWalk=false;this.groundHeight=null;
     this.doorShiftZ=ROOM-this.roomHalf;
     for(const part of this.roomShell)part.visible=!enabled;
     for(const {object,z} of this.portalParts)object.position.z=z+this.doorShiftZ;
@@ -701,6 +702,9 @@ export class LabEngine {
         return dx*dx+dz*dz<PLAYER_RADIUS*PLAYER_RADIUS;
       }))return true;
       const gateHalf=DOOR_W/2-.12-PLAYER_RADIUS;
+      // Only open Moon/Mars environments use a circular walkable boundary.
+      // The existing exit corridor remains accessible, including after unlocking.
+      if(this.circularWalk && Math.hypot(x,z)>edge && !(Math.abs(x)<=gateHalf && z<-edge+.15))return true;
       if(z < -edge && (!this.doorOpen||Math.abs(x)>gateHalf))return true;
       // Geschlossenes Türblatt steht vor der Wand; der Spieler darf es nicht durchlaufen.
       if(!this.doorOpen&&Math.abs(x)<DOOR_W/2+PLAYER_RADIUS&&z<DOOR_Z+this.doorShiftZ+.18+.11+PLAYER_RADIUS)return true;
@@ -710,6 +714,7 @@ export class LabEngine {
     if(!blocked(x,pos.z))pos.x=x;
     const z=clamp(pos.z+step.z,this.doorOpen?EXIT_Z+this.doorShiftZ-.30:-edge,edge);
     if(!blocked(pos.x,z))pos.z=z;
+    if(this.groundHeight)pos.y=EYE+this.groundHeight(pos.x,pos.z);
     const delta=pos.clone().sub(before), df=delta.dot(f), ds=delta.dot(r);
     if(forward>0)this.motion.forward+=Math.max(0,df);
     if(forward<0)this.motion.back+=Math.max(0,-df);
