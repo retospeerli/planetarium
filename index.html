@@ -229,11 +229,11 @@
       // eine defekte Level-Abhängigkeit darf die anderen Räume nicht blockieren.
       const [{normalizeName, validateName, codeForLevel, levelFromCode, LEVEL_COUNT},
              {LabEngine}] = await Promise.all([
-        import('./crypto.js?v=1.03'), import('./engine.js?v=5.25')
+        import('./crypto.js?v=1.03'), import('./engine.js?v=5.25.1')
       ]);
       const levelResults = await Promise.allSettled([
         import('./level0.js?v=1.17'), import('./level1.js?v=1.17'), import('./level2.js?v=1.18'),
-        import('./level3.js?v=1.17'), import('./level4.js?v=1.17'), import('./level5.js?v=1.17'), import('./level6.js?v=1.17'), import('./level7.js?v=1.17')
+        import('./level3.js?v=1.17'), import('./level4.js?v=1.20'), import('./level5.js?v=1.17'), import('./level6.js?v=1.17'), import('./level7.js?v=1.17')
       ]);
       const levelModules = levelResults.map(result=>result.status==='fulfilled'?result.value:null);
       const LEVEL_BUILDERS = Object.freeze(levelModules.map((module, number) => {

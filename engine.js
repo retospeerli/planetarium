@@ -777,9 +777,9 @@ export class LabEngine {
           else if(mounted!==false){this.moveHeld(true);if(this.held===held&&this.drop(held,options))this.held=null;}
         }
         else if(o?.draggable&&!this.isRotating(obj)){this.select(obj);this.grab(obj);}
-        else if(o?.interactive){this.select(obj);this.audio.play('click');o.onClick?.(obj,this);}
+        else if(o?.interactive){this.select(obj);if(!o.silentClick)this.audio.play('click');o.onClick?.(obj,this);}
         else this.select(obj);
-      } else if(e.button===2&&o?.interactive&&this.withinReach(obj)){this.select(obj);this.audio.play('click');(o.onRightClick||o.onClick)?.(obj,this);}
+      } else if(e.button===2&&o?.interactive&&this.withinReach(obj)){this.select(obj);if(!o.silentClick)this.audio.play('click');(o.onRightClick||o.onClick)?.(obj,this);}
       this.updateCrosshair();
     });
     document.addEventListener('mousemove',e=>{

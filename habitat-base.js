@@ -2,6 +2,7 @@
 // One unit = metre. The shell is a set of actual wall/roof panels, not a solid cylinder.
 import {THREE,box,EYE,WALK_SPEED} from './engine.js?v=5.25';
 import {panel} from './astro-room.js?v=1.15';
+import {roundWindowWall} from './moon-base.js?v=1.20';
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),PI=Math.PI;
 export const BASE=Object.freeze({front:20,back:34,airlock:16,floor:.36,half:9.45,mid:3.15,exit:35.7});
 const mat=(color,extra={})=>new THREE.MeshStandardMaterial({color,roughness:.72,...extra});
@@ -36,7 +37,7 @@ export function airlockState(){
  if(pending>=0&&doors[1-pending].open<.001){doors[pending].target=1;pending=-1;}},
  get pending(){return pending;}};
 }
-export function buildHabitat(engine,world,{kind,notice,deposit,exitTask}){
+export function buildHabitat(engine,world,{kind,notice,deposit,exitTask,moonMission=null}){
  const mars=kind==='mars',root=new THREE.Group();root.name=mars?'Marsbasis':'Mondbasis';world.root.add(root);
  const B=BASE,F=B.floor,steel=mat(0x7c8b95,{metalness:.65,roughness:.43}),dark=mat(0x26333c,{metalness:.35}),foam=mat(0xe1e5e3,{roughness:.92}),shell=mat(0xffffff,{map:coatedTexture(mars),metalness:.12,roughness:.8}),gold=mat(0xc6a055,{metalness:.73,roughness:.37}),floorMap=floorTexture(),floor=mat(0xffffff,{map:floorMap,roughness:.85}),blue=mat(0x6c92ab,{metalness:.35}),glass=new THREE.MeshStandardMaterial({color:0x83b3ca,metalness:.05,roughness:.1,transparent:true,opacity:.075,side:THREE.DoubleSide,depthWrite:false}),em=mat(0xeefaff,{emissive:0xc9e8ff,emissiveIntensity:2.3}),warm=mat(0xf3d5a0,{emissive:0xffb76a,emissiveIntensity:1.6});
  floorMap.wrapS=floorMap.wrapT=THREE.RepeatWrapping;floorMap.repeat.set(3,7);
@@ -54,8 +55,9 @@ export function buildHabitat(engine,world,{kind,notice,deposit,exitTask}){
  const floorSlab=(cx,z,w,d)=>{details(cx,z,w,d,.32,F-.16,floor);details(cx,z,w+.12,d+.12,.09,F-.348,dark);};
  // Window openings cut into wall geometry; glass is a separate collision plane.
  function endWall(cx,z,w,opening=false,window=true){
-  if(opening){const side=(w-2.4)/2;for(const s of [-1,1])endWall(cx+s*(1.2+side/2),z,side,false,window);wall(cx,z,2.4,.20,.34,F+2.45-.17);return;}
+  if(opening){const side=(w-2.4)/2;for(const s of [-1,1])endWall(cx+s*(1.2+side/2),z,side,false,window&&(mars||s<0));wall(cx,z,2.4,.20,.34,F+2.45-.17);return;}
   if(!window){wall(cx,z,w,.20);return;}
+  if(!mars){roundWindowWall(engine,root,{x:cx,z,width:w,floor:F,foam,steel,glass});return;}
   const ww=w-.95,wy=F+1.47,wh=1.04;wall(cx,z,w,.20,.94,F+.47);wall(cx,z,w,.20,.45,F+2.225);
   for(const s of [-1,1])wall(cx+s*(ww/2+(w-ww)/4),z,(w-ww)/2,.20,1.06,wy);
   const g=details(cx,z,ww,.10,wh,wy,glass);g.castShadow=false;g.raycast=()=>{};g.updateWorldMatrix(true,true);engine.furniture.push(new THREE.Box3().setFromObject(g));
@@ -65,6 +67,7 @@ export function buildHabitat(engine,world,{kind,notice,deposit,exitTask}){
  function sideWall(x,z0,z1,window=false){
   const d=z1-z0,c=(z0+z1)/2;
   if(!window){wall(x,c,.20,d);return;}
+  if(!mars){roundWindowWall(engine,root,{x,z:c,width:d,yaw:PI/2,floor:F,foam,steel,glass});return;}
   const L=d-1,wy=F+1.47,wh=1.04;wall(x,c,.20,d,.94,F+.47);wall(x,c,.20,d,.45,F+2.225);
   for(const z of [z0+.25,z1-.25])wall(x,z,.20,.50,1.06,wy);
   const g=details(x,c,.095,L,wh,wy,glass);g.castShadow=false;g.raycast=()=>{};g.updateWorldMatrix(true,true);engine.furniture.push(new THREE.Box3().setFromObject(g));
@@ -128,8 +131,8 @@ export function buildHabitat(engine,world,{kind,notice,deposit,exitTask}){
    for(const face of [-1,1]){g.add(box(.15,.36,.10,dark,-s*.40,1.05,face*.14));g.add(box(.05,.26,.12,steel,-s*.40,1.05,face*.21));}
    g.add(box(1.07,.04,.23,blue,0,.22,0),box(1.07,.04,.23,blue,0,2.13,0));leaf.push(g);}
   const status=mat(0x3aad70,{emissive:0x38df78,emissiveIntensity:1.1});group.add(box(.33,.075,.29,status,0,2.56,0));
-  const action=()=>{air.request(id);notice('Luftschleuse',air.pending>=0?'Die andere Tür wird zuerst geschlossen.':'Tür wird bewegt. Innen- und Aussentür sind gegeneinander verriegelt.');};
-  engine.register(group,{solid:false,interactive:true,hoverHint:'Luftschleusentür',onClick:action});airGates.push({z,leaf,status,group});
+  const action=()=>{if(moonMission&&!moonMission.allowGate(id,air.doors[id]))return;air.request(id);notice('Luftschleuse',air.pending>=0?'Die andere Tür wird zuerst geschlossen.':'Tür wird bewegt. Innen- und Aussentür sind gegeneinander verriegelt.');};
+  engine.register(group,{solid:false,interactive:true,silentClick:!mars&&id===0,hoverHint:'Luftschleusentür',onClick:action});airGates.push({z,leaf,status,group});
  }
  hatch(16,0,'Äussere Luftschleusentür');hatch(20,1,'Innere Luftschleusentür');
  const airlight=new THREE.PointLight(0xebf6ff,19,4,2);airlight.position.set(0,F+2.2,18);root.add(airlight);
@@ -142,9 +145,17 @@ export function buildHabitat(engine,world,{kind,notice,deposit,exitTask}){
  details(0,34,2.72,.25,.13,F+2.47,steel);
  plaque(root,1.8,.22,'AUSGANG',0,F+2.64,33.87,PI);
  const terminal=new THREE.Group();terminal.position.set(2.05,F+1.43,33.12);terminal.rotation.y=PI;root.add(terminal);
- terminal.add(box(1.54,.78,.13,dark));const status=plaque(terminal,1.45,.19,exitTask.prompt,0,.24,.077);
- const msg=plaque(terminal,1.43,.16,'Antwort wählen',0,-.28,.077);
- exitTask.answers.forEach((a,i)=>{const g=new THREE.Group();g.position.set((i-.5)*.72,0,.08);terminal.add(g);g.add(box(.70,.25,.075,blue));plaque(g,.66,.21,a,0,0,.05);engine.register(g,{interactive:true,solid:false,onClick(){if(i===exitTask.correct){msg.refresh('Entriegelt');engine.completeLevel();}else{msg.refresh('Noch einmal versuchen');engine.audio.play('error');}}});});
+ terminal.add(box(1.54,.78,.13,dark));
+ let missionStatus=null,missionInfo=null;
+ if(moonMission){
+  plaque(terminal,1.45,.19,'MONDMISSION',0,.24,.077);
+  missionStatus=plaque(terminal,1.43,.19,'PROBEN 0/4 · LUKEN 0/3',0,0,.077);
+  missionInfo=plaque(terminal,1.43,.16,'ANALYSIERT 0/4',0,-.26,.077);
+ }else{
+  const status=plaque(terminal,1.45,.19,exitTask.prompt,0,.24,.077);
+  const msg=plaque(terminal,1.43,.16,'Antwort wählen',0,-.28,.077);
+  exitTask.answers.forEach((a,i)=>{const g=new THREE.Group();g.position.set((i-.5)*.72,0,.08);terminal.add(g);g.add(box(.70,.25,.075,blue));plaque(g,.66,.21,a,0,0,.05);engine.register(g,{interactive:true,solid:false,onClick(){if(i===exitTask.correct){msg.refresh('Entriegelt');engine.completeLevel();}else{msg.refresh('Noch einmal versuchen');engine.audio.play('error');}}});});
+ }
  // Exterior support framework, thermal blankets and rooftop solar wings.
  const solar=mat(0xffffff,{map:solarTexture(),metalness:.48,roughness:.39});
  for(const x of [-6.3,6.3]){for(const z of [21.4,32.6]){details(x,z,5.8,1.25,.24,.13,dark);for(const a of [-1,1])beam(root,[x+a*2.49,.04,z],[x+a*2.8,.6,z],.083,steel);}
@@ -178,12 +189,12 @@ export function buildHabitat(engine,world,{kind,notice,deposit,exitTask}){
   else {moving=cylinder(.057,.043,mat(0x2dd3bb,{emissive:0x15786c,emissiveIntensity:.8}),0,.039,0);control.add(moving);}
   let state=false;engine.register(control,{solid:false,interactive:true,hoverHint:type==='lever'?'Hebel':type==='toggle'?'Kippschalter':'Bedienknopf',onClick(){state=!state;if(type==='button')moving.material.emissiveIntensity=state?2:.6;else moving.rotation.x=state?.55:-.35;action(state);}});return control;}
  const command=desk(-2.04,22.05,1.62,1.10,PI/2);addMonitor(command,'BASISSTATUS',[mars?'AUSSEN: ~6 mbar':'AUSSEN: VAKUUM','DRUCKKABINE: BEREIT'],0,1.24,-.24,0,1.08,.57);
- const secondary=desk(2.06,22.05,1.62,1.1,-PI/2);addMonitor(secondary,'TELEMETRIE',[mars?'STAUB / WIND':'VAKUUM','SYSTEME: OK'],0,1.24,-.24,0,1.08,.57);
+ const secondary=desk(2.06,mars?22.05:23.45,1.62,1.1,-PI/2);addMonitor(secondary,'TELEMETRIE',[mars?'STAUB / WIND':'VAKUUM','SYSTEME: OK'],0,1.24,-.24,0,1.08,.57);
  hardware(command,-.48,.32,'lever',s=>{airlight.color.setHex(s?0xffbb80:0xebf6ff);interiorLights.slice(3,6).forEach(l=>l.color.setHex(s?0xffc996:0xe9f5ff));notice('Beleuchtung',s?'Warmer Arbeitslichtmodus.':'Kühler Arbeitslichtmodus.');});
  hardware(command,0,.32,'toggle',s=>{em.emissiveIntensity=s?1.0:2.3;interiorLights.forEach(l=>l.intensity=s?12:30);notice('Innenlicht',s?'Nachtbetrieb.':'Arbeitsbetrieb.');});
  hardware(command,.48,.32,'button',s=>{notice('Drucksystem',s?'Drucküberwachung aktiv.':'Drucküberwachung im Standby.');});
  hardware(secondary,0,.32,'button',s=>{airlight.color.setHex(s?0xff4e37:0xebf6ff);notice('Alarmtest',s?'Übungsalarm aktiviert.':'Übungsalarm quittiert.');});
- chair(-.90,22.05,PI/2);chair(.90,22.05,-PI/2);
+ chair(-.90,22.05,PI/2);chair(.90,mars?22.05:23.45,-PI/2);
  // PC workbench with three angled curved monitor panels, keyboard and hologram.
  const pc=desk(7.55,22.0,2.65,1.05,0);for(const [x,yaw] of [[-.77,.20],[0,0],[.77,-.20]]){const m=addMonitor(pc,mars?'MARS / SOL':'MOND / MISSION',[mars?'OBERFLÄCHENKARTE':'LANDEGEBIETE','DATENMODELL'],x,1.25,-.29,yaw,.72,.46);engine.register(m,{solid:false,interactive:true,hoverHint:'PC-Lernstation',onClick(){notice('PC-Lernstation',mars?'Der Mars hat eine dünne CO₂-Atmosphäre. Der bläuliche Sonnenuntergang entsteht durch die Streuung an feinem Staub.':'Der Mond hat praktisch keine Atmosphäre. Die Sonne erzeugt harte Schatten und der Himmel bleibt schwarz.');}});}
  const kb=box(.76,.045,.28,dark,0,.86,.18);pc.add(kb);for(let i=0;i<12;i++)for(let j=0;j<4;j++)pc.add(box(.045,.015,.045,foam,(i-5.5)*.057,.89,.07+j*.055));
@@ -192,9 +203,9 @@ export function buildHabitat(engine,world,{kind,notice,deposit,exitTask}){
  const lab=desk(-8.30,25.0,3.55,1.22,PI/2);plaque(root,2.25,.29,mars?'Gesteinslabor · Mars':'Gesteinslabor · Mond',-9.31,F+2.14,25,PI/2);
  const glove=new THREE.Group();glove.position.set(-.67,.86,-.04);lab.add(glove);glove.add(box(1.30,.09,.68,steel,0,.05,0),box(1.30,.07,.68,steel,0,.76,0),box(1.30,.64,.035,glass,0,.40,.33),box(1.30,.64,.035,glass,0,.40,-.33),box(.035,.64,.68,glass,.64,.40,0),box(.035,.64,.68,glass,-.64,.40,0));for(const x of [-.33,.33]){torus(glove,.13,.033,dark,x,.36,.36);const hand=cylinder(.082,.24,dark,x,.36,.22);hand.rotation.x=PI/2;glove.add(hand);}glove.add(box(1.05,.035,.15,em,0,.71,0));glove.traverse(o=>{if(o.isMesh&&o.material===glass){o.raycast=()=>{};o.castShadow=false;}});engine.register(glove,{solid:false,interactive:true,hoverHint:'Handschuhkasten · Proben ablegen',onClick:()=>deposit('glovebox')});
  const micro=new THREE.Group();micro.position.set(1.05,.85,.10);lab.add(micro);micro.add(box(.42,.06,.34,dark),box(.085,.39,.13,steel,-.12,.22,-.04),box(.28,.055,.22,steel,.015,.16,0));const tube=cylinder(.063,.28,foam,.07,.35,0);tube.rotation.z=-.45;micro.add(tube);micro.add(cylinder(.071,.09,dark,.125,.48,0));
- const station=desk(-8.15,29.2,2.15,1.23,PI/2);const analyzer=new THREE.Group();analyzer.position.set(0,.85,0);station.add(analyzer);analyzer.add(box(1.72,.075,.77,steel,0,.035,0),box(1.72,.11,.10,dark,0,.09,-.38),box(1.68,.025,.38,mat(0xd4ddd9),0,.085,-.08));for(let i=0;i<4;i++)analyzer.add(box(.008,.025,.38,dark,(i-1.5)*.40,.106,-.08));const aScreen=addMonitor(station,'PROBENANALYSE',['PROBEN SAMMELN','ABLAGE ANKLICKEN'],0,1.20,-.37,0,.92,.45);
- const tray=plaque(analyzer,1.54,.19,'PROBEN ABLEGEN',0,.093,.04);tray.mesh.rotation.x=-PI/2;tray.mesh.position.z=.24;
- engine.register(analyzer,{solid:false,interactive:true,hoverHint:'Gesammelte Proben im Labor ablegen',onClick:()=>deposit()});
+ const station=desk(-8.15,29.2,2.15,1.23,PI/2);const analyzer=new THREE.Group();analyzer.position.set(0,.85,0);station.add(analyzer);analyzer.add(box(1.72,.075,.77,steel,0,.035,0),box(1.72,.11,.10,dark,0,.09,-.38),box(1.68,.025,.38,mat(0xd4ddd9),0,.085,-.08));for(let i=0;i<4;i++)analyzer.add(box(.008,.025,.38,dark,(i-1.5)*.40,.106,-.08));const aScreen=addMonitor(station,'PROBENANALYSE',mars?['PROBEN SAMMELN','ABLAGE ANKLICKEN']:['PROBENLUKE AUSSEN','GEOLOGIE'],0,1.20,-.37,0,.92,.45);
+ if(mars){const tray=plaque(analyzer,1.54,.19,'PROBEN ABLEGEN',0,.093,.04);tray.mesh.rotation.x=-PI/2;tray.mesh.position.z=.24;}
+ engine.register(analyzer,{solid:false,interactive:true,hoverHint:mars?'Gesammelte Proben im Labor ablegen':'Probenanalyse',onClick:()=>deposit()});
  engine.register(aScreen,{solid:false,interactive:true,hoverHint:'Analysegerät',onClick:()=>deposit()});
  const vitrine=new THREE.Group();vitrine.position.set(-4.9,F,31.9);vitrine.add(box(1.5,.85,1.0,dark,0,.425,0),box(1.51,.08,1.01,foam,0,.88,0),box(1.50,.52,.035,glass,0,1.15,.5),box(1.5,.52,.035,glass,0,1.15,-.5),box(.035,.52,1.,glass,.75,1.15,0),box(.035,.52,1.,glass,-.75,1.15,0),box(1.5,.035,1.,glass,0,1.42,0),box(1.35,.05,.14,em,0,1.38,-.25));furniture(engine,root,vitrine);
  if(mars){const core=mat(0xbecaca,{roughness:.38});for(const x of [-.38,0,.38])vitrine.add(cylinder(.078,.43,core,x,1.14,-.09));}
@@ -206,8 +217,10 @@ export function buildHabitat(engine,world,{kind,notice,deposit,exitTask}){
   return world.height(x,z);
  },
  ceilingAt(x,z){if(Math.abs(x)<B.half&&z>20&&z<34)return F+2.73;if(Math.abs(x)<1.35&&z>=16&&z<=36.8)return F+2.45;return Infinity;},
- blocked(x,z,feet){const r=.22;if(Math.abs(x)<1.39){for(let i=0;i<2;i++)if(blockedDoor(air.doors[i])&&Math.abs(z-airGates[i].z)<r+.14)return true;if(!engine.doorOpen&&Math.abs(z-34)<r+.13)return true;}return false;},
- update(dt){const pos=engine.camera.position;air.update(dt,i=>Math.abs(pos.x)<1.40&&Math.abs(pos.z-airGates[i].z)<.55);
+ blocked(x,z,feet){const r=.22;if(Math.abs(x)<1.39){for(let i=0;i<2;i++)if((blockedDoor(air.doors[i])||moonMission?.blockGate(i))&&Math.abs(z-airGates[i].z)<r+.14)return true;if(!engine.doorOpen&&Math.abs(z-34)<r+.13)return true;}return false;},
+ update(dt){const pos=engine.camera.position,oldInner=air.doors[1].open;air.update(dt,i=>Math.abs(pos.x)<1.40&&Math.abs(pos.z-airGates[i].z)<.55);
+  moonMission?.innerMotion(air.doors[1].open-oldInner);
+  if(moonMission){const p=moonMission.progress;missionStatus.refresh('PROBEN '+p.delivered+'/4 · LUKEN '+p.usedHatches+'/3');missionInfo.refresh(p.complete?'ENTRIEGELT':'ANALYSIERT '+p.analyses+'/4');}
   airGates.forEach(({leaf,status},i)=>{const d=air.doors[i];leaf.forEach((g,j)=>g.position.x=(j?1:-1)*(.57+1.15*d.open));status.color.setHex(d.open>.92?0x48c783:0xc76530);status.emissive.setHex(d.open>.92?0x38df78:0xff782f);});
   const q=engine.door.rotation.y/(PI/2);exitLeaves.forEach((g,i)=>g.position.x=(i?1:-1)*(.59+1.17*q));orb.rotation.y+=dt*.18;
  }};

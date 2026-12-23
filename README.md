@@ -1,4 +1,22 @@
-# Astronomie-Escape-Room V1.18
+# Astronomie-Escape-Room V1.20
+
+## V1.20 – Mondmission: Proben sammeln, einschleusen und analysieren
+
+- Level 4: Kleine runde Bullaugen mit tatsächlichen Wandöffnungen. Die innere Luftschleusentür erzeugt beim Öffnen und Schliessen ein synthetisches Druck-/Motorgeräusch (WebAudio); die äussere Tür bleibt stumm. Keine zusätzlichen Audiodateien erforderlich. Die bisherigen historischen Kennedy- und Armstrong-Aufnahmen bleiben erhalten.
+- Raumanzug in einer Nische bei der inneren Schleusentür: Das vorhandene Astronautenmodell ist auf 1,85 m Höhe skaliert (Anschauungsgrösse). Anklicken zieht ihn an, blendet das Modell aus und aktiviert eine dezente Helmansicht. Ohne Anzug kein Austritt; im Innern kann der Anzug wieder abgelegt werden.
+- Neue Pflichtaufgabe: Vier echte GLB-Gesteinsmodelle ausserhalb der Basis sammeln, eines davon in einem Krater. Die drei voneinander getrennten Probenluken an der Aussenwand des Labors nehmen zwei, eine und eine Probe auf. Pro Klick wird eine Probe transferiert. Mit noch eingesammelten Proben kann die innere Schleusentür nicht geöffnet werden. 
+- Die bisherige Laborstation erhält für jede übertragene Probe ein eigenes Analysefeld mit dem originalen Gesteinsmodell. Erst nach der Rückkehr und der Abgabe aller vier Proben sind die vier Einzelanalysen möglich. Die Analyse zeigt qualitative Beobachtungen und Modellabmessungen, keine erfundenen chemischen Messwerte. Nach der vierten Analyse öffnet der Ausgang automatisch; ASTROMASTER bleibt verfügbar.
+- Nur die Mondmission wird funktional geändert; die Engine berücksichtigt zusätzlich eine optionale objektbezogene Unterdrückung des Klicktons. Keine neuen Modelle oder Texturen. Mars behält seine bisherigen Abläufe.
+- Prüfung: `node tests/check.mjs` bestanden (bestehende Warnungen für fehlende optionale Bilddateien bleiben). Lokaler Chromium/WebGL-Test: Raumanzug und Helmansicht, innere Türgeräusche und stumme Aussentür, begehbarer Krater, Sammlung aller vier GLBs, animierter Transfer durch alle drei Luken, Rückkehr durch die Luftschleuse und vier Einzelanalysen bis zur Freigabe; Mars ohne Mondmission geprüft. Keine vollständige Durchspielung aller Level oder Leistungsmessung auf Schulcomputern.
+- Installation: Kumulatives Update für V1.18 oder V1.19. Archivinhalt in die Repository-Wurzel entpacken und überschreiben. Die MP3-Dateien aus V1.19 sind enthalten; bestehende Modelle und Texturen müssen nicht erneut hochgeladen werden.
+
+
+## V1.19 – Historische Tonaufnahmen auf dem Mond (Level 4)
+
+- Unveränderte, vom Nutzer bereitgestellte MP3-Originaldateien in `assets/audio/`: Kennedy (ca. 27 s) startet automatisch, sobald die Mondbasis spielbereit ist und die Aufnahme dekodiert wurde. Armstrong (ca. 13 s) startet beim ersten Bodenkontakt ausserhalb der Basis, nicht beim Öffnen der Tür oder auf der Rampe. Bei einem Sprung über das Rampenende erfolgt der Trigger bei der Landung. Die Aufnahme wird pro Levelbesuch nur einmal abgespielt und hat bei einem frühen Austritt Vorrang vor der noch laufenden Kennedy-Aufnahme.
+- Vorhandener WebAudio-Kontext (Freigabe durch die normale Spielinteraktion); Browser-Audiofreigabe wird respektiert. Beim Beenden/Wechseln des Levels wird die Aufnahme gestoppt; beim Neustart läuft der Ablauf wieder von vorn. Keine UI-Änderungen, keine neuen Aufgaben, keine externen Audioquellen. Alle übrigen Level, deren Assets und die Engine unverändert.
+- `node tests/check.mjs` sowie lokaler Chromium-Test mit echten dekodierten MP3s, laufendem AudioContext, Bewegung durch beide Schleusentüren über die Rampe, einmaligem Mondboden-Trigger, Rückkehr und erneutem Austritt, Stopp beim Levelwechsel und Kontrolle auf Level 5 bestanden. Bereits bekannte optionale Fotos fehlen weiterhin.
+- Update für V1.18: Inhalt in die Repository-Wurzel entpacken, Dateien überschreiben und den Ordner `assets/audio/` mit beiden MP3-Dateien übernehmen. Keine anderen Assets erneut hochladen.
 
 ## V1.18 – Planetarium (Level 2)
 
