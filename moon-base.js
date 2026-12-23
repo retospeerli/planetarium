@@ -65,7 +65,7 @@ export function createVisor(){
 }
 
 export function buildSuitNiche(engine,root,floor){
- const g=new THREE.Group();g.name='Raumanzug-Nische';g.position.set(2.15,floor,20.61);root.add(g);
+ const g=new THREE.Group();g.name='Raumanzug-Nische';g.position.set(2.48,floor,18);g.rotation.y=-Math.PI/2;root.add(g);
  const white=mat(0xd9e1e3),dark=mat(0x263740),metal=mat(0x7c8b95,{metalness:.6});
  // Open-front recessed locker, broad enough for the model's outstretched arms.
  g.add(box(1.94,2.22,.085,dark,0,1.11,-.43),box(.06,2.22,.90,white,-.97,1.11,0),box(.06,2.22,.90,white,.97,1.11,0),box(2.0,.055,.90,white,0,2.21,0),box(2.0,.055,.90,metal,0,.0275,0));
@@ -74,7 +74,7 @@ export function buildSuitNiche(engine,root,floor){
  const tag=panel(1.7,.17,'RAUMANZUG');tag.mesh.position.set(0,2.30,.46);g.add(tag.mesh);
  // No solid volume across the front: players can approach the real suit.
  for(const o of g.children.slice(0,5)){o.updateWorldMatrix(true,true);engine.furniture.push(new THREE.Box3().setFromObject(o));}
- return {root:g,position:new THREE.Vector3(2.15,floor+.055,20.61)};
+ return {root:g,yaw:g.rotation.y,position:new THREE.Vector3(2.48,floor+.055,18)};
 }
 
 export function buildSampleHatch(engine,base,{floor,x,z,yaw,id,capacity,canUse,begin,finish}){

@@ -533,6 +533,7 @@ export class LabEngine {
   clearLevel() {
     this.researchClose?.(false);
     this.interactionNoticeClose?.(false);
+    this.labWork?.leave();
     this.leaveRide();this.rideTargets.clear();
     this.cancelPointer(); this.falling.clear(); this.rotations.clear(); this.setTask(null,'');
     this.levelCleanup?.();this.levelCleanup=null;this.levelUpdate=null;this.clearOptics();
@@ -658,7 +659,7 @@ export class LabEngine {
   syncHUD() {
     const playing=this.canMove;
     this.updateSelection();
-    if(this.crosshair) this.crosshair.hidden=!!this.ride || !playing || !this.locked;
+    if(this.crosshair) this.crosshair.hidden=!!this.ride || !!this.labWork || !playing || !this.locked;
     if(this.captureHint) this.captureHint.hidden=!!this.ride || !playing || this.locked;
     if(!playing || !this.locked) {this.crosshair?.classList.remove('hand','holding','distant');this.setReachHint();}
   }
@@ -761,6 +762,8 @@ export class LabEngine {
       if(!this.canMove)return;
       e.preventDefault();this.audio.unlock();
       if(!this.locked){if(e.button===0)this.captureMouse();return;}
+      if(this.labWork){this.labWork.click(e.button);return;}
+      if(this.state==='escaping'){const o=this.objects.get(this.pick());if(o?.allowAfterComplete&&e.button===0){if(!o.silentClick)this.audio.play('click');o.onClick?.();}return;}
       if(this.state!=='playing'||this.ride)return;
       if(e.button===0&&!this.held&&this.rideTargets.size){const hit=this.aimTarget();if(hit?.ride){this.enterRide(hit);this.updateCrosshair();return;}}
       const obj=this.held||this.pick(),o=this.objects.get(obj);
@@ -784,6 +787,7 @@ export class LabEngine {
     });
     document.addEventListener('mousemove',e=>{
       if(!this.canMove||!this.locked)return;
+      if(this.labWork){this.labWork.move(e.movementX,e.movementY);return;}
       const oldPitch=this.pitch; this.yaw-=e.movementX*.0022;
       this.pitch=clamp(this.pitch-e.movementY*.0022,-Math.PI/2+.025,Math.PI/2-.025);
       this.motion.look+=Math.hypot(e.movementX*.0022,this.pitch-oldPitch);
@@ -792,7 +796,7 @@ export class LabEngine {
     document.addEventListener('pointerlockchange',()=>{
       this.lockPending=false;
       if(this.locked&&!this.canMove){this.releaseMouse();return;}
-      if(!this.locked){this.keys.clear();if(this.ride)this.leaveRide();}
+      if(!this.locked){this.keys.clear();this.labWork?.leave();if(this.ride)this.leaveRide();}
       this.syncHUD();
     });
     document.addEventListener('pointerlockerror',()=>this.captureFailed());
@@ -801,6 +805,9 @@ export class LabEngine {
       e.preventDefault();this.carryDistance=clamp(this.carryDistance+Math.sign(e.deltaY)*.15,.65,this.interactionReach-.15);
     },{passive:false});
     window.addEventListener('keydown',e=>{
+      if(this.labWork){
+        if(['Escape','KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)){e.preventDefault();this.labWork.leave();}return;
+      }
       if(this.ride&&(e.code==='Space'||e.code==='Escape'||e.key==='Escape')){e.preventDefault();if(!e.repeat)this.leaveRide();return;}
       if(!this.canMove||!this.locked)return;
       if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyA','KeyS','KeyD'].includes(e.code)){
@@ -825,8 +832,10 @@ export class LabEngine {
   }
   updateCrosshair() {
     if(!this.crosshair||!this.locked)return;
+    if(this.labWork){this.crosshair.classList.remove('hand','holding','distant');this.setReachHint();return;}
     if(this.ride){this.crosshair.classList.remove('hand','holding','distant');this.setReachHint();return;}
-    const hit=this.state==='playing'&&!this.held?this.aimTarget():null;
+    let hit=(this.state==='playing'||this.state==='escaping')&&!this.held?this.aimTarget():null;
+    if(this.state==='escaping'&&!this.objects.get(hit?.object)?.allowAfterComplete)hit=null;
     const distant=!!hit&&(hit.ride?!this.rideReach(hit):(hit.distance>this.interactionReach||!this.withinReach(hit.object)));
     this.crosshair.classList.toggle('hand',!!hit&&!distant);
     this.crosshair.classList.toggle('holding',this.state==='playing'&&!!this.held);
@@ -1094,6 +1103,7 @@ export class LabEngine {
   }
   stop() {
     this.researchClose?.(false);
+    this.labWork?.leave();
     this.leaveRide();
     this.wallMedia?.powerOff();
     this.state='idle';this.dialogOpen=false;this.cancelPointer();this.releaseMouse();this.falling.clear();this.rotations.clear();
@@ -1119,7 +1129,7 @@ export class LabEngine {
   frame(now) {
     const elapsed=Math.max(0,(now-this.lastFrame)/1000);
     const dt=clamp(elapsed,0,.05);this.lastFrame=now;
-    if(this.canMove&&this.locked){if(this.ride)this.moveRide(dt);else this.movePlayer(dt);}
+    if(this.canMove&&this.locked&&!this.labWork){if(this.ride)this.moveRide(dt);else this.movePlayer(dt);}
     if(this.state==='playing'||this.state==='escaping')this.updateRotations(elapsed);
     if(this.state==='playing'){
       if(this.locked&&!this.dialogOpen){this.moveHeld();this.updateCrosshair();}

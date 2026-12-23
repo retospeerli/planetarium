@@ -2,12 +2,13 @@
 // No outdoor placards, platforms or switches: click the actual exhibit.
 import {THREE,EYE,box} from './engine.js?v=5.25';
 import {surfaceRoom,random} from './surface-world.js?v=1.17';
-import {BASE,buildHabitat,installPlanetPhysics} from './habitat-base.js?v=1.20';
+import {BASE,buildHabitat,installPlanetPhysics} from './habitat-base.js?v=1.21';
 import {startModelLoading} from './model-loader.js?v=1.15';
 import {addExhibit} from './museum.js?v=1.15';
 import {panel} from './astro-room.js?v=1.15';
-import {buildSuitNiche,buildSampleHatch,createPressureSound,createVisor} from './moon-base.js?v=1.20';
-import {createLunarMission,LUNAR_HATCH_CAPACITIES} from './moon-mission.js?v=1.20';
+import {buildSuitNiche,buildSampleHatch,createPressureSound,createVisor} from './moon-base.js?v=1.21';
+import {createLunarMission,LUNAR_HATCH_CAPACITIES} from './moon-mission.js?v=1.21';
+import {buildGloveStation,createSampleMap,createMoonComputers} from './moon-lab.js?v=1.21';
 
 export const SAMPLE_MODELS={
  moon:[
@@ -70,16 +71,16 @@ export function buildHabitatLevel(engine,{kind,half,ground,secondary,exitTask,de
  const world=surfaceRoom(engine,{kind,half,zones,habitat:true,excluded:(x,z)=> (z>12.5&&z<37.5&&Math.abs(x)<11.5)||samples.some(m=>m.preserveRelief&&Math.hypot(x-m.x,z-m.z)<1.4)||excluded?.(x,z)});
  // Old standard exit is invisible here; the in-base hatch is the only exit.
  engine.portalParts.forEach(({object})=>object.visible=false);engine.interactionReach=2.40;
- let base,transfers=[],suit=null,niche=null,wearingSuit=false;
+ let base,transfers=[],suit=null,niche=null,wearingSuit=false,stations=[],map=null,computer=null;
  const moonProgress=mars?null:createLunarMission(samples.length);
  const visor=mars?null:createVisor(),pressure=mars?null:createPressureSound(()=>engine.audio.ctx);
- const delivered=new Set(),analysisFields=new Map(),lunarMission=mars?null:{
-  progress:moonProgress,
+ const delivered=new Set(),lunarMission=mars?null:{
+  progress:moonProgress,openPC(i){computer?.open(i);},
   allowGate(id,door){
    // Closing an open door is always allowed. A suit protects the player
    // before the outer hatch can open; material samples stay outside.
    if(door.target===1)return true;
-   if(id===0&&!wearingSuit){notice.show('Luftschleuse','Ziehe zuerst den Raumanzug in der Nische neben der inneren Schleusentür an.');return false;}
+   if(id===0&&!wearingSuit){notice.show('Luftschleuse','Ziehe zuerst den Raumanzug in der Nische in der Luftschleuse an.');return false;}
    if(id===1&&bag.size){notice.show('Probentransfer','Gib die Gesteinsproben zuerst draussen an den drei Probenluken ab.');return false;}
    return true;
   },
@@ -107,17 +108,25 @@ export function buildHabitatLevel(engine,{kind,half,ground,secondary,exitTask,de
   const meta=secondary.find(m=>m.name==='Astronaut');
   if(!meta)throw new Error('Raumanzug-Modell fehlt im Apollo-Katalog.');
   const inCabin=()=>engine.camera.position.z>BASE.front+.15&&engine.camera.position.z<BASE.back&&Math.abs(engine.camera.position.x)<BASE.half;
+  const inAirlock=()=>{const p=engine.camera.position;return p.z>BASE.airlock+.20&&p.z<BASE.front-.20&&p.x>-1.2&&p.x<3.07;};
+  const safeToRemove=()=>inAirlock()&&base.air.doors[0].open<.001&&base.air.doors[0].target===0&&base.air.pending!==0;
   function equip(value){
    wearingSuit=value;suit.pivot.visible=!value;visor.show(value);
    notice.show('Raumanzug',value?'Raumanzug angezogen. Du kannst die Luftschleuse verlassen.':'Raumanzug abgelegt.');
   }
-  suit=makeModel(engine,world,{...meta,name:'Raumanzug anziehen',x:niche.position.x,z:niche.position.z,yaw:0,lifeSize:true,fit:'height',size:1.85},notice,{parent:base.root,position:niche.position,onClick(){if(inCabin()&&!wearingSuit)equip(true);}});
+  suit=makeModel(engine,world,{...meta,name:'Raumanzug anziehen',x:niche.position.x,z:niche.position.z,yaw:niche.yaw,lifeSize:true,fit:'height',size:1.85},notice,{parent:base.root,position:niche.position,onClick(){if(inAirlock()&&!wearingSuit)equip(true);}});
   objects.push(suit);
   // Clicking the empty locker after returning into the pressure cabin
   // replaces the suit model; the mask stays on until explicitly removed.
-  engine.register(niche.root,{interactive:true,solid:false,hoverHint:'Raumanzug-Nische',onClick(){if(wearingSuit&&inCabin())equip(false);else if(!wearingSuit&&!suit.loaded)notice.show('Raumanzug',suit.status.message);}});
-  // Rear wall of the geology module: three independently operated,
-  // numbered vacuum chambers, one with two slots and two with one.
+  engine.register(niche.root,{interactive:true,solid:false,hoverHint:'Raumanzug-Nische',onClick(){if(wearingSuit&&safeToRemove())equip(false);else if(wearingSuit)notice.show('Raumanzug','Schliesse zuerst die Aussentür vollständig.');else if(!wearingSuit&&!suit.loaded)notice.show('Raumanzug',suit.status.message);}});
+  // Three aligned laboratory stations on the cabin side of the rear wall.
+  stations=LUNAR_HATCH_CAPACITIES.map((_,id)=>buildGloveStation(engine,base.root,{
+   id,x:-8.60+id*1.90,z:BASE.back-.65,floor:BASE.floor,progress:moonProgress,inCabin,canSit:()=>!wearingSuit,
+   notice:(a,b)=>notice.show(a,b),finished(){
+    if(moonProgress.complete){computer?.update();engine.completeLevel();notice.show('Mondmission','Alle drei Untersuchungen abgeschlossen. Der Mondbericht ist am PC verfügbar.');}
+   }
+  }));
+  computer=createMoonComputers(engine,base.moonMonitors,moonProgress,(a,b)=>notice.show(a,b));
   transfers=LUNAR_HATCH_CAPACITIES.map((capacity,id)=>buildSampleHatch(engine,base,{floor:BASE.floor,x:-8.60+id*1.90,z:BASE.back+.30,yaw:0,id,capacity,
    canUse(){const p=engine.camera.position;if(p.z<=BASE.back+.16||!wearingSuit){notice.show('Probenluke','Die Probenluken werden nur von aussen mit dem Raumanzug bedient.');return false;}return true;},
    begin(){
@@ -125,26 +134,14 @@ export function buildHabitatLevel(engine,{kind,half,ground,secondary,exitTask,de
     if(!bag.size){notice.show('Probenluke '+(id+1),'Die Probentasche ist leer.');return null;}
     const ex=bag.values().next().value,i=science.indexOf(ex);
     if(!moonProgress.reserve(id,i))return null;
-    bag.delete(ex);ex.state='transfer';return [ex]; // one rock per sealed transfer cycle
+    bag.delete(ex);ex.state='transfer';return [ex];
    },
    finish(payload){
     for(const ex of payload){
      const i=science.indexOf(ex);if(!moonProgress.receive(i))continue;
-     base.analyzer.add(ex.pivot);ex.pivot.position.set((i-1.5)*.40,.105,-.08);ex.pivot.rotation.set(0,0,0);ex.pivot.visible=true;ex.state='lab';delivered.add(ex);
-     const label='Probe '+String.fromCharCode(65+i),location=ex.meta.preserveRelief?'Kraterboden':'Mondoberfläche';
-     const field=new THREE.Group();field.name='Analysefeld · '+label;field.position.set((i-1.5)*.40,.120,.255);base.analyzer.add(field);
-     field.add(box(.374,.036,.205,new THREE.MeshStandardMaterial({color:0x263740,metalness:.25,roughness:.65})));
-     const card=panel(.35,.18,[label.toUpperCase(),location,'ANALYSE']);card.mesh.rotation.x=-Math.PI/2;card.mesh.position.y=.019;field.add(card.mesh);
-     engine.register(field,{interactive:true,solid:false,hoverHint:label+' · Analyse',onClick(){
-      if(!inCabin())return;
-      if(moonProgress.delivered!==samples.length){notice.show('Probenanalyse','Zuerst alle vier Gesteinsproben über die drei Probenluken abgeben.');return;}
-      const modelSize=ex.modelBounds.getSize(new THREE.Vector3()).multiplyScalar(ex.modelScale),dims=[modelSize.x,modelSize.y,modelSize.z].map(v=>(v*100).toFixed(0)).join(' × ');
-      if(moonProgress.analyze(i)){card.refresh([label.toUpperCase(),location,'ANALYSIERT'],'#174638','#dfffee');engine.audio.play('confirm');}
-      notice.show(label+' · '+location,ex.meta.info+' Fundstelle im Spiel: '+location+'. Modellmasse: '+dims+' cm. Untersuche Form, Farbe und Oberflächenstruktur. Chemische Zusammensetzung und Originalgrösse lassen sich nicht aus dem 3D-Modell ablesen.');
-      if(moonProgress.complete)engine.completeLevel();
-     }});analysisFields.set(ex,field);
+     stations[id].mount(ex);delivered.add(ex);
     }
-    notice.show('Probenluke '+(id+1),moonProgress.delivered+'/4 Proben im Labor · '+moonProgress.usedHatches+'/3 Luken verwendet.');
+    notice.show('Probenluke '+(id+1),moonProgress.delivered+'/3 Proben im Labor · '+moonProgress.usedHatches+'/3 Luken verwendet.');
    }
   }));
  }
@@ -173,18 +170,24 @@ export function buildHabitatLevel(engine,{kind,half,ground,secondary,exitTask,de
    if(!mars){
     if(ex.state==='lab'){notice.show(m.name,m.info+' · Im Labor: vergleichbare Form, Farbe und Oberfläche; keine chemischen Messwerte.');return;}
     if(!wearingSuit||ex.state!=='ground')return;
+    if(bag.size+moonProgress.reserved>=moonProgress.required){notice.show('Probentasche','Drei von vier Proben genügen. Die übrige Probe bleibt auf dem Mond.');return;}
    }
    if(ex.state==='bag')return;ex.state='bag';ex.pivot.visible=false;bag.add(ex);engine.audio.play('click');
    notice.show(m.name,m.info+' · Probentasche: '+bag.size+(!mars?' · Abgabe an den drei Luken an der Rückseite der Basis.':''));
   }});ex.state='ground';if(!m.fixed)science.push(ex);objects.push(ex);
  }
+ if(!mars)map=createSampleMap(engine,science,moonProgress,bag);
  decorate?.(world);
  const updateDust=mars?marsDust(world,base):null;
  engine.camera.position.set(0,BASE.floor+EYE,25.0);engine.yaw=0;engine.pitch=-.02;engine.applyView();
  const physics=installPlanetPhysics(engine,world,base,{gravity:mars?3.72:1.62,half});
  const loading=startModelLoading(objects);
  engine.setUpdate(dt=>{for(const ex of objects){if(ex.loaded&&ex.rotating)ex.pivot.rotation.y+=dt*.55;ex.animation?.update(dt);}});
- engine.surfaceFrame=dt=>{base.update(dt);for(const hatch of transfers)hatch.update(dt);notice.update(dt);updateDust?.(dt);if(!mars)visor.show(wearingSuit&&(engine.state==='playing'||engine.state==='escaping'));};
- engine.setCleanup(()=>{pressure?.dispose();visor?.dispose();loading.stop();notice.dispose();for(const ex of objects)ex.animation?.dispose();world.restore();engine.portalParts.forEach(({object})=>object.visible=true);});
- return {world,base,objects,physics,loading,bag,transfers,suit,niche,delivered,analysisFields,moonProgress,get wearingSuit(){return wearingSuit;}};
+ engine.surfaceFrame=dt=>{base.update(dt);for(const hatch of transfers)hatch.update(dt);notice.update(dt);updateDust?.(dt);if(!mars){
+  const active=engine.state==='playing'||engine.state==='escaping';
+  if(active)for(const station of stations)station.update(dt);
+  computer?.update();visor.show(wearingSuit&&active);map?.update(wearingSuit&&active&&!engine.labWork&&!engine.dialogOpen);
+ }};
+ engine.setCleanup(()=>{pressure?.dispose();visor?.dispose();map?.dispose();computer?.dispose();stations.forEach(s=>s.dispose());loading.stop();notice.dispose();for(const ex of objects)ex.animation?.dispose();world.restore();engine.portalParts.forEach(({object})=>object.visible=true);});
+ return {world,base,objects,physics,loading,bag,transfers,suit,niche,delivered,stations,computer,moonProgress,get wearingSuit(){return wearingSuit;}};
 }

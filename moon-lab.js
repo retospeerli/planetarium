@@ -1,0 +1,228 @@
+// Lunar-only glovebox experiments. These are qualitative simulations, not
+// measured chemistry or spectroscopy of the supplied photogrammetric models.
+import {THREE,box} from './engine.js?v=5.25';
+import {panel} from './astro-room.js?v=1.15';
+
+export const MOON_VIDEO='./assets/video4a.mp4';
+export const MOON_REPORT=[
+ 'Der Mond besteht vor allem aus Gestein. Viele seiner Minerale enthalten Sauerstoff und Silicium sowie Aluminium, Calcium, Magnesium und Eisen. Unter der festen Kruste liegen ein Gesteinsmantel und ein kleiner, eisenreicher Kern.',
+ 'Die hellen Hochländer bestehen vor allem aus aluminiumreichen Gesteinen; die dunklen Ebenen sind erstarrte Lava (Basalt). Einschläge haben die Oberfläche zu feinem Staub und Gesteinstrümmern zerkleinert.',
+ 'Erde und Mond haben eine gemeinsame Geschichte. Nach der heute führenden Erklärung stiess vor rund 4,5 Milliarden Jahren ein etwa marsgrosser Urplanet, Theia, mit der jungen Erde zusammen. Aus dem ins All geschleuderten Material entstand der Mond. Ähnlichkeiten im Gestein von Erde und Mond stützen diese Erklärung; Einzelheiten werden noch erforscht.'
+];
+export const EXPERIMENTS=[
+ {title:'1 · BOHRPROBE',hint:'Maus: Bohrer zur Probe führen · Rechtsklick: bohren',result:'Eine Bohrung bringt Material aus dem Innern zu Tage. Im echten Labor lässt sich dieses Pulver genauer untersuchen.'},
+ {title:'2 · SÄURETEST',hint:'Maus: Pipette zur Probe führen · Rechtsklick: Tropfen abgeben',result:'Säure kann bei carbonathaltigem Gestein Gasblasen erzeugen. Ein Foto oder 3D-Modell verrät nicht, ob diese Probe so reagiert.'},
+ {title:'3 · UV-LICHT',hint:'Maus: Handschuh an die Probe führen · Rechtsklick: Probenschlitten greifen',result:'Einige Minerale leuchten unter UV-Licht. Die violette Beleuchtung hier zeigt den Versuchsaufbau; eine echte Fluoreszenz oder Mineralbestimmung wird nicht gemessen.'}
+];
+const mat=(color,opts={})=>new THREE.MeshStandardMaterial({color,roughness:.5,...opts});
+const clamp=THREE.MathUtils.clamp;
+function cyl(r,h,m,x=0,y=0,z=0,r2=r){const o=new THREE.Mesh(new THREE.CylinderGeometry(r2,r,h,20),m);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;return o;}
+function ellipsoid(m,x,y,z,sx,sy,sz){const o=new THREE.Mesh(new THREE.SphereGeometry(1,16,10),m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.castShadow=true;return o;}
+function ring(r,t,m,x,y,z){const o=new THREE.Mesh(new THREE.TorusGeometry(r,t,12,48),m);o.position.set(x,y,z);o.castShadow=true;return o;}
+function beamBetween(o,a,b,r){const d=b.clone().sub(a);o.position.copy(a).lerp(b,.5);o.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.clone().normalize());o.scale.set(r,d.length(),r);}
+function noiseSound(ctx,kind){
+ if(!ctx||ctx.state!=='running')return ()=>{};
+ const t=ctx.currentTime,master=ctx.createGain();master.gain.setValueAtTime(.0001,t);master.gain.exponentialRampToValueAtTime(.18,t+.08);master.connect(ctx.destination);const nodes=[];
+ const addOsc=(f,volume,type='sine')=>{const o=ctx.createOscillator(),g=ctx.createGain();o.type=type;o.frequency.value=f;g.gain.value=volume;o.connect(g).connect(master);o.start();nodes.push([o,g]);return o;};
+ if(kind==='drill'){
+  const o=addOsc(165,.27,'sawtooth');o.frequency.linearRampToValueAtTime(235,t+.6);const buffer=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate),d=buffer.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;const src=ctx.createBufferSource(),f=ctx.createBiquadFilter(),gain=ctx.createGain();src.buffer=buffer;src.loop=true;f.type='bandpass';f.frequency.value=1100;gain.gain.value=.55;src.connect(f).connect(gain).connect(master);src.start();nodes.push([src,f,gain]);
+ }else if(kind==='pipette'){addOsc(470,.13,'sine');}
+ else if(kind==='uv'){addOsc(105,.18,'triangle');}
+ else{
+  addOsc(82,.32,'triangle');const beep=addOsc(820,.11);beep.frequency.setValueAtTime(1040,t+.35);beep.frequency.setValueAtTime(785,t+.65);
+ }
+ let stopped=false;return ()=>{if(stopped)return;stopped=true;const at=ctx.currentTime;master.gain.cancelScheduledValues(at);master.gain.setTargetAtTime(.0001,at,.035);for(const [o,...rest] of nodes){try{o.stop(at+.12);}catch{}o.onended=()=>{o.disconnect();rest.forEach(n=>n.disconnect());};}setTimeout(()=>master.disconnect(),180);};
+}
+function ping(ctx){if(!ctx||ctx.state!=='running')return;const o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime;o.frequency.setValueAtTime(710,t);o.frequency.setValueAtTime(1040,t+.11);g.gain.setValueAtTime(.09,t);g.gain.exponentialRampToValueAtTime(.001,t+.36);o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+.38);o.onended=()=>{o.disconnect();g.disconnect();};}
+
+// One clean-room workstation aligned directly with each exterior hatch.
+// Local +Z is towards the seated user; the rock and tools remain inside the box.
+export function buildGloveStation(engine,root,{id,x,z,floor,progress,notice,finished,inCabin,canSit}){
+ const spec=EXPERIMENTS[id],g=new THREE.Group();g.name='Reinraum-Arbeitsplatz '+spec.title;g.position.set(x,floor,z);g.rotation.y=Math.PI;root.add(g);
+ const steel=mat(0x889ba5,{metalness:.65}),white=mat(0xdee6e7),dark=mat(0x26353e),rubber=mat(0x586b79,{roughness:.88}),seal=mat(0x303c43),glass=mat(0x9dcee5,{transparent:true,opacity:.075,depthWrite:false,side:THREE.DoubleSide,roughness:.12}),em=mat(0xeefaff,{emissive:0xccecff,emissiveIntensity:1.8});
+ const bench=box(1.70,.82,.96,white,0,.41,0);g.add(bench,box(1.76,.08,1.0,steel,0,.86,0),box(1.50,.15,.04,dark,0,.72,.49));
+ const boxRoot=new THREE.Group();boxRoot.position.y=.90;g.add(boxRoot);
+ const w=1.62,d=1.0,h=.79;
+ boxRoot.add(box(w,.045,d,steel,0,.022,0),box(w,.075,d,white,0,h,0),box(w,h,.06,white,0,h/2,-d/2),box(.045,h,d,glass,-w/2,h/2,0),box(.045,h,d,glass,w/2,h/2,0));
+ for(const xx of [-w/2,w/2])for(const zz of [-d/2,d/2])boxRoot.add(box(.055,h,.055,steel,xx,h/2,zz));
+ boxRoot.add(box(w,.07,.05,steel,0,.055,d/2),box(w,.08,.05,steel,0,h-.025,d/2));
+ // Real circular holes cut through the transparent front of the glovebox.
+ const shape=new THREE.Shape();shape.moveTo(-w/2,.08);shape.lineTo(w/2,.08);shape.lineTo(w/2,h-.06);shape.lineTo(-w/2,h-.06);shape.closePath();
+ const handPorts=[-.39,.39];for(const xx of handPorts){const hole=new THREE.Path();hole.absarc(xx,.34,.123,0,Math.PI*2,true);shape.holes.push(hole);}
+ const pane=new THREE.Mesh(new THREE.ShapeGeometry(shape,32),glass);pane.position.z=d/2-.004;boxRoot.add(pane);
+ for(const xx of handPorts){boxRoot.add(ring(.131,.022,steel,xx,.34,.522),ring(.105,.016,seal,xx,.34,.53));for(let i=0;i<8;i++){const a=2*Math.PI*i/8;boxRoot.add(ellipsoid(steel,xx+.15*Math.cos(a),.34+.15*Math.sin(a),.534,.008,.008,.005));}}
+ boxRoot.add(box(1.40,.035,.13,em,0,h-.06,-.25));
+ const led=mat(0xc29346,{emissive:0x92712a,emissiveIntensity:.6});g.add(box(.07,.07,.035,led,.74,.74,.514));
+ const card=panel(1.58,.20,[spec.title,'PROBE FEHLT']);card.mesh.position.set(0,1.86,.53);g.add(card.mesh);
+ const workLight=new THREE.PointLight(0xe4f6ff,4,1.6,2);workLight.position.set(0,.72,0);boxRoot.add(workLight);
+ // Fixed chair placed behind the player, leaving walkable space at each side.
+ const chair=new THREE.Group();chair.position.set(0,0,1.53);g.add(chair);chair.add(cyl(.045,.40,steel,0,.23,0),ellipsoid(dark,0,.47,0,.26,.07,.24),ellipsoid(dark,0,.75,.23,.25,.26,.07));for(let i=0;i<5;i++){const a=i*2*Math.PI/5;chair.add(cyl(.04,.10,dark,.23*Math.sin(a),.06,.23*Math.cos(a)));}
+ for(const q of [bench,chair]){q.updateWorldMatrix(true,true);engine.furniture.push(new THREE.Box3().setFromObject(q));}
+ // Tray has a genuine moving sample mount. Transfer preserves the original GLB.
+ const tray=new THREE.Group();tray.position.set(-.10,.055,-.03);boxRoot.add(tray);tray.add(box(.44,.045,.40,dark,0,.023,0),box(.38,.014,.34,steel,0,.048,0));
+ if(id===2)boxRoot.add(box(1.16,.022,.055,steel,0,.045,-.03),box(1.16,.022,.055,steel,0,.045,.15));
+ const lampTarget=new THREE.Vector3(.43,.055,-.03),switchTarget=new THREE.Vector2(.57,.25);
+ const violet=new THREE.PointLight(0x9261ff,0,1.1,2);violet.position.set(.43,.59,-.03);boxRoot.add(violet);
+ let lampFace=null,switchLever=null;
+ if(id===2){
+  const housing=new THREE.Group();housing.position.set(.43,.69,-.03);boxRoot.add(housing);housing.add(box(.46,.095,.40,dark),box(.43,.035,.36,steel,0,-.055,0));lampFace=mat(0x524764,{emissive:0x000000});housing.add(box(.37,.02,.29,lampFace,0,-.076,0));
+  boxRoot.add(box(.16,.10,.13,dark,switchTarget.x,.095,switchTarget.y));switchLever=box(.034,.075,.035,steel,switchTarget.x,.17,switchTarget.y);switchLever.rotation.x=-.45;boxRoot.add(switchLever);
+ }
+ // Two actual articulated rubber gloves with sleeves attached to the ports.
+ const gloves=handPorts.map((xx,i)=>{
+  const arm=new THREE.Mesh(new THREE.CylinderGeometry(.70,1.24,1,20),rubber);boxRoot.add(arm);
+  // Pleated, tapered rubber sleeve leading to the articulated hand.
+  for(let j=0;j<5;j++){const q=new THREE.Mesh(new THREE.TorusGeometry(1.24-(j+.5)*.54/5,.045,8,22),rubber);q.rotation.x=Math.PI/2;q.position.y=-.5+(j+.5)/5;arm.add(q);}
+  const hand=new THREE.Group();boxRoot.add(hand);
+  hand.add(ellipsoid(rubber,0,0,.026,.061,.041,.085));
+  for(let j=0;j<4;j++){const finger=ellipsoid(rubber,(j-1.5)*.025,-.022,-.055,.017,.023,.05);finger.rotation.x=-.38;hand.add(finger);}
+  const thumb=ellipsoid(rubber,i?-.06:.06,-.012,.006,.018,.027,.052);thumb.rotation.y=i?-.65:.65;hand.add(thumb);
+  return {arm,hand,port:new THREE.Vector3(xx,.34,.49)};
+ });
+ let bit=null;
+ const active=gloves[1].hand;
+ const tool=new THREE.Group();tool.position.set(0,-.04,-.035);active.add(tool);
+ if(id===0){
+  // Compact drill motor, grip, rotating chuck and fluted bit.
+  const blue=mat(0x5282a5),shaft=mat(0xcad1d4,{metalness:.85,roughness:.24});
+  tool.add(cyl(.061,.155,blue,0,.015,0),box(.057,.12,.085,dark,.02,.035,.06),cyl(.042,.045,dark,0,-.074,0));
+  bit=new THREE.Group();bit.position.y=-.097;tool.add(bit);bit.add(cyl(.016,.095,shaft,0,-.047,0));const curve=new THREE.CatmullRomCurve3(Array.from({length:29},(_,i)=>new THREE.Vector3(.017*Math.cos(i*.70),-.008-i*.0032,.017*Math.sin(i*.70))));bit.add(new THREE.Mesh(new THREE.TubeGeometry(curve,28,.003,6,false),dark));
+ }else if(id===1){
+  const fluid=mat(0x84c2de,{transparent:true,opacity:.72});tool.add(cyl(.031,.145,white,0,.016,0),cyl(.038,.045,dark,0,.106,0),cyl(.020,.09,fluid,0,-.079,0),cyl(.005,.043,white,0,-.144,0,.013));
+ }
+ const drops=new THREE.Group();boxRoot.add(drops);
+ const drop=ellipsoid(mat(0x7fcce7,{transparent:true,opacity:.8,roughness:.14}),0,0,0,.011,.017,.011);drop.visible=false;drops.add(drop);
+ const wet=ellipsoid(mat(0x53616a,{transparent:true,opacity:.50,roughness:.18}),0,0,0,.034,.004,.027);wet.visible=false;drops.add(wet);
+ // Dust particles originate at the contacting drill bit and fall in lunar gravity.
+ const dustCount=100,positions=new Float32Array(dustCount*3),speeds=new Float32Array(dustCount*3),life=new Float32Array(dustCount);
+ positions.fill(-5);const dustGeo=new THREE.BufferGeometry();dustGeo.setAttribute('position',new THREE.BufferAttribute(positions,3));
+ const dust=new THREE.Points(dustGeo,new THREE.PointsMaterial({color:0xc5c0ae,size:.017,transparent:true,opacity:.83,depthWrite:false}));dust.frustumCulled=false;dust.visible=false;boxRoot.add(dust);
+ let sample=null,top=.30,target=new THREE.Vector2(.39,.17),phase='empty',t=0,sound=()=>{},seated=null,workHint=null,grabbing=false,uvPlaced=false,dustIndex=0,done=false;
+ const height=()=>id===2?.19:Math.min(.70,Math.max(.38,top+.33));
+ function placeGloves(){
+  gloves[1].hand.position.set(target.x,height(),target.y);
+  gloves[0].hand.position.set(-.38,.32,.12);
+  for(const a of gloves){beamBetween(a.arm,a.port,a.hand.position.clone().add(new THREE.Vector3(0,0,.095)),.074);}
+ }
+ function status(lines,color=0xc29346){card.refresh([spec.title,...lines]);led.color.setHex(color);led.emissive.setHex(color);}
+ function mount(ex){
+  sample=ex;tray.add(ex.pivot);ex.pivot.rotation.set(0,0,0);const original=ex.modelBounds.getSize(new THREE.Vector3()).multiplyScalar(ex.modelScale);
+  const scale=Math.min(1,.30/Math.max(original.x,original.z),.25/Math.max(.001,original.y));ex.pivot.scale.setScalar(scale);ex.pivot.position.set(0,.055,0);ex.pivot.visible=true;ex.state='lab';
+  top=tray.position.y+.055+original.y*scale;phase='ready';status(['PROBE '+String.fromCharCode(65+progress.sampleAt(id))+' · BEREIT'],0x76cf9e);placeGloves();
+ }
+ let hint=()=>phase==='done'?'Analyse abgeschlossen · ESC / WASD: aufstehen':phase==='run'||phase==='analysis'?'Analyse läuft · ESC / WASD: aufstehen':id===2?(uvPlaced?'Maus: zum Kippschalter führen · Rechtsklick: UV einschalten':grabbing?'Maus: Probe unter die Lampe schieben · Rechtsklick: absetzen':spec.hint):spec.hint;
+ function enter(){
+  if(done){notice(spec.title,spec.result);return;}
+  if(!sample||progress.delivered!==progress.required){notice(spec.title,'Zuerst je eine Gesteinsprobe über die drei Aussenluken einschleusen.');return;}
+  if(!inCabin()||engine.labWork||engine.state!=='playing'||engine.dialogOpen)return;
+  if(!canSit()){notice(spec.title,'Lege den Raumanzug in der Luftschleuse ab.');return;}
+  seated={pos:engine.camera.position.clone(),yaw:engine.yaw,pitch:engine.pitch};
+  engine.keys.clear();engine.select(null);
+  const pos=g.localToWorld(new THREE.Vector3(0,1.42,1.53));engine.camera.position.copy(pos);engine.yaw=Math.PI;engine.pitch=-.20;engine.applyView();
+  engine.labWork={move,click,leave,hint};
+  workHint=document.createElement('aside');workHint.style.cssText='position:fixed;left:18px;bottom:22px;z-index:12;max-width:min(480px,48vw);background:rgba(12,25,34,.90);border:1px solid #698594;border-radius:8px;color:#e8f2f4;padding:10px 13px;font:14px/1.45 system-ui;pointer-events:none';document.body.append(workHint);
+  workHint.textContent=hint()+' · ESC / WASD: aufstehen';engine.syncHUD();engine.setReachHint();
+ }
+ function leave(){
+  if(!seated)return;const s=seated;seated=null;engine.labWork=null;workHint?.remove();workHint=null;engine.camera.position.copy(s.pos);engine.yaw=s.yaw;engine.pitch=s.pitch;engine.keys.clear();engine.applyView();engine.setReachHint();engine.syncHUD();
+ }
+ function move(dx,dy){
+  if(phase!=='ready')return;
+  target.x=clamp(target.x+dx*.0028,-.66,.66);target.y=clamp(target.y+dy*.0028,-.36,.35);
+  if(grabbing){tray.position.x=clamp(target.x,-.43,.43);tray.position.z=-.03;}placeGloves();
+ }
+ function near(x,z,r=.15){return Math.hypot(target.x-x,target.y-z)<r;}
+ function start(){
+  phase='run';t=0;status(['VERSUCH LÄUFT'],0x70b0e5);sound();sound=noiseSound(engine.audio.ctx,id===0?'drill':id===1?'pipette':'uv');
+ }
+ function click(button){
+  if(button!==2||phase!=='ready')return;
+  if(id===2){
+   if(uvPlaced){if(near(switchTarget.x,switchTarget.y,.18)){switchLever.rotation.x=.45;lampFace.emissive.setHex(0x7962ff);lampFace.emissiveIntensity=1.8;violet.intensity=5;start();}else engine.audio.play('error');return;}
+   if(grabbing){if(Math.abs(tray.position.x-lampTarget.x)<.13){tray.position.x=lampTarget.x;grabbing=false;uvPlaced=true;status(['PROBE UNTER UV-LAMPE'],0x70b0e5);}else{engine.audio.play('error');}return;}
+   if(near(tray.position.x,tray.position.z,.23)){grabbing=true;status(['PROBENSCHLITTEN'],0x70b0e5);}else engine.audio.play('error');return;
+  }
+  if(near(tray.position.x,tray.position.z,.17)){target.set(tray.position.x,tray.position.z);placeGloves();start();}else engine.audio.play('error');
+ }
+ function spawnDust(){
+  const j=(dustIndex++%dustCount)*3;positions[j]=tray.position.x+(Math.random()-.5)*.025;positions[j+1]=top-.015;positions[j+2]=tray.position.z+(Math.random()-.5)*.025;
+  speeds[j]=(Math.random()-.5)*.24;speeds[j+1]=.10+Math.random()*.18;speeds[j+2]=(Math.random()-.5)*.24;life[j/3]=1.1;
+ }
+ function update(dt){
+  if(workHint)workHint.textContent=hint()+(phase==='ready'?' · ESC / WASD: aufstehen':'');
+  if(phase==='run'){
+   t+=dt;
+   if(id===0){
+    const contact=Math.min(1,t/.45)*Math.min(1,Math.max(0,(2.8-t)/.42));
+    gloves[1].hand.position.y=height()-.096*contact;beamBetween(gloves[1].arm,gloves[1].port,gloves[1].hand.position.clone().add(new THREE.Vector3(0,0,.095)),.074);bit.rotation.y+=dt*45;dust.visible=true;
+    if(t>.4&&t<2.42)for(let j=0;j<3;j++)spawnDust();
+   }else if(id===1){
+    if(t>.45&&t<.95){drop.visible=true;drop.position.set(tray.position.x,top+.10*(1-(t-.45)/.50)**2,tray.position.z);}
+    if(t>=.95){drop.visible=false;wet.visible=true;wet.position.set(tray.position.x,top+.003,tray.position.z);}
+   }
+   if(t>=2.8){phase='analysis';t=0;sound();sound=noiseSound(engine.audio.ctx,'analysis');status(['ANALYSE LÄUFT'],0x70b0e5);placeGloves();}
+  }else if(phase==='analysis'){
+   t+=dt;if(t>=2.3){phase='done';done=true;sound();ping(engine.audio.ctx);status(['ANALYSE ABGESCHLOSSEN'],0x76cf9e);if(progress.analyze(id)){notice(spec.title,spec.result);finished();}}
+  }
+  if(dust.visible){for(let i=0;i<dustCount;i++){if(life[i]<=0)continue;const j=i*3;life[i]-=dt;speeds[j+1]-=1.62*dt;for(let k=0;k<3;k++)positions[j+k]+=speeds[j+k]*dt;if(positions[j+1]<.12)life[i]=0;if(life[i]<=0)positions[j+1]=-5;}dustGeo.attributes.position.needsUpdate=true;}
+ }
+ placeGloves();g.updateWorldMatrix(true,true);
+ engine.register(g,{solid:false,interactive:true,hoverHint:spec.title+' · Hinsetzen',onClick:enter});
+ return {root:g,mount,update,enter,leave,move,click,get phase(){return phase;},get target(){return target.clone();},get sample(){return sample;},dispose(){leave();sound();}};
+}
+
+// A small terrestrial-style map in the helmet, not a physical sign outside.
+export function createSampleMap(engine,science,progress,bag){
+ const wrap=document.createElement('aside');wrap.setAttribute('aria-label','Mondkarte und Probenstatus');wrap.style.cssText='position:fixed;z-index:12;right:17px;top:147px;width:196px;max-width:26vw;pointer-events:none;background:rgba(10,18,26,.85);border:1px solid #8194a3;border-radius:8px;padding:8px;color:#ecf5ff;font:12px/1.4 system-ui;display:none';
+ const heading=document.createElement('div');heading.style.cssText='font-weight:700;margin-bottom:4px';heading.textContent='MONDKARTE';
+ const c=document.createElement('canvas');c.width=c.height=300;c.style.cssText='width:100%;display:block';const label=document.createElement('div');label.style.cssText='margin-top:5px;white-space:pre-line';wrap.append(heading,c,label);document.body.append(wrap);
+ const ctx=c.getContext('2d'),s=2.35,X=x=>150+x*s,Z=z=>150-z*s;let last='';
+ function update(show){
+  wrap.style.display=show?'block':'none';if(!show)return;
+  const p=engine.camera.position,key=[p.x.toFixed(1),p.z.toFixed(1),engine.yaw.toFixed(2),...science.map(ex=>ex.state)].join();if(key===last)return;last=key;
+  ctx.fillStyle='#111e2a';ctx.fillRect(0,0,300,300);ctx.strokeStyle='#314252';ctx.lineWidth=1;
+  for(let i=-50;i<=50;i+=10){ctx.beginPath();ctx.moveTo(X(i),Z(-55));ctx.lineTo(X(i),Z(55));ctx.moveTo(X(-55),Z(i));ctx.lineTo(X(55),Z(i));ctx.stroke();}
+  ctx.beginPath();ctx.arc(150,150,56*s,0,Math.PI*2);ctx.strokeStyle='#83919d';ctx.stroke();
+  ctx.fillStyle='#718395';ctx.fillRect(X(-9.45),Z(34),18.9*s,14*s);ctx.fillRect(X(-1.31),Z(20),2.62*s,4*s);ctx.fillStyle='#fff';ctx.font='14px system-ui';ctx.textAlign='center';ctx.fillText('BASIS',X(0),Z(38));
+  ctx.fillStyle='#b5c4cb';ctx.fillRect(X(-3),Z(3),6*s,6*s);ctx.font='12px system-ui';ctx.fillText('LM',X(0),Z(-5));
+  for(let i=0;i<3;i++){ctx.fillStyle=progress.count(i)?'#8ee0ac':'#ffc36f';ctx.fillRect(X(-8.60+i*1.90)-2,Z(34.3)-3,5,5);}
+  for(const [i,ex] of science.entries()){
+   const m=ex.meta,x=X(m.x),y=Z(m.z),collected=ex.state!=='ground';
+   if(m.preserveRelief){ctx.beginPath();ctx.arc(x,y,12,0,Math.PI*2);ctx.strokeStyle='#88939d';ctx.stroke();}
+   ctx.fillStyle=collected?'#81d8a3':'#ffd277';ctx.beginPath();ctx.arc(x,y,9,0,Math.PI*2);ctx.fill();ctx.fillStyle='#101e28';ctx.font='bold 14px system-ui';ctx.fillText(collected?'✓':String.fromCharCode(65+i),x,y+4.5);
+  }
+  // Forward is (-sin(yaw),-cos(yaw)) on the world X/Z plane.
+  ctx.save();ctx.translate(X(p.x),Z(p.z));ctx.rotate(Math.PI+engine.yaw);ctx.fillStyle='#76dbff';ctx.strokeStyle='#09141e';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,-10);ctx.lineTo(7,8);ctx.lineTo(0,4);ctx.lineTo(-7,8);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
+  const collected=bag.size+progress.reserved;
+  label.textContent='Gesammelt: '+collected+'/3\nAbgegeben: '+progress.delivered+'/3';
+ }
+ return {update,dispose(){wrap.remove();}};
+}
+
+// PC information and optional local video. Missing media never blocks progress.
+export function createMoonComputers(engine,monitors,progress,notice){
+ let read=false,active=null,last='';
+ function close(resume=true){if(!active)return;const {d,video}=active;active=null;if(video){video.pause();video.removeAttribute('src');video.load();}d.remove();engine.dialogOpen=false;engine.syncHUD();if(resume&&engine.canMove)engine.captureMouse();}
+ function open(i){
+  if(!progress.complete){notice('PC','Der Mondbericht wird nach den drei Untersuchungen freigeschaltet.');return;}
+  if(i===1&&!read){notice('Lernvideo','Öffne zuerst den Mondbericht am Computer daneben.');return;}
+  if(active||engine.dialogOpen)return;
+  engine.dialogOpen=true;engine.releaseMouse();engine.syncHUD();
+  const d=document.createElement('dialog');d.style.cssText='max-width:min(760px,90vw);width:min(760px,90vw);max-height:90vh;background:#15242e;color:#eef6f9;border:1px solid #7a97a4;border-radius:9px;padding:22px;font:16px/1.55 system-ui';
+  const title=document.createElement('h2');title.style.cssText='margin:0 0 12px;font-size:23px';title.textContent=i===0?'Der Mond – Gestein und Entstehung':'Lernvideo · Mond';d.append(title);
+  let video=null;
+  if(i===0){
+   for(const text of MOON_REPORT){const p=document.createElement('p');p.textContent=text;d.append(p);}
+   const credit=document.createElement('small');credit.textContent='Grundlage: NASA Science – Moon Composition / Moon Formation.';d.append(credit);read=true;
+  }else{
+   video=document.createElement('video');video.controls=true;video.playsInline=true;video.preload='metadata';video.style.cssText='width:100%;max-height:60vh;background:#03070a';const msg=document.createElement('p');msg.style.color='#ffdca3';
+   video.addEventListener('error',()=>{msg.textContent='Video nicht verfügbar: '+MOON_VIDEO.replace('./','')+'. Bitte Dateipfad und MP4-Format prüfen.';});
+   video.src=MOON_VIDEO;d.append(video,msg);
+  }
+  const ok=document.createElement('button');ok.textContent='Schliessen';ok.style.cssText='display:block;margin:16px 0 0 auto;padding:8px 18px';ok.onclick=()=>close();d.append(ok);
+  d.addEventListener('cancel',e=>{e.preventDefault();close();});document.body.append(d);active={d,video};try{d.showModal();ok.focus();}catch{close(false);}
+  if(video)video.play().catch(()=>{/* native play control remains available */});
+ }
+ function update(){const key=progress.complete+' '+read;if(last===key)return;last=key;monitors[0].refresh(['MONDBERICHT',progress.complete?'LESEN':'WARTET AUF 3 ANALYSEN']);monitors[1].refresh(['LERNVIDEO',progress.complete&&read?'VIDEO ABSPIELEN':'GESPERRT']);}
+ return {open,update,dispose(){close(false);}};
+}

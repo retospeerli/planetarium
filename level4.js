@@ -1,9 +1,9 @@
 import {APOLLO_EXHIBITS} from './exhibits.js?v=1.09';
 import {lunarFootprints} from './surface-world.js?v=1.17';
-import {buildHabitatLevel} from './habitat-level.js?v=1.20';
-import {BASE} from './habitat-base.js?v=1.20';
+import {buildHabitatLevel} from './habitat-level.js?v=1.21';
+import {BASE} from './habitat-base.js?v=1.21';
 import {createMoonNarration,touchesMoonSoil} from './moon-audio.js?v=1.19';
-export const INSTRUCTIONS='Ziehe den Raumanzug an. Sammle die vier Gesteinsproben draussen und verteile sie auf die drei Probenluken an der Rückseite der Mondbasis. Kehre durch die Luftschleuse zurück und analysiere jede Probe im Labor. Leertaste: Mond-Sprung.';
+export const INSTRUCTIONS='Ziehe den Raumanzug in der Luftschleuse an. Sammle drei der vier Gesteinsproben und gib je eine an den drei Probenluken ab. Lege den Raumanzug nach der Rückkehr in der Luftschleuse ab und führe die drei Untersuchungen an den Handschuhkästen durch. Danach steht der Mondbericht am PC bereit. Leertaste: Mond-Sprung.';
 export const PLACEHOLDER=false;
 export const MOON_HALF=56;
 // Apollo 11 press kit: 22 ft 11 in (6.985 m) tall with landing gear.
