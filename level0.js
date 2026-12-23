@@ -1,7 +1,8 @@
+import {tableFrame,roundedSlab} from './lab-furniture.js?v=1.27';
 // Level 0: Steuerungstutorial und exakt sechs Lernziel-Tische.
 import {THREE,TABLE,box} from './engine.js?v=5.25';
-import {mat,texture,V,litMaterial} from './astro-room.js?v=1.15';
-import {hall} from './museum.js?v=1.15';
+import {mat,texture,V,litMaterial} from './astro-room.js?v=1.27';
+import {hall} from './museum.js?v=1.27';
 import {ALL_EXHIBITS} from './exhibits.js?v=1.09';
 import {exhibitionLighting,startModelLoading,modelStatus,fitModel,disposeModel,THREE_ADDONS} from './model-loader.js?v=1.15';
 import {createTutorialSequence} from './puzzle.js?v=1.07';
@@ -159,8 +160,9 @@ export function buildLevel(engine){
  // Drei Tische an jeder Seitenwand; 1–3 links, 4–6 rechts. Freier Mittelgang.
  for(let i=0;i<6;i++){
   const g=new THREE.Group();g.position.set(i<3?-8.55:8.55,0,5.6-(i%3)*5.6);g.rotation.y=i<3?Math.PI/2:-Math.PI/2;
-  const base=new THREE.Group();base.add(box(WIDTH-.08,.72,DEPTH-.08,mat(0x34434c),0,.36,0),box(WIDTH,.08,DEPTH,mat(0x8b9ca6,{metalness:.25}),0,.76,0));g.add(base);g.updateWorldMatrix(true,true);engine.addFurniture(g,new THREE.Box3().setFromObject(base));
+  const base=tableFrame(WIDTH,DEPTH,TOP,{topColor:0xaab8bd,frontApron:true});g.add(base);g.updateWorldMatrix(true,true);engine.addFurniture(g,new THREE.Box3().setFromObject(base));
   for(const x of [-2.12,2.12])g.add(box(.055,.55,.06,mat(0x61747e),x,1.075,-.46));
+  for(const x of [-WIDTH*.36,WIDTH*.36])g.add(box(.037,.56,.055,mat(0x657784,{metalness:.5}),x,TOP+.28,-.45));
   boardAt(g,i);
   if(i===0){
    const s=sunSphere(g,.225,-1.66,TOP+.225,0);earthSphere(g,.225,-.59,TOP+.225,0,s,23.5);

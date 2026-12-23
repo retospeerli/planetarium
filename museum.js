@@ -1,3 +1,4 @@
+import {tableFrame,roundedSlab} from './lab-furniture.js?v=1.27';
 // Shared museum display machinery. No changes to the original engine.
 import {THREE,box,createDarkLabFloorMaterial} from './engine.js?v=5.25';
 import {mat,panel,button,display,simpleExit} from './astro-room.js?v=1.15';
@@ -34,7 +35,7 @@ function openExternalExhibit(engine,meta){
 export function addExhibit(engine,meta){
  const {x,z,yaw=0,width=2.8,depth=2.7,height=.80,size=2.2}=meta;
  const stand=new THREE.Group();stand.position.set(x,0,z);stand.rotation.y=yaw;
- stand.add(box(width-.08,height-.10,depth-.08,mat(0x26343c,{metalness:.25}),0,(height-.10)/2,0),box(width,.10,depth,mat(0x89969b),0,height-.05,0));
+ const body=roundedSlab(width-.12,height-.09,depth-.12,mat(0x26343c,{metalness:.25}),.10);body.position.y=(height-.09)/2+.025;const top=roundedSlab(width,.045,depth,mat(0x89969b),.075);top.position.y=height-.0225;stand.add(body,top);
  stand.updateWorldMatrix(true,true);engine.addFurniture(stand,new THREE.Box3().setFromObject(stand));
  const pivot=new THREE.Group();pivot.position.y=height+(meta.miniature?0:.035);stand.add(pivot);
  const control=new THREE.Group();control.position.z=depth/2+.035;stand.add(control);

@@ -1,9 +1,10 @@
+import {tableFrame,roundedSlab} from './lab-furniture.js?v=1.27';
 import {LUNAR_CRATERS,BONUS_CHEST,SOLAR_SITES,LAUNCH} from './lunar-expedition.js?v=1.26';
 // Lunar-only glovebox experiments. These are qualitative simulations, not
 // measured chemistry or spectroscopy of the supplied photogrammetric models.
 import {THREE,box} from './engine.js?v=5.25';
 import {panel} from './astro-room.js?v=1.15';
-import {createSoftGlove} from './soft-glove.js?v=1.23';
+import {createSoftGlove} from './soft-glove.js?v=1.27';
 
 export const MOON_VIDEO='./assets/video4a.mp4';
 export const MOON_REPORT=[
@@ -41,7 +42,7 @@ function ping(ctx){if(!ctx||ctx.state!=='running')return;const o=ctx.createOscil
 export function buildGloveStation(engine,root,{id,x,z,floor,progress,notice,finished,inCabin,canSit}){
  const spec=EXPERIMENTS[id],g=new THREE.Group();g.name='Reinraum-Arbeitsplatz '+spec.title;g.position.set(x,floor,z);g.rotation.y=Math.PI;root.add(g);
  const steel=mat(0x889ba5,{metalness:.65}),white=mat(0xdee6e7),dark=mat(0x26353e),rubber=mat(0x384e61,{roughness:.94}),seal=mat(0x303c43),glass=mat(0x9dcee5,{transparent:true,opacity:.075,depthWrite:false,side:THREE.DoubleSide,roughness:.12}),em=mat(0xeefaff,{emissive:0xccecff,emissiveIntensity:1.8});
- const bench=box(1.70,.82,.96,white,0,.41,0);g.add(bench,box(1.76,.08,1.0,steel,0,.86,0),box(1.50,.15,.04,dark,0,.72,.49));
+ const bench=tableFrame(1.76,1.0,.90,{topMaterial:steel,frameMaterial:steel});g.add(bench);
  const boxRoot=new THREE.Group();boxRoot.position.y=.90;g.add(boxRoot);
  const w=1.62,d=1.0,h=.79;
  boxRoot.add(box(w,.045,d,steel,0,.022,0),box(w,.075,d,white,0,h,0),box(w,h,.06,white,0,h/2,-d/2),box(.045,h,d,glass,-w/2,h/2,0),box(.045,h,d,glass,w/2,h/2,0));
@@ -55,7 +56,7 @@ export function buildGloveStation(engine,root,{id,x,z,floor,progress,notice,fini
  boxRoot.add(box(1.40,.035,.13,em,0,h-.06,-.25));
  const led=mat(0xc29346,{emissive:0x92712a,emissiveIntensity:.6});g.add(box(.07,.07,.035,led,.74,.74,.514));
  const card=panel(1.58,.20,[spec.title,'PROBE FEHLT']);card.mesh.position.set(0,1.86,.53);g.add(card.mesh);
- const workLight=new THREE.PointLight(0xe4f6ff,4,1.6,2);workLight.position.set(0,.72,0);boxRoot.add(workLight);
+ for(const x of [-.52,.52]){const workLight=new THREE.PointLight(0xe4f6ff,.75,1.6,2);workLight.position.set(x,.73,-.17);boxRoot.add(workLight);}
  // Fixed chair placed behind the player, leaving walkable space at each side.
  const chair=new THREE.Group();chair.position.set(0,0,1.53);g.add(chair);chair.add(cyl(.045,.40,steel,0,.23,0),ellipsoid(dark,0,.47,0,.26,.07,.24),ellipsoid(dark,0,.75,.23,.25,.26,.07));for(let i=0;i<5;i++){const a=i*2*Math.PI/5;chair.add(cyl(.04,.10,dark,.23*Math.sin(a),.06,.23*Math.cos(a)));}
  for(const q of [bench,chair]){q.updateWorldMatrix(true,true);engine.furniture.push(new THREE.Box3().setFromObject(q));}
@@ -72,7 +73,7 @@ export function buildGloveStation(engine,root,{id,x,z,floor,progress,notice,fini
   const housing=new THREE.Group();housing.position.set(.43,.69,-.03);boxRoot.add(housing);housing.add(box(.46,.095,.40,dark),box(.43,.035,.36,steel,0,-.055,0));lampFace=mat(0x524764,{emissive:0x000000});housing.add(box(.37,.02,.29,lampFace,0,-.076,0));
   boxRoot.add(box(.16,.10,.13,dark,switchTarget.x,.095,switchTarget.y));switchLever=box(.034,.075,.035,steel,switchTarget.x,.17,switchTarget.y);switchLever.rotation.x=-.45;boxRoot.add(switchLever);
  }
- // One human-style, deformable rubber arm per sealed glove port.
+ // One anatomically constrained human arm per sealed glove port.
  const gloves=handPorts.map((xx,i)=>createSoftGlove(boxRoot,rubber,new THREE.Vector3(xx,.34,.49),i?1:-1));
  let bit=null;
  const active=gloves[1].hand;
@@ -103,7 +104,8 @@ export function buildGloveStation(engine,root,{id,x,z,floor,progress,notice,fini
  }
  function placeGloves(dt=.016,press=0){
   const flex=id<2?.81:grabbing?.72:uvPlaced?.15:.10;
-  gloves[1].pose(new THREE.Vector3(target.x,height()-press,target.y),{flex,dt,twist:-target.x*.22});
+  const arm=gloves[1].pose(new THREE.Vector3(target.x,height()-press,target.y),{flex,dt,twist:-target.x*.22});
+  if(phase==='ready'){target.set(arm.tip[0],arm.tip[2]);}
   const supportX=THREE.MathUtils.clamp(-.38+(target.x+.10)*.18,-.59,-.16),supportZ=THREE.MathUtils.clamp(target.y+.09,-.25,.33);
   gloves[0].pose(new THREE.Vector3(supportX,.24+(phase==='run'?.025:0),supportZ),{flex:phase==='run'?.49:.20,dt,twist:.12});
   // Keep the tool just beneath the real gripping fingers, aligned to the
@@ -142,7 +144,7 @@ export function buildGloveStation(engine,root,{id,x,z,floor,progress,notice,fini
  }
  function move(dx,dy){
   if(!seated||phase!=='ready')return;
-  target.x=clamp(target.x+dx*.0028,-.66,.66);target.y=clamp(target.y+dy*.0028,-.36,.35);
+  target.x=clamp(target.x+dx*.0028,-.30,.66);target.y=clamp(target.y+dy*.0028,-.24,.35);
   if(grabbing){tray.position.x=clamp(target.x,-.43,.43);tray.position.z=-.03;}placeGloves();
  }
  function near(x,z,r=.15){return Math.hypot(target.x-x,target.y-z)<r;}

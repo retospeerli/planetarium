@@ -1,3 +1,4 @@
+import {tableFrame,roundedSlab} from './lab-furniture.js?v=1.27';
 // Shared pressure-habitat architecture, furniture, real doors and planetary movement.
 // One unit = metre. The shell is a set of actual wall/roof panels, not a solid cylinder.
 import {THREE,box,EYE,WALK_SPEED} from './engine.js?v=5.25';
@@ -202,7 +203,7 @@ export function buildHabitat(engine,world,{kind,notice,deposit,exitTask,moonMiss
  }
  // Interior furnishing. All worktops, controls, displays and study equipment
  // use local geometry and procedural texture maps.
- function desk(x,z,w,d,yaw=0){const g=new THREE.Group();g.position.set(x,F,z);g.rotation.y=yaw;g.add(box(w,.075,d,foam,0,.80,0),box(w,.12,d*.85,dark,0,.705,0));for(const a of [-1,1])for(const b of [-1,1])g.add(box(.09,.70,.09,steel,a*(w/2-.08),.35,b*(d/2-.08)));return furniture(engine,root,g);}
+ function desk(x,z,w,d,yaw=0){const g=new THREE.Group();g.position.set(x,F,z);g.rotation.y=yaw;g.add(tableFrame(w,d,.8375,{topMaterial:foam,frameMaterial:steel}));return furniture(engine,root,g);}
  function chair(x,z,yaw=0){const g=new THREE.Group();g.position.set(x,F,z);g.rotation.y=yaw;g.add(cylinder(.055,.40,steel,0,.25,0));const cushion=mat(0x384b57,{roughness:.92});
   const seat=new THREE.Mesh(new THREE.SphereGeometry(1,20,12),cushion);seat.scale.set(.26,.085,.26);seat.position.set(0,.50,.015);g.add(seat);
   const back=new THREE.Mesh(new THREE.SphereGeometry(1,20,12),cushion);back.scale.set(.245,.29,.083);back.rotation.x=-.13;back.position.set(0,.78,-.19);g.add(back);
@@ -281,7 +282,7 @@ export function installPlanetPhysics(engine,world,base,{gravity,half}){
   const pos=engine.camera.position,keys=engine.keys,has=(...codes)=>codes.some(c=>keys.has(c));
   const fw=Number(has('KeyW','ArrowUp'))-Number(has('KeyS','ArrowDown')),st=Number(has('KeyD','ArrowRight'))-Number(has('KeyA','ArrowLeft'));
   const old=pos.clone(),f=V(-Math.sin(engine.yaw),0,-Math.cos(engine.yaw)),r=V(Math.cos(engine.yaw),0,-Math.sin(engine.yaw)),step=f.clone().multiplyScalar(fw).addScaledVector(r,st);
-  if(step.lengthSq())step.normalize().multiplyScalar(WALK_SPEED*dt);
+  if(step.lengthSq())step.normalize().multiplyScalar((gravity===1.62?1.55:WALK_SPEED)*dt);
   const ground=floorAt(pos.x,pos.z); // allow external teleport in diagnostics/tests
   if(Math.abs(pos.y-(feet+EYE))>.5){feet=pos.y-EYE;velocity=0;onGround=feet<=ground+.03;}
   if(!blocked(pos.x+step.x,pos.z,feet))pos.x+=step.x;

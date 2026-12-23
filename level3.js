@@ -1,11 +1,12 @@
+import {tableFrame,roundedSlab} from './lab-furniture.js?v=1.27';
 import {installWallVideo} from './wall-video.js?v=1.25';
 import {THREE,box} from './engine.js?v=5.25';
 import {PLANET_INFO} from './astro.js';
-import {V,TAU,texture,mat,room,panel,display,button,solarVisual,litMaterial,orientBody} from './astro-room.js?v=1.22';
-import {buildDropChambers} from './drop-experiment.js?v=1.25';
+import {V,TAU,texture,mat,room,panel,display,button,solarVisual,litMaterial,orientBody} from './astro-room.js?v=1.27';
+import {buildDropChambers} from './drop-experiment.js?v=1.27';
 import {PLANETS,DAY,SOLAR_MAX,historicalDate,historicalFields,historicalText,validSolarDate,advanceSolar,longPlanetPosition} from './solar-long-ephemeris.js?v=1.24';
-import {RADII,AXES,HALF,ROW_Z,ROW_Y,SIZE_SCALE,shapeFactors,LINE_X,ORBIT_RADII,ORBIT_MODEL_RADII,ORBIT_CENTER,LABEL_START_Z,labelOrder,createSolarMission,QUIZZES,shuffledOptions} from './solar-mission.js?v=1.24';
-export {RADII,AXES} from './solar-mission.js?v=1.24';
+import {RADII,AXES,HALF,HALF_DEPTH,ROW_Z,ROW_Y,SIZE_SCALE,shapeFactors,LINE_X,ORBIT_RADII,ORBIT_MODEL_RADII,ORBIT_CENTER,LABEL_START_Z,labelOrder,createSolarMission,QUIZZES,shuffledOptions} from './solar-mission.js?v=1.27';
+export {RADII,AXES} from './solar-mission.js?v=1.27';
 export const INSTRUCTIONS='Lege die acht Namensschilder direkt unter die passenden Planeten. Danach kannst du das zweite Sonnensystem in Bewegung setzen. Löse die acht Planetenquiz an den Tischen am Rand und zum Schluss den Fallversuch.';
 export const PLACEHOLDER=false;
 
@@ -43,16 +44,14 @@ function buildPlanet(parent,key,r,images,{exhibit=false}={}){
 }
 function makeDesk(engine,root,x,z,yaw,w=2.45,depth=1.12){
  const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=yaw;root.add(g);
- const dark=mat(0x26333d,{metalness:.35}),steel=mat(0x788a97,{metalness:.55});
- g.add(box(w,.075,depth,dark,0,.7625,0),box(w-.10,.04,depth-.08,steel,0,.805,0));
- for(const s of [-1,1])g.add(box(.13,.72,depth*.74,steel,s*(w/2-.15),.36,0));
+ g.add(tableFrame(w,depth,.805,{topColor:0xa6b4bd,frameColor:0x657b89}));
  // Collide only with the desk. The angled touchscreen is physically on top.
  g.updateWorldMatrix(true,true);engine.addFurniture(g,new THREE.Box3().setFromObject(g));
  return g;
 }
 function angledScreen(desk,w,h,y=1.12,z=-.13){
  const rig=new THREE.Group();rig.position.set(0,y,z);rig.rotation.x=-Math.PI/3;desk.add(rig);
- const back=box(w+.07,h+.07,.065,mat(0x28343e,{metalness:.45}),0,0,-.035);rig.add(back);
+ const back=roundedSlab(w+.07,.065,h+.07,mat(0x28343e,{metalness:.45}),.035);back.rotation.x=Math.PI/2;back.position.z=-.035;rig.add(back);
  return rig;
 }
 function topPlate(name){
@@ -85,13 +84,13 @@ function historicalDateDialog(engine,state,refresh){
 }
 
 export function buildLevel(engine){
- const {root,restore}=room(engine,HALF,125);
- engine.interactionReach=2.4;engine.camera.position.set(0,1.7,29);engine.yaw=0;engine.pitch=.02;engine.applyView();
+ const {root,restore}=room(engine,HALF_DEPTH,90,{halfX:HALF});
+ engine.interactionReach=2.4;engine.camera.position.set(0,1.7,14.1);engine.yaw=0;engine.pitch=-.18;engine.applyView();
  // Keep the large platform readable without adding any standing displays.
  engine.ambientLight.intensity=1.1;
  const light=new THREE.DirectionalLight(0xdbeaff,1.25);light.position.set(18,27,25);root.add(light);
  const floor=root.children.find(o=>o.isMesh&&o.geometry.type==='BoxGeometry');
- for(const t of [floor?.material.map,floor?.material.bumpMap])if(t)t.repeat.set(49,49);
+ for(const t of [floor?.material.map,floor?.material.bumpMap])if(t)t.repeat.set(21,18);
  const mission=createSolarMission(),now=new Date(),state={date:now,running:false,speed:10};
  const images=Object.fromEntries(PLANETS.map(key=>{
   const info=PLANET_INFO[key];return [key,{day:texture(info.texture),...(key==='Earth'?{night:texture(info.night),cloud:texture(info.clouds,true)}:{}),...(key==='Venus'?{atmosphere:texture(info.atmosphere)}:{}),...(key==='Saturn'?{ring:texture(info.ring)}:{})}];
@@ -130,13 +129,13 @@ export function buildLevel(engine){
  // Independent orbital exhibit, with compressed distance and separate body scale.
  // Floor tracks project each tilted ellipse; the actual spheres retain its 3D y.
  const orbitGroup=new THREE.Group();orbitGroup.name='Sonnensystem · Umlaufmodell';orbitGroup.position.set(...ORBIT_CENTER);orbitGroup.visible=false;root.add(orbitGroup);
- const sun=solarVisual(1.08,sunTex);sun.filter(true);orbitGroup.add(sun.root);
+ const sun=solarVisual(.71,sunTex);sun.filter(true);orbitGroup.add(sun.root);
  const orbiters=PLANETS.map((key,i)=>{
   const b=buildPlanet(orbitGroup,key,ORBIT_MODEL_RADII[i],images[key]);
   const track=line([],0x8ba1b3,.76),marker=new THREE.Mesh(new THREE.RingGeometry(.075,.14,24),new THREE.MeshBasicMaterial({color:0xc0e1e9,side:THREE.DoubleSide,toneMapped:false}));marker.rotation.x=-Math.PI/2;
   const connector=line([V(),V()],0x9fb7c7,.42);orbitGroup.add(track,marker,connector);return {...b,track,marker,connector,scale:ORBIT_RADII[i]/AXES[key]};
  });
- const orbitControl=makeDesk(engine,root,6.7,-HALF+1.05,0,3.6,1.35),screen=angledScreen(orbitControl,3.36,1.29,1.28,-.12);
+ const orbitControl=makeDesk(engine,root,6.7,-HALF_DEPTH+1.05,0,3.6,1.35),screen=angledScreen(orbitControl,3.36,1.29,1.28,-.12);
  screen.rotation.x=-Math.PI/4;
  const header=display(screen,0,.45,3.19,.28,['Umlaufmodell','Grössen und Distanzen nicht massstäblich']);
  const dateDisplay=display(screen,0,.15,3.19,.24,'');
@@ -170,7 +169,7 @@ export function buildLevel(engine){
  // boards, no additional question at the exit, and no PIN.
  const quizTables=PLANETS.map((key,i)=>{
   const side=i<4?-1:1,zi=i%4;
-  const desk=makeDesk(engine,root,side*(HALF-1.05),[25,8,-9,-26][zi],-side*Math.PI/2,2.55,1.15);
+  const desk=makeDesk(engine,root,side*(HALF-1.05),[11.7,3.9,-3.9,-11.7][zi],-side*Math.PI/2,2.55,1.15);
   desk.name='Quiztisch '+QUIZZES[key].name;
   const rig=angledScreen(desk,2.20,.92,1.075,-.12);
   const status=display(rig,0,.22,2.05,.30,'Planetenquiz');
@@ -185,8 +184,8 @@ export function buildLevel(engine){
   },{w:2.04,h:.30});
   return {key,desk,rig,status,button:b};
  });
- const media=installWallVideo(engine,{videoSrc:'./assets/video3a.mp4',videoTitle:'VIDEO 3a',wallZ:HALF-.20,mountOnRail:true});
- const fall=buildDropChambers(engine,root,{x:-4.4,z:-HALF+1.45,lockedMessage:'Beschrifte zuerst die Planeten und löse die acht Quiz.',onComplete:()=>engine.completeLevel()});
+ const media=installWallVideo(engine,{videoSrc:'./assets/video3a.mp4',videoTitle:'VIDEO 3a',wallZ:HALF_DEPTH-.20,mountOnRail:true});
+ const fall=buildDropChambers(engine,root,{x:-5.3,z:-HALF_DEPTH+1.45,lockedMessage:'Beschrifte zuerst die Planeten und löse die acht Quiz.',onComplete:()=>engine.completeLevel()});
  function updateTask(){
   if(!mission.named){engine.setTask('lab',`Namensschilder unter die Planeten legen · ${mission.placed}/8 platziert${mission.placed===8?' · Anordnung überprüfen':''}`);}
   else if(!mission.ready){engine.setTask('lab',`Umlaufmodell freigeschaltet · Planetenquiz ${mission.quizCount}/8`);}
@@ -207,6 +206,6 @@ export function buildLevel(engine){
   else for(const p of orbiters)if(p.key==='Venus')p.update(state.date,p.anchor.position.clone().negate().normalize(),engine.camera.position);
  }
  updateTask();planets.forEach(p=>p.update(now,lightDir,engine.camera.position));engine.setUpdate(update);
- engine.setCleanup(()=>{media.dispose();sunTex.dispose();Object.values(images).forEach(o=>Object.values(o).forEach(t=>t.dispose()));restore();});
+ engine.setCleanup(()=>{media.dispose();fall.dispose();sunTex.dispose();Object.values(images).forEach(o=>Object.values(o).forEach(t=>t.dispose()));restore();});
  return {fall,state,mission,planets,plates,slots,quizTables,orbitGroup,orbiters,orbitControl,refresh,update};
 }

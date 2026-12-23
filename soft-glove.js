@@ -1,60 +1,75 @@
-// Deformable rubber sleeves and articulated human gloves. Continuous mesh
-// skin follows a curved arm path; no telescoping rods or mechanical joints.
+// A human arm is two fixed-length bones with one elbow and one wrist.
+// Rubber is only the covering: the segments do not stretch or snake.
 import {THREE} from './engine.js?v=5.25';
+import {solveArm,ARM_LENGTHS} from './arm-kinematics.js?v=1.27';
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),TAU=Math.PI*2;
-function skin(parent,material,segments,sides){
- const geo=new THREE.BufferGeometry(),positions=new Float32Array((segments+1)*sides*3),index=[];
- for(let i=0;i<segments;i++)for(let j=0;j<sides;j++){const a=i*sides+j,b=i*sides+(j+1)%sides,c=a+sides,d=b+sides;index.push(a,b,c,b,d,c);}
+function meshSkin(parent,material,rings,sides=24){
+ const geo=new THREE.BufferGeometry(),positions=new Float32Array(rings*sides*3),index=[];
+ for(let i=0;i<rings-1;i++)for(let j=0;j<sides;j++){const a=i*sides+j,b=i*sides+(j+1)%sides,c=a+sides,d=b+sides;index.push(a,b,c,b,d,c);}
  geo.setAttribute('position',new THREE.BufferAttribute(positions,3).setUsage(THREE.DynamicDrawUsage));geo.setIndex(index);
- const mesh=new THREE.Mesh(geo,material);mesh.castShadow=true;mesh.receiveShadow=true;mesh.frustumCulled=false;parent.add(mesh);
- return {mesh,update(points,radius,width=1){
-  const curve=new THREE.CatmullRomCurve3(points,false,'centripetal');const frames=curve.computeFrenetFrames(segments,false);
-  for(let i=0;i<=segments;i++){
-   const t=i/segments,c=curve.getPointAt(t),n=frames.normals[i],b=frames.binormals[i],r=radius(t);
-   for(let j=0;j<sides;j++){
-    const a=j*TAU/sides,k=(i*sides+j)*3,cu=Math.cos(a)*r,sv=Math.sin(a)*r*width;
-    positions[k]=c.x+n.x*cu+b.x*sv;positions[k+1]=c.y+n.y*cu+b.y*sv;positions[k+2]=c.z+n.z*cu+b.z*sv;
-   }
+ const mesh=new THREE.Mesh(geo,material);mesh.castShadow=mesh.receiveShadow=true;mesh.frustumCulled=false;parent.add(mesh);
+ return {mesh,update(points,radii,width=.96){
+  let prior=null;
+  for(let i=0;i<points.length;i++){
+   const t=points[Math.min(i+1,points.length-1)].clone().sub(points[Math.max(i-1,0)]).normalize();
+   // Parallel transport of the section plane across the single elbow hinge.
+   let n=prior?prior.clone().addScaledVector(t,-prior.dot(t)):V(0,1,0).addScaledVector(t,-t.y);
+   if(n.lengthSq()<1e-6)n=V(1,0,0).addScaledVector(t,-t.x);n.normalize();prior=n;
+   const b=t.clone().cross(n).normalize(),r=radii[i];
+   for(let j=0;j<sides;j++){const a=TAU*j/sides,k=(i*sides+j)*3,cu=Math.cos(a)*r,sv=Math.sin(a)*r*(Array.isArray(width)?width[i]:width);positions[k]=points[i].x+n.x*cu+b.x*sv;positions[k+1]=points[i].y+n.y*cu+b.y*sv;positions[k+2]=points[i].z+n.z*cu+b.z*sv;}
   }
   geo.attributes.position.needsUpdate=true;geo.computeVertexNormals();
  }};
 }
 function sphere(root,mat,scale,position){const m=new THREE.Mesh(new THREE.SphereGeometry(1,20,12),mat);m.scale.copy(scale);m.position.copy(position);m.castShadow=true;m.receiveShadow=true;root.add(m);return m;}
+function segmentPoints(points){
+ // Three phalanges with a little transition ring at each knuckle, no spline.
+ const out=[];for(let i=0;i<points.length-1;i++){const a=points[i],b=points[i+1];for(const t of [0,.12,.50,.88])out.push(a.clone().lerp(b,t));}out.push(points.at(-1));return out;
+}
 export function createSoftGlove(root,material,port,side){
- const sleeve=skin(root,material,24,20),hand=new THREE.Group();hand.name=side===1?'Rechter menschlicher Arbeitshandschuh':'Linker menschlicher Arbeitshandschuh';root.add(hand);
- sphere(hand,material,V(.059,.028,.074),V(0,0,.034));
- sphere(hand,material,V(.044,.024,.044),V(side===1?-.013:.013,-.005,.078));
- const fingers=Array.from({length:4},(_,i)=>({mesh:skin(hand,material,10,12),tip:sphere(hand,material,V(.012,.012,.013),V()),x:(i-1.5)*.027,length:[.072,.092,.086,.065][i]}));
- const thumb={mesh:skin(hand,material,10,12),tip:sphere(hand,material,V(.015,.015,.016),V())};
- const tipLocal=V();let grip=.12;
+ const sleeve=meshSkin(root,material,17,24),hand=new THREE.Group();hand.name=side===1?'Rechter menschlicher Arbeitshandschuh':'Linker menschlicher Arbeitshandschuh';root.add(hand);
+ // Continuous palm, including the tapered heel of the hand and knuckles.
+ const palm=meshSkin(hand,material,11,24);
+ const zs=[.116,.105,.090,.075,.060,.045,.030,.015,0,-.012,-.022];
+ palm.update(zs.map((z,i)=>V(0,-.009*(1-i/10),z)),
+  [.028,.030,.029,.029,.027,.026,.025,.024,.023,.021,.016],
+  [1,1.04,1.23,1.48,1.75,1.96,2.12,2.30,2.42,2.55,3.05]);
+ const lengths=side===1?[.073,.087,.081,.063]:[.063,.081,.087,.073];
+ const fingers=Array.from({length:4},(_,i)=>({mesh:meshSkin(hand,material,13,12),tip:sphere(hand,material,V(.010,.010,.011),V()),x:(i-1.5)*.026,length:lengths[i]}));
+ const thumb={mesh:meshSkin(hand,material,13,12),tip:sphere(hand,material,V(.013,.013,.014),V())};
+ const tipLocal=V();let grip=.12,lastPose=null;
  function fingersAt(flex){
   for(const [i,f] of fingers.entries()){
-   const spread=(i-1.5)*.0045*(1-flex),x=f.x,z=-.010,L=f.length;
-   const pts=[V(x,0,z),V(x+spread,-.006-flex*.013,z-L*.36),V(x+spread*1.5,-.013-flex*.040,z-L*(.72-.12*flex)),V(x+spread*1.9,-.012-flex*.064,z-L*(1-.39*flex))];
-   f.mesh.update(pts,t=>.015-.0045*t,.91);f.tip.position.copy(pts.at(-1));f.tip.scale.set(.0116,.0116,.013);
-   if(i===1)tipLocal.copy(f.tip.position);
+   const points=[V(f.x,0,-.013)],parts=[.43,.33,.24],splay=(i-1.5)*.045*(1-flex);let bend=.10;
+   for(let j=0;j<3;j++){bend+=[.82,.90,.51][j]*flex;const l=f.length*parts[j];points.push(points.at(-1).clone().add(V(Math.sin(splay)*l,-Math.sin(bend)*l,-Math.cos(bend)*l)));}
+   const p=segmentPoints(points);f.mesh.update(p,p.map((_,n)=>.0138-.0039*n/12),.94);f.tip.position.copy(points.at(-1));
+   if(i===(side===1?0:3))tipLocal.copy(f.tip.position);
   }
-  // Thumb curves naturally towards the index finger and closes around a grip.
-  const s=side===1?-1:1;
-  const pts=[V(s*.042,-.003,.057),V(s*.078,-.012,.031),V(s*(.086-.025*flex),-.023-.014*flex,-.005),V(s*(.080-.049*flex),-.033-.026*flex,-.032-.012*flex)];
-  thumb.mesh.update(pts,t=>.019-.005*t,.91);thumb.tip.position.copy(pts.at(-1));
+  const s=-side,a=V(s*.034,-.002,.057),b=a.clone().add(V(s*.030,-.012,-.021)),c=b.clone().add(V(s*(.013-.027*flex),-.012-.012*flex,-.027)),d=c.clone().add(V(s*(-.003-.020*flex),-.010-.011*flex,-.023));
+  const p=segmentPoints([a,b,c,d]);thumb.mesh.update(p,p.map((_,i)=>.017-.005*i/12),.91);thumb.tip.position.copy(d);
  }
  function pose(tipWanted,{flex=.10,dt=.016,twist=0}={}){
   grip=THREE.MathUtils.lerp(grip,flex,1-Math.exp(-12*dt));fingersAt(grip);
-  hand.rotation.set(.06+.11*grip,twist,side*.035);
-  hand.updateMatrix();
-  const offset=tipLocal.clone().applyQuaternion(hand.quaternion);hand.position.copy(tipWanted).sub(offset);
-  hand.updateMatrix();
-  const wrist=V(0,-.009,.105).applyMatrix4(hand.matrix);
-  // Elbow and wrist are connected by one supple sleeve. The curved centre
-  // line and small compressed folds change as the human arm bends.
-  const d=wrist.clone().sub(port),elbow=port.clone().lerp(wrist,.48);elbow.y-=.115+Math.abs(d.x)*.055;elbow.x+=side*.070;
-  const a=port.clone(),b=port.clone().add(V(side*.014,-.045,-.14)),c=elbow,e=wrist.clone().add(V(side*.026,-.055,.087));
-  sleeve.update([a,b,c,e,wrist],t=>{
-   const base=.035+.058*(1-t)**1.2+.016*Math.exp(-22*t),fold=(.0050*Math.sin(t*TAU*5.5+Math.abs(d.x)*7))*(1-t)**1.5;
-   return base+fold;
-  },.94);
+  // Aim the hand towards the task but prevent the wrist from twisting
+  // sideways through an implausible angle relative to the forearm.
+  const wristLocal=V(0,-.009,.105);let result,offset,wristOffset,wrist,elbow;
+  let yaw=twist;
+  for(let i=0;i<3;i++){
+   hand.rotation.set(.06+.11*grip,yaw,side*.035);
+   offset=tipLocal.clone().applyQuaternion(hand.quaternion);wristOffset=wristLocal.clone().applyQuaternion(hand.quaternion);
+   result=solveArm(port.toArray(),tipWanted.clone().sub(offset).add(wristOffset).toArray(),side,ARM_LENGTHS);
+   elbow=V(...result.elbow);wrist=V(...result.wrist);
+   if(i<2){const fore=wrist.clone().sub(elbow),along=Math.atan2(-fore.x,-fore.z),delta=Math.atan2(Math.sin(along-twist),Math.cos(along-twist));yaw=twist+Math.sign(delta)*Math.max(0,Math.abs(delta)-.88);}
+  }
+  hand.position.copy(wrist).sub(wristOffset);hand.updateMatrix();
+  // Straight upper arm and straight forearm. Only the rubber at the elbow
+  // compresses locally, with a rounded joint cross-section.
+  const upper=[0,.035,.10,.25,.45,.65,.80,.94,1],lower=[.06,.18,.32,.48,.65,.80,.94,1];
+  const points=[...upper.map(t=>port.clone().lerp(elbow,t)),...lower.map(t=>elbow.clone().lerp(wrist,t))];
+  const radii=[.095,.088,.073,.064,.061,.056,.051,.048,.050,.049,.052,.052,.049,.042,.035,.030,.028];
+  sleeve.update(points,radii,.94);lastPose={...result,tip:hand.position.clone().add(offset).toArray()};
+  return lastPose;
  }
  pose(V(port.x,.30,.08),{dt:1});
- return {hand,sleeve,tipLocal,pose,get tipWorld(){return hand.localToWorld(tipLocal.clone());}};
+ return {hand,sleeve,tipLocal,pose,get armPose(){return lastPose;},get tipWorld(){return hand.localToWorld(tipLocal.clone());}};
 }

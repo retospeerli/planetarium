@@ -1,4 +1,13 @@
-# Astronomie-Escape-Room V1.26
+# Astronomie-Escape-Room V1.27
+
+## V1.27 – Kompakter Planetenraum, Möbel, anatomische Handschuhe und Fallversuch
+
+- Level 3: rechteckige Plattform 36 × 30 m statt 84 × 84 m; echte relative Planetengrössen unverändert. Die Trennabstände werden aus den maximalen Planetenradien einschliesslich Saturnringen berechnet. Mindestabstand der Namensschild-Mitten 2,10 m, sonst nur 0,70 m zwischen den maximalen Modellhüllen. Das unabhängige Umlaufmodell und die Randstationen sind kompakter; alle bisherigen Aufgaben und Datumsfunktionen bleiben erhalten.
+- Die Arbeitstische in den begehbaren Laboren/Ausstellungen haben dünne, abgerundete Platten, schlanke Metallbeine, Querstreben und Füsse. Vorhandene Arbeitsflächenhöhen, Modelle, Lernziele und Kollisionsgrenzen bleiben erhalten. Museumssockel behalten ihre Funktion, erhalten weichere Kanten.
+- Level 4: Arbeitshandschuhe über anatomisch begrenzte Zweiknochen-IK mit festen Ober-/Unterarmlängen 0,35/0,31 m, einem Ellbogen pro Arm und einem Handgelenk. Die Ellbogen weichen nach aussen aus; der erreichbare Handbereich ist begrenzt. Vier Finger mit je drei Phalangen und gegenüberliegendem Daumen; die weiche Handschuhoberfläche ist nur die Hülle. Kein vollständig biomechanisches Muskel-/Gelenkmodell. Werkzeugkontakt und vorhandene Laboraufgaben bleiben erhalten.
+- Mond-Gehtempo 1,55 m/s (vorher 4 m/s); abwechselnde Schritte synchron zur zurückgelegten Strecke (0,69 m innen / 0,75 m im Anzug), deutlicher tiefer Kontaktimpuls, mindestens 0,36 s zwischen Schritten; im Vakuum weiterhin gedämpft. Sprunggravitation bleibt unverändert.
+- Beide Fallversuche verwenden die gelieferten Original-GLBs aus assets/models/fall-experiment/: hammer.glb (33 cm), bird_feathers_atlas.glb (nur feather_002, 29 cm). Die ausgewählte gebänderte, asymmetrische Feder ähnelt einer Falken-Schwungfeder; keine zoologische Bestimmung. Kein Ersatz durch vereinfachte Geometrie. Beschleunigung, Luftwiderstandsmodell und Rätsellogik unverändert; Modellfehler werden angezeigt.
+- Inkrementelles Update gegenüber **V1.26**; nur geänderte und neue Dateien, beide Original-GLBs vollständig enthalten. Keine zusätzlichen Uploads für diese Änderungen nötig.
 
 ## V1.26 – Mondexpedition und Startrampe (Level 4)
 

@@ -1,5 +1,5 @@
 import {ISS_EXHIBITS} from './exhibits.js?v=1.09';
-import {buildMuseum,wallPhoto} from './museum.js?v=1.15';
+import {buildMuseum,wallPhoto} from './museum.js?v=1.27';
 export const INSTRUCTIONS='Besuche das ISS-Museum und die Ausstellung zur Raumfahrt. Mit den Drehknöpfen kannst du die Originalmodelle von allen Seiten betrachten. Beantworte die einfache Frage am Ausgang.';
 export const PLACEHOLDER=false;
 export function buildLevel(engine){

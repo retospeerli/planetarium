@@ -1,7 +1,8 @@
+import {tableFrame,roundedSlab} from './lab-furniture.js?v=1.27';
 import {installWallVideo} from './wall-video.js?v=1.25';
 import {THREE,box} from './engine.js?v=5.25';
 import {ephemeris,EARTH_KM,MOON_KM,eclToWorld,advance,moonFraction,MAX_DATE} from './ephemeris.js';
-import {V,TAU,texture,mat,room,panel,display,button,solarVisual,litMaterial,orientBody,dateText,dateDialog,changeDate} from './astro-room.js?v=1.15';
+import {V,TAU,texture,mat,room,panel,display,button,solarVisual,litMaterial,orientBody,dateText,dateDialog,changeDate} from './astro-room.js?v=1.27';
 export const INSTRUCTIONS='Erkunde Erde, Mond, Sonne und die Ausstellung in Ruhe. Mit dem Schalter am Ausgang öffnest du die Tür zum nächsten Raum.';
 export const PLACEHOLDER=false;
 const R=1.45,KM=R/EARTH_KM,DAY=864e5,HOUR=36e5;
@@ -22,8 +23,7 @@ function plaque(parent,x,y,z,w,h,lines,{stand=false,base=.80}={}){
 }
 function exhibitTable(engine){
  const g=new THREE.Group();g.name='Ausstellungstisch · Asteroid, Komet, Meteor';g.position.set(-7.68,0,4.05);g.rotation.y=Math.PI/2;
- const base=new THREE.Group();base.add(box(5.05,.10,1.05,mat(0x83949e,{metalness:.2}),0,.75,0));
- for(const x of [-2.32,2.32])for(const z of [-.40,.40])base.add(box(.12,.70,.12,mat(0x53636b),x,.35,z));
+ const base=tableFrame(5.05,1.05,.80,{topColor:0x9baab2});
  g.add(base);g.updateWorldMatrix(true,true);engine.addFurniture(g,new THREE.Box3().setFromObject(base));return g;
 }
 // Bilder werden lokal geladen, Seitenverhältnis bleibt erhalten. Bei fehlender
@@ -58,7 +58,7 @@ async function addBennu(table,alive,signal,status){
  }catch(e){geo?.dispose();if(alive()){status.refresh(['Bennu: Modell fehlt / Ladefehler',String(e.message||e)],'#482b25','#ffe3d6');console.error('Level 1: STLLoader',LEVEL1_ASSETS.bennu,e);}}
 }
 // Alle Möbel liegen ausschliesslich im äusseren Randstreifen. Der Collider wird erst nach der Drehung berechnet.
-function edgeConsole(engine,x,z,width,yaw){const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=yaw;g.add(box(width,.12,.60,mat(0x35444c),0,.74,0),box(.20,.68,.40,mat(0x53636b),-width*.38,.34,0),box(.20,.68,.40,mat(0x53636b),width*.38,.34,0),box(width,1.35,.16,mat(0x263842),0,1.52,-.08));g.updateWorldMatrix(true,true);engine.addFurniture(g,new THREE.Box3().setFromObject(g));return g;}
+function edgeConsole(engine,x,z,width,yaw){const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=yaw;g.add(tableFrame(width,.60,.80,{topColor:0x647b85}),roundedSlab(width,.055,1.35,mat(0x263842)));const back=g.children.at(-1);back.rotation.x=Math.PI/2;back.position.set(0,1.52,-.08);g.updateWorldMatrix(true,true);engine.addFurniture(g,new THREE.Box3().setFromObject(g));return g;}
 export function buildLevel(engine){
  const {root,restore}=room(engine,8.5,310);engine.interactionReach=1.8;engine.camera.position.set(0,1.7,6.8);engine.yaw=0;engine.pitch=.24;engine.applyView();
  const earthCenter=V(0,4.65,0);const state={date:new Date(),running:true,speed:1/24,filter:false};

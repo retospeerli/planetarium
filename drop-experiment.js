@@ -1,6 +1,8 @@
+import {tableFrame,roundedSlab} from './lab-furniture.js?v=1.27';
 import {THREE,box} from './engine.js?v=5.25';
 import {panel} from './astro-room.js?v=1.15';
 import {pairTrial,FALL_HEIGHT,EARTH_G} from './fall-physics.js?v=1.22';
+import {startModelLoading} from './model-loader.js?v=1.15';
 import {showLocalVideo,DROP_VIDEO} from './local-video.js?v=1.22';
 const v=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
 const mat=(color,more={})=>new THREE.MeshStandardMaterial({color,roughness:.62,...more});
@@ -8,34 +10,32 @@ function cyl(r,h,m,x=0,y=0,z=0,r2=r){const o=new THREE.Mesh(new THREE.CylinderGe
 function label(root,w,h,text,x,y,z,yaw=0){const p=panel(w,h,text);p.mesh.position.set(x,y,z);p.mesh.rotation.y=yaw;root.add(p.mesh);return p;}
 function collider(engine,o){o.updateWorldMatrix(true,true);engine.furniture.push(new THREE.Box3().setFromObject(o));}
 
-// Geological hammer, 33 cm, and an organic 29 cm feather. The mesh origin is
-// at the lowest point of the object, so all trials use the same release height.
-export function makeDropPair(parent){
- const hammer=new THREE.Group();hammer.name='Geologenhammer';
- const steel=mat(0x929ca0,{metalness:.78,roughness:.27}),rubber=mat(0x24323a),shaft=mat(0x70818a,{metalness:.6});
- hammer.add(cyl(.022,.23,shaft,0,.145,0),cyl(.028,.145,rubber,0,.073,0));
- for(let i=0;i<6;i++)hammer.add(cyl(.029,.006,rubber,0,.02+i*.021,0));
- const head=new THREE.Group();head.position.y=.280;head.add(box(.18,.056,.055,steel,-.015,0,0),box(.072,.096,.078,steel,-.10,0,0));
- const pick=new THREE.Mesh(new THREE.ConeGeometry(.028,.135,5),steel);pick.rotation.z=-Math.PI/2;pick.position.x=.11;head.add(pick);hammer.add(head);
- const feather=new THREE.Group();feather.name='Feder';
- const rachis=mat(0xcab391),featherMat=mat(0xd4c6ae,{side:THREE.DoubleSide,roughness:.95});
- feather.add(cyl(.0024,.285,rachis,0,.146,0,.0009));
- // Curved vane with individual barbs (rather than a rectangular sprite).
- const positions=[],colors=[];const c1=new THREE.Color(0xd9c9ad),c2=new THREE.Color(0x9b8870);
- for(const sign of [-1,1])for(let i=0;i<46;i++){
-  const t=i/46,y=.048+t*.223,width=(sign===1?.039:.033)*Math.sin(Math.PI*(.11+t*.89))**.72;
-  const outerY=Math.min(.284,y+.024*(1-t)+.005);const color=c1.clone().lerp(c2,.25+.45*(i%5===0));
-  const a=v(0,y,0),b=v(sign*width*.58,y+.016,.003*Math.sin(t*Math.PI)),c=v(sign*width,outerY,.008*Math.sin(t*Math.PI));
-  const a2=a.clone().add(v(0,.0047,0)),c2v=c.clone().add(v(0,.002,0));
-  for(const q of [a,b,c,a,a2,b,b,a2,c2v,b,c2v,c]){positions.push(q.x,q.y,q.z);colors.push(color.r,color.g,color.b);}
+// Uploaded original GLBs. The atlas contains eleven feathers; node 5 is
+// feather_002, an asymmetrically barred, falcon-like flight feather. Each
+// pivot is aligned upright and its lowest point is the common drop datum.
+export const DROP_MODELS=Object.freeze({
+ hammer:{file:'./assets/models/fall-experiment/hammer.glb',size:.33,rotateY:Math.PI/2},
+ feather:{file:'./assets/models/fall-experiment/bird_feathers_atlas.glb',detailNode:5,size:.29,rotateY:Math.PI/2}
+});
+export function makeDropPair(parent,{notice=()=>{}}={}){
+ const pair={pickable:true,errors:[]},entries=[];
+ for(const [key,meta] of Object.entries(DROP_MODELS)){
+  const pivot=new THREE.Group(),name=key==='hammer'?'Hammer':'Feder';pivot.name=name;parent.add(pivot);pair[key]=pivot;
+  const ex={meta:{...meta,name,lifeSize:true,fit:'height',groundModel:true},pivot,loaded:false,status:{refresh(msg,error=false){if(error){pair.errors.push(msg);notice(msg);}}},onModelLoaded(){
+   // Drop the other atlas specimens from the scene; the selected texture and
+   // mesh are unchanged. This also keeps the raycast bounds to one feather.
+   const hidden=[];ex.modelHolder.traverse(o=>{if(!o.visible&&o.parent?.visible)hidden.push(o);});for(const o of hidden){o.traverse(n=>n.geometry?.dispose());o.removeFromParent();}
+   pivot.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true;o.raycast=pair.pickable?THREE.Mesh.prototype.raycast:()=>{};if(key==='feather'){for(const m of Array.isArray(o.material)?o.material:[o.material]){m.side=THREE.DoubleSide;m.alphaTest=.18;m.transparent=false;m.depthWrite=true;m.needsUpdate=true;}}}});
+  }};
+  entries.push(ex);
  }
- const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.computeVertexNormals();featherMat.vertexColors=true;const vane=new THREE.Mesh(geo,featherMat);vane.castShadow=true;feather.add(vane);
- parent.add(hammer,feather);hammer.traverse(o=>{if(o.isMesh)o.castShadow=true;});feather.traverse(o=>{if(o.isMesh)o.castShadow=true;});
- return {hammer,feather};
+ const loading=startModelLoading(entries);
+ Object.defineProperty(pair,'ready',{get:()=>entries.every(ex=>ex.loaded)&&!pair.errors.length});
+ pair.entries=entries;pair.loading=loading;pair.dispose=()=>loading.stop();return pair;
 }
 const names=['hammer','feather'];
 function movePair(pair,positions,yaw=0){names.forEach((k,i)=>{pair[k].position.copy(positions[i]);pair[k].rotation.set(0,yaw,0);});}
-function pickable(pair,on){for(const k of names)pair[k].traverse(o=>{if(o.isMesh)o.raycast=on?THREE.Mesh.prototype.raycast:()=>{};});}
+function pickable(pair,on){pair.pickable=on;for(const k of names)pair[k].traverse(o=>{if(o.isMesh)o.raycast=on?THREE.Mesh.prototype.raycast:()=>{};});}
 
 // Level 3: Earth laboratory, one sealed transparent tube. First release
 // under ambient pressure, then evacuate the tube with the physical pump.
@@ -50,7 +50,7 @@ export function buildDropChambers(engine,parent,{x=-3.9,z=-17.55,lockedMessage='
  for(const y of [.13,1.94]){const ring=new THREE.Mesh(new THREE.TorusGeometry(.65,.025,10,80),steel);ring.rotation.x=Math.PI/2;ring.position.y=y;tube.add(ring);}
  for(const xx of [-.66,.66])tube.add(cyl(.023,1.9,steel,xx,1.04,-.12));
  tube.add(box(1.12,.035,.10,lamp,0,1.91,0));
- const pair=makeDropPair(tube),base=.125;
+ const pair=makeDropPair(tube,{notice:msg=>engine.showInteractionNotice(msg)}),base=.125;
  const title=label(tube,1.40,.24,['FALLRÖHRE','g = 9,81 m/s²'],0,2.18,.35);
  const data=label(tube,1.44,.25,'GESPERRT',0,.22,.69);
  const pump=new THREE.Group();pump.name='Vakuumpumpe';pump.position.set(.82,.24,0);g.add(pump);
@@ -68,6 +68,7 @@ export function buildDropChambers(engine,parent,{x=-3.9,z=-17.55,lockedMessage='
  ready();
  function begin(){
   if(!state.enabled){engine.showInteractionNotice(lockedMessage);return;}
+  if(!pair.ready){engine.showInteractionNotice(pair.errors[0]??'Hammer und Feder werden geladen.');return;}
   if(running||state.evacuating)return;
   if(state.air&&!state.evacuated){engine.showInteractionNotice('Evakuiere die Fallröhre mit der Vakuumpumpe.');return;}
   if(state.vacuum)return;
@@ -82,7 +83,7 @@ export function buildDropChambers(engine,parent,{x=-3.9,z=-17.55,lockedMessage='
  engine.register(tube,{solid:false,interactive:true,hoverHint:'Hammer und Feder fallen lassen',onClick:begin});
  engine.register(pump,{solid:false,interactive:true,hoverHint:'Vakuumpumpe einschalten',onClick:evacuate});
  collider(engine,tube);collider(engine,pump);
- return {root:g,state,tube,pump,pair,begin,evacuate,enable(){state.enabled=true;},update(dt){
+ return {root:g,state,tube,pump,pair,begin,evacuate,dispose(){pair.dispose();},enable(){state.enabled=true;},update(dt){
   if(state.evacuating){
    pumpTime+=dt;if(pumpTime>=nextHum&&pumpTime<4){nextHum+=.4;engine.audio.tone(100,95,.39,.045,'triangle');}state.pressure=pumpTime>=4?0:Math.round(1013*Math.exp(-2.1*pumpTime));
    if(state.pressure!==lastPressure){lastPressure=state.pressure;pressure.refresh(['DRUCK',state.pressure===0?'≈ 0 hPa':state.pressure+' hPa']);}
@@ -100,10 +101,10 @@ export function buildDropChambers(engine,parent,{x=-3.9,z=-17.55,lockedMessage='
 export function buildLunarDrop(engine,world,base,{inCabin,inAirlock,isVacuum,wearingSuit,notice,onComplete,impact,canPlace}){
  const parent=base.root,F=base.floorAt(0,25),steel=mat(0x84949c,{metalness:.48}),dark=mat(0x273b44),white=mat(0xe0e5e5);
  const desk=new THREE.Group();desk.name='Fallversuch · Labor';desk.position.set(-8.45,F,28.65);desk.rotation.y=Math.PI/2;parent.add(desk);
- const bench=box(1.80,.78,.92,white,0,.39,0);desk.add(bench,box(1.86,.07,.96,steel,0,.815,0));collider(engine,bench);
+ const bench=tableFrame(1.86,.96,.85,{topMaterial:white,frameMaterial:steel});desk.add(bench);collider(engine,bench);
  const computer=new THREE.Group();computer.name='Video · Hammer und Feder';computer.position.set(0,1.30,-.30);desk.add(computer);computer.add(box(1.25,.68,.08,dark),box(.12,.16,.08,steel,0,-.40,0));const screen=label(computer,1.19,.62,['VOR DEM VERSUCH','VIDEO ANSEHEN'],0,0,.05);
  const tray=new THREE.Group();tray.position.set(0,.86,.15);desk.add(tray);tray.add(box(1.36,.045,.47,dark,0,.022,0));
- const pair=makeDropPair(world.root);const p0=tray.localToWorld(v(-.34,.052,0)),p1=tray.localToWorld(v(.34,.052,0));movePair(pair,[p0,p1],Math.PI/2);
+ const pair=makeDropPair(world.root,{notice:msg=>notice('Fallversuch',msg)});const p0=tray.localToWorld(v(-.34,.052,0)),p1=tray.localToWorld(v(.34,.052,0));movePair(pair,[p0,p1],Math.PI/2);
  // Narrow staging shelf on the opposite side to the suit niche, inside lock.
  const shelf=new THREE.Group();shelf.name='Ablage · Schleuse';shelf.position.set(-.98,F,18.05);parent.add(shelf);const cupboard=box(.43,.73,.94,dark,0,.365,0);shelf.add(cupboard,box(.48,.055,.96,steel,0,.75,0));collider(engine,cupboard);
  const pulseMaterial=new THREE.MeshBasicMaterial({color:0x82d9f5,transparent:true,opacity:0,depthWrite:false,toneMapped:false});
@@ -119,6 +120,7 @@ export function buildLunarDrop(engine,world,base,{inCabin,inAirlock,isVacuum,wea
  }
  engine.register(computer,{solid:false,interactive:true,hoverHint:'Lernvideo Hammer und Feder',onClick:openVideo});
  function pick(){
+  if(!pair.ready){notice('Fallversuch',pair.errors[0]??'Hammer und Feder werden geladen.');return;}
   if(stage==='falling'||stage==='held'||stage==='staged'||outsideDone)return;
   if(!watched){notice('Fallversuch','Schau zuerst das Video am Laborcomputer an.');return;}
   if(wearingSuit()&&!insideDone){notice('Fallversuch','Führe den ersten Versuch in der Basis ohne Raumanzug durch.');return;}
@@ -174,5 +176,5 @@ export function buildLunarDrop(engine,world,base,{inCabin,inAirlock,isVacuum,wea
   }
  }
  return {root:desk,pair,shelf,shelfPulse,computer,openVideo,pick,stash,release,onEquip,allowEquip,allowOutside,update,get watched(){return watched;},get insideDone(){return insideDone;},get complete(){return outsideDone;},get stage(){return stage;},
- dispose(){if(video){video.dispose();video=null;engine.dialogOpen=false;}hint.remove();if(engine.levelInput)engine.levelInput=oldInput;}};
+ dispose(){pair.dispose();if(video){video.dispose();video=null;engine.dialogOpen=false;}hint.remove();if(engine.levelInput)engine.levelInput=oldInput;}};
 }
