@@ -662,7 +662,10 @@ export class LabEngine {
   // First-person camera: horizontal movement, no flying and no walking through the table.
   get locked() { return document.pointerLockElement===this.canvas; }
   get canMove() { return (this.state==='playing'||this.state==='escaping')&&!this.dialogOpen; }
-  withinReach(obj) { return !!obj&&this.bounds(obj).distanceToPoint(this.camera.position)<=this.interactionReach+1e-6; }
+  // Optional extended reach is reserved for individual remote exhibits.
+  // All existing objects retain the same normal interaction distance.
+  reachFor(obj) {const r=this.objects.get(obj)?.interactionReach;return Number.isFinite(r)&&r>0?r:this.interactionReach;}
+  withinReach(obj) { return !!obj&&this.bounds(obj).distanceToPoint(this.camera.position)<=this.reachFor(obj)+1e-6; }
   isRotating(obj) { return this.rotations.has(obj)||this.rotations.has(this.objects.get(obj)?.rotationTarget); }
   setReachHint(text='') { if(this.reachHint){this.reachHint.textContent=text;this.reachHint.hidden=!text;} }
   syncHUD() {
@@ -783,7 +786,7 @@ export class LabEngine {
   }
   pick() {
     const hit=this.aimTarget();
-    return hit&&!hit.ride&&hit.distance<=this.interactionReach&&this.withinReach(hit.object)?hit.object:null;
+    return hit&&!hit.ride&&hit.distance<=this.reachFor(hit.object)&&this.withinReach(hit.object)?hit.object:null;
   }
   bindInput() {
     const c=this.canvas;
@@ -867,7 +870,7 @@ export class LabEngine {
     if(this.ride){this.crosshair.classList.remove('hand','holding','distant');this.setReachHint();return;}
     let hit=(this.state==='playing'||this.state==='escaping')&&!this.held?this.aimTarget():null;
     if(this.state==='escaping'&&!this.objects.get(hit?.object)?.allowAfterComplete)hit=null;
-    const distant=!!hit&&(hit.ride?!this.rideReach(hit):(hit.distance>this.interactionReach||!this.withinReach(hit.object)));
+    const distant=!!hit&&(hit.ride?!this.rideReach(hit):(hit.distance>this.reachFor(hit.object)||!this.withinReach(hit.object)));
     this.crosshair.classList.toggle('hand',!!hit&&!distant);
     this.crosshair.classList.toggle('holding',this.state==='playing'&&!!this.held);
     this.crosshair.classList.toggle('distant',distant);

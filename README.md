@@ -1,4 +1,11 @@
-# Astronomie-Escape-Room V1.36
+# Astronomie-Escape-Room V1.37
+
+## V1.37 – Level 3: Grössenverhältnisse der Tischplaneten und Sonne
+
+- Gesteinsplaneten-Tischmodelle im gemeinsamen Grössenmassstab: Merkur 11,5 cm, Venus 28,5 cm, Erde 30 cm, Mars 16 cm (mittlere Durchmesser).
+- Separater Massstab für die vier Riesenplaneten: Jupiter 105 cm, Saturn 87,5 cm, Uranus 38,1 cm, Neptun 37,0 cm. Die Körper behalten ihre relative Abplattung und Saturn sein Ringverhältnis; sein Tisch ist tiefer, damit die Ringe und der Quiztaster Platz haben. Die Hörtexte und Quiz bleiben unverändert.
+- Klick auf das grosse Sonnenmodell schaltet für 20 reale Sekunden auf den gemeinsamen Massstab der acht grossen Planeten (Durchmesser 51,75 m). Die Sonne befindet sich dann ganz links ausserhalb der Plattform, mit gleicher Unterkantenhöhe und unverändertem z-Wert. Die übrigen Planeten bleiben am Platz; keine massstäblichen Abstände. Erneuter Klick auf die sichtbare Sonne verkleinert sofort, auch aus der Ferne. Die Engine erlaubt dafür ausschliesslich bei diesem Exponat eine grössere Klickreichweite; alle anderen Interaktionen sind unverändert.
+- Keine neuen Assets erforderlich.
 
 ## V1.36 – Level 3: letzte Drehung des Sonnentags
 

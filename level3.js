@@ -1,3 +1,4 @@
+import {deskPlanetRadius,SATURN_DESK,ROW_SUN_DEFAULT_RADIUS,ROW_SUN_TRUE_RADIUS,ROW_SUN_DEFAULT_POSITION,ROW_SUN_TRUE_POSITION,createSunPreview} from './planet-exhibit-scale.js?v=1.37';
 import {nearestTask} from './task-guidance.js?v=1.29';
 import {buildPlanetPodium} from './planet-podium.js?v=1.31';
 import {createPlanetAudio} from './planet-audio.js?v=1.36';
@@ -121,9 +122,26 @@ export function buildLevel(engine){
   const local=new THREE.Box3().setFromObject(b.mesh,true);
   b.anchor.position.set(LINE_X[i],ROW_Y-local.min.y,ROW_Z);return b;
  });
- // The Sun is an additional, explicitly non-scale star (true radius here
- // would be ~25.9 m). Keep the eight planets' common size scale unchanged.
- const rowSun=sphere(1.10,new THREE.MeshBasicMaterial({map:sunTex,toneMapped:false}));rowSun.name='Sonne · nicht im Planetenmassstab';rowSun.position.set(-16.65,ROW_Y+1.10,ROW_Z);row.add(rowSun);
+ // Toggle the true 51.75-m-diameter Sun, outside the west wall, while
+ // every planet remains at its existing common scale and position.
+ const rowSun=sphere(ROW_SUN_DEFAULT_RADIUS,new THREE.MeshBasicMaterial({map:sunTex,toneMapped:false}));
+ rowSun.name='Sonne · Grössenvergleich';row.add(rowSun);
+ const sunState=createSunPreview();
+ function syncRowSun(){
+  const large=sunState.expanded;
+  rowSun.scale.setScalar(large?ROW_SUN_TRUE_RADIUS/ROW_SUN_DEFAULT_RADIUS:1);
+  rowSun.position.set(...(large?ROW_SUN_TRUE_POSITION:ROW_SUN_DEFAULT_POSITION));
+  engine.objects.get(rowSun).hoverHint=large?'Sonne · erneut klicken zum Verkleinern':'Sonne · 20 Sekunden im Planetenmassstab';
+  rowSun.updateMatrixWorld(true);
+ }
+ const sunPreview={get expanded(){return sunState.expanded;},get deadline(){return sunState.deadline;},
+  toggle(now=performance.now()){sunState.toggle(now);syncRowSun();},
+  update(now=performance.now()){if(sunState.update(now))syncRowSun();}
+ };
+ engine.register(rowSun,{interactive:true,solid:false,interactionReach:130,onClick:()=>sunPreview.toggle()});syncRowSun();
+ // Wall-clock duration is independent of the planet simulation speed and
+ // continues while dialogs are open. The per-level frame hook is reset on exit.
+ const previousSurfaceFrame=engine.surfaceFrame;engine.surfaceFrame=dt=>{previousSurfaceFrame?.(dt);sunPreview.update();};
  // Turn the fixed exhibition reference frame of Saturn toward the rear
  // galleries; preserve the physical obliquity, ring plane and spin rate.
  const rowSaturn=planets.find(p=>p.key==='Saturn');
@@ -226,23 +244,34 @@ export function buildLevel(engine){
  // The Earth listening desk stands just before the start of the track.
  // Its audio globe, quiz and physical animation button are independent.
  const quizTables=STATION_KEYS.map((key,i)=>{
-  const loc=key==='Earth'?EARTH_DESK:QUIZ_DESKS.find(q=>q.key===key),desk=makeDesk(engine,root,loc.x,loc.z,loc.yaw,2.55,1.15);
+  const loc=key==='Earth'?EARTH_DESK:QUIZ_DESKS.find(q=>q.key===key),saturn=key==='Saturn';
+  // Saturn's full ring system needs a deeper worktop, not a smaller,
+  // incorrectly scaled planet. Keep all station centre lines in order.
+  const desk=makeDesk(engine,root,saturn?HALF-SATURN_DESK.wallOffset:loc.x,loc.z,loc.yaw,saturn?SATURN_DESK.width:2.55,saturn?SATURN_DESK.depth:1.15);
   desk.name='Hörstation '+QUIZZES[key].name;wallName(key,key==='Earth'?-HALF+.13:HALF-.13,loc.z,loc.yaw);
   const globeRoot=new THREE.Group();globeRoot.name=QUIZZES[key].name+' · Hörtext';desk.add(globeRoot);
-  let globe;
-  if(key==='Sun'){globe=sphere(.32,new THREE.MeshBasicMaterial({map:sunTex,toneMapped:false}));globeRoot.add(globe);}
-  else globe=buildPlanet(globeRoot,key,key==='Saturn'?.22:.30,images[key],{exhibit:true});
-  globeRoot.position.set(-.55,1.18,-.08);
+  const radius=deskPlanetRadius(key);let globe;
+  if(key==='Sun'){globe=sphere(radius,new THREE.MeshBasicMaterial({map:sunTex,toneMapped:false}));globeRoot.add(globe);}
+  else{globe=buildPlanet(globeRoot,key,radius,images[key],{exhibit:true});orientBody(globe.body,key,now);}
+  const modelX=saturn?SATURN_DESK.modelX:-.55,modelZ=saturn?SATURN_DESK.modelZ:key==='Jupiter'?0:-.08;
+  globeRoot.position.set(modelX,0,modelZ);globeRoot.updateWorldMatrix(true,true);
+  const bodyBottom=new THREE.Box3().setFromObject(key==='Sun'?globe:globe.mesh,true).min.y;
+  const ringBottom=saturn?new THREE.Box3().setFromObject(globe.ring,true).min.y:0;
+  const footTop=.8305,stemMin=.18;
+  // Actual lower surface determines contact height; ring clearance is
+  // independent of the body's diameter. The thin stem touches the globe.
+  globeRoot.position.y=key==='Sun'?1.18:Math.max(footTop+stemMin-bodyBottom,saturn?.905-ringBottom:0);
+  const stemHeight=globeRoot.position.y+bodyBottom-footTop;
   const supportMat=mat(0x718390,{metalness:.68,roughness:.33});
-  const foot=new THREE.Mesh(new THREE.CylinderGeometry(.13,.16,.023,32),supportMat);foot.position.set(-.55,.819,-.08);
-  const stem=new THREE.Mesh(new THREE.CylinderGeometry(.025,.035,key==='Saturn'?.14:.07,24),supportMat);stem.position.set(-.55,.837+(key==='Saturn'?.07:.035),-.08);desk.add(foot,stem);
+  const foot=new THREE.Mesh(new THREE.CylinderGeometry(.13,.16,.023,32),supportMat);foot.position.set(modelX,.819,modelZ);
+  const stem=new THREE.Mesh(new THREE.CylinderGeometry(.025,.035,stemHeight,24),supportMat);stem.position.set(modelX,footTop+stemHeight/2,modelZ);desk.add(foot,stem);
   engine.register(globeRoot,{interactive:true,solid:false,hoverHint:QUIZZES[key].name+' · Hörtext abspielen / pausieren',onClick(){audio.toggle(key,QUIZZES[key].name);}});
   let animationButton=null;
   if(key==='Earth'){
    const control=new THREE.Group();control.position.set(.46,.737,-.26);control.rotation.x=-Math.PI/2;desk.add(control);
    animationButton=button(engine,control,0,0,'Start · Erdtag',earthStart,{w:.90,h:.28}).mesh.parent;
   }
-  return {key,desk,globe,globeRoot,animationButton,...questionButton(desk,key,i)};
+  return {key,desk,globe,globeRoot,animationButton,...questionButton(desk,key,i,saturn?{x:SATURN_DESK.quizX}:undefined)};
  });
  const media=installWallVideo(engine,{videoSrc:'./assets/video3a.mp4',videoTitle:'VIDEO 3a',wallZ:VIDEO_SCREEN.z,wallX:VIDEO_SCREEN.x,wallYaw:VIDEO_SCREEN.yaw});
  const fall=buildDropChambers(engine,root,{...FALL_STATION,lockedMessage:'Ordne zuerst die acht Namensschilder zu und löse die neun Hörquiz.',onComplete:()=>engine.completeLevel()});
@@ -276,5 +305,5 @@ export function buildLevel(engine){
  }
  refresh(true);updateTask();planets.forEach(p=>p.update(now,lightDir,engine.camera.position));engine.setUpdate(update);
   engine.setCleanup(()=>{audio.dispose();earthDemo.dispose();media.dispose();fall.dispose();sunTex.dispose();Object.values(images).forEach(o=>Object.values(o).forEach(t=>t.dispose()));restore();});
- return {media,fall,state,mission,planets,plates,slots,quizTables,orbitGroup,orbiters,orbitControl,refresh,update,podium,rowSun,earthDemo};
+ return {media,fall,state,mission,planets,plates,slots,quizTables,orbitGroup,orbiters,orbitControl,refresh,update,podium,rowSun,sunPreview,earthDemo};
 }
