@@ -28,3 +28,5 @@ import "./check-v112.mjs";
 import "./check-v114.mjs";
 
 import "./check-v115.mjs";
+
+import "./check-v116.mjs";

@@ -1,6 +1,6 @@
 import {THREE} from './engine.js?v=5.24';
 import {button} from './astro-room.js?v=1.15';
-import {createMastAnimation} from './perseverance-mast.js?v=1.14';
+import {createMastAnimation} from './perseverance-mast.js?v=1.16';
 import {MARS_EXHIBITS} from './exhibits.js?v=1.09';
 import {buildSurfaceLevel,wheelTracks} from './surface-world.js?v=1.15';
 export const INSTRUCTIONS='Erkunde die Marsoberfläche, die Rover in ihrer Originalgrösse und den Helikopter Ingenuity. Vergleiche die Fahrzeuge und ihre Spuren. Benutze am Perseverance-Modell den Knopf für den Kameramast. Beantworte die einfache Frage am Ausgang.';

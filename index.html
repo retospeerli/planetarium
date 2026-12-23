@@ -190,7 +190,7 @@
       <div class="actions"><button id="quizCheck" type="button">Antworten überprüfen</button><button id="quizClose" type="button" class="secondary">Zurück ins Labor</button></div>
     </div>
   </section>
-  <section class="overlay" id="fatal" hidden><div class="panel"><h2>Das Labor konnte nicht geladen werden.</h2><p id="fatalText"></p><button onclick="location.reload()">Erneut laden</button></div></section>
+  <section class="overlay" id="fatal" hidden><div class="panel"><h2>Das Labor konnte nicht geladen werden.</h2><p id="fatalText"></p><div class="actions"><button onclick="location.reload()">Erneut laden</button><button class="secondary home" id="fatalHome" hidden>Zurück zur Startseite</button></div></div></section>
   <noscript>Bitte aktiviere JavaScript, um das Labor zu spielen.</noscript>
 
   <script type="module">
@@ -210,24 +210,31 @@
       if(location.protocol==='file:') throw new Error('Lokale Datei (file://): Bitte über GitHub Pages oder einen lokalen HTTP-Server öffnen. ES-Module und GLB-Dateien werden sonst durch Browser-CORS blockiert.');
       const {isMasterPassword}=await import("./developer-mode.js?v=1.04");
       const {createRewardProgress,canEnterReward,nextRoom,FINAL_REWARD}=await import('./reward-progress.js?v=1.12');
-      // Alle sieben Level-Module sind unabhängig. Vorladen erhält die synchrone
-      // Startsequenz (wichtig für Pointer Lock und Audio nach einem Benutzerklick).
+      // Kernmodule sind Voraussetzung. Level werden unabhängig vorgeladen:
+      // eine defekte Level-Abhängigkeit darf die anderen Räume nicht blockieren.
       const [{normalizeName, validateName, codeForLevel, levelFromCode, LEVEL_COUNT},
-             {LabEngine}, ...levelModules] = await Promise.all([
-        import('./crypto.js?v=1.03'), import('./engine.js?v=5.24'),
-        import('./level0.js?v=1.15'), import('./level1.js?v=1.15'), import('./level2.js?v=1.15'),
-        import('./level3.js?v=1.15'),
-        import('./level4.js?v=1.15'), import('./level5.js?v=1.15'), import('./level6.js?v=1.15'), import('./level7.js?v=1.15')
+             {LabEngine}] = await Promise.all([
+        import('./crypto.js?v=1.03'), import('./engine.js?v=5.24')
       ]);
+      const levelResults = await Promise.allSettled([
+        import('./level0.js?v=1.16'), import('./level1.js?v=1.16'), import('./level2.js?v=1.16'),
+        import('./level3.js?v=1.16'), import('./level4.js?v=1.16'), import('./level5.js?v=1.16'), import('./level6.js?v=1.16'), import('./level7.js?v=1.16')
+      ]);
+      const levelModules = levelResults.map(result=>result.status==='fulfilled'?result.value:null);
       const LEVEL_BUILDERS = Object.freeze(levelModules.map((module, number) => {
-        if (typeof module.buildLevel !== 'function') {
-          throw new Error(`level${number}.js: export function buildLevel(engine) fehlt.`);
+        if (typeof module?.buildLevel !== 'function') {
+          console.error(`Level ${number} konnte nicht geladen werden:`,levelResults[number].reason??'buildLevel fehlt.');
+          return null;
         }
         return module.buildLevel;
       }));
       function loadLevel(levelNumber, engine) {
-        if (!Number.isInteger(levelNumber) || !LEVEL_BUILDERS[levelNumber]) {
+        if (!Number.isInteger(levelNumber) || levelNumber<0 || levelNumber>=LEVEL_BUILDERS.length) {
           throw new Error(`Unbekanntes Level: ${levelNumber}`);
+        }
+        if (!LEVEL_BUILDERS[levelNumber]) {
+          const detail=levelResults[levelNumber].reason?.message??'Export buildLevel fehlt.';
+          throw new Error(`Level ${levelNumber} konnte nicht geladen werden. Prüfe level${levelNumber}.js und alle importierten Dateien auf GitHub Pages. ${detail}`);
         }
         engine.clearLevel();
         engine.setLevelNumber(levelNumber);
@@ -320,7 +327,7 @@
         $('instructionLevel').textContent = level===0?'Level 0 · Tutorial und Ausstellung':`Labor ${level} von ${LEVEL_COUNT}`;
         $('rideInstruction').hidden=number!==2;
         $('reachValue').textContent='1,80';
-        $('instructionIntro').textContent=levelModules[number].INSTRUCTIONS ?? 'Erkunde das Labor und überprüfe deine Beobachtungen durch eigene Versuche.';
+        $('instructionIntro').textContent=levelModules[number]?.INSTRUCTIONS ?? 'Erkunde das Labor und überprüfe deine Beobachtungen durch eigene Versuche.';
         $('instructionLevel').textContent=number===2?`Labor 2 von ${LEVEL_COUNT} · Planetarium`:$('instructionLevel').textContent;
         show('instructions'); $('go').focus();
       }
@@ -340,7 +347,7 @@
               if(revision===fadeRevision)blackout.classList.remove('black');
             }));
           }
-        } catch (err) { clearFade(); show('fatal'); $('fatalText').textContent = err.message; console.error(err); }
+        } catch (err) { clearFade(); engine.stop(); show('fatal'); $('fatalText').textContent = err.message; $('fatalHome').hidden=false; console.error(err); }
       }
       function showSuccess() {
         // onWin wird von der Engine erst nach dem tatsächlichen Türdurchgang ausgelöst.
@@ -426,7 +433,7 @@
       document.querySelectorAll('.home').forEach(b => b.addEventListener('click', home));
       show('start');
     } catch (err) {
-      show('fatal'); $('fatalText').textContent = `Prüfe die Internetverbindung und WebGL. ${err.message}`; console.error(err);
+      show('fatal'); $('fatalText').textContent = `Prüfe die Internetverbindung, die veröffentlichten Moduldateien und WebGL. ${err.message}`; console.error(err);
     }
   </script>
 </body>

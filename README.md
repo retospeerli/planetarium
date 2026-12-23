@@ -1,4 +1,12 @@
-# Astronomie-Escape-Room V1.15
+# Astronomie-Escape-Room V1.16
+
+## V1.16 – Finsternistisch und Modul-Ladefehler
+
+- GitHub Pages lieferte `level5.js?v=1.15` erfolgreich aus, aber die importierte Datei `perseverance-mast.js?v=1.14` fehlte (HTTP 404). Das Update enthält die Mast-Datei und sämtliche anderen Programmdateien; die Version ihrer Einbindung ist erhöht. Ein defektes Level-Modul verhindert nicht mehr den Start oder den Zugang zu den übrigen Leveln. Bei Anwahl des betroffenen Levels erscheint eine spezifische Fehlermeldung mit Rückkehrmöglichkeit.
+- **Level 2 (Planetarium):** Finsternis-Laborstation frei begehbar, Tisch 4 × 1,4 m; Abstand zur Westbrüstung ca. 1,85 m. Sonne am einen, Erde am anderen Tischende; Mondbahn 1,4 m Durchmesser. Vier grössere, flache Bedienknöpfe mittig an der langen Tischkante; vorhandene Schilder flach auf der gegenüberliegenden Seite. Strahlenbegrenzung und Lichtreichweite folgen der neuen Geometrie. Das Anschauungsmodell bleibt nicht massstäblich; totale Sonnen- und Mondfinsternis sind geometrisch weiterhin möglich.
+- Die Levelnummern bleiben unverändert. Das kumulative Update enthält alle JS-Dateien, index.html, README, Tests sowie die vier V1.15-Geländetexturen. Bestehende GLBs und übrige Texturen müssen nicht nochmals hochgeladen werden. Archivinhalt in der Repository-Wurzel überschreiben.
+- Prüfung: `node tests/check.mjs` inklusive neuer Modulpfad-, Syntax- und Geometrieprüfung bestanden; alle 23 aus GitHub Pages angeforderten lokalen JS-Dateien geprüft, nur die Mast-Datei lieferte 404. Lokaler Chromium/WebGL-Test: künstlicher Mast-404 mit Rückkehr zur Startseite und Aufruf des Planetariums, beide Finsternisstellungen, rotierende Mondbahn mit 0,70 m Radius, Level 5 mit geladenem Rover und Mast-Animation. Die bisherigen optionalen Level-2-Medien `textures/milkyway.jpg`, `textures/earth_day.jpg`, `textures/earth_clouds.jpg`, `textures/moon.jpg` und `assets/mondphasen.jpg` fehlen im Archiv; bestehende Ersatzdarstellungen bleiben erhalten. Keine vollständige manuelle Spieldurchspielung oder Performance-Messung auf Schulcomputern.
+
 
 ## V1.15 – Grösseres Planetarium, Mond- und Marsoberfläche
 
