@@ -1,0 +1,158 @@
+import {THREE,box} from './engine.js?v=5.25';
+import {SOLAR_SITES,BONUS_CHEST} from './lunar-expedition.js?v=1.26';
+import {showLocalVideo} from './local-video.js?v=1.22';
+const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),PI=Math.PI;
+const m=(color,extra={})=>new THREE.MeshStandardMaterial({color,roughness:.63,...extra});
+const steel=m(0x8b9ca5,{metalness:.66,roughness:.43}),dark=m(0x28383e,{metalness:.18}),cream=m(0xd8d9d3),gold=m(0xb99552,{metalness:.65}),orange=m(0xb57734),black=m(0x161e21),rubber=m(0x414b4e,{roughness:.95});
+const ease=t=>{t=THREE.MathUtils.clamp(t,0,1);return t*t*(3-2*t);};
+function b(root,w,h,d,mat,x,y,z){const o=box(w,h,d,mat,x,y,z);root.add(o);return o;}
+function cyl(root,r,h,mat,x,y,z,axis='y'){const o=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,14),mat);o.position.set(x,y,z);if(axis==='x')o.rotation.z=PI/2;if(axis==='z')o.rotation.x=PI/2;o.castShadow=o.receiveShadow=true;root.add(o);return o;}
+function rod(root,a,z,r,mat=steel){const d=z.clone().sub(a),o=new THREE.Mesh(new THREE.CylinderGeometry(r,r,d.length(),8),mat);o.position.copy(a).lerp(z,.5);o.quaternion.setFromUnitVectors(V(0,1,0),d.normalize());o.castShadow=o.receiveShadow=true;root.add(o);return o;}
+function pipe(root,points,r,mat){const g=new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points),32,r,8,false),q=new THREE.Mesh(g,mat);q.castShadow=q.receiveShadow=true;root.add(q);return q;}
+function collision(engine,obj){obj.updateWorldMatrix(true,true);engine.furniture.push(new THREE.Box3().setFromObject(obj));}
+
+// Flight-qualified-looking specimen case beside the LEM. The bonus rock
+// remains the original GLB throughout the smooth transfer animation.
+export function buildBonusCase(engine,world,{bag,wearingSuit,notice,pickup}){
+ const root=new THREE.Group();root.name='LEM · Proben-Transportbehälter';root.position.set(BONUS_CHEST.x,world.height(BONUS_CHEST.x,BONUS_CHEST.z),BONUS_CHEST.z);world.root.add(root);
+ const body=new THREE.Group();root.add(body);
+ b(body,1.12,.085,.75,steel,0,.12,0);b(body,1.08,.42,.08,cream,0,.35,-.35);b(body,1.08,.42,.08,cream,0,.35,.35);
+ for(const x of [-.52,.52]){b(body,.08,.42,.75,cream,x,.35,0);b(body,.115,.10,.81,steel,x,.57,0);b(body,.13,.10,.82,steel,x,.07,0);}
+ for(const x of [-.35,.35])for(const z of [-.30,.30])b(body,.15,.09,.15,black,x,.035,z);
+ b(body,.94,.035,.60,rubber,0,.177,0);for(let i=0;i<9;i++)b(body,.024,.035,.55,black,(i-4)*.102,.21,0);
+ const lid=new THREE.Group();lid.position.set(0,.57,-.37);root.add(lid);b(lid,1.13,.10,.76,steel,0,.03,.38);b(lid,1.03,.055,.68,cream,0,.10,.38);
+ for(const x of [-.43,.43]){b(lid,.075,.06,.79,orange,x,.135,.38);cyl(root,.045,.13,steel,x,.57,-.38,'x');}
+ for(const x of [-.32,.32]){b(body,.15,.16,.07,dark,x,.49,.42);b(body,.09,.11,.065,gold,x,.52,.467);}
+ const handle=new THREE.Group();handle.position.set(0,.34,.41);root.add(handle);rod(handle,V(-.15,0,0),V(-.15,.12,.08),.023);rod(handle,V(-.15,.12,.08),V(.15,.12,.08),.032,black);rod(handle,V(.15,.12,.08),V(.15,0,0),.023);
+ collision(engine,body);
+ let pending=null,done=false,phase='idle',t=0,origin=null,end=null;
+ function action(){
+  if(done){notice('LEM','Bonusprobe sicher verstaut.');return;}
+  if(!wearingSuit()){notice('LEM','Der Transportbehälter wird im Raumanzug bedient.');return;}
+  if(pending||pickup?.busy)return;
+  const ex=[...bag].find(e=>e.meta.bonus);
+  if(!ex){notice('LEM','Bringe die entfernte Bonusprobe hierher.');return;}
+  pending=ex;bag.delete(ex);ex.state='bonus-transfer';phase='opening';t=0;
+  engine.camera.updateMatrixWorld(true,false);origin=engine.camera.localToWorld(V(.28,-.42,-.85));
+  end=root.localToWorld(V(0,.22,0));notice('LEM','Transportbehälter wird geöffnet.');
+ }
+ engine.register(root,{solid:false,interactive:true,allowAfterComplete:true,hoverHint:'',onClick:action});
+ function update(dt){
+  if(!pending)return;t+=dt;
+  if(phase==='opening'){lid.rotation.x=-1.7*ease(t/.65);if(t>=.65){phase='placing';t=0;pending.pivot.visible=true;pending.pivot.position.copy(pending.pivot.parent.worldToLocal(origin.clone()));}}
+  else if(phase==='placing'){
+   const u=ease(t/1.15),pos=origin.clone().lerp(end,u);pos.y+=.45*Math.sin(PI*u);pending.pivot.position.copy(pending.pivot.parent.worldToLocal(pos));
+   if(t>=1.15){pending.pivot.position.copy(pending.pivot.parent.worldToLocal(end.clone()));phase='closing';t=0;}
+  }else if(phase==='closing'){
+   lid.rotation.x=-1.7*(1-ease(t/.75));
+   if(t>=.75){pending.pivot.visible=false;pending.state='bonus-delivered';pending=null;done=true;phase='done';notice('Bonusmission','Die vierte Probe ist im Transportbehälter beim LEM gesichert.');}
+  }
+ }
+ return {root,lid,action,update,get phase(){return phase;},get complete(){return done;},get busy(){return !!pending;}};
+}
+
+// Real GLB arrays, three physically located service units. Small arrays have
+// a disconnected plug; the large array includes both original damaged and
+// intact versions. A cover opens, the connector mates, and the damaged panel
+// is replaced by the original intact GLB without inventing a different asset.
+export function buildSolarMission(engine,world,{makeModel,wearingSuit,notice,monitor,onComplete}){
+ const entries=[],units=[];let video=null,last='';
+ const refresh=()=>{const count=units.filter(u=>u.phase==='done').length,key=String(count);if(key===last)return;last=key;monitor?.refresh(['SOLARPANELE',count===units.length?'VIDEO ABSPIELEN':count+'/'+units.length+' REPARIERT']);};
+ for(const [i,p] of SOLAR_SITES.entries()){
+  const large=i===1,rotation=i===2?.4:0,meta={name:'Solarpanel '+(i+1),file:'./assets/models/lunar-base/'+(large?'large_solar_panel_array.glb':'solar_panels.glb'),
+    x:p.x,z:p.z,size:p.size,lifeSize:true,fit:'horizontal',yaw:rotation,detailNode:large?11:4,collisionCore:large?[1.45,1.45]:[.9,.9]};
+  const root=new THREE.Group();root.name='Servicegehäuse Solarpanel '+(i+1);root.position.set(p.x,world.height(p.x,p.z),p.z-(large?2.3:1.12));world.root.add(root);
+  const base=new THREE.Group();root.add(base);b(base,.71,.13,.64,dark,0,.075,0);b(base,.59,.62,.48,steel,0,.44,0);b(base,.65,.06,.54,cream,0,.78,0);
+  const hatch=new THREE.Group();hatch.position.set(-.31,.46,-.26);root.add(hatch);b(hatch,.60,.48,.067,cream,.30,0,0);
+  for(const x of [.08,.52])for(const y of [-.19,.19])cyl(hatch,.035,.025,black,x,y,-.047,'z');
+  b(base,.41,.30,.032,dark,0,.50,-.26);const led=m(0x9e3229,{emissive:0xb53121,emissiveIntensity:.7});b(base,.075,.055,.03,led,.17,.63,-.30);
+  const socket=cyl(base,.073,.075,gold,-.09,.50,-.31,'z');const connector=new THREE.Group();connector.position.set(-.09,.33,-.47);root.add(connector);cyl(connector,.052,.13,steel,0,0,0,'z');cyl(connector,.065,.04,black,0,0,-.055,'z');
+  pipe(root,[V(.22,.18,-.22),V(.28,.14,-.42),V(.0,.19,-.55),V(-.09,.33,-.47)],.024,black);
+  pipe(root,[V(0,.18,.24),V(0,.09,.68),V(0,.09,large?1.95:.85)],.028,black);
+  collision(engine,base);
+  const ex=makeModel(meta,{solid:true,onClick:repair});entries.push(ex);
+  let good=null;
+  if(large){good=makeModel({...meta,name:'Solarpanel 2 · intakter Originalzustand',detailNode:3},{onClick:repair});good.pivot.visible=false;entries.push(good);}
+  const unit={root,ex,good,hatch,connector,led,phase:'fault',time:0};units.push(unit);
+  function repair(){
+   if(!wearingSuit()){notice('Solarpanel','Die Aussenarbeiten erfolgen im Raumanzug.');return;}
+   if(unit.phase==='done'){notice('Solarpanel','Dieses Panel liefert wieder Strom.');return;}
+   if(unit.phase!=='fault')return;
+   if(!ex.loaded||good&&!good.loaded){notice('Solarpanel','Das Originalmodell wird noch geladen.');return;}
+   const p=engine.camera.position,c=root.getWorldPosition(V());
+   if(p.distanceTo(c)>3.1){notice('Solarpanel','Gehe zum Servicegehäuse am Fuss der Anlage.');return;}
+   unit.phase='repair';unit.time=0;notice('Solarpanel','Servicegehäuse offen: Verbindung prüfen und wiederherstellen.');
+  }
+  unit.repair=repair;
+  engine.register(root,{solid:false,interactive:true,hoverHint:'',onClick:repair});
+ }
+ function update(dt,active){
+  if(active)for(const u of units)if(u.phase==='repair'){
+   u.time+=dt;const t=u.time;
+   u.hatch.rotation.y=1.75*ease(t/.55)*(1-ease((t-2.65)/.70));
+   u.connector.position.y=.33+.17*ease((t-.65)/.9);
+   u.connector.position.z=-.47+.125*ease((t-1.55)/.55);
+   if(u.good&&t>=2.15&&!u.good.pivot.visible){
+    // Original intact version swaps in after the service operation.
+    u.ex.pivot.visible=false;u.good.pivot.visible=true;
+   }
+   if(t>=3.35){
+    u.phase='done';u.hatch.rotation.y=0;u.led.color.setHex(0x3d9b66);u.led.emissive.setHex(0x3ba576);notice('Solarpanel','Stromversorgung wiederhergestellt ('+units.filter(v=>v.phase==='done').length+'/'+units.length+').');
+    if(units.every(v=>v.phase==='done')){notice('Mondbasis','Alle Solarpanele funktionieren. Das neue Lernvideo ist am PC verfügbar.');onComplete?.();}
+   }
+  }
+  refresh();
+ }
+ function openVideo(){
+  if(!units.every(u=>u.phase==='done')){notice('PC','Repariere zuerst die drei Solaranlagen draussen.');return;}
+  if(video||engine.dialogOpen)return;
+  engine.dialogOpen=true;engine.releaseMouse();engine.syncHUD();
+  video=showLocalVideo({src:'./assets/video4c.mp4',title:'Lernvideo · Solarenergie',onClose(){video=null;engine.dialogOpen=false;engine.syncHUD();if(engine.canMove)engine.captureMouse();}});
+ }
+ refresh();
+ return {entries,units,update,openVideo,get repaired(){return units.filter(u=>u.phase==='done').length;},get complete(){return units.every(u=>u.phase==='done');},dispose(){if(video){video.dispose();video=null;engine.dialogOpen=false;}}};
+}
+
+// Interior detail: visible rivet rows and welded panel edges, fabric cargo
+// packs in restraint straps, ventilation ducts, small mission equipment.
+// Keep all existing traversable aisles, window holes and controls clear.
+export function detailMoonHabitat(world,base){
+ const root=new THREE.Group();root.name='Innenausbau · technische Details';base.root.add(root);const F=.36;
+ const rivetPoints=[],metal=m(0xa8b4b6,{metalness:.72}),seam=m(0x9ca9ab,{metalness:.44,roughness:.84}),wall=m(0xd4d8d6),fabric=m(0xb5beb7,{roughness:1}),strap=m(0x6d7a74,{roughness:.94});
+ // Panel seams along the lower and upper rails, clear of round windows.
+ for(const x of [-9.31,-3.01,3.01,9.31]){
+  for(const y of [F+.20,F+2.27]){
+   b(root,.027,.025,13.55,seam,x,y,27);
+   for(let z=20.38;z<33.8;z+=.24)rivetPoints.push(V(x+(x<0?.019:-.019),y,z));
+  }
+ }
+ for(const z of [20.13,33.87])for(const cx of [-6.3,6.3]){
+  for(const y of [F+.19,F+2.28]){b(root,5.9,.025,.025,seam,cx,y,z);for(let x=cx-2.8;x<cx+2.8;x+=.24)rivetPoints.push(V(x,y,z+(z<27?.02:-.02)));}
+ }
+ // Instanced small rivet heads with actual highlights, not decorative dots.
+ const inst=new THREE.InstancedMesh(new THREE.SphereGeometry(.019,8,5),metal,rivetPoints.length),matrix=new THREE.Matrix4();
+ rivetPoints.forEach((p,i)=>inst.setMatrixAt(i,matrix.makeTranslation(p.x,p.y,p.z)));inst.instanceMatrix.needsUpdate=true;root.add(inst);
+ for(const x of [-2.80,2.80]){
+  rod(root,V(x,F+2.63,20.4),V(x,F+2.63,33.7),.055,steel);
+  rod(root,V(x+(x<0?.15:-.15),F+2.67,20.4),V(x+(x<0?.15:-.15),F+2.67,33.7),.032,gold);
+  for(let z=21;z<34;z+=2.1)b(root,.23,.095,.105,metal,x,F+2.66,z);
+ }
+ // Stowed equipment soft bags, restraint straps, recessed wall rack.
+ for(const [x,z,side] of [[-3.05,24.1,1],[3.05,30.8,-1],[3.05,31.9,-1]]){
+  const rack=new THREE.Group();rack.position.set(x,F+1.73,z);rack.rotation.y=side*PI/2;root.add(rack);
+  b(rack,1.02,.70,.10,dark,0,0,0);
+  for(let j=0;j<2;j++){
+   const bag=new THREE.Mesh(new THREE.SphereGeometry(1,20,12),fabric);bag.scale.set(.23,.23,.14);bag.position.set((j-.5)*.49,0,.13);bag.castShadow=true;rack.add(bag);
+   for(const xx of [-.13,.13])b(rack,.050,.39,.285,strap,(j-.5)*.49+xx,0,.11);
+   rod(rack,V((j-.5)*.49-.08,.24,.14),V((j-.5)*.49+.08,.24,.14),.024,strap);
+  }
+ }
+ // Air-treatment vents and cabin equipment, positioned high above furniture.
+ for(const [x,z] of [[-9.25,26.6],[9.25,26.5],[-3.03,32.6],[3.03,22.8]]){
+  const g=new THREE.Group();g.position.set(x,F+2.05,z);g.rotation.y=x<0?PI/2:-PI/2;root.add(g);b(g,.72,.32,.14,wall,0,0,0);b(g,.61,.24,.04,dark,0,0,.09);
+  for(let j=0;j<7;j++)b(g,.52,.014,.055,metal,0,-.095+j*.031,.12);
+ }
+ // Weld bead geometry along lower shell join, visible under grazing light.
+ for(const x of [-9.29,9.29]){const points=Array.from({length:125},(_,i)=>V(x,F+.115+.006*Math.sin(i*2.4),20.45+i*.106));pipe(root,points,.012,seam);}
+ return root;
+}

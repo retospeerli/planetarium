@@ -1,0 +1,180 @@
+import {THREE,box} from './engine.js?v=5.25';
+import {buildDoorButton} from './moon-airlock-hardware.js?v=1.23';
+import {LAUNCH as L,departureContains,departureFloor,upperFloor,transferLock} from './lunar-expedition.js?v=1.26';
+const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),PI=Math.PI;
+const M=(color,extra={})=>new THREE.MeshStandardMaterial({color,roughness:.68,...extra});
+const tubeMetal=M(0xaab8bc,{metalness:.42,roughness:.44}),foam=M(0xdde3e3),dark=M(0x29363d,{metalness:.35}),steel=M(0x78878c,{metalness:.68,roughness:.44}),rim=M(0x4a5960,{metalness:.66}),amber=M(0xdba649,{metalness:.24}),lightMat=M(0xe2f3fa,{emissive:0xc6e9ff,emissiveIntensity:1.4});
+function addBox(root,w,h,d,m,x,y,z){const o=box(w,h,d,m,x,y,z);root.add(o);return o;}
+function beam(root,a,b,r,m=steel){const d=b.clone().sub(a),o=new THREE.Mesh(new THREE.CylinderGeometry(r,r,d.length(),8),m);o.position.copy(a).lerp(b,.5);o.quaternion.setFromUnitVectors(V(0,1,0),d.normalize());o.castShadow=o.receiveShadow=true;root.add(o);return o;}
+function ring(root,r,t,m,x,y,z,yaw=0){const o=new THREE.Mesh(new THREE.TorusGeometry(r,t,8,56),m);o.position.set(x,y,z);o.rotation.y=yaw;o.castShadow=true;root.add(o);return o;}
+function collision(engine,o){o.updateWorldMatrix(true,true);engine.furniture.push(new THREE.Box3().setFromObject(o));}
+function rivets(root,points,r=.023){
+ const geo=new THREE.SphereGeometry(r,8,6),mesh=new THREE.InstancedMesh(geo,steel,points.length),mat=new THREE.Matrix4();points.forEach((v,i)=>mesh.setMatrixAt(i,mat.makeTranslation(v.x,v.y,v.z)));mesh.instanceMatrix.needsUpdate=true;root.add(mesh);return mesh;
+}
+// Pressurized stair tower, isolated two-door transfer chamber and long raised
+// corridor. It ends in a sealed boarding vestibule at the launch tower;
+// no transition can happen on the outside lunar surface.
+export function buildLunarDeparture(engine,world,base,{wearingSuit,notice}){
+ const root=new THREE.Group();root.name='Druckgang zur Startrampe';world.root.add(root);
+ const F=base.floorAt(0,27),U=upperFloor(F),zw=L.centerZ,h=L.halfWidth,roof=U+2.68,lock=transferLock();
+ const walls=(w,height,d,x,y,z,m=foam)=>{const o=addBox(root,w,height,d,m,x,y,z);collision(engine,o);return o;};
+ const floor=(x,z,w,d,y)=>{addBox(root,w,.22,d,dark,x,y-.11,z);addBox(root,w-.06,.014,d-.06,rim,x,y+.007,z);};
+ const ribPoints=[];
+ // Lower landing and 14 real, individually rendered tread/riser units.
+ floor(0,34.42,2*h,.84,F);
+ for(let i=0;i<L.steps;i++){
+  const z=L.stairStart+.35*i+.175,y=F+L.riser*(i+1);
+  addBox(root,2.60,L.riser,.35,rim,0,y-L.riser*.5,z);
+  addBox(root,2.58,.022,.345,tubeMetal,0,y-.011,z);
+  addBox(root,2.58,.018,.035,amber,0,y+.009,z+.15);
+  for(const x of [-1.24,1.24]){ribPoints.push(V(x,y+.015,z));beam(root,V(x,y,z),V(x,y+.90,z),.023);}
+ }
+ floor(0,(L.stairEnd+zw+h)/2,2*h,zw+h-L.stairEnd,U);
+ for(const x of [-1.22,1.22])beam(root,V(x,F+1.1,L.stairStart-.12),V(x,U+1.06,L.stairEnd),.037,tubeMetal);
+ // Tall stair tower with a closed roof and the only entrance from the base.
+ walls(.20,roof+.12,zw+h-34,-h-.10,roof*.5,(34+zw+h)/2,tubeMetal);
+ walls(.20,roof+.12,zw-h-34,h+.10,roof*.5,(34+zw-h)/2,tubeMetal);
+ walls(2*h+.4,roof+.12,.20,0,roof*.5,zw+h+.10,tubeMetal);
+ addBox(root,2*h+.42,.20,zw+h-34,foam,0,roof+.10,(34+zw+h)/2);
+ // Seal the stair tower above the base's existing doorway.
+ walls(2*h+.30,roof-(F+2.45),.22,0,(roof+F+2.45)/2,34.07,tubeMetal);
+ // Long straight, raised passage with structural rings and genuine windows.
+ floor((h+L.boardingEnd)/2,zw,L.boardingEnd-h,2*h,U);
+ const tint=new THREE.MeshStandardMaterial({color:0x9bc5d3,metalness:.12,roughness:.16,transparent:true,opacity:.13,depthWrite:false,side:THREE.DoubleSide});
+ const r0=h,r1=L.boardingEnd;
+ for(const s of [-1,1]){
+  const z=zw+s*(h+.10);
+  walls(r1-r0,1.00,.20,(r0+r1)/2,U+.50,z,tubeMetal);
+  walls(r1-r0,.55,.20,(r0+r1)/2,roof-.275,z,tubeMetal);
+  for(let x=r0+.32;x<r1;x+=2.05){
+   const end=Math.min(r1,x+2.05),w=end-x;
+   walls(.25,1.13,.21,x,U+1.565,z,steel);
+   if(w>.6){
+    const g=walls(w-.26,1.13,.09,x+w*.5,U+1.565,z,tint);g.castShadow=false;
+    addBox(root,w-.28,.055,.25,rim,x+w*.5,U+1.02,z);addBox(root,w-.28,.055,.25,rim,x+w*.5,U+2.11,z);
+   }
+   // Visible seam fasteners and track conduits along metal structure.
+   for(const y of [U+.15,U+.88,U+2.23])ribPoints.push(V(x,y,z-s*.13));
+  }
+  walls(.24,1.13,.20,r1-.12,U+1.565,z,steel);
+  beam(root,V(r0,U+.19,zw+s*(h-.04)),V(r1,U+.19,zw+s*(h-.04)),.035,amber);
+ }
+ walls(.23,roof-U,2*h+.35,L.boardingEnd+.10,(roof+U)/2,zw,tubeMetal);
+ // Arched cladding above the flat, sealed ceiling.
+ addBox(root,r1-r0,.17,2*h+.35,tubeMetal,(r0+r1)/2,roof+.08,zw);
+ const positions=[],indices=[];
+ for(let i=0;i<=40;i++){const a=i*PI/40,y=roof+.18+1.60*Math.sin(a),z=zw+1.60*Math.cos(a);positions.push(r0,y,z,r1,y,z);if(i<40){const k=2*i;indices.push(k,k+1,k+2,k+1,k+3,k+2);}}
+ const arcGeo=new THREE.BufferGeometry();arcGeo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));arcGeo.setIndex(indices);arcGeo.computeVertexNormals();
+ const shell=new THREE.Mesh(arcGeo,new THREE.MeshStandardMaterial({color:0xaab8bc,metalness:.42,roughness:.44,side:THREE.DoubleSide}));shell.castShadow=true;shell.receiveShadow=true;root.add(shell);
+ for(let x=2.2;x<r1;x+=3.7){
+  const g=new THREE.Group();g.position.set(x,roof+.18,zw);g.rotation.y=PI/2;root.add(g);
+  const a=new THREE.CatmullRomCurve3(Array.from({length:17},(_,i)=>V(1.58*Math.cos(i*PI/16),1.58*Math.sin(i*PI/16),0)));
+  const q=new THREE.Mesh(new THREE.TubeGeometry(a,24,.055,8,false),steel);q.castShadow=true;g.add(q);
+  // Raised tunnel is supported by real ground pylons.
+  for(const z of [zw-1.05,zw+1.05]){const gy=world.height(x,z);addBox(root,.37,U-gy,.37,steel,x,(U+gy)/2-.10,z);beam(root,V(x-.75,gy+.2,z),V(x+.75,U-.25,z),.07,rim);}
+  addBox(root,.70,.065,.42,lightMat,x,roof-.05,zw);
+  if(x<5||x>12&&x<16||x>22){const l=new THREE.PointLight(0xeaf9ff,19,8,2);l.position.set(x,roof-.28,zw);root.add(l);}
+ }
+ for(const z of [35.8,39.2,43.5]){const l=new THREE.PointLight(0xf4f7ef,19,7,2);l.position.set(0,roof-.35,z);root.add(l);addBox(root,.78,.065,.24,lightMat,0,roof-.09,z);}
+ rivets(root,ribPoints);
+ // Two mutually interlocked transfer doors and the final boarding hatch.
+ // Both sides are pressurized, so no venting into vacuum and no suit needed.
+ const passed=[false,false,false];let prev=null,finished=false;
+ const axis=[{x:0,z:L.gateA,yaw:0},{x:0,z:L.gateB,yaw:0},{x:L.tubeEnd,z:zw,yaw:PI/2}];
+ const canUse=i=>engine.doorOpen&&!wearingSuit()&&(i===0||passed[i-1]);
+ const gates=axis.map(({x,z,yaw},i)=>{
+  const g=new THREE.Group();g.name=i===2?'Einstieg Transferkabine':'Transfer-Drucktür '+(i+1);g.position.set(x,U,z);g.rotation.y=yaw;root.add(g);
+  const leaves=[];
+  for(const s of [-1,1]){
+   addBox(g,.27,2.50,.24,steel,s*1.20,1.25,0);
+   const leaf=new THREE.Group();g.add(leaf);leaf.position.x=s*.53;
+   addBox(leaf,1.06,2.37,.18,foam,0,1.185,0);addBox(leaf,.07,2.24,.24,rim,-s*.48,1.17,0);
+   for(const face of [-1,1])addBox(leaf,.09,.30,.083,tubeMetal,-s*.36,1.18,face*.13);
+   leaves.push(leaf);
+  }
+  addBox(g,2.7,.16,.24,steel,0,2.42,0);
+  const lamp=M(0xb24d37,{emissive:0x652214,emissiveIntensity:.8});addBox(g,.35,.075,.27,lamp,0,2.55,0);
+  const d=lock.doors[i],buttons=[];
+  for(const s of [-1,1]){
+   const point=g.localToWorld(V(s*1.17,1.24,s*.27));
+   const b=buildDoorButton(engine,root,{x:point.x,y:point.y,z:point.z,yaw:yaw+(s<0?PI:0),label:g.name+' · Taster',door:d,
+    action(){if(!lock.request(i,canUse(i))){notice('Druckgang',engine.doorOpen?(wearingSuit()?'Lege den Raumanzug zuvor in der Hauptschleuse ab.':'Die andere Drucktür muss geschlossen sein.'):'Die Mondmission ist noch nicht abgeschlossen.');return;}
+     engine.audio.play('click');},allowed:()=>d.target===1||canUse(i)&&lock.doors.every((o,j)=>j===i||o.open<.001&&!o.target)});
+   engine.objects.get(b.root).allowAfterComplete=true;buttons.push(b);
+  }
+  return {g,leaves,lamp,buttons};
+ });
+ const transverse=(p,i)=>i===2?Math.abs(p.z-zw):Math.abs(p.x);
+ const along=(p,i)=>i===2?p.x-L.tubeEnd:p.z-axis[i].z;
+ function blocked(x,z,feet){if(feet<U-.34)return false;return axis.some((_,i)=>transverse({x,z},i)<1.38&&Math.abs(along({x,z},i))<.36&&(lock.doors[i].open<.92||transverse({x,z},i)>.83));}
+ function update(dt){
+  const p=engine.camera.position,onUpper=p.y>U+1.1;
+  if(prev&&onUpper)for(let i=0;i<3;i++){
+   const a=along(prev,i),b=along(p,i);
+   if(lock.doors[i].open>.92&&transverse(p,i)<.94&&transverse(prev,i)<.94&&a*b<=0&&Math.abs(a-b)>.0001&&Math.abs(a-b)<.75){
+    if(b>a&&(i===0||passed[i-1]))passed[i]=true;
+    lock.doors[i].target=0;
+   }
+  }
+  lock.tick(dt,i=>onUpper&&transverse(p,i)<1.35&&Math.abs(along(p,i))<.53);
+  gates.forEach(({leaves,buttons,lamp},i)=>{const d=lock.doors[i];leaves.forEach((m,j)=>m.position.x=(j?1:-1)*(.53+1.08*d.open));buttons.forEach(b=>b.update(dt));lamp.color.setHex(d.open>.92?0x5bbb86:0xb24d37);lamp.emissive.setHex(d.open>.92?0x308b5a:0x652214);});
+  if(!finished&&engine.state==='escaping'&&engine.doorOpen&&passed.every(Boolean)&&prev&&prev.x<=26.05&&p.x>26.05&&Math.abs(p.z-zw)<.9&&onUpper){finished=true;engine.beginExit();}
+  prev={x:p.x,z:p.z};
+ }
+ // Wrap the old terrain queries without altering Mars. The exposed lunar
+ // surface cannot satisfy the boarding trigger.
+ const oldFloor=base.floorAt,oldCeil=base.ceilingAt,oldBlocked=base.blocked;
+ base.floorAt=(x,z)=>departureContains(x,z)?(z<=L.stairEnd?departureFloor(z,F):U):oldFloor(x,z);
+ base.ceilingAt=(x,z)=>departureContains(x,z)?roof:oldCeil(x,z);
+ base.blocked=(x,z,feet)=>blocked(x,z,feet)||oldBlocked(x,z,feet);
+ return {root,lock,gates,passed,update,contains:departureContains,upper:U};
+}
+
+// A visually detailed hypothetical lunar launch complex. This is an exhibit
+// based on the user-provided Long March 5 model, not an operational vehicle.
+export function buildLaunchPad(world){
+ const root=new THREE.Group();root.name='Startkomplex · Langer Marsch';world.root.add(root);
+ const gx=world.height(L.x,L.z),Y=gx+L.deck,foundation=M(0x666a6a,{metalness:.12}),deck=M(0x464e52,{metalness:.30}),strut=M(0x89959b,{metalness:.64}),orange=M(0xd69a41,{roughness:.52});
+ // Octagonal pad with bevelled perimeter, split service deck and central aperture.
+ const g=new THREE.CylinderGeometry(12.4,13.3,.48,8);const slab=new THREE.Mesh(g,foundation);slab.position.set(L.x,gx+.24,L.z);slab.castShadow=slab.receiveShadow=true;root.add(slab);
+ for(let i=0;i<8;i++){
+  const a=i*PI/4,x=L.x+Math.cos(a)*7.9,z=L.z+Math.sin(a)*7.9;
+  const p=addBox(root,6.0,.65,4.1,deck,x,Y-.37,z);p.rotation.y=-a;
+  addBox(root,.25,.15,.25,orange,x,Y+.02,z);
+  beam(root,V(L.x+Math.cos(a)*5.8,gx+.38,L.z+Math.sin(a)*5.8),V(x,Y-.10,z),.18,strut);
+ }
+ const platform=new THREE.Mesh(new THREE.CylinderGeometry(6.2,6.5,.20,48),dark);platform.position.set(L.x,Y-.10,L.z);platform.castShadow=platform.receiveShadow=true;root.add(platform);
+ // Structural access tower with cross bracing, service floors, railings,
+ // pipes, cable baskets and a sealed transfer cabin at the corridor end.
+ const tx=29.5,tz=L.z,tw=4.8,th=50;
+ for(const sx of [-1,1])for(const sz of [-1,1]){
+  const x=tx+sx*tw/2,z=tz+sz*tw/2;
+  addBox(root,.34,th,.34,strut,x,th/2,z);addBox(root,1.25,.48,1.25,foundation,x,.24,z);
+  for(let y=3;y<th-2;y+=4.0){
+   beam(root,V(x,y,z),V(tx-sx*tw/2,y+4,z),.105,rim);
+   beam(root,V(x,y,z),V(x,y+4,tz-sz*tw/2),.105,rim);
+  }
+ }
+ for(let y=3;y<th;y+=4.0){
+  addBox(root,tw+.38,.20,tw+.38,deck,tx,y,tz);
+  for(const s of [-1,1]){
+   beam(root,V(tx-tw/2,y+1,tz+s*tw/2),V(tx+tw/2,y+1,tz+s*tw/2),.045,orange);
+   beam(root,V(tx+s*tw/2,y+1,tz-tw/2),V(tx+s*tw/2,y+1,tz+tw/2),.045,orange);
+   beam(root,V(tx-tw/2,y,tz+s*tw/2),V(tx+tw/2,y,tz+s*tw/2),.15,strut);
+   beam(root,V(tx+s*tw/2,y,tz-tw/2),V(tx+s*tw/2,y,tz+tw/2),.15,strut);
+  }
+ }
+ addBox(root,2.15,th-2,2.15,dark,tx,th/2,tz);
+ for(const i of [-1,0,1])beam(root,V(tx-1.3,.8,tz+i*.35),V(tx-1.3,th-1,tz+i*.35),.075,i===0?orange:strut);
+ for(const y of [10,25,42]){
+  addBox(root,5.3,.20,1.7,deck,tx+3.3,y,tz);
+  for(const s of [-1,1]){beam(root,V(tx+1.2,y+1,tz+s*.84),V(tx+5.85,y+1,tz+s*.84),.055,strut);beam(root,V(tx+1.2,y-1.5,tz+s*.6),V(tx+5.6,y,tz+s*.6),.09,strut);}
+ }
+ // Service equipment at the pad edge and perimeter safety lamps.
+ for(let i=0;i<5;i++){
+  const a=PI*.22+i*.42,x=L.x+Math.cos(a)*10.8,z=L.z+Math.sin(a)*10.8;
+  addBox(root,1.4,.84,.75,foundation,x,.65,z);for(let j=0;j<5;j++)addBox(root,.065,.52,.055,rim,x-.4+j*.18,.65,z+.398);
+  const lamp=M(0xffcc78,{emissive:0xe9b55c,emissiveIntensity:1.2});addBox(root,.26,.16,.26,lamp,x,1.24,z);
+ }
+ return {root,rocketPosition:V(L.x,Y,L.z)};
+}

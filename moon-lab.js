@@ -1,3 +1,4 @@
+import {LUNAR_CRATERS,BONUS_CHEST,SOLAR_SITES,LAUNCH} from './lunar-expedition.js?v=1.26';
 // Lunar-only glovebox experiments. These are qualitative simulations, not
 // measured chemistry or spectroscopy of the supplied photogrammetric models.
 import {THREE,box} from './engine.js?v=5.25';
@@ -189,29 +190,33 @@ export function buildGloveStation(engine,root,{id,x,z,floor,progress,notice,fini
 }
 
 // A small terrestrial-style map in the helmet, not a physical sign outside.
-export function createSampleMap(engine,science,progress,bag){
+export function createSampleMap(engine,science,progress,bag,{bonusCase,solar}={}){
  const wrap=document.createElement('aside');wrap.setAttribute('aria-label','Mondkarte und Probenstatus');wrap.style.cssText='position:fixed;z-index:12;right:17px;top:147px;width:196px;max-width:26vw;pointer-events:none;background:rgba(10,18,26,.85);border:1px solid #8194a3;border-radius:8px;padding:8px;color:#ecf5ff;font:12px/1.4 system-ui;display:none';
  const heading=document.createElement('div');heading.style.cssText='font-weight:700;margin-bottom:4px';heading.textContent='MONDKARTE';
  const c=document.createElement('canvas');c.width=c.height=300;c.style.cssText='width:100%;display:block';const label=document.createElement('div');label.style.cssText='margin-top:5px;white-space:pre-line';wrap.append(heading,c,label);document.body.append(wrap);
  const ctx=c.getContext('2d'),s=2.35,X=x=>150+x*s,Z=z=>150-z*s;let last='';
  function update(show){
   wrap.style.display=show?'block':'none';if(!show)return;
-  const p=engine.camera.position,key=[p.x.toFixed(1),p.z.toFixed(1),engine.yaw.toFixed(2),...science.map(ex=>ex.state)].join();if(key===last)return;last=key;
+  const p=engine.camera.position,key=[p.x.toFixed(1),p.z.toFixed(1),engine.yaw.toFixed(2),...science.map(ex=>ex.state),solar?.repaired,bonusCase?.complete].join();if(key===last)return;last=key;
   ctx.fillStyle='#111e2a';ctx.fillRect(0,0,300,300);ctx.strokeStyle='#314252';ctx.lineWidth=1;
   for(let i=-50;i<=50;i+=10){ctx.beginPath();ctx.moveTo(X(i),Z(-55));ctx.lineTo(X(i),Z(55));ctx.moveTo(X(-55),Z(i));ctx.lineTo(X(55),Z(i));ctx.stroke();}
   ctx.beginPath();ctx.arc(150,150,56*s,0,Math.PI*2);ctx.strokeStyle='#83919d';ctx.stroke();
   ctx.fillStyle='#718395';ctx.fillRect(X(-9.45),Z(34),18.9*s,14*s);ctx.fillRect(X(-1.31),Z(20),2.62*s,4*s);ctx.fillStyle='#fff';ctx.font='14px system-ui';ctx.textAlign='center';ctx.fillText('BASIS',X(0),Z(38));
   ctx.fillStyle='#b5c4cb';ctx.fillRect(X(-3),Z(3),6*s,6*s);ctx.font='12px system-ui';ctx.fillText('LM',X(0),Z(-5));
   for(let i=0;i<3;i++){ctx.fillStyle=progress.count(i)?'#8ee0ac':'#ffc36f';ctx.fillRect(X(-8.60+i*1.90)-2,Z(34.3)-3,5,5);}
+  for(const q of LUNAR_CRATERS){ctx.beginPath();ctx.arc(X(q.x),Z(q.z),q.r*s,0,Math.PI*2);ctx.strokeStyle='#8795a3';ctx.lineWidth=1.6;ctx.stroke();}
+  for(const [i,q] of SOLAR_SITES.entries()){ctx.fillStyle=solar?.units[i]?.phase==='done'?'#81d8a3':'#8abbff';ctx.fillRect(X(q.x)-5,Z(q.z)-5,10,10);}
+  ctx.fillStyle='#e3b9ff';ctx.fillRect(X(BONUS_CHEST.x)-4,Z(BONUS_CHEST.z)-4,8,8);ctx.font='10px system-ui';ctx.fillText('Kiste',X(BONUS_CHEST.x)+14,Z(BONUS_CHEST.z)+12);
+  ctx.strokeStyle='#718395';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(X(0),Z(34));ctx.lineTo(X(0),Z(LAUNCH.centerZ));ctx.lineTo(X(LAUNCH.boardingEnd),Z(LAUNCH.centerZ));ctx.stroke();
   for(const [i,ex] of science.entries()){
    const m=ex.meta,x=X(m.x),y=Z(m.z),collected=ex.state!=='ground';
    if(m.preserveRelief){ctx.beginPath();ctx.arc(x,y,12,0,Math.PI*2);ctx.strokeStyle='#88939d';ctx.stroke();}
-   ctx.fillStyle=collected?'#81d8a3':'#ffd277';ctx.beginPath();ctx.arc(x,y,9,0,Math.PI*2);ctx.fill();ctx.fillStyle='#101e28';ctx.font='bold 14px system-ui';ctx.fillText(collected?'✓':String.fromCharCode(65+i),x,y+4.5);
+   ctx.fillStyle=collected?'#81d8a3':m.bonus?'#e3b9ff':'#ffd277';ctx.beginPath();ctx.arc(x,y,9,0,Math.PI*2);ctx.fill();ctx.fillStyle='#101e28';ctx.font='bold 14px system-ui';ctx.fillText(collected?'✓':String.fromCharCode(65+i),x,y+4.5);
   }
   // Forward is (-sin(yaw),-cos(yaw)) on the world X/Z plane.
   ctx.save();ctx.translate(X(p.x),Z(p.z));ctx.rotate(Math.PI+engine.yaw);ctx.fillStyle='#76dbff';ctx.strokeStyle='#09141e';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,-10);ctx.lineTo(7,8);ctx.lineTo(0,4);ctx.lineTo(-7,8);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
-  const collected=bag.size+progress.reserved;
-  label.textContent='Gesammelt: '+collected+'/3\nAbgegeben: '+progress.delivered+'/3';
+  const collected=[...bag].filter(ex=>!ex.meta.bonus).length+progress.reserved;
+  label.textContent='Gesammelt: '+collected+'/3\nAbgegeben: '+progress.delivered+'/3\nSolarpanele: '+(solar?.repaired??0)+'/3\nBonus: '+(bonusCase?.complete?'verstaut':science.find(e=>e.meta.bonus)?.state==='bag'?'in Tasche':'D → LEM-Kiste');
  }
  return {update,dispose(){wrap.remove();}};
 }

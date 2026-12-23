@@ -1,4 +1,13 @@
-# Astronomie-Escape-Room V1.25
+# Astronomie-Escape-Room V1.26
+
+## V1.26 – Mondexpedition und Startrampe (Level 4)
+
+- Bei jedem neuen Aufbau werden die vier echten Gesteinsmodelle neu verteilt. Je eine Pflichtprobe liegt in den beiden erreichbaren Kratern, die dritte an einer zufälligen freien Stelle. Die vierte liegt nahe am fernsten erreichbaren Rand; sie ist eine freiwillige Bonusmission und gehört in die animierte Transportkiste neben dem LEM. Die drei Pflichtproben kommen weiterhin einzeln in die drei Luken und werden im Labor analysiert. Die Karte markiert alle Proben, Krater, Kiste und Solaranlagen.
+- Drei Solaranlagen müssen im Raumanzug repariert werden: direkt am realen Modell bzw. seinem servicefähigen Anschlussgehäuse anklicken. Gehäuse und Stecker werden animiert, beim grossen Array wechselt das gelieferte beschädigte Originalmodell zum intakten Originalzustand. Danach ist am dritten PC-Monitor `assets/video4c.mp4` verfügbar. Das Video selbst ist freiwillig und wird nicht mitgeliefert.
+- Der alte ebenerdige Mond-Ausgang ist entfernt. Erst nach Pflichtproben, Analysen, Fallversuch und Reparatur öffnet der Weg über 14 Stufen, zwei gegeneinander verriegelte Drucktüren und einen über 26 m langen geschlossenen Druckgang zur Einstiegskabine der Startrampe. Türen schliessen automatisch nach dem Durchqueren. Tatsächlicher Levelwechsel erst hinter allen drei Transferdrucktüren in der Einstiegskabine. Das Admin-Passwort bleibt bestehen.
+- Auf der Startrampe steht das hochgeladene Modell der Langer Marsch 5 mit rund 57 m Gesamthöhe. Die Dimension bezieht sich auf die reale irdische Trägerrakete; die Mond-Startrampe und Transferkabine sind **fiktive Zukunftsarchitektur**, kein historischer Mondstart und kein technisch einsatzfähiges Raketenmodell. Höhe: [FAA Commercial Space Transportation Compendium](https://www.faa.gov/about/office_org/headquarters_offices/ast/media/FAA_AST_2017_Commercial_Space_Transportation_Compendium.pdf).
+- Das Labor erhält zusätzliche räumliche Details aus Metall, Nieten, Schweissnähten, Leitungen, Lüftungsschlitzen und gesicherten Stofftaschen. Die bisherigen Arbeitsplätze, Schleuse und Gravitation bleiben erhalten.
+- Die drei neuen GLB-Dateien liegen im Update unter `assets/models/lunar-base/`. Inkrementelles Update **gegenüber V1.25**: Inhalt direkt in die Repository-Wurzel entpacken, vorhandene gleichnamige Dateien überschreiben. Unveränderte Dateien beibehalten. `assets/video4c.mp4` separat hochladen.
 
 ## V1.25 – Beamer, Sprünge und unbeschriftete Schleusenablage
 
