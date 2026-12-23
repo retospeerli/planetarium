@@ -1,4 +1,12 @@
-# Astronomie-Escape-Room V1.33
+# Astronomie-Escape-Room V1.34
+
+## V1.34 – Level 3: Stundenbilder und Hörstation Erde
+
+- Erdtag-Animation und Hörtext unabhängig. Der Erdtisch steht unmittelbar vor der 20,2-m-Bahn, mit normalem rotierendem Hörglobus, rundem Quizknopf und eigenem Starttaster.
+- Die 10-cm-Erde startet zum Mittag (12:00 wahre Ortszeit am Schweizer Meridian), mit realer Achsneigung. In dieser idealisierten Kreisbahn ist die Anfangsorientierung bewusst so gewählt, dass der nächste Mittag nach 24 Stunden erreicht wird. Mittag bedeutet Sonnendurchgang durch den lokalen Meridian, nicht Sonne im Zenit.
+- Auf der Bahn verbleibt zu jeder vollen Ortszeitstunde ein halbtransparentes, eingefrorenes Erdbild mit Pin und digitaler Uhrzeit. Nach einer vollen Eigendrehung ist ein zusätzliches Bild mit 11:56 markiert; der nächste Mittag 12:00 ist die Endposition der sichtbaren Erde. Neustart entfernt alle früheren Bilder. Zwei versetzte Endzeitmarken bleiben auch bei nur rund 5,5 cm Positionsabstand lesbar.
+- Tischreihe gegenüber beginnt mit Sonne, dann Merkur bis Neptun (Erde separat). Nur der grosse Ausstellungs-Saturn ist mit unveränderter Achsneigung in Richtung der Stahlgalerien orientiert; übrige Planeten und das Umlaufmodell sind unverändert.
+- Nur Update-Dateien austauschen, keine zusätzlichen Assets oder neue Audioaufnahme nötig.
 
 ## V1.33 – Level 4: Solar-Drehkränze, Mondstaub und PC-Vollbild
 

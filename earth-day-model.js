@@ -1,14 +1,14 @@
 import {THREE,box} from './engine.js?v=5.25';
 import {V,litMaterial,mat} from './astro-room.js?v=1.29';
-import {earthDayState,EARTH_ORBIT_STEP,EARTH_DAY_DURATION,narrationTime,earthTrack,swissNormal,SWISS_LON,MODEL_EARTH_DIAMETER,MODEL_ORBIT_LENGTH} from './earth-day-physics.js?v=1.32';
-import {EARTH_TRACK_X,EARTH_TRACK_Y,EARTH_TRACK_Z} from './level3-layout.js?v=1.32';
+import {earthDayState,earthPose,woz,EARTH_DAY_MARKS,EARTH_AXIS_AZIMUTH,EARTH_OBLIQUITY,EARTH_ORBIT_STEP,EARTH_DAY_DURATION,earthTrack,swissNormal,MODEL_EARTH_DIAMETER} from './earth-day-physics.js?v=1.34';
+import {EARTH_TRACK_X,EARTH_TRACK_Y,EARTH_TRACK_Z} from './level3-layout.js?v=1.34';
 
 // One freely moving 10 cm globe. Neither a tabletop nor a compressed orbit.
 // True circular mean orbit: the unseen Sun is more than 1 km away in this scale.
 export function buildEarthDayModel(root,images){
  const group=new THREE.Group();group.name='Erdtag · Bahn im Massstab';group.position.set(EARTH_TRACK_X,EARTH_TRACK_Y,EARTH_TRACK_Z);root.add(group);
  const r=MODEL_EARTH_DIAMETER/2,earth=new THREE.Group();earth.name='Erde · Ø 10 cm';group.add(earth);
- const tilt=new THREE.Group();tilt.rotation.x=THREE.MathUtils.degToRad(23.439);earth.add(tilt);
+ const tilt=new THREE.Group();tilt.quaternion.setFromAxisAngle(V(0,1,0),EARTH_AXIS_AZIMUTH).multiply(new THREE.Quaternion().setFromAxisAngle(V(1,0,0),EARTH_OBLIQUITY));earth.add(tilt);
  const spin=new THREE.Group();tilt.add(spin);
  const material=litMaterial(images.day,{night:images.night});
  const globe=new THREE.Mesh(new THREE.SphereGeometry(r,64,48),material);spin.add(globe);
@@ -29,10 +29,56 @@ export function buildEarthDayModel(root,images){
  // project through it. The beam translates with the Earth.
  const rayGeo=new THREE.BufferGeometry(),rays=new THREE.LineSegments(rayGeo,new THREE.LineBasicMaterial({color:0xffde87,toneMapped:false,transparent:true,opacity:.94}));rays.name='Einfallende Sonnenstrahlen';rays.raycast=()=>{};group.add(rays);
  const offsets=[-.032,0,.032],arr=new Float32Array(9*3*2*3);rayGeo.setAttribute('position',new THREE.BufferAttribute(arr,3));
+ // Snapshots remain at the exact positions and orientations where each local
+ // hour occurred. No accumulated interpolation or frame-dependent spacing.
+ const ghosts=new THREE.Group();ghosts.name='Stundenbilder · WOZ';group.add(ghosts);
+ const snapshots=[];let nextMark=0;
+ function clockLabel(mark){
+  const canvas=document.createElement('canvas');canvas.width=512;canvas.height=mark.kind==='hour'?176:256;
+  const ctx=canvas.getContext('2d');ctx.textAlign='center';ctx.textBaseline='middle';
+  const accent=mark.kind==='sidereal'?'#ffdb92':mark.kind==='solar'?'#a5ffe0':'#e9f5ff';
+  ctx.lineJoin='round';ctx.strokeStyle='#111c25';ctx.lineWidth=13;
+  ctx.font='bold 126px monospace';ctx.strokeText(mark.clock,256,mark.kind==='hour'?88:75);ctx.fillStyle=accent;ctx.fillText(mark.clock,256,mark.kind==='hour'?88:75);
+  if(mark.kind!=='hour'){ctx.font='bold 54px system-ui';const caption=mark.kind==='sidereal'?'1 Eigendrehung':'Sonnentag';ctx.strokeText(caption,256,187);ctx.fillText(caption,256,187);}
+  const tex=new THREE.CanvasTexture(canvas);tex.colorSpace=THREE.SRGBColorSpace;
+  const label=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false,toneMapped:false}));
+  label.scale.set(mark.kind==='hour'?.26:.36,mark.kind==='hour'?.0894:.18,1);label.name=mark.clock+' WOZ';label.raycast=()=>{};
+  return label;
+ }
+ function addSnapshot(mark){
+  const pose=earthPose(mark.seconds),p=earthTrack(pose.orbit),sun=V(Math.cos(pose.orbit),0,-Math.sin(pose.orbit));
+  const holder=new THREE.Group();holder.name=mark.clock+' WOZ · '+mark.kind;holder.position.set(p.x,0,p.z);ghosts.add(holder);
+  let ghost=null;
+  // At 24 h the opaque moving Earth remains visible as the last position.
+  // Its clock is still recorded. All earlier positions are translucent.
+  if(mark.kind!=='solar'){
+   ghost=earth.clone(true);ghost.position.set(0,0,0);ghost.name='Erdgeist';
+   const ghostTilt=ghost.children[0],ghostSpin=ghostTilt.children[0];ghostSpin.rotation.y=pose.spinAngle;
+   ghost.traverse(o=>{o.raycast=()=>{};if(!o.isMesh)return;
+    if(o.geometry===globe.geometry){o.material=litMaterial(images.day,{night:images.night});o.material.transparent=true;o.material.depthWrite=false;o.material.uniforms.alpha.value=.53;o.material.uniforms.sunDir.value.copy(sun);}
+    else{ o.material=o.material.clone();o.material.transparent=true;o.material.opacity=.78;o.material.depthWrite=false; }
+   });
+   holder.add(ghost);
+  }
+  const label=clockLabel(mark),offset=mark.kind==='sidereal'?-.22:mark.kind==='solar'?.22:0;
+  label.position.set(0,mark.kind==='hour'?.16:.235,offset);holder.add(label);
+  if(mark.kind!=='hour'){
+   const l=new THREE.Line(new THREE.BufferGeometry().setFromPoints([V(0,.066,0),V(0,.122,offset)]),new THREE.LineBasicMaterial({color:mark.kind==='sidereal'?0xffdb92:0xa5ffe0,transparent:true,opacity:.84}));
+   l.raycast=()=>{};holder.add(l);
+  }
+  snapshots.push({kind:mark.kind,seconds:mark.seconds,clock:mark.clock,holder,ghost,label});
+ }
+ function resetSnapshots(){
+  for(const s of snapshots){
+   s.holder.traverse(o=>{if(o.isSprite){o.material.map.dispose();o.material.dispose();}else if(o.isLine){o.geometry.dispose();o.material.dispose();}else if(o.isMesh)o.material.dispose();});
+   s.holder.removeFromParent();
+  }
+  snapshots.length=0;nextMark=0;
+ }
  let elapsed=0,running=false,started=false;
  function sync(){
   const st=earthDayState(elapsed),p=earthTrack(st.orbit),sunDirection=V(Math.cos(st.orbit),0,-Math.sin(st.orbit));earth.position.set(p.x,0,p.z);
-  spin.rotation.y=st.spin-SWISS_LON;material.uniforms.sunDir.value.copy(sunDirection);
+  spin.rotation.y=st.spinAngle;material.uniforms.sunDir.value.copy(sunDirection);
   const side=V(Math.sin(st.orbit),0,Math.cos(st.orbit)),up=V(0,1,0),a=earth.position;let i=0;
   const put=v=>{arr[i++]=v.x;arr[i++]=v.y;arr[i++]=v.z;};
   for(const h of offsets)for(const w of offsets){
@@ -43,5 +89,12 @@ export function buildEarthDayModel(root,images){
   }
   rayGeo.attributes.position.needsUpdate=true;rayGeo.computeBoundingSphere();
  }
- sync();return {group,earth,globe,pin,rays,track,start(){elapsed=0;started=true;running=true;sync();},update(dt,progress=null,paused=false){if(running&&!paused){elapsed=progress===null?Math.min(EARTH_DAY_DURATION,elapsed+dt):narrationTime(progress);if(elapsed>EARTH_DAY_DURATION-1e-6)elapsed=EARTH_DAY_DURATION;sync();if(elapsed===EARTH_DAY_DURATION)running=false;}},get running(){return running;},get started(){return started;},get elapsed(){return elapsed;},get info(){const s=earthDayState(elapsed),h=s.seconds/3600,d=earthTrack(s.orbit).distance;return s.phase+' · '+h.toFixed(2)+' h · '+d.toFixed(2)+' m auf der Erdbahn · '+(d/MODEL_EARTH_DIAMETER).toFixed(0)+' Erddurchmesser';}};
+ function record(){const seconds=earthDayState(elapsed).seconds;while(nextMark<EARTH_DAY_MARKS.length&&EARTH_DAY_MARKS[nextMark].seconds<=seconds+1e-7)addSnapshot(EARTH_DAY_MARKS[nextMark++]);}
+ sync();record();return {group,earth,globe,pin,rays,track,ghosts,snapshots,
+  start(){resetSnapshots();elapsed=0;started=true;running=true;sync();record();},
+  update(dt){if(running){elapsed=Math.min(EARTH_DAY_DURATION,elapsed+Math.max(0,dt));sync();record();if(elapsed===EARTH_DAY_DURATION)running=false;}},
+  dispose(){resetSnapshots();},
+  get running(){return running;},get started(){return started;},get elapsed(){return elapsed;},
+  get info(){const s=earthDayState(elapsed),d=earthTrack(s.orbit).distance;return woz(s.seconds)+' Uhr WOZ · '+s.phase+' · '+d.toFixed(2)+' m auf der Erdbahn';}
+ };
 }

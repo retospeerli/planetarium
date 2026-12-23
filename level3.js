@@ -1,11 +1,11 @@
 import {nearestTask} from './task-guidance.js?v=1.29';
 import {buildPlanetPodium} from './planet-podium.js?v=1.31';
 import {createPlanetAudio} from './planet-audio.js?v=1.29';
-import {buildEarthDayModel} from './earth-day-model.js?v=1.32';
+import {buildEarthDayModel} from './earth-day-model.js?v=1.34';
 import {tableFrame,roundedSlab} from './lab-furniture.js?v=1.27';
 import {installWallVideo} from './wall-video.js?v=1.32';
-import {EARTH_TRACK_X,EARTH_TRACK_Y,EARTH_TRACK_Z,QUIZ_DESKS,VIDEO_SCREEN,FALL_STATION} from './level3-layout.js?v=1.32';
-import {MODEL_ORBIT_LENGTH} from './earth-day-physics.js?v=1.32';
+import {EARTH_TRACK_X,EARTH_TRACK_Y,EARTH_TRACK_Z,EARTH_DESK,QUIZ_DESKS,VIDEO_SCREEN,FALL_STATION} from './level3-layout.js?v=1.34';
+import {MODEL_ORBIT_LENGTH} from './earth-day-physics.js?v=1.34';
 import {THREE,box} from './engine.js?v=5.25';
 import {PLANET_INFO} from './astro.js';
 import {V,TAU,texture,mat,room,panel,display,button,solarVisual,litMaterial,orientBody} from './astro-room.js?v=1.29';
@@ -94,7 +94,7 @@ function historicalDateDialog(engine,state,refresh){
 
 export function buildLevel(engine){
  const {root,restore}=room(engine,HALF_DEPTH,90,{halfX:HALF});
- engine.interactionReach=2.4;engine.walkSpeed=5.2;engine.camera.position.set(-15.8,1.7,EARTH_TRACK_Z);engine.yaw=Math.PI/2;engine.pitch=.06;engine.applyView();
+ engine.interactionReach=2.4;engine.walkSpeed=5.2;engine.camera.position.set(-16.4,1.7,EARTH_DESK.z);engine.yaw=Math.PI/2;engine.pitch=.06;engine.applyView();
  // One wall for the full-scale Earth-day experiment, opposite wall for the
  // listening desks; a rear wall behind the open steel galleries. Preserve the
  // star field above the side walls and the existing free central floor.
@@ -124,6 +124,11 @@ export function buildLevel(engine){
  // The Sun is an additional, explicitly non-scale star (true radius here
  // would be ~25.9 m). Keep the eight planets' common size scale unchanged.
  const rowSun=sphere(1.10,new THREE.MeshBasicMaterial({map:sunTex,toneMapped:false}));rowSun.name='Sonne · nicht im Planetenmassstab';rowSun.position.set(-16.65,ROW_Y+1.10,ROW_Z);row.add(rowSun);
+ // Turn the fixed exhibition reference frame of Saturn toward the rear
+ // galleries; preserve the physical obliquity, ring plane and spin rate.
+ const rowSaturn=planets.find(p=>p.key==='Saturn');
+ const north=V(0,1,0).applyQuaternion(rowSaturn.body.quaternion);
+ rowSaturn.anchor.rotation.y=-Math.atan2(north.x,north.z);
  const podium=buildPlanetPodium(engine,root,planets);
  // A thin floor axis and eight identical, unlettered receiving areas.
  row.add(line([V(LINE_X[0]-2,.009,ROW_Z),V(LINE_X.at(-1)+2,.009,ROW_Z)],0x647d8c,.5));
@@ -192,8 +197,8 @@ export function buildLevel(engine){
  // Eight listening desks together, directly opposite the dedicated Earth wall.
  const audio=createPlanetAudio();let pulse=0;
  const earthDemo=buildEarthDayModel(root,images.Earth);
- function earthStart(){earthDemo.start();audio.toggle('Earth',QUIZZES.Earth.name,true);}
- engine.register(earthDemo.earth,{interactive:true,solid:false,hoverHint:'Erdtag-Animation und Hörtext neu starten',onClick:earthStart});
+ function earthStart(){earthDemo.start();}
+ engine.register(earthDemo.earth,{interactive:true,solid:false,hoverHint:'Erdtag-Animation neu starten',onClick:earthStart});
  function wallName(key,x,z,yaw,y=2.10){
   const label=panel(1.36,.35,QUIZZES[key].name);label.refresh(QUIZZES[key].name,'#26343e','#e9f3f7');label.mesh.position.set(x,y,z);label.mesh.rotation.y=yaw;root.add(label.mesh);return label.mesh;
  }
@@ -218,18 +223,11 @@ export function buildLevel(engine){
   }});
   return {question,markMat,capMat,halo};
  }
- // Earth has no desk and no additional globe. Its controls and simple name
- // are fixed to the wall at the start of the long track.
- const earthStation=new THREE.Group();earthStation.name='Hörstation Erde';earthStation.position.set(-HALF+.14,0,EARTH_TRACK_Z);earthStation.rotation.y=Math.PI/2;root.add(earthStation);
- wallName('Earth',-HALF+.13,EARTH_TRACK_Z,Math.PI/2,2.16);
- const earthControls=new THREE.Group();earthControls.position.set(-.55,1.18,.10);earthStation.add(earthControls);
- button(engine,earthControls,0,0,'Start · Erdtag',earthStart,{w:.92,h:.26});
- const earthQuizBase=new THREE.Group();earthQuizBase.position.set(.28,1.18,.12);earthQuizBase.rotation.x=Math.PI/2;earthStation.add(earthQuizBase);
- const earthQuiz=questionButton(earthQuizBase,'Earth',STATION_KEYS.indexOf('Earth'),{x:0,y:0,z:0});
+ // The Earth listening desk stands just before the start of the track.
+ // Its audio globe, quiz and physical animation button are independent.
  const quizTables=STATION_KEYS.map((key,i)=>{
-  if(key==='Earth')return {key,desk:earthStation,globe:null,...earthQuiz};
-  const loc=QUIZ_DESKS.find(q=>q.key===key),desk=makeDesk(engine,root,loc.x,loc.z,loc.yaw,2.55,1.15);
-  desk.name='Hörstation '+QUIZZES[key].name;wallName(key,HALF-.13,loc.z,loc.yaw);
+  const loc=key==='Earth'?EARTH_DESK:QUIZ_DESKS.find(q=>q.key===key),desk=makeDesk(engine,root,loc.x,loc.z,loc.yaw,2.55,1.15);
+  desk.name='Hörstation '+QUIZZES[key].name;wallName(key,key==='Earth'?-HALF+.13:HALF-.13,loc.z,loc.yaw);
   const globeRoot=new THREE.Group();globeRoot.name=QUIZZES[key].name+' · Hörtext';desk.add(globeRoot);
   let globe;
   if(key==='Sun'){globe=sphere(.32,new THREE.MeshBasicMaterial({map:sunTex,toneMapped:false}));globeRoot.add(globe);}
@@ -239,7 +237,12 @@ export function buildLevel(engine){
   const foot=new THREE.Mesh(new THREE.CylinderGeometry(.13,.16,.023,32),supportMat);foot.position.set(-.55,.819,-.08);
   const stem=new THREE.Mesh(new THREE.CylinderGeometry(.025,.035,key==='Saturn'?.14:.07,24),supportMat);stem.position.set(-.55,.837+(key==='Saturn'?.07:.035),-.08);desk.add(foot,stem);
   engine.register(globeRoot,{interactive:true,solid:false,hoverHint:QUIZZES[key].name+' · Hörtext abspielen / pausieren',onClick(){audio.toggle(key,QUIZZES[key].name);}});
-  return {key,desk,globe,...questionButton(desk,key,i)};
+  let animationButton=null;
+  if(key==='Earth'){
+   const control=new THREE.Group();control.position.set(.46,.737,-.26);control.rotation.x=-Math.PI/2;desk.add(control);
+   animationButton=button(engine,control,0,0,'Start · Erdtag',earthStart,{w:.90,h:.28}).mesh.parent;
+  }
+  return {key,desk,globe,globeRoot,animationButton,...questionButton(desk,key,i)};
  });
  const media=installWallVideo(engine,{videoSrc:'./assets/video3a.mp4',videoTitle:'VIDEO 3a',wallZ:VIDEO_SCREEN.z,wallX:VIDEO_SCREEN.x,wallYaw:VIDEO_SCREEN.yaw});
  const fall=buildDropChambers(engine,root,{...FALL_STATION,lockedMessage:'Ordne zuerst die acht Namensschilder zu und löse die neun Hörquiz.',onComplete:()=>engine.completeLevel()});
@@ -253,15 +256,15 @@ export function buildLevel(engine){
   if(Math.hypot(p.x-orbitControl.position.x,p.z-orbitControl.position.z)<2.3&&!mission.ready)return "Umlaufmodell: Stelle Datum oder Geschwindigkeit ein. Echtgeschwindigkeit ist die langsamste Einstellung.";
   if(p.x<EARTH_TRACK_X+3.2&&p.z>EARTH_TRACK_Z-2&&p.z<EARTH_TRACK_Z+MODEL_ORBIT_LENGTH+2){
    if(earthDemo.started&&earthDemo.running)return earthDemo.info;
-   if(!mission.quizzes[STATION_KEYS.indexOf('Earth')])return 'Erde: Starte am Anfang der Bahn die Animation und den Hörtext. Danach folgt das Fragezeichen.';
+   if(!mission.quizzes[STATION_KEYS.indexOf('Earth')])return 'Erde: Am Erdtisch kannst du die Animation starten, den Hörtext separat abspielen und das Quiz öffnen.';
   }
   const tasks=[{x:0,z:ROW_Z,done:()=>mission.named,text:()=>`Lege die acht Namensschilder unter die passenden Planeten · ${mission.placed}/8`},
-   ...quizTables.map((q,i)=>({x:q.desk.position.x,z:q.desk.position.z,done:()=>mission.quizzes[i],text:q.key==='Earth'?'Erde: Starte die Erdtag-Animation an der Seitenwand und löse das Hörquiz.':`${QUIZZES[q.key].name}: Klicke den Globus für den Hörtext und danach auf das blaue Fragezeichen.`}))];
+   ...quizTables.map((q,i)=>({x:q.desk.position.x,z:q.desk.position.z,done:()=>mission.quizzes[i],text:q.key==='Earth'?'Erde: Starte die Erdtag-Animation am Tisch. Klicke den Globus für den Hörtext und danach auf das Fragezeichen.':`${QUIZZES[q.key].name}: Klicke den Globus für den Hörtext und danach auf das blaue Fragezeichen.`}))];
   return nearestTask(p,tasks,fall.state.air?'Schalte die Vakuumpumpe ein und wiederhole den Fallversuch.':'Führe zum Schluss den Fallversuch mit Luft und im Vakuum durch.');
  });
  const lightDir=V(.30,.48,1).normalize();let exhibitTime=+now,clock=0;
  function update(dt){
-  fall.update(dt);earthDemo?.update(dt,audio.key==='Earth'?audio.progress:null,audio.key==='Earth'&&audio.progress!==null&&!audio.playing&&audio.progress<1);exhibitTime+=dt*900000;pulse+=dt;
+  fall.update(dt);earthDemo.update(dt);exhibitTime+=dt*900000;pulse+=dt;
   const exDate=new Date(exhibitTime);
   for(const p of planets)p.update(exDate,lightDir,engine.camera.position);
   orientBody(rowSun,'Sun',exDate);
@@ -272,6 +275,6 @@ export function buildLevel(engine){
   if(state.running){orbitClock=Math.min(SOLAR_MAX,orbitClock+dt*state.speed*DAY);spinClock=Math.min(SOLAR_MAX,spinClock+dt*spinSpeed(state.speed)*DAY);state.date=new Date(orbitClock);state.spinDate=new Date(spinClock);layoutOrbit();clock+=dt;if(clock>.18){clock=0;dateDisplay.refresh(historicalText(state.date));}}
  }
  refresh(true);updateTask();planets.forEach(p=>p.update(now,lightDir,engine.camera.position));engine.setUpdate(update);
-  engine.setCleanup(()=>{audio.dispose();media.dispose();fall.dispose();sunTex.dispose();Object.values(images).forEach(o=>Object.values(o).forEach(t=>t.dispose()));restore();});
+  engine.setCleanup(()=>{audio.dispose();earthDemo.dispose();media.dispose();fall.dispose();sunTex.dispose();Object.values(images).forEach(o=>Object.values(o).forEach(t=>t.dispose()));restore();});
  return {media,fall,state,mission,planets,plates,slots,quizTables,orbitGroup,orbiters,orbitControl,refresh,update,podium,rowSun,earthDemo};
 }
