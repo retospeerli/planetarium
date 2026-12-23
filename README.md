@@ -1,4 +1,8 @@
-# Astronomie-Escape-Room V1.27
+# Astronomie-Escape-Room V1.28
+
+## V1.28 – Mond-Gehtempo
+
+- Gehtempo wieder 4 m/s wie vor V1.27. Schrittklang und bisheriger Rhythmus bleiben gleich: ca. 0,45 s innen und 0,48 s draussen zwischen den Schritten. Der Rhythmus ist unabhängig vom Tempo; Geräusche nur bei tatsächlicher Bodenbewegung. Mondgravitation und übriges Gameplay unverändert.
 
 ## V1.27 – Kompakter Planetenraum, Möbel, anatomische Handschuhe und Fallversuch
 

@@ -3,14 +3,14 @@ import {tableFrame,roundedSlab} from './lab-furniture.js?v=1.27';
 // No outdoor placards, platforms or switches: click the actual exhibit.
 import {THREE,EYE,box} from './engine.js?v=5.25';
 import {surfaceRoom,random} from './surface-world.js?v=1.17';
-import {BASE,buildHabitat,installPlanetPhysics} from './habitat-base.js?v=1.27';
+import {BASE,buildHabitat,installPlanetPhysics} from './habitat-base.js?v=1.28';
 import {startModelLoading} from './model-loader.js?v=1.15';
 import {addExhibit} from './museum.js?v=1.27';
 import {panel} from './astro-room.js?v=1.27';
 import {buildSuitNiche,buildSampleHatch,createPressureSound,createVentSound,createVisor,createSamplePickup} from './moon-base.js?v=1.23';
 import {createLunarMission,LUNAR_HATCH_CAPACITIES} from './moon-mission.js?v=1.21';
 import {buildLunarDrop} from './drop-experiment.js?v=1.27';
-import {createLunarSound} from './lunar-sound.js?v=1.27';
+import {createLunarSound} from './lunar-sound.js?v=1.28';
 import {createLemAccess} from './lem-access.js?v=1.22';
 import {buildGloveStation,createSampleMap,createMoonComputers} from './moon-lab.js?v=1.27';
 
@@ -218,7 +218,7 @@ export function buildHabitatLevel(engine,{kind,half,ground,secondary,exitTask,de
  engine.surfaceFrame=dt=>{base.update(dt);departure?.update(dt);for(const hatch of transfers)hatch.update(dt);notice.update(dt);updateDust?.(dt);if(!mars){
   const active=engine.state==='playing'||engine.state==='escaping';
   if(active){pickup.update(dt);bonusCase?.update(dt);for(const station of stations)station.update(dt);}
-  solar?.update(dt,active);fall?.update(dt,active);sound?.update(active,lem?.mode!=='ground');if(active)maybeComplete();
+  solar?.update(dt,active);fall?.update(dt,active);sound?.update(active,lem?.mode!=='ground',dt);if(active)maybeComplete();
   computer?.update();visor.show(wearingSuit&&active);map?.update(wearingSuit&&active&&!engine.labWork&&!engine.dialogOpen);
  }};
  engine.setCleanup(()=>{solar?.dispose();fall?.dispose();lem?.dispose();sound?.dispose();pressure?.dispose();vent?.dispose();pickup?.dispose();visor?.dispose();map?.dispose();computer?.dispose();stations.forEach(s=>s.dispose());loading.stop();notice.dispose();for(const ex of objects)ex.animation?.dispose();world.restore();engine.portalParts.forEach(({object})=>object.visible=true);});

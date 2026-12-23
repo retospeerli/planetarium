@@ -282,7 +282,7 @@ export function installPlanetPhysics(engine,world,base,{gravity,half}){
   const pos=engine.camera.position,keys=engine.keys,has=(...codes)=>codes.some(c=>keys.has(c));
   const fw=Number(has('KeyW','ArrowUp'))-Number(has('KeyS','ArrowDown')),st=Number(has('KeyD','ArrowRight'))-Number(has('KeyA','ArrowLeft'));
   const old=pos.clone(),f=V(-Math.sin(engine.yaw),0,-Math.cos(engine.yaw)),r=V(Math.cos(engine.yaw),0,-Math.sin(engine.yaw)),step=f.clone().multiplyScalar(fw).addScaledVector(r,st);
-  if(step.lengthSq())step.normalize().multiplyScalar((gravity===1.62?1.55:WALK_SPEED)*dt);
+  if(step.lengthSq())step.normalize().multiplyScalar(WALK_SPEED*dt);
   const ground=floorAt(pos.x,pos.z); // allow external teleport in diagnostics/tests
   if(Math.abs(pos.y-(feet+EYE))>.5){feet=pos.y-EYE;velocity=0;onGround=feet<=ground+.03;}
   if(!blocked(pos.x+step.x,pos.z,feet))pos.x+=step.x;

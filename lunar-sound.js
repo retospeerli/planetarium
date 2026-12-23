@@ -6,7 +6,7 @@ function noiseBuffer(ctx){
  for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1);return b;
 }
 export function createLunarSound(engine,{isVacuum,isGrounded}){
- const ctx=()=>engine.audio.ctx;let noise=null,previous=null,distance=0,foot=0,lastStep=-Infinity;
+ const ctx=()=>engine.audio.ctx;let noise=null,previous=null,walkingTime=0,foot=0;
  function contact(kind='step',muffled=isVacuum()){
   const c=ctx();if(!c||c.state!=='running')return;
   if(!noise||noise.sampleRate!==c.sampleRate)noise=noiseBuffer(c);
@@ -21,10 +21,21 @@ export function createLunarSound(engine,{isVacuum,isGrounded}){
  }
  const old=engine.audio.contactOverride;
  engine.audio.contactOverride=name=>{if(isVacuum()&&(name==='click'||name==='drop'||name==='key')){contact('touch',true);return true;}return old?.(name)===true;};
- return {contact,update(active,climbing=false){
+ // Preserve the V1.27 cadence (0.69/1.55 s inside, 0.75/1.55 s outside),
+ // independently of the player's actual walking speed. The distance check
+ // only detects real movement, not cadence: no steps at a wall or in a jump.
+ return {contact,update(active,climbing=false,dt=0){
   const p=engine.camera.position;
-  if(!active||engine.labWork||climbing){previous=p.clone();distance=0;return;}
-  if(previous){const delta=Math.hypot(p.x-previous.x,p.z-previous.z);if(delta<.85&&isGrounded()){distance+=delta;const stride=isVacuum()?.75:.69,now=ctx()?.currentTime??performance.now()/1000;if(distance>=stride&&now-lastStep>=.36){distance%=stride;lastStep=now;foot++;contact('step');}}else if(delta>=.85)distance=0;}
+  if(!active||engine.labWork||climbing){previous=p.clone();walkingTime=0;return;}
+  if(previous){
+   const delta=Math.hypot(p.x-previous.x,p.z-previous.z);
+   if(delta>=.85||!isGrounded())walkingTime=0;
+   else if(delta>1e-5){
+    walkingTime+=dt;
+    const interval=(isVacuum()?.75:.69)/1.55;
+    if(walkingTime>=interval){walkingTime%=interval;foot++;contact('step');}
+   }
+  }
   previous=p.clone();
  },dispose(){engine.audio.contactOverride=old;previous=null;noise=null;}};
 }

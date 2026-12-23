@@ -7,7 +7,7 @@ const root=new URL('../',import.meta.url);
 const read=name=>readFileSync(new URL(name,root),'utf8');
 const files=readdirSync(root).filter(f=>f.endsWith('.js')||f==='index.html');
 const entry=read('index.html');
-for(let i=0;i<=7;i++)assert(entry.includes(`import('./level${i}.js?v=${i>=1&&i<=4?"1.25":"1.17"}')`));
+for(let i=0;i<=7;i++)assert(entry.includes(`import('./level${i}.js?v=${i===4||i===5?"1.28":i<=6?"1.27":"1.17"}')`));
 assert(entry.includes('Promise.allSettled(['));
 assert(entry.includes('levelModules[number]?.INSTRUCTIONS'));
 assert(entry.includes("$('fatalHome').hidden=false"));
