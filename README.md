@@ -1,4 +1,14 @@
-# Astronomie-Escape-Room V1.28
+# Astronomie-Escape-Room V1.29
+
+## V1.29 – Ortsabhängige Aufgaben, Planetengalerie und Hörstationen
+
+- Aufgabenanzeige oben mittig in allen Levels einschliesslich Finale. Der nächste Auftrag richtet sich nach dem nächstgelegenen verfügbaren, noch offenen Auftrag. Im Tutorial bleiben die didaktisch notwendige Abfolge und in der Mondbasis die Sicherheitsabläufe erhalten. Level 1: fünf Beobachtungen, Level 2: Kalender, Mondphasen, drei Forschungsquiz, Level 3: acht Namensschilder und neun Quiz. Level 4: Gesteinsanalysen sind nach Eingang der einzelnen Proben sofort möglich. Level 5: Rover/Helikopter anklicken und mindestens eine Probe im Labor abgeben. Level 6: Ausstellungen besuchen. Die Abschlussaufgaben bleiben gesperrt, bis die Pflichtaufgaben erledigt sind; freiwillige Videos und Bonusprobe bleiben freiwillig.
+- Level 3: acht Planeten in unverändertem relativem Massstab, Unterkante der Planetenkugel auf 1,70 m. Verkleinertes Sonnenmodell separat am Anfang der Reihe (nicht im gemeinsamen Planetenmassstab). Texturmodelle ohne Terminator, langsame zeitlich gemeinsame Eigendrehung. Durchgehende abgestufte Podien beidseits über Treppen zugänglich, mit kameraseitig berechneter Bodenhöhe. Laufgeschwindigkeit nur in Level 3: 5,2 m/s.
+- Neun Hörstationen mit Globus und blau pulsierendem Fragezeichen (gelöst: konstant grün). Keine Info- oder Quiztafeln auf diesen Tischen. Modelle anwählen für die MP3; Quiz anwählen unabhängig von beschrifteten Planeten. Neue Sprechertexte in hoertexte/; MP3 separat in assets/ hochladen. Fehlende Audio-Dateien werden gemeldet, Quiz bleiben testbar.
+- Umlaufmodell von Anfang an sichtbar. Echte, datumsgesteuerte Positionen; Echtgeschwindigkeit, 1 h/s, 1, 10, 100, 365, 3650 Tage/s. Kein Stopptaster; Echtgeschwindigkeit ist praktisch Stillstand. Gemeinsamer Rotationszeitmassstab auf maximal 0,12 simulierte Tage pro Sekunde begrenzt; relative Rotationen bleiben korrekt, Phasen werden beim Datumswechsel synchronisiert. Bei beschleunigtem Modell stimmt die Eigenrotation bewusst nicht mehr absolut mit dem Umlaufdatum überein.
+- Erdtag-Demo: volle Drehung (23 h 56 min 4 s), kurze Beobachtungspause, zusätzliche etwa 0,986 Grad bis 24 h. Bahnfortschritt, Weg und Winkel angezeigt, kleiner vergrösserter Weg-Inset. Mittlere statt momentaner Sonnenzeit; vereinfacht gleichförmige Bahn. Unabhängige 48-Sekunden-Demo, bei vorhandenem earth.mp3 ungefähr an die relative Hörtextlaufzeit gekoppelt.
+- Update gegenüber V1.28, keine GLBs oder Texturen erneut hochladen.
+
 
 ## V1.28 – Mond-Gehtempo
 

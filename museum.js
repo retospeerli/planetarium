@@ -1,7 +1,8 @@
+import {nearestTask,observationTasks} from './task-guidance.js?v=1.29';
 import {tableFrame,roundedSlab} from './lab-furniture.js?v=1.27';
 // Shared museum display machinery. No changes to the original engine.
 import {THREE,box,createDarkLabFloorMaterial} from './engine.js?v=5.25';
-import {mat,panel,button,display,simpleExit} from './astro-room.js?v=1.15';
+import {mat,panel,button,display,simpleExit} from './astro-room.js?v=1.29';
 import {exhibitionLighting,modelStatus,startModelLoading} from './model-loader.js?v=1.15';
 function put(parent,p,x,y,z){p.mesh.position.set(x,y,z);parent.add(p.mesh);return p;}
 export function wallPhoto(root,x,z,file,label){const g=new THREE.Group();g.position.set(x,3.65,z);root.add(g);g.add(box(5.35,4.05,.12,mat(0x26343c)));const t=new THREE.TextureLoader().load(file);t.colorSpace=THREE.SRGBColorSpace;const pic=new THREE.Mesh(new THREE.PlaneGeometry(5.10,3.825),new THREE.MeshBasicMaterial({map:t,toneMapped:false}));pic.position.z=.07;g.add(pic);put(g,panel(5.15,.26,label),0,-2.18,.08);}
@@ -52,7 +53,9 @@ export function buildMuseum(engine,{title,half=8.5,exhibits,decorate,exitTask,co
  engine.setTask(null,'');const root=new THREE.Group();engine.add(root,{solid:false});const restore=hall(engine,half,root);const restoreLighting=exhibitionLighting(engine,root);
  put(root,panel(7,.52,title),0,6.16,-half+.18);decorate?.(root,half);
  const objects=exhibits.map(meta=>addExhibit(engine,meta)).filter(Boolean);
- if(exitTask)simpleExit(engine,{half,...exitTask});
+ const visits=observationTasks(engine,exhibits.map(m=>({x:m.x,z:m.z,radius:Math.max(2.6,(m.width??2.8)/2+1.1),text:'Betrachte '+m.name+' und erkunde das Modell.'})),2);
+ if(exitTask)simpleExit(engine,{half,...exitTask,ready:()=>visits.complete});
+ engine.setTaskProvider(p=>{visits.update();return nearestTask(p,visits.tasks,'Beantworte am Ausgang die Abschlussfrage.');});
  for(const ex of objects)configureExhibit?.(ex,engine);
  const loading=startModelLoading(objects);
  engine.setUpdate(dt=>{for(const ex of objects){if(ex.loaded&&ex.rotating)ex.pivot.rotation.y+=dt*.55;ex.animation?.update(dt);}});

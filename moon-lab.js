@@ -3,7 +3,7 @@ import {LUNAR_CRATERS,BONUS_CHEST,SOLAR_SITES,LAUNCH} from './lunar-expedition.j
 // Lunar-only glovebox experiments. These are qualitative simulations, not
 // measured chemistry or spectroscopy of the supplied photogrammetric models.
 import {THREE,box} from './engine.js?v=5.25';
-import {panel} from './astro-room.js?v=1.15';
+import {panel} from './astro-room.js?v=1.29';
 import {createSoftGlove} from './soft-glove.js?v=1.27';
 
 export const MOON_VIDEO='./assets/video4a.mp4';
@@ -124,7 +124,7 @@ export function buildGloveStation(engine,root,{id,x,z,floor,progress,notice,fini
  let hint=()=>phase==='done'?'Analyse abgeschlossen · ESC / WASD: aufstehen':phase==='run'||phase==='analysis'?'Analyse läuft · ESC / WASD: aufstehen':id===2?(uvPlaced?'Maus: zum Kippschalter führen · Rechtsklick: UV einschalten':grabbing?'Maus: Probe unter die Lampe schieben · Rechtsklick: absetzen':spec.hint):spec.hint;
  function enter(){
   if(done){notice(spec.title,spec.result);return;}
-  if(!sample||phase==='receiving'||progress.delivered!==progress.required){notice(spec.title,'Zuerst je eine Gesteinsprobe über die drei Aussenluken einschleusen.');return;}
+  if(!sample||phase==='receiving'){notice(spec.title,'Schleuse zuerst eine Gesteinsprobe über die zugehörige Aussenluke ein.');return;}
   if(!inCabin()||engine.labWork||engine.state!=='playing'||engine.dialogOpen)return;
   if(!canSit()){notice(spec.title,'Lege den Raumanzug in der Luftschleuse ab.');return;}
   seated={pos:engine.camera.position.clone(),yaw:engine.yaw,pitch:engine.pitch,near:engine.camera.near,fov:engine.camera.fov};

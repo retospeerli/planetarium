@@ -1,9 +1,10 @@
+import {nearestTask,observationTasks} from './task-guidance.js?v=1.29';
 import {tableFrame,roundedSlab} from './lab-furniture.js?v=1.27';
 import {installWallVideo} from './wall-video.js?v=1.25';
 import {THREE,box} from './engine.js?v=5.25';
 import {ephemeris,EARTH_KM,MOON_KM,eclToWorld,advance,moonFraction,MAX_DATE} from './ephemeris.js';
-import {V,TAU,texture,mat,room,panel,display,button,solarVisual,litMaterial,orientBody,dateText,dateDialog,changeDate} from './astro-room.js?v=1.27';
-export const INSTRUCTIONS='Erkunde Erde, Mond, Sonne und die Ausstellung in Ruhe. Mit dem Schalter am Ausgang öffnest du die Tür zum nächsten Raum.';
+import {V,TAU,texture,mat,room,panel,display,button,solarVisual,litMaterial,orientBody,dateText,dateDialog,changeDate} from './astro-room.js?v=1.29';
+export const INSTRUCTIONS='Erkunde die fünf Beobachtungsstationen in beliebiger Reihenfolge. Die Anzeige oben zeigt dir die nächste Aufgabe in deiner Nähe. Danach öffnest du die Tür mit dem Schalter.';
 export const PLACEHOLDER=false;
 const R=1.45,KM=R/EARTH_KM,DAY=864e5,HOUR=36e5;
 function meshSphere(r,m){return new THREE.Mesh(new THREE.SphereGeometry(r,128,96),m);}
@@ -83,8 +84,9 @@ export function buildLevel(engine){
  }`});
  solar.root.name='Sonne';root.add(solar.root);const light=new THREE.DirectionalLight(0xffffff,1.45);root.add(light,light.target);light.target.position.copy(earthCenter);
  // Physical controls remain on a laboratory console, not an overlaid HUD.
+ const observations=observationTasks(engine,[{x:7.85,z:-1.25,action:true,text:"Verändere an der Zeitkonsole die Zeit und beobachte die Erdrotation."},{x:7.85,z:4.45,action:true,text:"Klicke die Sonnenbrille an und betrachte die Sonne."},{x:-7.85,z:-1.25,text:"Betrachte den Mond im Fernrohr."},{x:-7.68,z:4.05,text:"Betrachte Asteroid, Komet und Meteor am Ausstellungstisch."},{x:-4.5,z:-7.85,text:"Betrachte die Erde und ihre Tag- und Nachtseite."}]);
  const control=edgeConsole(engine,7.85,-1.25,4.2,-Math.PI/2);plaque(control,0,2.29,.06,3.85,.23,['Datum und Zeit · Erdrotation']);const screen=display(control,-.8,1.95,2.35,.37,'');const statePanel=display(control,1.13,1.95,1.35,.37,'');
- const refresh=()=>{apply();};
+ const refresh=()=>{observations.visit(0);apply();};
  button(engine,control,-1.55,1.55,'Datum / UTC',()=>dateDialog(engine,state,()=>{refresh();}),{w:.95});
  button(engine,control,-.51,1.55,'−1 Tag',()=>{changeDate(state,-DAY);refresh();},{w:.9});button(engine,control,.49,1.55,'+1 Tag',()=>{changeDate(state,DAY);refresh();},{w:.9});button(engine,control,1.48,1.55,'Pause',()=>{state.running=false;refresh();},{w:.88});
  button(engine,control,-1.55,1.19,'−1 Stunde',()=>{changeDate(state,-HOUR);refresh();},{w:.95});button(engine,control,-.51,1.19,'+1 Stunde',()=>{changeDate(state,HOUR);refresh();},{w:.9});button(engine,control,.49,1.19,'1 h/s',()=>{state.speed=1/24;state.running=true;refresh();},{w:.9});button(engine,control,1.48,1.19,'6 h/s',()=>{state.speed=.25;state.running=true;refresh();},{w:.88});
@@ -92,7 +94,7 @@ export function buildLevel(engine){
  // Telescope screen shows the Moon from the Earth's centre without changing the model scale.
  const scope=edgeConsole(engine,-7.85,-1.25,2.7,Math.PI/2);const rt=new THREE.WebGLRenderTarget(512,512);rt.texture.colorSpace=THREE.SRGBColorSpace;const scopeCam=new THREE.PerspectiveCamera(1.15,1,.1,260);scopeCam.layers.set(1);const scopeScreen=new THREE.Mesh(new THREE.PlaneGeometry(1.02,1.02),new THREE.MeshBasicMaterial({map:rt.texture,toneMapped:false}));scopeScreen.position.set(-.58,1.51,.018);scope.add(scopeScreen);plaque(scope,0,2.29,.06,2.45,.23,['Fernrohr']);plaque(scope,.64,1.95,.06,.99,.25,['Mond','Unser natürlicher Begleiter']);const scopeInfo=display(scope,.64,1.55,1.08,.30,'');
  // Physical solar-viewing glasses: toggle only the rendered photosphere/glare.
- const stand=edgeConsole(engine,7.85,4.45,1.9,-Math.PI/2);const glasses=new THREE.Group();glasses.position.set(0,1.7,.19);glasses.name='Sonnenbeobachtungsbrille';const frame=mat(0x161b22,{metalness:.1}),lens=mat(0x191e2b,{roughness:.22});for(const x of [-.15,.15]){const f=box(.28,.16,.045,frame,x,0,0);glasses.add(f,box(.225,.115,.047,lens,x,0,.014));}glasses.add(box(.08,.035,.04,frame));stand.add(glasses);engine.register(glasses,{interactive:true,solid:false,hoverHint:'Sonnenbeobachtungsbrille auf-/absetzen',onClick(){state.filter=!state.filter;refresh();}});plaque(stand,0,2.29,.06,1.80,.25,['Sonne · Unser Stern','Ansicht vergrössert']);plaque(stand,0,1.99,.06,1.70,.23,['Sonnenbeobachtungsbrille']);const filterInfo=display(stand,0,1.34,1.67,.26,'Sonnenfilter AUS');
+ const stand=edgeConsole(engine,7.85,4.45,1.9,-Math.PI/2);const glasses=new THREE.Group();glasses.position.set(0,1.7,.19);glasses.name='Sonnenbeobachtungsbrille';const frame=mat(0x161b22,{metalness:.1}),lens=mat(0x191e2b,{roughness:.22});for(const x of [-.15,.15]){const f=box(.28,.16,.045,frame,x,0,0);glasses.add(f,box(.225,.115,.047,lens,x,0,.014));}glasses.add(box(.08,.035,.04,frame));stand.add(glasses);engine.register(glasses,{interactive:true,solid:false,hoverHint:'Sonnenbeobachtungsbrille auf-/absetzen',onClick(){state.filter=!state.filter;observations.visit(1);apply();}});plaque(stand,0,2.29,.06,1.80,.25,['Sonne · Unser Stern','Ansicht vergrössert']);plaque(stand,0,1.99,.06,1.70,.23,['Sonnenbeobachtungsbrille']);const filterInfo=display(stand,0,1.34,1.67,.26,'Sonnenfilter AUS');
  // Festes Beobachtungsschild am Nordrand; Mitte und Türdurchgang bleiben frei.
  const earthSign=edgeConsole(engine,-4.5,-7.85,2.65,0);
  plaque(earthSign,0,1.90,.06,2.42,.38,['Erde · Unser Heimatplanet','Sie dreht sich in rund 24 Stunden.']);
@@ -107,11 +109,12 @@ export function buildLevel(engine){
  // Einfacher physischer Ausgangsschalter neben der Tür, ohne Aufgaben-/PIN-Sperre.
  const exit=edgeConsole(engine,3.05,-7.85,1.50,0);
  plaque(exit,0,1.93,.06,1.35,.24,['Ausgang · Level 2']);
- button(engine,exit,0,1.48,'Tür öffnen',()=>engine.completeLevel(),{w:1.18,h:.32});
+ button(engine,exit,0,1.48,'Tür öffnen',()=>{if(observations.complete)engine.completeLevel();else engine.showInteractionNotice('Erkunde zuerst die fünf Beobachtungsstationen.');},{w:1.18,h:.32});
  const media=installWallVideo(engine,{videoSrc:'./assets/video1.mp4',videoTitle:'VIDEO 1',wallZ:8.30,mountOnRail:true});
  let elapsed=0,dirtyScope=true;
  function apply(){const eph=ephemeris(state.date),sunVec=V(...eclToWorld(eph.sun)),moonVec=V(...eclToWorld(eph.moon));const dir=sunVec.clone().normalize();orientBody(earth,'Earth',state.date);moon.position.copy(earthCenter).addScaledVector(moonVec,KM);orientBody(moon,'Moon',state.date);earthMat.uniforms.sunDir.value.copy(dir);cloudMat.uniforms.sunDir.value.copy(dir);moonMat.uniforms.sunDir.value.copy(sunVec.clone().sub(moonVec).normalize());moonMat.uniforms.earthshine.value=.026*(1-moonFraction(state.date));const actualSun=earthCenter.clone().addScaledVector(sunVec,KM);for(const material of [earthMat,cloudMat,moonMat]){material.uniforms.sunCenter.value.copy(actualSun);material.uniforms.sunRadius.value=695700*KM;material.uniforms.occCenter.value.copy(material===moonMat?earthCenter:moon.position);material.uniforms.occRadius.value=material===moonMat?R:MOON_KM*KM;}solar.root.position.copy(earthCenter).addScaledVector(dir,190);const visualRadius=190*695700/Math.sqrt(sunVec.lengthSq()-695700**2);solar.root.scale.setScalar(visualRadius*4);orientBody(solar.surface,'Sun',state.date);solar.filter(state.filter);light.position.copy(solar.root.position);screen.refresh([dateText(state.date),`Simulation: ${state.running?'AN':'PAUSE'}`]);statePanel.refresh([state.speed>=1?`${state.speed} Tag/e pro s`:`${state.speed*24} h/s`,state.running?'Läuft':'Pause']);filterInfo.refresh(state.filter?'Sonnenfilter AN':'Sonnenfilter AUS');scopeInfo.refresh([`${Math.round(moonVec.length()).toLocaleString('de-CH')} km`,'Erde – Mond']);scopeCam.position.copy(earthCenter);scopeCam.up.set(0,1,0);scopeCam.lookAt(moon.position);dirtyScope=true;}
  function renderScope(){const old=engine.renderer.getRenderTarget(),visible=scopeScreen.visible,filter=solar.root.visible;scopeScreen.visible=false;solar.root.visible=false;try{engine.renderer.setRenderTarget(rt);engine.renderer.render(engine.scene,scopeCam);}finally{engine.renderer.setRenderTarget(old);scopeScreen.visible=visible;solar.root.visible=filter;}}
+ engine.setTaskProvider(p=>{observations.update();return nearestTask(p,observations.tasks,"Zum Ausgang gehen und die Tür öffnen.");});
  apply();engine.setUpdate(dt=>{if(state.running){state.date=advance(state.date,dt,state.speed);if(+state.date>=MAX_DATE)state.running=false;apply();}elapsed+=dt;if(dirtyScope&&elapsed>.10){elapsed=0;dirtyScope=false;renderScope();}});
  engine.setCleanup(()=>{media.dispose();alive=false;abort.abort();rt.dispose();[earthDay,earthNight,cloudMap,moonTex,sunTex].forEach(t=>t.dispose());restore();});
 }

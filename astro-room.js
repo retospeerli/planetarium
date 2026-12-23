@@ -39,7 +39,7 @@ export function research(engine,stations,level,half){
 
 // Ein einzelner, freiwillig aufgesuchter Ausgangsauftrag; keine PINs oder Quizdialoge.
 // Aufruf erst, nachdem der Raum seine Türposition festgelegt hat.
-export function simpleExit(engine,{half=8.5,prompt,answers,correct,x=2.95,z=-half+.65,onSolved=null,successStatus='Tür entriegelt'}){
+export function simpleExit(engine,{half=8.5,prompt,answers,correct,x=2.95,z=-half+.65,onSolved=null,ready=()=>true,successStatus='Tür entriegelt'}){
  const g=new THREE.Group();g.position.set(x,1.5,z);engine.add(g,{solid:false});
  g.add(box(2.65,.99,.10,mat(0x263842),0,0,-.075));
  const heading=display(g,0,.33,2.48,.22,prompt);
@@ -47,6 +47,7 @@ export function simpleExit(engine,{half=8.5,prompt,answers,correct,x=2.95,z=-hal
  let done=false;
  answers.forEach((answer,i)=>button(engine,g,(i-(answers.length-1)/2)*1.25,0,answer,()=>{
   if(done)return;
+  if(!ready()){engine.showInteractionNotice("Erkunde zuerst die Ausstellung.");return;}
   if(i!==correct){status.refresh('Noch einmal versuchen','#482b25','#ffe3d6');engine.audio.play('error');return;}
   done=true;heading.refresh('Richtig!','#173c2c');status.refresh(successStatus,'#173c2c');if(onSolved)onSolved();else engine.completeLevel();
  },{w:1.16,h:.31}));

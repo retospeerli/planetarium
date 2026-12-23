@@ -14,7 +14,7 @@ export function createLunarMission(sampleCount=4,capacities=LUNAR_HATCH_CAPACITI
    assigned.set(id,hatch);return true;
   },
   receive(id){if(!assigned.has(id)||received.has(id))return false;received.add(id);return true;},
-  analyze(hatch){if(received.size!==required||analyzed.has(hatch)||this.sampleAt(hatch)===null)return false;analyzed.add(hatch);return true;},
+  analyze(hatch){if(analyzed.has(hatch)||this.sampleAt(hatch)===null)return false;analyzed.add(hatch);return true;},
   isAnalyzed:hatch=>analyzed.has(hatch),
   get reserved(){return assigned.size;},
   get delivered(){return received.size;},

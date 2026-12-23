@@ -1,6 +1,6 @@
 import {tableFrame,roundedSlab} from './lab-furniture.js?v=1.27';
 import {THREE,box} from './engine.js?v=5.25';
-import {panel} from './astro-room.js?v=1.15';
+import {panel} from './astro-room.js?v=1.29';
 import {pairTrial,FALL_HEIGHT,EARTH_G} from './fall-physics.js?v=1.22';
 import {startModelLoading} from './model-loader.js?v=1.15';
 import {showLocalVideo,DROP_VIDEO} from './local-video.js?v=1.22';

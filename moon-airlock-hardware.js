@@ -1,6 +1,6 @@
 // Physical buttons, pressure wheel door, and pressure lever. Lunar only.
 import {THREE,box} from './engine.js?v=5.25';
-import {panel} from './astro-room.js?v=1.15';
+import {panel} from './astro-room.js?v=1.29';
 const mat=(color,extra={})=>new THREE.MeshStandardMaterial({color,roughness:.55,...extra});
 const PI=Math.PI;
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);

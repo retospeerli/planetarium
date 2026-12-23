@@ -373,7 +373,16 @@ export class LabEngine {
     this.sign.draw(number===0?'TUTORIAL':`LABOR ${number} / 3`);
     this.roomStatus.draw(number===0?'TUTORIAL':`LABOR ${String(number).padStart(2,'0')}`);
   }
-  setTask(step,text) { this.onTask(step,text); }
+  setTask(step,text) {
+    if(this.currentTask?.step===step&&this.currentTask?.text===text)return;
+    this.currentTask={step,text};this.onTask(step,text);
+  }
+  setTaskProvider(fn) {this.taskProvider=fn;this.taskClock=0;}
+  updateTaskGuidance(dt) {
+    if(this.state!=='playing'||this.dialogOpen||!this.taskProvider)return;
+    this.taskClock=(this.taskClock??0)+dt;if(this.taskClock<.15)return;this.taskClock=0;
+    const text=this.taskProvider(this.camera.position);if(text)this.setTask('lab',text);
+  }
   select(obj) {
     this.selected=this.objects.get(obj)?.rotatable?obj:null;
     this.updateSelection();
@@ -535,7 +544,7 @@ export class LabEngine {
     this.labWork?.leave();
     this.leaveRide();this.rideTargets.clear();
     this.cancelPointer(); this.falling.clear(); this.rotations.clear(); this.setTask(null,'');
-    this.levelCleanup?.();this.levelCleanup=null;this.levelUpdate=null;this.clearOptics();
+    this.levelCleanup?.();this.levelCleanup=null;this.levelUpdate=null;this.taskProvider=null;this.walkSpeed=null;this.exitInstruction=null;this.clearOptics();
     this.objects.clear();this.solids.clear();this.furniture.length=0;this.furnitureParts.length=0;this.setMainTableSize();this.setMainTableVisible(true);this.setPlanetariumMode(false);this.interactionReach=REACH;
     const geometries=new Set(),materials=new Set(),textures=new Set();
     this.levelRoot.traverse(o=>{
@@ -710,7 +719,7 @@ export class LabEngine {
     if(!forward&&!strafe){if(this.advanceJump(dt))this.applyView();return;}
     const f=v(-Math.sin(this.yaw),0,-Math.cos(this.yaw));
     const r=v(Math.cos(this.yaw),0,-Math.sin(this.yaw));
-    const step=f.clone().multiplyScalar(forward).addScaledVector(r,strafe).normalize().multiplyScalar(WALK_SPEED*dt);
+    const step=f.clone().multiplyScalar(forward).addScaledVector(r,strafe).normalize().multiplyScalar((this.walkSpeed??WALK_SPEED)*dt);
     const pos=this.camera.position, before=pos.clone(), edge=this.roomHalf-.14-PLAYER_RADIUS,edgeX=(this.roomHalfX??this.roomHalf)-.14-PLAYER_RADIUS;
     // Ausschliesslich Raum und Tisch blockieren den Spieler, niemals Level-Gegenstände.
     const blocked=(x,z)=>{
@@ -1135,7 +1144,7 @@ export class LabEngine {
     this.select(null);this.crosshair?.classList.remove('hand','holding','distant');this.setReachHint();
     this.lockMaterial.color.setHex(0x16b96a);this.lockMaterial.emissive.setHex(0x1dff87);
     this.audio.play('unlock');this.transitionAt=now;
-    this.setTask('exit','Die Tür öffnet sich. Gehe selbst durch den Türrahmen.');this.syncHUD();return true;
+    this.setTask('exit',this.exitInstruction??'Die Tür öffnet sich. Gehe selbst durch den Türrahmen.');this.syncHUD();return true;
   }
   beginExit() {
     if(this.state!=='escaping'||!this.doorOpen)return;
@@ -1158,12 +1167,13 @@ export class LabEngine {
       const t=clamp((now-this.transitionAt)/1150,0,1),smooth=t*t*(3-2*t);
       // Öffnet vom Spieler weg in den echten Durchgang.
       this.door.rotation.y=Math.PI/2*smooth;
-      if(t===1&&!this.doorOpen){this.doorOpen=true;this.setTask('exit','Gehe durch die offene Tür ins nächste Labor.');}
+      if(t===1&&!this.doorOpen){this.doorOpen=true;this.setTask('exit',this.exitInstruction??'Gehe durch die offene Tür ins nächste Labor.');}
       this.updateCrosshair();
     }
     if(this.state==='transitioning'&&now-this.transitionAt>=FADE_MS){this.state='won';this.onWin();}
     if(this.ride)this.updateRideCamera(); // nach der Modellbewegung, ohne Frame-Verzögerung
     this.surfaceFrame?.(dt);
+    this.updateTaskGuidance(dt);
     this.syncOptics();
     this.renderer.render(this.scene,this.camera);
   }

@@ -49,6 +49,7 @@
     #doorCode.longPin { font-size:clamp(1.15rem,4.5vw,1.75rem); letter-spacing:.10em; }
     #taskBanner { position:fixed; z-index:3; top:16px; left:50%; transform:translateX(-50%); width:min(640px,calc(100% - 360px)); padding:12px 18px; background:#101e27e8; border:1px solid #87b2b9; border-radius:10px; box-shadow:0 8px 26px #0005; text-align:center; pointer-events:none; }
     #taskStep { display:block; font-size:.7rem; color:var(--accent); font-weight:750; letter-spacing:.12em; margin-bottom:5px; }
+    #rideBanner:not([hidden]) ~ #taskBanner { top:100px; }
     #taskText { margin:0; line-height:1.35; font-size:clamp(.85rem,2vw,1.12rem); font-weight:600; }
     #rotationHint { position:fixed; z-index:3; bottom:16px; left:16px; padding:9px 12px; border-radius:8px; border:1px solid #72898d75; background:#10212bd9; color:#d8e8eb; font-size:.78rem; line-height:1.65; pointer-events:none; }
     #rotationHint kbd { color:var(--accent); font-weight:bold; }
@@ -231,11 +232,11 @@
       // eine defekte Level-Abhängigkeit darf die anderen Räume nicht blockieren.
       const [{normalizeName, validateName, codeForLevel, levelFromCode, LEVEL_COUNT},
              {LabEngine}] = await Promise.all([
-        import('./crypto.js?v=1.03'), import('./engine.js?v=5.25.5')
+        import('./crypto.js?v=1.03'), import('./engine.js?v=5.25.6')
       ]);
       const levelResults = await Promise.allSettled([
-        import('./level0.js?v=1.27'), import('./level1.js?v=1.27'), import('./level2.js?v=1.27'),
-        import('./level3.js?v=1.27'), import('./level4.js?v=1.28'), import('./level5.js?v=1.28'), import('./level6.js?v=1.27'), import('./level7.js?v=1.17')
+        import('./level0.js?v=1.29'), import('./level1.js?v=1.29'), import('./level2.js?v=1.29'),
+        import('./level3.js?v=1.29'), import('./level4.js?v=1.29'), import('./level5.js?v=1.29'), import('./level6.js?v=1.29'), import('./level7.js?v=1.29')
       ]);
       const levelModules = levelResults.map(result=>result.status==='fulfilled'?result.value:null);
       const LEVEL_BUILDERS = Object.freeze(levelModules.map((module, number) => {
@@ -287,7 +288,7 @@
       const engine = new LabEngine($('viewport'), {
         onWin: showSuccess,
         onExit: () => { $('reset').hidden=true; blackout.classList.add('black'); },
-        onTask: (step,text) => { $('taskBanner').hidden=step===null||(level===2&&step!=='exit'); $('taskStep').textContent=step===null?'':step==='exit'?'AUSGANG':step==='lab'?(level===0?'AUSSTELLUNG':`LABOR ${level} · FORSCHUNG`):`TUTORIAL · ${step} / 7`; $('taskText').textContent=text; },
+        onTask: (step,text) => { $('taskBanner').hidden=step===null; $('taskStep').textContent=step===null?'':step==='exit'?'AUSGANG':step==='lab'?(level===0?'AUSSTELLUNG':level===7?'FINALE':`LEVEL ${level} · NÄCHSTE AUFGABE`):`TUTORIAL · ${step} / 7`; $('taskText').textContent=text; },
         onQuiz: openQuiz,
         onCode: request => { activeCode=request; $('codeTitle').textContent=request.title; $('doorCode').value=''; $('doorError').textContent=''; $('doorLabel').textContent=request.numeric?`${request.length}-stelliger Zahlencode`:'Buchstabencode'; $('doorCode').maxLength=request.numeric?request.length:24; $('doorCode').inputMode=request.numeric?'numeric':'text'; $('doorCode').classList.toggle('numeric',!!request.numeric); $('doorCode').classList.toggle('longPin',!!request.numeric&&request.length>6); $('numberPad').hidden=!request.numeric; show('codeDialog'); $('doorCode').focus(); }
       });

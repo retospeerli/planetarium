@@ -2,7 +2,7 @@ import {tableFrame,roundedSlab} from './lab-furniture.js?v=1.27';
 // Shared pressure-habitat architecture, furniture, real doors and planetary movement.
 // One unit = metre. The shell is a set of actual wall/roof panels, not a solid cylinder.
 import {THREE,box,EYE,WALK_SPEED} from './engine.js?v=5.25';
-import {panel} from './astro-room.js?v=1.15';
+import {panel} from './astro-room.js?v=1.29';
 import {roundWindowWall} from './moon-base.js?v=1.23';
 import {lunarAirlockState} from './moon-airlock.js?v=1.23';
 import {buildRoundPressureDoor,buildDoorButton,buildPressureLever} from './moon-airlock-hardware.js?v=1.23';
@@ -180,7 +180,7 @@ export function buildHabitat(engine,world,{kind,notice,deposit,exitTask,moonMiss
  }else{
   const status=plaque(terminal,1.45,.19,exitTask.prompt,0,.24,.077);
   const msg=plaque(terminal,1.43,.16,'Antwort wählen',0,-.28,.077);
-  exitTask.answers.forEach((a,i)=>{const g=new THREE.Group();g.position.set((i-.5)*.72,0,.08);terminal.add(g);g.add(box(.70,.25,.075,blue));plaque(g,.66,.21,a,0,0,.05);engine.register(g,{interactive:true,solid:false,onClick(){if(i===exitTask.correct){msg.refresh('Entriegelt');engine.completeLevel();}else{msg.refresh('Noch einmal versuchen');engine.audio.play('error');}}});});
+  exitTask.answers.forEach((a,i)=>{const g=new THREE.Group();g.position.set((i-.5)*.72,0,.08);terminal.add(g);g.add(box(.70,.25,.075,blue));plaque(g,.66,.21,a,0,0,.05);engine.register(g,{interactive:true,solid:false,onClick(){if(exitTask.ready&&!exitTask.ready()){notice("Abschlussaufgabe","Erledige zuerst die Forschungsaufgaben.");return;}if(i===exitTask.correct){msg.refresh('Entriegelt');engine.completeLevel();}else{msg.refresh('Noch einmal versuchen');engine.audio.play('error');}}});});
  }
  // Exterior support framework, thermal blankets and rooftop solar wings.
  const solar=mat(0xffffff,{map:solarTexture(),metalness:.48,roughness:.39});

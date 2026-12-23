@@ -1,8 +1,9 @@
+import {nearestTask} from './task-guidance.js?v=1.29';
 import {tableFrame,roundedSlab} from './lab-furniture.js?v=1.27';
 // Level 2 – Sonne, Erde und Mond. Astronomie-Escape-Room V1.18.
 import {THREE,TABLE,EYE,box,glassMaterial,createRoomDimmer,createDarkLabFloorMaterial} from './engine.js?v=5.25';
 import {installWallVideo} from './wall-video.js?v=1.25';
-export const INSTRUCTIONS='Erkunde das Planetarium, die Jahreszeiten, Mondphasen und Finsternisse. Beantworte am Ausgang eine einfache Frage; die Tür öffnet sich automatisch.';
+export const INSTRUCTIONS='Erkunde das Planetarium und löse die Jahreszeiten-, Mondphasen- und drei Quizaufgaben in beliebiger Reihenfolge. Erst danach beantwortest du die Abschlussfrage am Ausgang.';
 export const MEDIA=Object.freeze({videoSrc:'./assets/video3.mp4',videoTitle:'Sonnenstand Jahreszeiten: 04 Animation Erdbahn',sky:'./textures/milkyway.jpg',constellations:'./textures/constellations.jpg',earth:'./textures/earth_day.jpg',clouds:'./textures/earth_clouds.jpg',moon:'./textures/moon.jpg',moonBoard:'./assets/mondphasen.jpg'});
 const PI=Math.PI,TAU=2*PI, RAD=PI/180;
 export const PLANETARIUM_HALF=9;
@@ -12,7 +13,6 @@ const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z), M=(color,extra={})=>new THREE.M
 const Y=V(0,1,0), wrap=a=>((a%TAU)+TAU)%TAU;
 const seasonNames=['Winter','Frühling','Sommer','Herbst'];
 const seasonColors=['#7ec8e3','#8ce99a','#ffa94d','#d4a338'];
-const LOCKED_STATION='Gesperrt – erst Bodenfelder zuordnen'; // +X, -Z, -X, +Z
 const phaseNames=['Neumond','Zunehmende Sichel','Erstes Viertel','Zunehmender Mond','Vollmond','Abnehmender Mond','Letztes Viertel','Abnehmende Sichel'];
 export function seasonAngle(index){return index*PI/2;}
 export function earthPosition(a){return V(MODEL.earthOrbit*Math.cos(a),MODEL.height,-MODEL.earthOrbit*Math.sin(a));}
@@ -320,14 +320,14 @@ function installResearchPuzzle(engine,earthMap,moonBoardTexture){
  const desk=orientGroup(V(5.29+WALL_SHIFT,2.17,-3.85),-PI/2);
  desk.add(box(2.52,2.00,.10,backing,0,-.32,-.11),box(2.42,1.22,.12,metal));
  const monitor=multiPanel(2.30,1.10,[
-  '1. Jahreszeiten und Monate am Boden zuordnen.',
-  '2. Mondphasen am Wand-Tablar ordnen.',
-  '3. Die vier Stationen lösen und den 4-stelligen',
-  'Code am Tür-Keypad eingeben.'
+  'Jahreszeiten und Monate am Boden zuordnen.',
+  'Mondphasen am Wand-Tablar ordnen.',
+  'Drei weitere Forschungsstationen lösen.',
+  'Reihenfolge frei.'
  ]);
  attachText(desk,monitor,0,0,.067);
  engine.add(desk,{solid:false});
- const lockedHint=()=>calendarDone?'':LOCKED_STATION;
+ const lockedHint=()=>null;
  function makeSocket(kind,id,mesh,position,quaternion,indicator){const s={kind,id,mesh,position,quaternion,indicator,piece:null};mesh.userData.mountSocket=s;sockets.push(s);return s;}
  function aimedSocket(obj){
   engine.setRay();
@@ -346,7 +346,7 @@ function installResearchPuzzle(engine,earthMap,moonBoardTexture){
    onGrab(){if(p.locked||animations.has(p))return false;p.origin=p.socket;if(p.socket){p.socket.piece=null;p.socket=null;}return true;},
    onCarryLost(){if(kind==='moon'&&p.origin&&!p.origin.piece){mount(p,p.origin);p.origin=null;return true;}return false;},
    onHeldPlace(){const s=aimedSocket(g);if(!s)return null;
-    if(s.kind!==kind||p.locked||(kind==='moon'&&!calendarDone))return false;
+    if(s.kind!==kind||p.locked)return false;
     if(s.piece){
      if(kind!=='moon'||!p.origin||p.origin.piece||animations.has(s.piece)||s.piece.locked)return false;
      const other=s.piece;mount(other,p.origin,.26);
@@ -359,7 +359,7 @@ function installResearchPuzzle(engine,earthMap,moonBoardTexture){
  function lockGroup(list){for(const s of list){s.piece.locked=true;engine.objects.get(s.piece.g).draggable=false;if(s.indicator){s.indicator.color.setHex(0x31c989);s.indicator.emissive.setHex(0x32de96);s.indicator.emissiveIntensity=1.25;}}}
  function update(dt){
   for(const [p,a] of animations){a.elapsed+=dt;const t=Math.min(1,a.elapsed/.25),u=t*t*(3-2*t);p.g.position.lerpVectors(a.position,p.socket.position,u);p.g.position.y+=Math.sin(Math.PI*t)*a.arc;p.g.quaternion.slerpQuaternions(a.quaternion,p.socket.quaternion,u);if(t===1)animations.delete(p);}
-  if(!calendarDone&&seasonSlots.every(s=>s.piece?.id===s.id&&!animations.has(s.piece))){calendarDone=true;lockGroup(seasonSlots);postLights.forEach(m=>{m.color.setHex(0x42c68c);m.emissive.setHex(0x36dd90);m.emissiveIntensity=1.3;});for(const p of pieces.filter(p=>p.kind==='moon'))engine.objects.get(p.g).draggable=true;engine.audio.play('confirm');}
+  if(!calendarDone&&seasonSlots.every(s=>s.piece?.id===s.id&&!animations.has(s.piece))){calendarDone=true;lockGroup(seasonSlots);postLights.forEach(m=>{m.color.setHex(0x42c68c);m.emissive.setHex(0x36dd90);m.emissiveIntensity=1.3;});for(const p of pieces.filter(p=>p.kind==='moon'&&!p.locked))engine.objects.get(p.g).draggable=true;engine.audio.play('confirm');}
 
  }
  // Flache, begehbare Kalenderfelder. Alle 12 Monatsmittelpunkte bei 4,50 m.
@@ -417,26 +417,28 @@ function installResearchPuzzle(engine,earthMap,moonBoardTexture){
   for(const [start,color] of [[0,0xf4eee0],[PI/2,0x202731]]){
    const half=new THREE.Mesh(new THREE.SphereGeometry(.085,48,32,0,TAU,start,PI/2),new THREE.MeshBasicMaterial({color,toneMapped:false}));half.castShadow=false;globe.add(half);
   }g.add(globe);
-  const p=registerPiece(g,'moon',id);p.socket=slot;slot.piece=p;engine.objects.get(g).draggable=false;
+  const p=registerPiece(g,'moon',id);p.socket=slot;slot.piece=p;engine.objects.get(g).draggable=true;
  });
  const checkMoon=button(engine,worldAt(shelf,0,.70,-.11),PI,'Mondphasen prüfen',()=>{
-  if(!calendarDone)return;
   if(moonDone)return;
   if(animations.size||engine.held)return;
   if(!moonSlots.every(s=>s.piece?.id===s.id)){
    boardTitle.refresh(['REIHENFOLGE NOCH NICHT RICHTIG']);engine.audio.play('error');return;
   }
   moonDone=true;done[0]=true;lockGroup(moonSlots);shelfMat.color.setHex(0x31c989);shelfMat.emissive.setHex(0x32de96);shelfMat.emissiveIntensity=1.1;
-  boardTitle.refresh([digits[0]],'#103c2b','#b8ffda');engine.audio.play('confirm');
+  boardTitle.refresh(['GELÖST'],'#103c2b','#b8ffda');engine.audio.play('confirm');
  },{w:1.40,h:.23});
  engine.objects.get(checkMoon.g).lockedHint=lockedHint;
  // Drei Transferstationen, freigegeben nach dem Kalenderauftrag.
  const stations=[{x:4.65+WALL_SHIFT,z:-2.9,yaw:-PI/2},{x:-4.65-WALL_SHIFT,z:2.7,yaw:PI/2},{x:-3.65,z:4.65+WALL_SHIFT,yaw:PI}];
  stations.forEach(({x,z,yaw},i)=>{table(engine,x,z,yaw);const g=orientGroup(V(x,1.14,z),yaw),led=M(0x657481,{emissive:0x36505c,emissiveIntensity:.5});g.add(box(1.13,.64,.17,metal),box(.08,.06,.025,led,.49,.25,.10));const face=attachText(g,multiPanel(1.06,.58,[`STATION ${i+2}`,quiz[i].short]),0,0,.091);const q=quiz[i];let completed=false;
-  engine.register(g,{interactive:true,lockedHint,onClick(){if(!calendarDone)return;engine.requestQuiz({title:q.title,description:q.description,items:q.items.map(item=>({...item,options:shuffle(item.options)})),source:g,completed:completed?{ok:true,station:i+2,digit:digits[i+1],message:'Diese Station ist bereits gelöst.'}:null,check:answers=>{const result=checkQuiz(i,answers);if(result.ok){completed=true;done[i+1]=true;led.color.setHex(0x39c98b);led.emissive.setHex(0x40db9a);face.refresh([digits[i+1]],'#12382b','#b7ffdb');return {...result,station:i+2,digit:digits[i+1]};}return result;}});}});
+  engine.register(g,{interactive:true,lockedHint,onClick(){engine.requestQuiz({title:q.title,description:q.description,items:q.items.map(item=>({...item,options:shuffle(item.options)})),source:g,completed:completed?{ok:true,message:'Diese Station ist bereits gelöst.'}:null,check:answers=>{const result=checkQuiz(i,answers);if(result.ok){completed=true;done[i+1]=true;led.color.setHex(0x39c98b);led.emissive.setHex(0x40db9a);face.refresh(['GELÖST'],'#12382b','#b7ffdb');return result;}return result;}});}});
   const off=V(.83,0,-.08).applyAxisAngle(Y,yaw);addDecor(engine,x+off.x,z+off.z,yaw,earthMap,i);
  });
- return {update,calendarDone:()=>calendarDone,verify(value){return calendarDone&&verifyStationCode(digits,done,value);}};
+ return {update,calendarDone:()=>calendarDone,get complete(){return calendarDone&&done.every(Boolean);},
+  tasks:[{x:0,z:0,done:()=>calendarDone,text:'Ordne Monate und Jahreszeiten auf der Erdbahn zu.'},{x:3.65,z:5.12+WALL_SHIFT,done:()=>moonDone,text:'Ordne die Mondphasen und klicke auf Mondphasen prüfen.'},
+  ...stations.map((s,i)=>({x:s.x,z:s.z,done:()=>done[i+1],text:'Löse das Quiz: '+quiz[i].title}))],
+  verify(value){return calendarDone&&verifyStationCode(digits,done,value);}};
 }
 
 // FINSTERNIS-LABORSTATION: anschauliches Modell (die Grössen und Distanzen
@@ -785,7 +787,7 @@ export function buildLevel(engine){
  installWallVideo(engine,{videoSrc:'./assets/video2.mp4',videoTitle:'VIDEO 2',videoLabel:'Video 2',additionalVideos:[{src:MEDIA.videoSrc,title:MEDIA.videoTitle,label:'Video 3'}],wallZ:5.28+WALL_SHIFT});
  // Einfache Türfreigabe. Bestehende Forschungsstationen sind freiwillig.
  const exitPrompt=put(engine,multiPanel(.96,.35,['Was umkreist','die Erde?']),1.94,2.12,-5.21-WALL_SHIFT);
- button(engine,V(1.94,1.75,-5.15-WALL_SHIFT),0,'Mond',()=>{exitPrompt.refresh(['Richtig','Tür offen'],'#12382b','#b7ffdb');engine.completeLevel();},{w:.62,h:.26});
+ button(engine,V(1.94,1.75,-5.15-WALL_SHIFT),0,'Mond',()=>{if(!research.complete){engine.showInteractionNotice('Löse zuerst die Forschungsstationen.');return;}exitPrompt.refresh(['Richtig','Tür offen'],'#12382b','#b7ffdb');engine.completeLevel();},{w:.62,h:.26});
  button(engine,V(1.94,1.40,-5.15-WALL_SHIFT),0,'Sonne',()=>{exitPrompt.refresh(['Noch einmal','versuchen'],'#482b25','#ffe3d6');engine.audio.play('error');},{w:.62,h:.26});
  roomDimmer=createRoomDimmer(engine.scene,{exclude:[sunlight,eclipseStation.lamp],ambient:.12});
  // Beschriftungen und Cockpit-Tasten bleiben als schwache Eigenleuchter lesbar.
@@ -819,6 +821,7 @@ export function buildLevel(engine){
   if(m.emissiveIntensity!==state.applied){state.desired=m.emissiveIntensity;state.applied=Math.min(.12,state.desired);m.emissiveIntensity=state.applied;}
  }}
  applyRoomLighting();
+ engine.setTaskProvider(p=>nearestTask(p,research.tasks,"Beantworte am Ausgang die Abschlussfrage."));
  engine.setUpdate(dt=>{research.update(dt);eclipseStation.update(dt);maintainNightLighting();if(research.calendarDone()&&!calendarShown){calendarShown=true;updateModel();}if(speed===0&&!observing)return;const days=dt*(observing?MODEL.earthSpin/30:speed*MODEL.dayPerSecond);a=wrap(a+TAU*days/MODEL.year);b=wrap(b+TAU*days/MODEL.moonMonth);daySpin=wrap(daySpin+TAU*days/MODEL.earthSpin);cloudSpin=wrap(cloudSpin+1.025*TAU*days/MODEL.earthSpin);updateModel();});
 
 }

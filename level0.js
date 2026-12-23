@@ -1,8 +1,9 @@
+import {nearestTask} from './task-guidance.js?v=1.29';
 import {tableFrame,roundedSlab} from './lab-furniture.js?v=1.27';
 // Level 0: Steuerungstutorial und exakt sechs Lernziel-Tische.
 import {THREE,TABLE,box} from './engine.js?v=5.25';
-import {mat,texture,V,litMaterial} from './astro-room.js?v=1.27';
-import {hall} from './museum.js?v=1.27';
+import {mat,texture,V,litMaterial} from './astro-room.js?v=1.29';
+import {hall} from './museum.js?v=1.29';
 import {ALL_EXHIBITS} from './exhibits.js?v=1.09';
 import {exhibitionLighting,startModelLoading,modelStatus,fitModel,disposeModel,THREE_ADDONS} from './model-loader.js?v=1.15';
 import {createTutorialSequence} from './puzzle.js?v=1.07';
@@ -151,8 +152,12 @@ export function buildLevel(engine){
  engine.setMainTableVisible(true);engine.interactionReach=1.8;engine.camera.position.set(0,1.7,2.65);engine.pitch=-.25;engine.yaw=0;engine.applyView();engine.sign.draw('ASTRONOMIE · AUSSTELLUNG');
  const sequence=createTutorialSequence(TUTORIAL_TASKS.length,LEARNING_GOALS.length),boards=[],objects=[];
  let alive=true;const abort=new AbortController();
- const progressText=()=>engine.setTask('lab',`Lies und bestätige die sechs Lernziel-Tafeln. Gelesen: ${sequence.count} / 6`);
- function boardAt(parent,i){const goal=LEARNING_GOALS[i],board=new THREE.Group();board.name=goal.title+' · Lernziele lesen';board.position.set(0,2.10,-.42);board.add(box(4.74,1.56,.08,mat(0x293b46),0,0,-.05));const face=goalFace(goal);face.mesh.position.z=.006;board.add(face.mesh);parent.add(board);boards.push(face);engine.register(board,{interactive:true,solid:false,lockedHint:()=>sequence.tutorialDone?null:'Schliesse zuerst das Steuerungstutorial ab.',hoverHint:'Lernziele gelesen – bestätigen',onClick(){const r=sequence.visit(i);if(!r.added)return;face.refresh('✓ Gelesen',true);engine.audio.play('confirm');if(r.complete)engine.completeLevel();else progressText();}});}
+ const readGoals=new Set();
+ const progressText=()=>{
+  engine.setTaskProvider(p=>nearestTask(p,LEARNING_GOALS.map((goal,i)=>({x:i<3?-8.55:8.55,z:5.6-i%3*5.6,done:()=>readGoals.has(i),text:`Lies und bestätige: ${goal.title} · ${sequence.count}/6`})), 'Gehe zum Ausgang.'));
+  engine.setTask('lab',`Lies und bestätige die sechs Lernziel-Tafeln. Gelesen: ${sequence.count} / 6`);
+ };
+ function boardAt(parent,i){const goal=LEARNING_GOALS[i],board=new THREE.Group();board.name=goal.title+' · Lernziele lesen';board.position.set(0,2.10,-.42);board.add(box(4.74,1.56,.08,mat(0x293b46),0,0,-.05));const face=goalFace(goal);face.mesh.position.z=.006;board.add(face.mesh);parent.add(board);boards.push(face);engine.register(board,{interactive:true,solid:false,lockedHint:()=>sequence.tutorialDone?null:'Schliesse zuerst das Steuerungstutorial ab.',hoverHint:'Lernziele gelesen – bestätigen',onClick(){const r=sequence.visit(i);if(!r.added)return;readGoals.add(i);face.refresh('✓ Gelesen',true);engine.audio.play('confirm');if(r.complete)engine.completeLevel();else progressText();}});}
  function statusAt(g,name,x){const status=modelStatus(1.10,.38,name);const info=new THREE.Group();info.position.set(x,.49,DEPTH/2+.022);info.name=name+' · Modellstatus';info.add(status.mesh);g.add(info);engine.register(info,{interactive:true,solid:false,hoverHint:'Modellinformationen / Fehler anzeigen',onClick(){engine.showInteractionNotice(name+' — '+status.message);}});return status;}
  function exhibit(g,meta,x){const pivot=new THREE.Group();pivot.position.set(x,TOP,0);g.add(pivot);const status=statusAt(g,meta.name,x);return {meta:{...meta,width:1.10,depth:DEPTH,height:TOP,size:.45,miniature:true},pivot,status,loaded:false,rotating:false};}
  async function loadBennu(ex){let mesh=null;try{const {STLLoader}=await import(THREE_ADDONS+'loaders/STLLoader.js');if(!alive)return;const url=new URL(BENNU_FILE,document.baseURI);const response=await fetch(url,{signal:abort.signal});if(!response.ok)throw new Error(`HTTP ${response.status} ${response.statusText}`);const bytes=await response.arrayBuffer();if(!alive)return;const geo=new STLLoader().parse(bytes);mesh=new THREE.Mesh(geo,mat(0x888888,{metalness:.05,roughness:.90}));fitModel(ex,{scene:mesh});}catch(e){if(mesh&&!ex.loaded)disposeModel(mesh);if(alive){const message=`STLLoader: ${BENNU_FILE} · ${e.message||e}`;ex.status.refresh(message,true);console.error(message,e);}}}
