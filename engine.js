@@ -482,7 +482,7 @@ export class LabEngine {
   // bleiben unverändert; der gesamte Ausgang samt Durchgang wird verschoben.
   setPlanetariumMode(enabled=false) {
     this.roomHalf=enabled?5.5:ROOM;this.roomHalfX=null;
-    this.circularWalk=false;this.groundHeight=null;this.jumpTime=null;
+    this.circularWalk=false;this.groundHeight=null;this.walkBlocker=null;this.jumpTime=null;
     this.surfaceMovement=null;this.surfaceJump=null;this.surfaceFrame=null;this.levelInput=null;
     this.doorShiftZ=ROOM-this.roomHalf;
     for(const part of this.roomShell)part.visible=!enabled;
@@ -723,6 +723,7 @@ export class LabEngine {
     const pos=this.camera.position, before=pos.clone(), edge=this.roomHalf-.14-PLAYER_RADIUS,edgeX=(this.roomHalfX??this.roomHalf)-.14-PLAYER_RADIUS;
     // Ausschliesslich Raum und Tisch blockieren den Spieler, niemals Level-Gegenstände.
     const blocked=(x,z)=>{
+      if(this.walkBlocker?.(x,z,pos.x,pos.z))return true;
       // Runder Spielerkörper gegen sichtbare Tischgrundrisse: keine unsichtbaren Eckquader.
       if([...(this.mainTable.visible?[this.mainTableBounds()]:[]),...this.furniture].some(b=>{
         const dx=x-clamp(x,b.min.x,b.max.x),dz=z-clamp(z,b.min.z,b.max.z);
@@ -737,10 +738,15 @@ export class LabEngine {
       if(!this.doorOpen&&Math.abs(x)<DOOR_W/2+PLAYER_RADIUS&&z<DOOR_Z+this.doorShiftZ+.18+.11+PLAYER_RADIUS)return true;
       return false;
     };
-    const x=clamp(pos.x+step.x,-edgeX,edgeX);
-    if(!blocked(x,pos.z))pos.x=x;
-    const z=clamp(pos.z+step.z,this.doorOpen?EXIT_Z+this.doorShiftZ-.30:-edge,edge);
-    if(!blocked(pos.x,z))pos.z=z;
+    // Only the steel galleries need smaller horizontal steps to avoid
+    // skipping a tread or a slim railing at high walking speed.
+    const sub=this.walkBlocker?Math.max(1,Math.ceil(step.length()/.08)):1;
+    for(let j=0;j<sub;j++){
+      const x=clamp(pos.x+step.x/sub,-edgeX,edgeX);
+      if(!blocked(x,pos.z))pos.x=x;
+      const z=clamp(pos.z+step.z/sub,this.doorOpen?EXIT_Z+this.doorShiftZ-.30:-edge,edge);
+      if(!blocked(pos.x,z))pos.z=z;
+    }
     if(this.groundHeight)pos.y=EYE+this.groundHeight(pos.x,pos.z);
     this.advanceJump(dt);
     const delta=pos.clone().sub(before), df=delta.dot(f), ds=delta.dot(r);

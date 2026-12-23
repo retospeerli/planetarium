@@ -17,7 +17,8 @@ export const LINE_X=Object.freeze(line.map(x=>x-center));
 export const ORBIT_RADII=Object.freeze([1.45,2.05,2.70,3.45,4.3,5.1,6.1,7.15]);
 export const ORBIT_MODEL_RADII=Object.freeze([.105,.18,.19,.14,.37,.32,.24,.23]);
 export const ORBIT_CENTER=Object.freeze([0,1.65,-5.65]);
-export const LABEL_START_Z=8.45;
+export const LABEL_START_Z=4.85;
+export const LABEL_SLOT_Z=ROW_Z-.85;
 export function labelOrder(rng=Math.random){const a=[...PLANETS];for(let i=a.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[a[i],a[j]]=[a[j],a[i]];}if(a.every((k,i)=>k===PLANETS[i]))[a[0],a[1]]=[a[1],a[0]];return a;}
 export function createSolarMission(){
  const slots=Array(8).fill(null),quizzes=Array(9).fill(false);let named=false;

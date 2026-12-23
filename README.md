@@ -1,4 +1,12 @@
-# Astronomie-Escape-Room V1.30
+# Astronomie-Escape-Room V1.31
+
+## V1.31 – Level 3: zwei begehbare Beobachtungsgalerien
+
+- Ersetzt das bisherige massive Stufenpodest vollständig durch zwei offene Stahlgerüste mit Gitterrost, I-Trägern, Stützen, Fussplatten, Schrauben, Kreuzstreben, zweistufigen Handläufen und einzelnen Treppenstufen. Beide Galerien haben getrennte Zu- und Abgänge.
+- Die erste Galerie orientiert sich an der Äquatorhöhe (Augenhöhe 1,70 m), die zweite an der Oberkante der jeweiligen Planeten (Hüfthöhe ca. 0,95 m). Die Gesteinsplaneten bilden die niedrige Gruppe. Innerhalb der Riesen-Gruppe besitzt Uranus/Neptun wegen ihrer wesentlich kleineren Durchmesser eine tiefer liegende Teilplattform. Das Modellmass und die bestehende Unterkantenhöhe aller acht Planeten bleiben unangetastet. Die Höhen sind je Gruppe gemittelt; einzelne Planeten liegen deshalb etwas über/unter der idealen Sichthöhe.
+- Die bisherigen acht verschiebbaren Namensschilder und Zielbereiche befinden sich nun zur Rauminnenseite hin. Die Zuordnungslogik bleibt unverändert.
+- Die Kollisionsprüfung berücksichtigt Treppenstufen und Geländer ausschliesslich in Level 3. Der Raum behält seine Ausdehnung 36 × 30 m; übrige Levels, Audio, Video und Experimente bleiben unverändert.
+- Keine zusätzlichen Assets: nur die geänderten und neuen Dateien dieses Updates ins Projekt übernehmen.
 
 ## V1.30 – Mondlabor und Druckgang
 

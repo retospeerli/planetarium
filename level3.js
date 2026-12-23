@@ -1,5 +1,5 @@
 import {nearestTask} from './task-guidance.js?v=1.29';
-import {buildPlanetPodium} from './planet-podium.js?v=1.29';
+import {buildPlanetPodium} from './planet-podium.js?v=1.31';
 import {createPlanetAudio} from './planet-audio.js?v=1.29';
 import {buildEarthDayModel} from './earth-day-model.js?v=1.29';
 import {tableFrame,roundedSlab} from './lab-furniture.js?v=1.27';
@@ -9,8 +9,8 @@ import {PLANET_INFO} from './astro.js';
 import {V,TAU,texture,mat,room,panel,display,button,solarVisual,litMaterial,orientBody} from './astro-room.js?v=1.29';
 import {buildDropChambers} from './drop-experiment.js?v=1.27';
 import {PLANETS,DAY,SOLAR_MAX,historicalDate,historicalFields,historicalText,validSolarDate,advanceSolar,longPlanetPosition} from './solar-long-ephemeris.js?v=1.24';
-import {RADII,AXES,HALF,HALF_DEPTH,ROW_Z,ROW_Y,SIZE_SCALE,shapeFactors,LINE_X,ORBIT_RADII,ORBIT_MODEL_RADII,ORBIT_CENTER,LABEL_START_Z,labelOrder,createSolarMission,QUIZZES,shuffledOptions,STATION_KEYS,REAL_SPEED,spinSpeed} from './solar-mission.js?v=1.29';
-export {RADII,AXES} from './solar-mission.js?v=1.29';
+import {RADII,AXES,HALF,HALF_DEPTH,ROW_Z,ROW_Y,SIZE_SCALE,shapeFactors,LINE_X,ORBIT_RADII,ORBIT_MODEL_RADII,ORBIT_CENTER,LABEL_START_Z,LABEL_SLOT_Z,labelOrder,createSolarMission,QUIZZES,shuffledOptions,STATION_KEYS,REAL_SPEED,spinSpeed} from './solar-mission.js?v=1.31';
+export {RADII,AXES} from './solar-mission.js?v=1.31';
 export const INSTRUCTIONS='Ordne die acht Planetennamen zu und löse die neun Hörquiz in beliebiger Reihenfolge. Erkunde das Umlaufmodell und den Erdtag. Zum Schluss folgt der Fallversuch.';
 export const PLACEHOLDER=false;
 
@@ -92,7 +92,7 @@ function historicalDateDialog(engine,state,refresh){
 
 export function buildLevel(engine){
  const {root,restore}=room(engine,HALF_DEPTH,90,{halfX:HALF});
- engine.interactionReach=2.4;engine.walkSpeed=5.2;engine.camera.position.set(-12.8,1.7,8.65);engine.yaw=-Math.PI*.43;engine.pitch=.06;engine.applyView();
+ engine.interactionReach=2.4;engine.walkSpeed=5.2;engine.camera.position.set(-12.8,1.7,4.0);engine.yaw=-Math.PI*.65;engine.pitch=.06;engine.applyView();
  // Keep the large platform readable without adding any standing displays.
  engine.ambientLight.intensity=1.1;
  const light=new THREE.DirectionalLight(0xdbeaff,1.25);light.position.set(18,27,25);root.add(light);
@@ -114,11 +114,11 @@ export function buildLevel(engine){
  // The Sun is an additional, explicitly non-scale star (true radius here
  // would be ~25.9 m). Keep the eight planets' common size scale unchanged.
  const rowSun=sphere(1.10,new THREE.MeshBasicMaterial({map:sunTex,toneMapped:false}));rowSun.name='Sonne · nicht im Planetenmassstab';rowSun.position.set(-16.65,ROW_Y+1.10,ROW_Z);row.add(rowSun);
- const podium=buildPlanetPodium(engine,root,[{anchor:rowSun,r:1.10},...planets]);
+ const podium=buildPlanetPodium(engine,root,planets);
  // A thin floor axis and eight identical, unlettered receiving areas.
  row.add(line([V(LINE_X[0]-2,.009,ROW_Z),V(LINE_X.at(-1)+2,.009,ROW_Z)],0x647d8c,.5));
  const slots=LINE_X.map(x=>{
-  const g=new THREE.Group();g.position.set(x,.005,ROW_Z);
+  const g=new THREE.Group();g.position.set(x,.005,LABEL_SLOT_Z);
   const edges=new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints([V(-.83,.013,-.40),V(.83,.013,-.40),V(.83,.013,.40),V(-.83,.013,.40)]),new THREE.LineBasicMaterial({color:0x7f9eac}));g.add(edges);row.add(g);return g;
  });
  // Labels are real draggable objects, not menu choices. All slots accept any
@@ -131,11 +131,11 @@ export function buildLevel(engine){
   },onHeldPlace(obj,e){
    e.setRay();const ray=e.ray.ray;if(ray.direction.y>=-.025)return;
    const t=-ray.origin.y/ray.direction.y;if(t<0||t>e.interactionReach)return;
-   const pt=ray.at(t,V()),idx=LINE_X.findIndex(x=>Math.abs(x-pt.x)<.97&&Math.abs(ROW_Z-pt.z)<.80);
+   const pt=ray.at(t,V()),idx=LINE_X.findIndex(x=>Math.abs(x-pt.x)<.97&&Math.abs(LABEL_SLOT_Z-pt.z)<.80);
    if(idx<0)return;
    if(mission.slots[idx]&&mission.slots[idx]!==key)return false;
    if(!mission.place(key,idx))return false;
-   obj.position.set(LINE_X[idx],0,ROW_Z);
+   obj.position.set(LINE_X[idx],0,LABEL_SLOT_Z);
    if(mission.named)reveal();else updateTask();
    return true;
   }});
