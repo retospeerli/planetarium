@@ -1,0 +1,66 @@
+// Level 3-only geometry and learning progress. No browser dependency.
+import {PLANETS} from './solar-long-ephemeris.js';
+// Mean radii in km (volume-equivalent sphere). The same factor applies to all 8.
+export const RADII=Object.freeze({Sun:695700,Mercury:2439.4,Venus:6051.8,Earth:6371.0084,Mars:3389.5,Jupiter:69911,Saturn:58232,Uranus:25362,Neptune:24622});
+// Equatorial radii from the same JPL table. Approximate each body by a
+// volume-preserving oblate spheroid (rather than stretching a textured sphere).
+export const EQUATORIAL=Object.freeze({Mercury:2440.53,Venus:6051.8,Earth:6378.1366,Mars:3396.19,Jupiter:71492,Saturn:60268,Uranus:25559,Neptune:24764});
+export function shapeFactors(key){const q=EQUATORIAL[key]/RADII[key];return [q,1/(q*q),q];}
+export const AXES=Object.freeze({Mercury:.38709843,Venus:.72332102,Earth:1.00000018,Mars:1.52371243,Jupiter:5.20248019,Saturn:9.54149883,Uranus:19.18797948,Neptune:30.06952752});
+export const HALF=42,ROW_Z=15,ROW_Y=4.8,SIZE_SCALE=2.6/RADII.Jupiter;
+export const LINE_X=Object.freeze([-34,-26,-18,-10,1,13,26,35]);
+export const ORBIT_RADII=Object.freeze([3,4.8,6.5,8.8,12.1,15.7,19.3,23.1]);
+export const ORBIT_MODEL_RADII=Object.freeze([.19,.32,.34,.24,.74,.62,.48,.46]);
+export const ORBIT_CENTER=Object.freeze([0,1.65,-14]);
+export const LABEL_START_Z=25;
+export function labelOrder(rng=Math.random){const a=[...PLANETS];for(let i=a.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[a[i],a[j]]=[a[j],a[i]];}if(a.every((k,i)=>k===PLANETS[i]))[a[0],a[1]]=[a[1],a[0]];return a;}
+export function createSolarMission(){
+ const slots=Array(8).fill(null),quizzes=Array(8).fill(false);let named=false;
+ return {slots,quizzes,get named(){return named;},get ready(){return named&&quizzes.every(Boolean);},
+  get placed(){return slots.filter(Boolean).length;},get quizCount(){return quizzes.filter(Boolean).length;},
+  remove(key){if(named)return false;const i=slots.indexOf(key);if(i!==-1)slots[i]=null;return true;},
+  place(key,i){if(named||!PLANETS.includes(key)||!Number.isInteger(i)||i<0||i>=8||(slots[i]&&slots[i]!==key))return false;
+   const old=slots.indexOf(key);if(old!==-1)slots[old]=null;slots[i]=key;
+   if(slots.every((k,j)=>k===PLANETS[j]))named=true;return true;},
+  quiz(i,answers,questions){if(!named||!Number.isInteger(i)||i<0||i>=8||!Array.isArray(answers)||answers.length!==questions.length||!questions.every((q,j)=>q.correct===answers[j]))return false;
+   quizzes[i]=true;return true;}
+ };
+}
+// Three age-appropriate questions per planet. Answers shown only after the quiz.
+// NASA Science planet fact pages, see README. All texts authored for this level.
+const q=(prompt,options,correct)=>({type:'choice',prompt,options:options.map((label,i)=>({id:String(i),label})),correct:String(correct)});
+export const QUIZZES=Object.freeze({
+ Mercury:{name:'Merkur',fact:'Merkur trägt den Namen des römischen Götterboten. Er ist der kleinste Planet und braucht nur rund 88 Erdentage für einen Sonnenumlauf.',items:[
+ q('Nach wem wurde Merkur benannt?',['Dem römischen Götterboten','Dem griechischen Himmelsgott','Der römischen Liebesgöttin'],0),
+ q('Wie lange dauert ein Jahr auf Merkur ungefähr?',['88 Erdentage','365 Erdentage','12 Erdjahre'],0),
+ q('Wie sieht Merkurs Oberfläche aus?',['Mit vielen Kratern','Aus dichten Wolken','Mit grossen Ozeanen'],0)]},
+ Venus:{name:'Venus',fact:'Venus heisst nach der römischen Göttin der Liebe und Schönheit. Ihre dichte CO₂-Atmosphäre hält Wärme fest. Sie rotiert entgegengesetzt zu den meisten Planeten.',items:[
+ q('Woher kommt der Name Venus?',['Von der römischen Göttin der Liebe und Schönheit','Vom römischen Kriegsgott','Von einem Meer auf der Erde'],0),
+ q('Welcher Planet hat die heisseste Oberfläche?',['Merkur','Venus','Mars'],1),
+ q('Warum ist Venus so heiss?',['Durch ihre dichte Atmosphäre und den Treibhauseffekt','Weil sie selbst ein Stern ist','Weil sie sich nicht dreht'],0)]},
+ Earth:{name:'Erde',fact:'Der Name Erde geht auf alte germanische Wörter für Boden oder Land zurück. Rund 71 % der Oberfläche sind mit Wasser bedeckt; die Erde hat einen natürlichen Mond.',items:[
+ q('Woher stammt der Name Erde?',['Von alten Wörtern für Boden oder Land','Vom römischen Meeresgott','Von der Göttin der Liebe'],0),
+ q('Wie viel der Erdoberfläche ist ungefähr von Wasser bedeckt?',['Ein Zehntel','Die Hälfte','Sieben Zehntel'],2),
+ q('Wie lange dauert ein Umlauf der Erde um die Sonne?',['Etwa 24 Stunden','Etwa 365 Tage','Etwa 28 Tage'],1)]},
+ Mars:{name:'Mars',fact:'Mars ist nach dem römischen Kriegsgott benannt. Eisenoxide im Staub geben ihm seine rötliche Farbe. Seine beiden kleinen Monde heissen Phobos und Deimos.',items:[
+ q('Wer gab Mars seinen Namen?',['Der römische Kriegsgott','Der römische Götterbote','Der römische Meeresgott'],0),
+ q('Woher kommt die rote Farbe?',['Von Eisenoxiden im Gestein und Staub','Von flüssiger Lava überall','Von rotem Sonnenlicht'],0),
+ q('Wie heissen die beiden Marsmonde?',['Phobos und Deimos','Europa und Io','Titan und Triton'],0)]},
+ Jupiter:{name:'Jupiter',fact:'Jupiter ist nach dem obersten römischen Gott benannt. Er ist der grösste Planet. Sein Grosser Roter Fleck ist ein gewaltiger Sturm.',items:[
+ q('Wer war Jupiter in der römischen Mythologie?',['Der oberste Gott','Der Meeresgott','Der Gott des Ackerbaus'],0),
+ q('Was ist der Grosse Rote Fleck?',['Ein riesiger Sturm','Ein Berg aus Rost','Ein Einschlagkrater'],0),
+ q('Woraus besteht Jupiter hauptsächlich?',['Wasserstoff und Helium','Eisen und Gestein','Flüssiges Wasser'],0)]},
+ Saturn:{name:'Saturn',fact:'Saturn trägt den Namen des römischen Gottes des Ackerbaus. Seine Ringe bestehen vor allem aus vielen einzelnen Eisstückchen. Ein Saturnjahr dauert ungefähr 29,5 Erdjahre.',items:[
+ q('Woher stammt der Name Saturn?',['Vom römischen Gott des Ackerbaus','Vom griechischen Himmelsgott','Vom römischen Kriegsgott'],0),
+ q('Woraus bestehen Saturns Ringe hauptsächlich?',['Aus Eisstückchen','Aus einem einzigen festen Felsring','Aus leuchtender Lava'],0),
+ q('Wie lange braucht Saturn ungefähr für einen Umlauf?',['29,5 Erdjahre','29,5 Erdentage','88 Erdentage'],0)]},
+ Uranus:{name:'Uranus',fact:'Uranus ist nach dem griechischen Himmelsgott benannt. Seine Achse ist fast um 98° geneigt. Methan in seiner Atmosphäre absorbiert rotes Licht.',items:[
+ q('Wer gab Uranus seinen Namen?',['Der griechische Himmelsgott','Der römische Kriegsgott','Der römische Götterbote'],0),
+ q('Was ist an der Drehachse von Uranus besonders?',['Sie liegt fast in seiner Bahnebene','Sie steht genau senkrecht','Er hat keine Drehachse'],0),
+ q('Welches Gas trägt zu seiner blaugrünen Farbe bei?',['Methan','Sauerstoff','Helium allein'],0)]},
+ Neptune:{name:'Neptun',fact:'Neptun ist nach dem römischen Meeresgott benannt. Er ist der äusserste der acht Planeten; ein Sonnenumlauf dauert rund 165 Erdjahre.',items:[
+ q('Woher stammt der Name Neptun?',['Vom römischen Meeresgott','Vom römischen Gott des Ackerbaus','Vom griechischen Himmelsgott'],0),
+ q('Wie lange dauert ein Neptunjahr ungefähr?',['165 Erdjahre','12 Erdjahre','Ein Erdjahr'],0),
+ q('Was gibt es in Neptuns Atmosphäre?',['Sehr schnelle Winde','Eine atembare Luft wie auf der Erde','Keine Bewegung'],0)]}
+});
+export function shuffledOptions(items){return items.map(item=>{const options=[...item.options];for(let i=options.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[options[i],options[j]]=[options[j],options[i]];}return {...item,options};});}

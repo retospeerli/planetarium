@@ -40,7 +40,7 @@ function pickable(pair,on){for(const k of names)pair[k].traverse(o=>{if(o.isMesh
 // Level 3: Earth laboratory, one sealed transparent tube. First release
 // under ambient pressure, then evacuate the tube with the physical pump.
 // Gravity and release height remain identical throughout the experiment.
-export function buildDropChambers(engine,parent,{x=-3.9,z=-17.55,onComplete}){
+export function buildDropChambers(engine,parent,{x=-3.9,z=-17.55,lockedMessage='Beantworte zuerst die Frage am Ausgang.',onComplete}){
  const g=new THREE.Group();g.name='Fallröhre und Vakuumpumpe';g.position.set(x,0,z);parent.add(g);
  const steel=mat(0x80939e,{metalness:.55}),dark=mat(0x24343d),glass=mat(0x9bcade,{side:THREE.DoubleSide,transparent:true,opacity:.08,depthWrite:false}),lamp=mat(0xb1d8e5,{emissive:0x6baabb,emissiveIntensity:.8});
  const podium=box(2.76,.24,1.20,dark,0,.12,0);g.add(podium);collider(engine,podium);
@@ -67,7 +67,7 @@ export function buildDropChambers(engine,parent,{x=-3.9,z=-17.55,onComplete}){
  const setData=(next)=>{data.refresh(next);lastLabel=Array.isArray(next)?next.join('|'):next;};
  ready();
  function begin(){
-  if(!state.enabled){engine.showInteractionNotice('Beantworte zuerst die Frage am Ausgang.');return;}
+  if(!state.enabled){engine.showInteractionNotice(lockedMessage);return;}
   if(running||state.evacuating)return;
   if(state.air&&!state.evacuated){engine.showInteractionNotice('Evakuiere die Fallröhre mit der Vakuumpumpe.');return;}
   if(state.vacuum)return;
