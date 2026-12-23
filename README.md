@@ -1,4 +1,11 @@
-# Astronomie-Escape-Room V1.35
+# Astronomie-Escape-Room V1.36
+
+## V1.36 – Level 3: letzte Drehung des Sonnentags
+
+- Wie bisher Start der Rotation bei 0:28, vollständige Eigendrehung bei 1:47. Bis 2:03 steht die Erde bei 11:56 WOZ.
+- Bei MP3-Position 2:03 beginnt die verlangsamte verbleibende Drehung um knapp 1° (einschliesslich der zugehörigen Bahnbewegung). Nach sieben Sekunden, bei 2:10, erreicht die Erde exakt den nächsten Mittag (12:00 WOZ) und die zweite Endmarkierung erscheint. Alle früheren Stundenbilder bleiben erhalten.
+- Endet die MP3 während der Restbewegung, wird diese zu Ende geführt; die Restbewegung startet jedoch niemals vor Erreichen des Cues bei 2:03.
+- Dieselbe Datei `assets/wahretageslaenge.mp3` weiterverwenden. Keine anderen Änderungen.
 
 ## V1.35 – Level 3: synchronisierter Erdtag-Hörtext
 

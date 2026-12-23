@@ -1,7 +1,7 @@
 import {nearestTask} from './task-guidance.js?v=1.29';
 import {buildPlanetPodium} from './planet-podium.js?v=1.31';
-import {createPlanetAudio} from './planet-audio.js?v=1.35';
-import {buildEarthDayModel} from './earth-day-model.js?v=1.35';
+import {createPlanetAudio} from './planet-audio.js?v=1.36';
+import {buildEarthDayModel} from './earth-day-model.js?v=1.36';
 import {tableFrame,roundedSlab} from './lab-furniture.js?v=1.27';
 import {installWallVideo} from './wall-video.js?v=1.32';
 import {EARTH_TRACK_X,EARTH_TRACK_Y,EARTH_TRACK_Z,EARTH_DESK,QUIZ_DESKS,VIDEO_SCREEN,FALL_STATION} from './level3-layout.js?v=1.34';
@@ -264,7 +264,7 @@ export function buildLevel(engine){
  });
  const lightDir=V(.30,.48,1).normalize();let exhibitTime=+now,clock=0;
  function update(dt){
-  fall.update(dt);earthDemo.update(audio.earthDayTime);exhibitTime+=dt*900000;pulse+=dt;
+  fall.update(dt);earthDemo.update(audio.earthDayTime,dt,audio.earthDayEnded);exhibitTime+=dt*900000;pulse+=dt;
   const exDate=new Date(exhibitTime);
   for(const p of planets)p.update(exDate,lightDir,engine.camera.position);
   orientBody(rowSun,'Sun',exDate);

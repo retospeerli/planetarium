@@ -1,7 +1,7 @@
 import {THREE,box} from './engine.js?v=5.25';
 import {V,litMaterial,mat} from './astro-room.js?v=1.29';
 import {earthDayState,earthPose,woz,EARTH_DAY_MARKS,EARTH_AXIS_AZIMUTH,EARTH_OBLIQUITY,EARTH_ORBIT_STEP,earthTrack,swissNormal,MODEL_EARTH_DIAMETER} from './earth-day-physics.js?v=1.34';
-import {narratedEarthTime} from './earth-day-narration.js?v=1.35';
+import {narratedEarthTime,SOLAR_RESUME} from './earth-day-narration.js?v=1.36';
 import {EARTH_TRACK_X,EARTH_TRACK_Y,EARTH_TRACK_Z} from './level3-layout.js?v=1.34';
 
 // One freely moving 10 cm globe. Neither a tabletop nor a compressed orbit.
@@ -78,7 +78,7 @@ export function buildEarthDayModel(root,images){
  }
  // Noon is visible before playback, but the first ghost is created only at 0:28.
  const initialClock=clockLabel(EARTH_DAY_MARKS[0]);initialClock.position.set(0,.16,0);group.add(initialClock);
- let elapsed=0,phase='idle',started=false;
+ let elapsed=0,phase='idle',started=false,lastAudioTime=0;
  function sync(){
   const st=earthDayState(elapsed),p=earthTrack(st.orbit),sunDirection=V(Math.cos(st.orbit),0,-Math.sin(st.orbit));earth.position.set(p.x,0,p.z);
   spin.rotation.y=st.spinAngle;material.uniforms.sunDir.value.copy(sunDirection);
@@ -94,17 +94,21 @@ export function buildEarthDayModel(root,images){
  }
  function record(){const seconds=earthDayState(elapsed).seconds;while(nextMark<EARTH_DAY_MARKS.length&&EARTH_DAY_MARKS[nextMark].seconds<=seconds+1e-7)addSnapshot(EARTH_DAY_MARKS[nextMark++]);}
  sync();return {group,earth,globe,pin,rays,track,ghosts,snapshots,
-  start(){resetSnapshots();elapsed=0;started=true;phase='waiting';initialClock.visible=true;sync();},
-  update(audioSeconds){
-   if(!started||audioSeconds===null||phase==='sidereal')return;
-   const cue=narratedEarthTime(audioSeconds);phase=cue.phase;
+  start(){resetSnapshots();elapsed=0;started=true;phase='waiting';initialClock.visible=true;lastAudioTime=0;sync();},
+  update(audioSeconds,dt=0,audioEnded=false){
+   if(!started||audioSeconds===null||phase==='solar')return;
+   // When the recording ends during the final movement, let that movement
+   // finish. Never start it before the actual MP3 has reached the cue.
+   lastAudioTime=audioEnded&&audioSeconds>=SOLAR_RESUME
+    ?Math.max(audioSeconds,lastAudioTime)+Math.max(0,dt):audioSeconds;
+   const cue=narratedEarthTime(lastAudioTime);phase=cue.phase;
    if(!cue.record)return;
    // Use absolute playback time; a delayed frame still records every crossed
    // hour at its exact astronomical position, without cumulative drift.
    elapsed=cue.elapsed;initialClock.visible=false;sync();record();
   },
   dispose(){resetSnapshots();},
-  get running(){return phase==='rotating';},get waiting(){return phase==='waiting';},get phase(){return phase;},get started(){return started;},get elapsed(){return elapsed;},
+  get running(){return phase==='rotating'||phase==='rest';},get waiting(){return phase==='waiting';},get phase(){return phase;},get started(){return started;},get elapsed(){return elapsed;},
   get info(){if(phase==='waiting')return '12:00 Uhr WOZ';const s=earthDayState(elapsed),d=earthTrack(s.orbit).distance;return woz(s.seconds)+' Uhr WOZ · '+s.phase+' · '+d.toFixed(2)+' m auf der Erdbahn';}
  };
 }

@@ -1,6 +1,6 @@
 // Local MP3s only. A new station pauses the previous one; no audio from a
 // station continues into another level. Files may be added later.
-import {EARTH_DAY_AUDIO} from './earth-day-narration.js?v=1.35';
+import {EARTH_DAY_AUDIO} from './earth-day-narration.js?v=1.36';
 export const AUDIO_FILES=Object.freeze({Sun:'sun',Mercury:'mercury',Venus:'venus',Earth:'earth',Mars:'mars',Jupiter:'jupiter',Saturn:'saturn',Uranus:'uranus',Neptune:'neptun'});
 export function createPlanetAudio(){
  const audio=new Audio();audio.preload='none';let key=null,revision=0,message='',until=0;
@@ -14,5 +14,6 @@ export function createPlanetAudio(){
  }
  return {toggle,startEarthDay(){return toggle('EarthDay','Erdtag',true);},
   get earthDayTime(){return key==='EarthDay'?audio.currentTime:null;},
+  get earthDayEnded(){return key==='EarthDay'&&audio.ended;},
   get message(){return performance.now()<until?message:'';},get key(){return key;},get playing(){return !audio.paused&&!audio.ended;},get progress(){return Number.isFinite(audio.duration)&&audio.duration>0?audio.currentTime/audio.duration:null;},dispose(){revision++;audio.pause();audio.removeAttribute('src');audio.load();}};
 }
