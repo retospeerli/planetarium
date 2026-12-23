@@ -17,28 +17,45 @@ function messageTexture(title,lines,playIcon=false){
  const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;return tex;
 }
 
-export function installWallVideo(engine,{videoSrc='./assets/video3.mp4',videoTitle='SONNE, ERDE UND MOND',wallZ=8.30}={}){
+export function installWallVideo(engine,{videoSrc='./assets/video3.mp4',videoTitle='SONNE, ERDE UND MOND',videoLabel=null,additionalVideos=[],wallZ=8.30,mountOnRail=false}={}){
  const width=3.20,height=width*9/16,center=new THREE.Vector3(0,2.0,wallZ),yaw=Math.PI;
  const wallOffset=wallZ-8.30;
+ const clips=[{src:videoSrc,title:videoTitle,label:videoLabel||videoTitle},...additionalVideos];let selected=0;
  const panel=new THREE.Group();panel.name='Beamer-Leinwand';panel.position.copy(center);panel.rotation.y=yaw;
  const frame=M(0x26343a), white=M(0xd8dedc);
  panel.add(box(width+.14,height+.14,.075,frame,0,0,-.025));
  const idle=new THREE.MeshBasicMaterial({color:0xd4dad8,toneMapped:false});
- const ready=new THREE.MeshBasicMaterial({map:messageTexture(videoTitle,['Leinwand anklicken: Video starten','Erneut anklicken: Pause / Fortsetzen','Beamer an/aus: Schalter neben der Leinwand'],true),toneMapped:false});
- const failed=new THREE.MeshBasicMaterial({map:messageTexture('VIDEO NICHT VERFÜGBAR',[`Datei ${videoSrc.replace(/^\.\//,'')} prüfen.`,'MP4 mit H.264-Video und AAC-Ton verwenden.','Leinwand anklicken: erneut versuchen.']),toneMapped:false});
+ const ready=clips.map(c=>new THREE.MeshBasicMaterial({map:messageTexture(c.title,['Leinwand anklicken: Video starten','Erneut anklicken: Pause / Fortsetzen','Beamer an/aus: Schalter neben der Leinwand'],true),toneMapped:false}));
+ const failed=clips.map(c=>new THREE.MeshBasicMaterial({map:messageTexture('VIDEO NICHT VERFÜGBAR',[`Datei ${c.src.replace(/^\.\//,'')} prüfen.`,'MP4 mit H.264-Video und AAC-Ton verwenden.','Leinwand anklicken: erneut versuchen.']),toneMapped:false}));
  const denied=new THREE.MeshBasicMaterial({map:messageTexture('WIEDERGABE NICHT GESTARTET',['Leinwand nochmals anklicken.','Bei Bedarf Browser-Medienfreigabe prüfen.'],true),toneMapped:false});
  const loading=new THREE.MeshBasicMaterial({map:messageTexture('VIDEO WIRD GELADEN',['Das Lernvideo wird vorbereitet.']),toneMapped:false});
  const black=new THREE.MeshBasicMaterial({color:0x000000,toneMapped:false});
  const screen=new THREE.Mesh(new THREE.PlaneGeometry(width,height),idle);screen.position.z=.023;screen.castShadow=false;screen.receiveShadow=false;panel.add(screen);
  const picture=new THREE.Mesh(new THREE.PlaneGeometry(width,height),black);picture.position.z=.025;picture.castShadow=false;picture.receiveShadow=false;picture.visible=false;panel.add(picture);
  engine.register(panel,{solid:true,interactive:true,onClick:togglePlayback});
- const title=label('LERNVIDEO · '+videoTitle,3.34,.20);title.position.set(0,1.12,.025);panel.add(title);
+ const title=label(clips.length>1?'LERNVIDEOS':'LERNVIDEO · '+videoTitle,3.34,.20);title.position.set(0,1.12,.025);panel.add(title);
  // Schalter an derselben Wand, auf bequemer Greifhöhe.
  const sw=new THREE.Group();sw.name='Beamer an/aus';sw.position.set(-2.08,1.24,8.28+wallOffset);sw.rotation.y=yaw;
  const led=M(0x743d35,{emissive:0x9b3229,emissiveIntensity:.4});
  sw.add(box(.34,.38,.10,frame),box(.22,.17,.055,M(0x71848b),0,-.035,.075),box(.09,.055,.03,led,0,.115,.065));
  const switchLabel=label('BEAMER AN/AUS',.80,.18);switchLabel.position.set(0,.32,.06);sw.add(switchLabel);
  engine.register(sw,{interactive:true,onClick:()=>setPower(!powered)});
+ // Physical selection buttons underneath the same screen, not a second beamer.
+ const choices=clips.length>1?clips.map((clip,i)=>{
+  const button=new THREE.Group();button.name=clip.label;button.position.set((i-(clips.length-1)/2)*1.26,-1.11,.035);
+  const status=M(i===0?0x369a73:0x455962,{emissive:i===0?0x319e72:0x000000,emissiveIntensity:.65});
+  button.add(box(1.08,.29,.075,status));
+  const face=label(clip.label, .92,.19);face.position.z=.044;button.add(face);panel.add(button);
+  engine.register(button,{solid:false,interactive:true,hoverHint:clip.label,onClick:()=>choose(i)});
+  return {button,status};
+ }):[];
+ // Open space platforms have no wall. A slim metal support at the rail
+ // carries the same projection screen and the switch.
+ if(mountOnRail){
+  for(const x of [-1.48,1.48])engine.add(box(.12,3.62,.13,frame,x,1.81,wallZ+.10),{solid:false});
+  engine.add(box(3.13,.12,.13,frame,0,3.62,wallZ+.10),{solid:false});
+  engine.add(box(.10,1.55,.12,frame,-2.08,.775,wallZ+.06),{solid:false});
+ }
  // Wandmontierter Kurzdistanz-Beamer; lokale Videodatei als WebGL-Textur.
  const projector=new THREE.Group();projector.position.set(0,3.45,7.48+wallOffset);projector.lookAt(center);
  const caseMat=M(0xd2d9da),dark=M(0x17252d),lensMat=M(0x416d85,{metalness:.45,emissive:0x7ac9ff,emissiveIntensity:0});
@@ -53,10 +70,16 @@ export function installWallVideo(engine,{videoSrc='./assets/video3.mp4',videoTit
  // aus dem echten 3D-Klick aufgerufen (Benutzeraktivierung des Browsers).
  function showMessage(material){picture.visible=false;screen.material=material;}
  function showPicture(){if(!videoMaterial)return;screen.material=black;picture.material=videoMaterial;picture.visible=true;}
+ function choose(i){
+  if(disposed||i===selected)return;
+  removePlayer();selected=i;
+  for(const [n,{status}] of choices.entries()){status.color.setHex(n===i?0x369a73:0x455962);status.emissive.setHex(n===i?0x319e72:0x000000);}
+  showMessage(powered?ready[selected]:idle);
+ }
  function setPower(on){
   if(disposed)return;
   powered=on;led.color.setHex(on?0x2e8d60:0x743d35);led.emissive.setHex(on?0x50d994:0x9b3229);lensMat.emissiveIntensity=on?2:0;
-  if(!on){removePlayer();showMessage(idle);}else showMessage(ready);
+  if(!on){removePlayer();showMessage(idle);}else showMessage(ready[selected]);
  }
  function ensurePlayer(){
   if(video)return video;
@@ -69,9 +92,9 @@ export function installWallVideo(engine,{videoSrc='./assets/video3.mp4',videoTit
   function fit(){if(video!==el||!el.videoWidth||!el.videoHeight)return;const ratio=el.videoWidth/el.videoHeight,frameRatio=width/height;picture.scale.set(Math.min(1,ratio/frameRatio),Math.min(1,frameRatio/ratio),1);}
   el.addEventListener('loadedmetadata',fit);el.addEventListener('resize',fit);
   el.addEventListener('playing',()=>{if(video===el&&powered&&!el.paused){pending=false;showPicture();}});
-  el.addEventListener('ended',()=>{if(video===el&&powered){pending=false;showMessage(ready);}});
-  el.addEventListener('error',()=>{if(video===el&&powered){pending=false;showMessage(failed);console.error('Lernvideo:',el.error?.message||'Datei oder Codec nicht verfügbar',el.currentSrc);}});
-  el.src=videoSrc;
+  el.addEventListener('ended',()=>{if(video===el&&powered){pending=false;showMessage(ready[selected]);}});
+  el.addEventListener('error',()=>{if(video===el&&powered){pending=false;showMessage(failed[selected]);console.error('Lernvideo:',el.error?.message||'Datei oder Codec nicht verfügbar',el.currentSrc);}});
+  el.src=clips[selected].src;
   return el;
  }
  function togglePlayback(){
@@ -89,8 +112,8 @@ export function installWallVideo(engine,{videoSrc='./assets/video3.mp4',videoTit
     pending=false;if(!el.paused)showPicture();
    }).catch(err=>{
     if(disposed||!powered||video!==el||attempt!==revision)return;
-    pending=false;showMessage(err.name==='NotAllowedError'?denied:failed);console.error('Lernvideo konnte nicht starten:',err);
-   });}catch(err){pending=false;showMessage(failed);console.error(err);}
+    pending=false;showMessage(err.name==='NotAllowedError'?denied:failed[selected]);console.error('Lernvideo konnte nicht starten:',err);
+   });}catch(err){pending=false;showMessage(failed[selected]);console.error(err);}
  }
  function removePlayer(){
   revision++;pending=false;
@@ -99,9 +122,9 @@ export function installWallVideo(engine,{videoSrc='./assets/video3.mp4',videoTit
   picture.visible=false;picture.material=black;picture.scale.set(1,1,1);
   videoMaterial?.dispose();texture?.dispose();videoMaterial=null;texture=null;
  }
- const media={
+ const media={panel,switch:sw,clipButtons:choices.map(c=>c.button),screen,picture,get selected(){return selected;},get video(){return video;},
   powerOff(){setPower(false);},
-  dispose(){if(disposed)return;setPower(false);disposed=true;for(const m of [idle,ready,failed,denied,loading,black]){m.map?.dispose();m.dispose();}if(engine.wallMedia===media)engine.wallMedia=null;}
+  dispose(){if(disposed)return;setPower(false);disposed=true;for(const m of [idle,...ready,...failed,denied,loading,black]){m.map?.dispose();m.dispose();}if(engine.wallMedia===media)engine.wallMedia=null;}
  };
  engine.wallMedia=media;return media;
 }

@@ -1,10 +1,11 @@
 import * as THREE from 'three';
+import {EARTH_G} from './fall-physics.js?v=1.22';
 export { THREE };
 
 // 1 Welt-Einheit = 1 Meter. Y ist die Höhe.
 const ROOM = 8.5, CEILING = 7.5;
 export const EYE = 1.70, WALK_SPEED = 4.0, REACH = 2.40, ROTATION_MS = 250;
-const CONTACT_EPS = 1e-6;
+const CONTACT_EPS = 1e-6, JUMP_SPEED = 2.15;
 const PLAYER_RADIUS = .22, DOOR_W = 2.65, DOOR_H = 3.65, DOOR_Z = -ROOM+.24;
 const EXIT_Z = -ROOM-.45, FADE_MS = 1000;
 // x und z sind Halbausdehnungen: 3.80 × 1.70 m, Oberkante 0.80 m.
@@ -356,6 +357,7 @@ export class LabEngine {
     if(!w||!h)return; this.camera.aspect=w/h;this.camera.updateProjectionMatrix();this.renderer.setSize(w,h,false);
   }
   resetView() {
+    this.jumpTime=null;
     this.camera.position.set(0,EYE,2.65);
     this.yaw=0; this.pitch=-.25; this.applyView();
   }
@@ -475,7 +477,7 @@ export class LabEngine {
   // bleiben unverändert; der gesamte Ausgang samt Durchgang wird verschoben.
   setPlanetariumMode(enabled=false) {
     this.roomHalf=enabled?5.5:ROOM;
-    this.circularWalk=false;this.groundHeight=null;
+    this.circularWalk=false;this.groundHeight=null;this.jumpTime=null;
     this.surfaceMovement=null;this.surfaceJump=null;this.surfaceFrame=null;this.levelInput=null;
     this.doorShiftZ=ROOM-this.roomHalf;
     for(const part of this.roomShell)part.visible=!enabled;
@@ -572,6 +574,7 @@ export class LabEngine {
     const north=v(0,1,0).addScaledVector(up,-up.y);
     if(north.lengthSq()<1e-8)north.set(0,0,1).addScaledVector(up,-up.z);
     north.normalize();
+    if(this.jumpTime!==null){this.camera.position.y=this.jumpBaseY;this.jumpTime=null;}
     this.ride={...target,up,north,position:this.camera.position.clone(),yaw:this.yaw,pitch:this.pitch,near:this.camera.near};
     this.keys.clear();this.select(null);this.yaw=target.heading;this.pitch=target.initialPitch;
     this.camera.near=.0008;this.camera.updateProjectionMatrix();
@@ -688,13 +691,27 @@ export class LabEngine {
     if(this.locked)document.exitPointerLock();
     this.syncHUD();
   }
+  // Analytischer Sprung im erdähnlichen Labor (Meter und Sekunden).
+  // Mond/Mars behalten die bestehende Gelände- und Kollisionsphysik.
+  beginJump() {
+    if(!this.canMove||this.jumpTime!==null||this.ride||this.labWork)return;
+    this.jumpBaseY=this.camera.position.y;this.jumpTime=0;
+  }
+  advanceJump(dt) {
+    if(this.jumpTime===null)return false;
+    const t=this.jumpTime+=dt;
+    const height=JUMP_SPEED*t-.5*EARTH_G*t*t;
+    const p=this.camera.position;
+    p.y=(this.groundHeight?EYE+this.groundHeight(p.x,p.z):this.jumpBaseY)+Math.max(0,height);
+    if(t>=2*JUMP_SPEED/EARTH_G)this.jumpTime=null;
+    return true;
+  }
   movePlayer(dt) {
-    // Optionale planetare Boden-/Sprungphysik; alle anderen Level unverändert.
     if(this.surfaceMovement){this.surfaceMovement(dt);return;}
     const down=(...codes)=>codes.some(code=>this.keys.has(code));
     const forward=Number(down('ArrowUp','KeyW'))-Number(down('ArrowDown','KeyS'));
     const strafe=Number(down('ArrowRight','KeyD'))-Number(down('ArrowLeft','KeyA'));
-    if(!forward&&!strafe)return;
+    if(!forward&&!strafe){if(this.advanceJump(dt))this.applyView();return;}
     const f=v(-Math.sin(this.yaw),0,-Math.cos(this.yaw));
     const r=v(Math.cos(this.yaw),0,-Math.sin(this.yaw));
     const step=f.clone().multiplyScalar(forward).addScaledVector(r,strafe).normalize().multiplyScalar(WALK_SPEED*dt);
@@ -720,6 +737,7 @@ export class LabEngine {
     const z=clamp(pos.z+step.z,this.doorOpen?EXIT_Z+this.doorShiftZ-.30:-edge,edge);
     if(!blocked(pos.x,z))pos.z=z;
     if(this.groundHeight)pos.y=EYE+this.groundHeight(pos.x,pos.z);
+    this.advanceJump(dt);
     const delta=pos.clone().sub(before), df=delta.dot(f), ds=delta.dot(r);
     if(forward>0)this.motion.forward+=Math.max(0,df);
     if(forward<0)this.motion.back+=Math.max(0,-df);
@@ -815,13 +833,13 @@ export class LabEngine {
       if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyA','KeyS','KeyD'].includes(e.code)){
         e.preventDefault();this.keys.add(e.code);return;
       }
+      if(e.code==='Space'){e.preventDefault();if(!e.repeat){if(this.surfaceJump)this.surfaceJump();else this.beginJump();}return;}
       if(this.state!=='playing'||this.ride)return;
-      if(e.code==='Space'&&this.surfaceJump){e.preventDefault();if(!e.repeat)this.surfaceJump();return;}
-      const rotations={KeyQ:'Q',KeyE:'E',KeyR:'R',KeyF:'F',KeyT:'T',KeyG:'G',Space:'E',ControlLeft:'F',ControlRight:'F'};
+      const rotations={KeyQ:'Q',KeyE:'E',KeyR:'R',KeyF:'F',KeyT:'T',KeyG:'G',ControlLeft:'F',ControlRight:'F'};
       if(rotations[e.code]){
         e.preventDefault();if(e.repeat)return;
         const selected=this.withinReach(this.selected)?this.selected:null;
-        const legacy=e.code==='Space'||e.code.startsWith('Control');
+        const legacy=e.code.startsWith('Control');
         const obj=this.held||selected||(legacy?this.pick():null);
         if(obj)this.rotate(obj,rotations[e.code]);
       }
@@ -1108,6 +1126,7 @@ export class LabEngine {
     this.labWork?.leave();
     this.leaveRide();
     this.wallMedia?.powerOff();
+    if(this.jumpTime!=null){this.camera.position.y=this.jumpBaseY;this.jumpTime=null;this.applyView();}
     this.state='idle';this.dialogOpen=false;this.cancelPointer();this.releaseMouse();this.falling.clear();this.rotations.clear();
     this.transitionAt=0;
   }

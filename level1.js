@@ -1,3 +1,4 @@
+import {installWallVideo} from './wall-video.js?v=1.25';
 import {THREE,box} from './engine.js?v=5.25';
 import {ephemeris,EARTH_KM,MOON_KM,eclToWorld,advance,moonFraction,MAX_DATE} from './ephemeris.js';
 import {V,TAU,texture,mat,room,panel,display,button,solarVisual,litMaterial,orientBody,dateText,dateDialog,changeDate} from './astro-room.js?v=1.15';
@@ -107,9 +108,10 @@ export function buildLevel(engine){
  const exit=edgeConsole(engine,3.05,-7.85,1.50,0);
  plaque(exit,0,1.93,.06,1.35,.24,['Ausgang · Level 2']);
  button(engine,exit,0,1.48,'Tür öffnen',()=>engine.completeLevel(),{w:1.18,h:.32});
+ const media=installWallVideo(engine,{videoSrc:'./assets/video1.mp4',videoTitle:'VIDEO 1',wallZ:8.30,mountOnRail:true});
  let elapsed=0,dirtyScope=true;
  function apply(){const eph=ephemeris(state.date),sunVec=V(...eclToWorld(eph.sun)),moonVec=V(...eclToWorld(eph.moon));const dir=sunVec.clone().normalize();orientBody(earth,'Earth',state.date);moon.position.copy(earthCenter).addScaledVector(moonVec,KM);orientBody(moon,'Moon',state.date);earthMat.uniforms.sunDir.value.copy(dir);cloudMat.uniforms.sunDir.value.copy(dir);moonMat.uniforms.sunDir.value.copy(sunVec.clone().sub(moonVec).normalize());moonMat.uniforms.earthshine.value=.026*(1-moonFraction(state.date));const actualSun=earthCenter.clone().addScaledVector(sunVec,KM);for(const material of [earthMat,cloudMat,moonMat]){material.uniforms.sunCenter.value.copy(actualSun);material.uniforms.sunRadius.value=695700*KM;material.uniforms.occCenter.value.copy(material===moonMat?earthCenter:moon.position);material.uniforms.occRadius.value=material===moonMat?R:MOON_KM*KM;}solar.root.position.copy(earthCenter).addScaledVector(dir,190);const visualRadius=190*695700/Math.sqrt(sunVec.lengthSq()-695700**2);solar.root.scale.setScalar(visualRadius*4);orientBody(solar.surface,'Sun',state.date);solar.filter(state.filter);light.position.copy(solar.root.position);screen.refresh([dateText(state.date),`Simulation: ${state.running?'AN':'PAUSE'}`]);statePanel.refresh([state.speed>=1?`${state.speed} Tag/e pro s`:`${state.speed*24} h/s`,state.running?'Läuft':'Pause']);filterInfo.refresh(state.filter?'Sonnenfilter AN':'Sonnenfilter AUS');scopeInfo.refresh([`${Math.round(moonVec.length()).toLocaleString('de-CH')} km`,'Erde – Mond']);scopeCam.position.copy(earthCenter);scopeCam.up.set(0,1,0);scopeCam.lookAt(moon.position);dirtyScope=true;}
  function renderScope(){const old=engine.renderer.getRenderTarget(),visible=scopeScreen.visible,filter=solar.root.visible;scopeScreen.visible=false;solar.root.visible=false;try{engine.renderer.setRenderTarget(rt);engine.renderer.render(engine.scene,scopeCam);}finally{engine.renderer.setRenderTarget(old);scopeScreen.visible=visible;solar.root.visible=filter;}}
  apply();engine.setUpdate(dt=>{if(state.running){state.date=advance(state.date,dt,state.speed);if(+state.date>=MAX_DATE)state.running=false;apply();}elapsed+=dt;if(dirtyScope&&elapsed>.10){elapsed=0;dirtyScope=false;renderScope();}});
- engine.setCleanup(()=>{alive=false;abort.abort();rt.dispose();[earthDay,earthNight,cloudMap,moonTex,sunTex].forEach(t=>t.dispose());restore();});
+ engine.setCleanup(()=>{media.dispose();alive=false;abort.abort();rt.dispose();[earthDay,earthNight,cloudMap,moonTex,sunTex].forEach(t=>t.dispose());restore();});
 }

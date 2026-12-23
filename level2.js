@@ -1,6 +1,6 @@
 // Level 2 – Sonne, Erde und Mond. Astronomie-Escape-Room V1.18.
 import {THREE,TABLE,EYE,box,glassMaterial,createRoomDimmer,createDarkLabFloorMaterial} from './engine.js?v=5.25';
-import {installWallVideo} from './wall-video.js?v=1.15';
+import {installWallVideo} from './wall-video.js?v=1.25';
 export const INSTRUCTIONS='Erkunde das Planetarium, die Jahreszeiten, Mondphasen und Finsternisse. Beantworte am Ausgang eine einfache Frage; die Tür öffnet sich automatisch.';
 export const MEDIA=Object.freeze({videoSrc:'./assets/video3.mp4',videoTitle:'Sonnenstand Jahreszeiten: 04 Animation Erdbahn',sky:'./textures/milkyway.jpg',constellations:'./textures/constellations.jpg',earth:'./textures/earth_day.jpg',clouds:'./textures/earth_clouds.jpg',moon:'./textures/moon.jpg',moonBoard:'./assets/mondphasen.jpg'});
 const PI=Math.PI,TAU=2*PI, RAD=PI/180;
@@ -781,7 +781,7 @@ export function buildLevel(engine){
  research=installResearchPuzzle(engine,earthMap,maps.moonBoard);let calendarShown=false;
  eclipseStation=installEclipseStation(engine,maps);
  // Lokales MP4 als echte VideoTexture. Kein YouTube, kein Browserdialog.
- installWallVideo(engine,{videoSrc:MEDIA.videoSrc,videoTitle:MEDIA.videoTitle,wallZ:5.28+WALL_SHIFT});
+ installWallVideo(engine,{videoSrc:'./assets/video2.mp4',videoTitle:'VIDEO 2',videoLabel:'Video 2',additionalVideos:[{src:MEDIA.videoSrc,title:MEDIA.videoTitle,label:'Video 3'}],wallZ:5.28+WALL_SHIFT});
  // Einfache Türfreigabe. Bestehende Forschungsstationen sind freiwillig.
  const exitPrompt=put(engine,multiPanel(.96,.35,['Was umkreist','die Erde?']),1.94,2.12,-5.21-WALL_SHIFT);
  button(engine,V(1.94,1.75,-5.15-WALL_SHIFT),0,'Mond',()=>{exitPrompt.refresh(['Richtig','Tür offen'],'#12382b','#b7ffdb');engine.completeLevel();},{w:.62,h:.26});

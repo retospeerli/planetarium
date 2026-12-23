@@ -1,6 +1,6 @@
 import {APOLLO_EXHIBITS} from './exhibits.js?v=1.09';
 import {lunarFootprints} from './surface-world.js?v=1.17';
-import {buildHabitatLevel} from './habitat-level.js?v=1.23';
+import {buildHabitatLevel} from './habitat-level.js?v=1.25';
 import {BASE} from './habitat-base.js?v=1.23';
 import {createMoonNarration,touchesMoonSoil} from './moon-audio.js?v=1.19';
 export const INSTRUCTIONS='Öffne die Luftschleusentür mit dem Taster. Nach dem Durchgehen schliesst sie automatisch. Ziehe in der Schleuse den Raumanzug an und betätige bei geschlossenen Türen den roten Druckhebel. Öffne erst nach dem Druckausgleich die entsprechende Tür. Sammle drei der vier Gesteinsproben und gib je eine an den drei Probenluken ab. Belüfte die Schleuse nach der Rückkehr und lege den Raumanzug ab und führe die drei Untersuchungen an den Handschuhkästen durch. Schau das Fallversuch-Video an und wiederhole den Versuch mit Hammer und Feder in der Basis und draussen. Danach kannst du den Level verlassen. Der Mondbericht steht nach den drei Gesteinsanalysen am PC bereit. Leertaste: Mond-Sprung.';

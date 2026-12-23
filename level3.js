@@ -1,7 +1,8 @@
+import {installWallVideo} from './wall-video.js?v=1.25';
 import {THREE,box} from './engine.js?v=5.25';
 import {PLANET_INFO} from './astro.js';
 import {V,TAU,texture,mat,room,panel,display,button,solarVisual,litMaterial,orientBody} from './astro-room.js?v=1.22';
-import {buildDropChambers} from './drop-experiment.js?v=1.24';
+import {buildDropChambers} from './drop-experiment.js?v=1.25';
 import {PLANETS,DAY,SOLAR_MAX,historicalDate,historicalFields,historicalText,validSolarDate,advanceSolar,longPlanetPosition} from './solar-long-ephemeris.js?v=1.24';
 import {RADII,AXES,HALF,ROW_Z,ROW_Y,SIZE_SCALE,shapeFactors,LINE_X,ORBIT_RADII,ORBIT_MODEL_RADII,ORBIT_CENTER,LABEL_START_Z,labelOrder,createSolarMission,QUIZZES,shuffledOptions} from './solar-mission.js?v=1.24';
 export {RADII,AXES} from './solar-mission.js?v=1.24';
@@ -184,6 +185,7 @@ export function buildLevel(engine){
   },{w:2.04,h:.30});
   return {key,desk,rig,status,button:b};
  });
+ const media=installWallVideo(engine,{videoSrc:'./assets/video3a.mp4',videoTitle:'VIDEO 3a',wallZ:HALF-.20,mountOnRail:true});
  const fall=buildDropChambers(engine,root,{x:-4.4,z:-HALF+1.45,lockedMessage:'Beschrifte zuerst die Planeten und löse die acht Quiz.',onComplete:()=>engine.completeLevel()});
  function updateTask(){
   if(!mission.named){engine.setTask('lab',`Namensschilder unter die Planeten legen · ${mission.placed}/8 platziert${mission.placed===8?' · Anordnung überprüfen':''}`);}
@@ -205,6 +207,6 @@ export function buildLevel(engine){
   else for(const p of orbiters)if(p.key==='Venus')p.update(state.date,p.anchor.position.clone().negate().normalize(),engine.camera.position);
  }
  updateTask();planets.forEach(p=>p.update(now,lightDir,engine.camera.position));engine.setUpdate(update);
- engine.setCleanup(()=>{sunTex.dispose();Object.values(images).forEach(o=>Object.values(o).forEach(t=>t.dispose()));restore();});
+ engine.setCleanup(()=>{media.dispose();sunTex.dispose();Object.values(images).forEach(o=>Object.values(o).forEach(t=>t.dispose()));restore();});
  return {fall,state,mission,planets,plates,slots,quizTables,orbitGroup,orbiters,orbitControl,refresh,update};
 }

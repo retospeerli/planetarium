@@ -1,4 +1,11 @@
-# Astronomie-Escape-Room V1.24
+# Astronomie-Escape-Room V1.25
+
+## V1.25 – Beamer, Sprünge und unbeschriftete Schleusenablage
+
+- Level 1: Beamer am Plattformrand, `assets/video1.mp4`. Level 2: bisheriger Beamer mit zwei Filmwahltasten für `assets/video2.mp4` und das bestehende `assets/video3.mp4`. Level 3: Beamer am Plattformrand, `assets/video3a.mp4`. Neue Videos sind freiwillig und ändern keine Rätsel- oder Türfreigabe. Ein-/Ausschalter und Leinwandklick (Start/Pause/Fortsetzen) bleiben gleich. Die drei neuen MP4s separat in den bestehenden Ordner `assets/` hochladen; keine Videodateien im Update.
+- Leertaste springt in allen begehbaren Levels: 0–3, 6 und Finale 7 mit Erdgravitation (9,81 m/s²), 4 mit Mondgravitation (1,62 m/s²), 5 mit Marsgravitation (3,72 m/s²). Gleiche Absprunggeschwindigkeit 2,15 m/s; auf ebener Fläche ohne Deckenkollision ca. 0,24 m / 1,43 m / 0,62 m Sprunghöhe (Erde/Mond/Mars). Keine Wiederholung beim Gedrückthalten. Im Mitfahrmodus dient Leertaste weiterhin zum Verlassen der Kugel; Q/E bleibt Objektdrehung.
+- Mondschleuse: keine Beschriftung mehr an der Ablage. Erst beim Tragen von Hammer und Feder nach dem Innenversuch pulsiert die Ablagefläche; nach dem Absetzen verschwindet die Markierung sofort. Die Ablage ist ausserhalb dieser Phase nicht interaktiv. Das Sicherheitsprotokoll der Schleuse bleibt unverändert.
+- Inkrementelles Update **ausschliesslich gegenüber V1.24**. Inhalt direkt in die Repository-Wurzel entpacken und gleichnamige Dateien überschreiben. Alle unveränderten Assets und Module behalten.
 
 ## V1.24 – Planetenraum (Level 3)
 

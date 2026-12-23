@@ -106,7 +106,10 @@ export function buildLunarDrop(engine,world,base,{inCabin,inAirlock,isVacuum,wea
  const pair=makeDropPair(world.root);const p0=tray.localToWorld(v(-.34,.052,0)),p1=tray.localToWorld(v(.34,.052,0));movePair(pair,[p0,p1],Math.PI/2);
  // Narrow staging shelf on the opposite side to the suit niche, inside lock.
  const shelf=new THREE.Group();shelf.name='Ablage · Schleuse';shelf.position.set(-.98,F,18.05);parent.add(shelf);const cupboard=box(.43,.73,.94,dark,0,.365,0);shelf.add(cupboard,box(.48,.055,.96,steel,0,.75,0));collider(engine,cupboard);
- const shelfLabel=label(shelf,.82,.17,'FALLVERSUCH · ABLAGE',.23,.97,0,Math.PI/2);
+ const pulseMaterial=new THREE.MeshBasicMaterial({color:0x82d9f5,transparent:true,opacity:0,depthWrite:false,toneMapped:false});
+ const shelfPulse=new THREE.Mesh(new THREE.PlaneGeometry(.44,.91),pulseMaterial);
+ shelfPulse.rotation.x=-Math.PI/2;shelfPulse.position.y=.781;shelfPulse.visible=false;shelf.add(shelfPulse);
+ let pulseTime=0;
  const stagingPositions=[shelf.localToWorld(v(0,.785,-.26)),shelf.localToWorld(v(0,.785,.26))];
  let stage='table',watched=false,insideDone=false,outsideDone=false,stagedForSuit=false,trial=null,elapsed=0,landed=false,video=null,origins=null,dropYaw=0;
  const hint=document.createElement('aside');hint.style.cssText='position:fixed;left:18px;bottom:22px;z-index:12;max-width:min(430px,46vw);background:rgba(12,25,34,.9);color:#eef6fa;border:1px solid #698594;border-radius:8px;padding:9px 12px;font:14px/1.4 system-ui;pointer-events:none;display:none';document.body.append(hint);
@@ -120,15 +123,22 @@ export function buildLunarDrop(engine,world,base,{inCabin,inAirlock,isVacuum,wea
   if(!watched){notice('Fallversuch','Schau zuerst das Video am Laborcomputer an.');return;}
   if(wearingSuit()&&!insideDone){notice('Fallversuch','Führe den ersten Versuch in der Basis ohne Raumanzug durch.');return;}
   if(stage==='table'&&!inCabin()||stage==='floor'&&!insideDone)return;
-  stage='held';pickable(pair,false);engine.select(null);notice('Fallversuch','Hammer und Feder aufgenommen.');
+  stage='held';pickable(pair,false);engine.select(null);syncShelf();notice('Fallversuch','Hammer und Feder aufgenommen.');
  }
  for(const k of names)engine.register(pair[k],{solid:false,interactive:true,hoverHint:'Hammer und Feder aufnehmen',onClick:pick});
  function stash(){
-  if(stage!=='held'||!insideDone||outsideDone||!inAirlock()||wearingSuit()){notice('Fallversuch','Nach dem Innenversuch beide Gegenstände hier ablegen und den Raumanzug anziehen.');return;}
-  stage='staged';stagedForSuit=false;movePair(pair,stagingPositions,Math.PI/2);pickable(pair,true);shelfLabel.refresh('BEREIT FÜR AUSSENVERSUCH');notice('Fallversuch','Hammer und Feder abgelegt. Ziehe jetzt den Raumanzug an.');
+  if(!needsStaging()||!inAirlock())return;
+  stage='staged';stagedForSuit=false;movePair(pair,stagingPositions,Math.PI/2);pickable(pair,true);syncShelf();notice('Fallversuch','Hammer und Feder abgelegt. Ziehe jetzt den Raumanzug an.');
  }
- engine.register(shelf,{solid:false,interactive:true,hoverHint:'Hammer und Feder in der Schleuse ablegen',onClick:stash});
- function onEquip(value){if(value&&stage==='staged'){stagedForSuit=true;stage='held';pickable(pair,false);engine.select(null);} }
+ function needsStaging(){return stage==='held'&&insideDone&&!stagedForSuit&&!outsideDone&&!wearingSuit();}
+ engine.register(shelf,{solid:false,interactive:false,hoverHint:'',onClick:stash});
+ function syncShelf(active=engine.canMove){
+  const needed=needsStaging();
+  shelfPulse.visible=needed&&active;
+  engine.objects.get(shelf).interactive=needed;
+  pulseMaterial.opacity=shelfPulse.visible?.25+.22*(1+Math.sin(pulseTime*4))/2:0;
+ }
+ function onEquip(value){if(value&&stage==='staged'){stagedForSuit=true;stage='held';pickable(pair,false);engine.select(null);syncShelf();} }
  function allowEquip(value){if(value&&stage==='held'&&!stagedForSuit&&!outsideDone){notice('Fallversuch','Lege Hammer und Feder zuerst auf die Ablage in der Luftschleuse.');return false;}return true;}
  function allowOutside(){if(stage==='held'&&!stagedForSuit){notice('Fallversuch','Lege Hammer und Feder zuerst in der Schleuse ab und ziehe den Raumanzug an.');return false;}return true;}
  function points(distance){
@@ -148,6 +158,7 @@ export function buildLunarDrop(engine,world,base,{inCabin,inAirlock,isVacuum,wea
  }
  const oldInput=engine.levelInput;engine.levelInput=e=>stage==='held'&&e.button===2?release():oldInput?.(e)===true;
  function update(dt,active){ 
+  pulseTime+=dt;syncShelf(active);
   hint.style.display=stage==='held'&&active&&!engine.dialogOpen&&!engine.labWork?'block':'none';
   if(stage==='held'&&active){
    const poses=points(.98);for(const p of poses)p.y=engine.camera.position.y-.55;movePair(pair,poses,engine.yaw);hint.textContent=insideDone&&!stagedForSuit?'Hammer und Feder · In die Schleuse legen': 'Hammer und Feder · Rechtsklick: fallen lassen';
@@ -162,6 +173,6 @@ export function buildLunarDrop(engine,world,base,{inCabin,inAirlock,isVacuum,wea
    else{outsideDone=true;notice('Fallversuch','Aussenversuch beendet. Kehre zur Mondbasis zurück.');onComplete();}
   }
  }
- return {root:desk,pair,shelf,computer,openVideo,pick,stash,release,onEquip,allowEquip,allowOutside,update,get watched(){return watched;},get insideDone(){return insideDone;},get complete(){return outsideDone;},get stage(){return stage;},
+ return {root:desk,pair,shelf,shelfPulse,computer,openVideo,pick,stash,release,onEquip,allowEquip,allowOutside,update,get watched(){return watched;},get insideDone(){return insideDone;},get complete(){return outsideDone;},get stage(){return stage;},
  dispose(){if(video){video.dispose();video=null;engine.dialogOpen=false;}hint.remove();if(engine.levelInput)engine.levelInput=oldInput;}};
 }
