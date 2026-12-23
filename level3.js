@@ -1,16 +1,18 @@
 import {nearestTask} from './task-guidance.js?v=1.29';
 import {buildPlanetPodium} from './planet-podium.js?v=1.31';
 import {createPlanetAudio} from './planet-audio.js?v=1.29';
-import {buildEarthDayModel} from './earth-day-model.js?v=1.29';
+import {buildEarthDayModel} from './earth-day-model.js?v=1.32';
 import {tableFrame,roundedSlab} from './lab-furniture.js?v=1.27';
-import {installWallVideo} from './wall-video.js?v=1.25';
+import {installWallVideo} from './wall-video.js?v=1.32';
+import {EARTH_TRACK_X,EARTH_TRACK_Y,EARTH_TRACK_Z,QUIZ_DESKS,VIDEO_SCREEN,FALL_STATION} from './level3-layout.js?v=1.32';
+import {MODEL_ORBIT_LENGTH} from './earth-day-physics.js?v=1.32';
 import {THREE,box} from './engine.js?v=5.25';
 import {PLANET_INFO} from './astro.js';
 import {V,TAU,texture,mat,room,panel,display,button,solarVisual,litMaterial,orientBody} from './astro-room.js?v=1.29';
 import {buildDropChambers} from './drop-experiment.js?v=1.27';
 import {PLANETS,DAY,SOLAR_MAX,historicalDate,historicalFields,historicalText,validSolarDate,advanceSolar,longPlanetPosition} from './solar-long-ephemeris.js?v=1.24';
-import {RADII,AXES,HALF,HALF_DEPTH,ROW_Z,ROW_Y,SIZE_SCALE,shapeFactors,LINE_X,ORBIT_RADII,ORBIT_MODEL_RADII,ORBIT_CENTER,LABEL_START_Z,LABEL_SLOT_Z,labelOrder,createSolarMission,QUIZZES,shuffledOptions,STATION_KEYS,REAL_SPEED,spinSpeed} from './solar-mission.js?v=1.31';
-export {RADII,AXES} from './solar-mission.js?v=1.31';
+import {RADII,AXES,HALF,HALF_DEPTH,ROW_Z,ROW_Y,SIZE_SCALE,shapeFactors,LINE_X,ORBIT_RADII,ORBIT_MODEL_RADII,ORBIT_CENTER,LABEL_START_Z,LABEL_SLOT_Z,labelOrder,createSolarMission,QUIZZES,shuffledOptions,STATION_KEYS,REAL_SPEED,spinSpeed} from './solar-mission.js?v=1.32';
+export {RADII,AXES} from './solar-mission.js?v=1.32';
 export const INSTRUCTIONS='Ordne die acht Planetennamen zu und löse die neun Hörquiz in beliebiger Reihenfolge. Erkunde das Umlaufmodell und den Erdtag. Zum Schluss folgt der Fallversuch.';
 export const PLACEHOLDER=false;
 
@@ -92,7 +94,15 @@ function historicalDateDialog(engine,state,refresh){
 
 export function buildLevel(engine){
  const {root,restore}=room(engine,HALF_DEPTH,90,{halfX:HALF});
- engine.interactionReach=2.4;engine.walkSpeed=5.2;engine.camera.position.set(-12.8,1.7,4.0);engine.yaw=-Math.PI*.65;engine.pitch=.06;engine.applyView();
+ engine.interactionReach=2.4;engine.walkSpeed=5.2;engine.camera.position.set(-15.8,1.7,EARTH_TRACK_Z);engine.yaw=Math.PI/2;engine.pitch=.06;engine.applyView();
+ // One wall for the full-scale Earth-day experiment, opposite wall for the
+ // listening desks; a rear wall behind the open steel galleries. Preserve the
+ // star field above the side walls and the existing free central floor.
+ const wallMat=mat(0x26343e,{roughness:.88,metalness:.05,emissive:0x101a24,emissiveIntensity:.45});
+ for(const side of [-1,1])root.add(box(.12,3.1,2*HALF_DEPTH,wallMat,side*(HALF-.06),1.55,0));
+ root.add(box(2*HALF,7.5,.12,wallMat,0,3.75,HALF_DEPTH-.06));
+ // Front wall sections leave the existing portal and its mechanism untouched.
+ for(const side of [-1,1])root.add(box(HALF-1.55,3.7,.12,wallMat,side*(HALF+1.55)/2,1.85,-HALF_DEPTH+.06));
  // Keep the large platform readable without adding any standing displays.
  engine.ambientLight.intensity=1.1;
  const light=new THREE.DirectionalLight(0xdbeaff,1.25);light.position.set(18,27,25);root.add(light);
@@ -179,40 +189,60 @@ export function buildLevel(engine){
   layoutOrbit(force);dateDisplay.refresh(historicalText(state.date));
   speedButtons.forEach((b,i)=>b.refresh(speedNames[i],state.speed===speeds[i]?'#1c493c':'#101e28'));
  }
- // Nine independent listening stations; globes and a glowing question mark
- // replace all written boards. Click the globe to hear the local MP3.
- const audio=createPlanetAudio();let earthDemo=null,pulse=0;
- const quizTables=STATION_KEYS.map((key,i)=>{
-  const side=i<4?-1:1,zi=i%4;
-  const x=key==='Sun'?12.9:side*(HALF-1.05),z=key==='Sun'?-HALF_DEPTH+1.10:[11.7,3.9,-3.9,-11.7][zi],yaw=key==='Sun'?0:-side*Math.PI/2;
-  const desk=makeDesk(engine,root,x,z,yaw,key==='Earth'?3.6:2.55,1.15);
-  desk.name='Hörstation '+QUIZZES[key].name;
-  const globeRoot=new THREE.Group();globeRoot.name=QUIZZES[key].name+' · Hörtext';desk.add(globeRoot);
-  let globe;
-  if(key==='Sun'){globe=sphere(.32,new THREE.MeshBasicMaterial({map:sunTex,toneMapped:false}));globeRoot.add(globe);}
-  else{globe=buildPlanet(globeRoot,key,key==='Saturn'?.22:.30,images[key],{exhibit:true});}
-  globeRoot.position.set(key==='Earth'?.92:-.55,1.18,-.08);
-  const supportMat=mat(0x718390,{metalness:.68,roughness:.33});
-  const foot=new THREE.Mesh(new THREE.CylinderGeometry(.13,.16,.023,32),supportMat);foot.position.set(globeRoot.position.x,.819,-.08);
-  const stem=new THREE.Mesh(new THREE.CylinderGeometry(.025,.035,key==='Saturn'?.14:.07,24),supportMat);stem.position.set(globeRoot.position.x,.837+(key==='Saturn'?.07:.035),-.08);desk.add(foot,stem);
-  if(key==='Earth'){earthDemo=buildEarthDayModel(desk,images.Earth,sunTex);engine.register(earthDemo.group,{interactive:true,solid:false,hoverHint:'Erdtag-Animation starten und Hörtext abspielen',onClick(){earthDemo.start();audio.toggle(key,QUIZZES[key].name,true);}});}
-  engine.register(globeRoot,{interactive:true,solid:false,hoverHint:QUIZZES[key].name+' · Hörtext abspielen / pausieren',onClick(){const r=audio.toggle(key,QUIZZES[key].name);if(key==='Earth'&&r==='playing'&&!earthDemo.running)earthDemo.start();}});
-  // Legible standalone luminous question mark, without a backing board.
+ // Eight listening desks together, directly opposite the dedicated Earth wall.
+ const audio=createPlanetAudio();let pulse=0;
+ const earthDemo=buildEarthDayModel(root,images.Earth);
+ function earthStart(){earthDemo.start();audio.toggle('Earth',QUIZZES.Earth.name,true);}
+ engine.register(earthDemo.earth,{interactive:true,solid:false,hoverHint:'Erdtag-Animation und Hörtext neu starten',onClick:earthStart});
+ function wallName(key,x,z,yaw,y=2.10){
+  const label=panel(1.36,.35,QUIZZES[key].name);label.refresh(QUIZZES[key].name,'#26343e','#e9f3f7');label.mesh.position.set(x,y,z);label.mesh.rotation.y=yaw;root.add(label.mesh);return label.mesh;
+ }
+ // A real round push-button, glowing blue until its quiz is solved.
+ function questionButton(parent,key,i,{x=.58,y=.805,z=.19}={}){
+  const question=new THREE.Group();question.position.set(x,y,z);question.name='Quiz · '+QUIZZES[key].name;parent.add(question);
+  const metal=mat(0x364b59,{metalness:.55,roughness:.35});
+  const housing=new THREE.Mesh(new THREE.CylinderGeometry(.174,.184,.045,48),metal);housing.position.y=.0225;question.add(housing);
   const canvas=document.createElement('canvas');canvas.width=canvas.height=256;const ctx=canvas.getContext('2d');
-  ctx.clearRect(0,0,256,256);ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 224px system-ui';ctx.fillStyle='white';ctx.fillText('?',128,132);
-  const tex=new THREE.CanvasTexture(canvas);const markMat=new THREE.MeshBasicMaterial({map:tex,color:0x62bfff,transparent:true,depthWrite:false,toneMapped:false,side:THREE.DoubleSide});
-  const question=new THREE.Mesh(new THREE.PlaneGeometry(.62,.62),markMat);question.position.set(key==='Earth'?1.50:.58,1.32,.12);question.name='Quiz · '+QUIZZES[key].name;desk.add(question);
-  const halo=new THREE.PointLight(0x3e9fff,.65,1.3,2);halo.position.copy(question.position);desk.add(halo);
+  ctx.fillStyle='#fff';ctx.fillRect(0,0,256,256);ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 184px system-ui';ctx.fillStyle='#132c40';ctx.fillText('?',128,134);
+  const tex=new THREE.CanvasTexture(canvas);tex.colorSpace=THREE.SRGBColorSpace;
+  const markMat=new THREE.MeshBasicMaterial({map:tex,color:0x62bfff,toneMapped:false});
+  const capMat=mat(0x55b7ff,{emissive:0x55b7ff,emissiveIntensity:.44,roughness:.35});
+  const cap=new THREE.Mesh(new THREE.CylinderGeometry(.149,.149,.027,48),capMat);cap.position.y=.050;question.add(cap);
+  const mark=new THREE.Mesh(new THREE.CircleGeometry(.142,48),markMat);mark.rotation.x=-Math.PI/2;mark.position.y=.064;question.add(mark);
+  const halo=new THREE.PointLight(0x3e9fff,.18,.75,2);halo.position.y=.18;question.add(halo);
   engine.register(question,{interactive:true,solid:false,hoverHint:'Hörquiz öffnen',onClick(){
    const q=QUIZZES[key];engine.requestQuiz({title:q.name,description:'Hast du gut zugehört?',items:shuffledOptions(q.items),source:question,completed:mission.quizzes[i]?{ok:true,message:q.fact}:null,check:answers=>{
     if(!mission.quiz(i,answers,q.items))return {ok:false,message:'Noch nicht richtig. Höre den Steckbrief nochmals.'};
     if(mission.ready)fall.enable();return {ok:true,message:q.fact};
    }});
   }});
-  return {key,desk,globe,question,markMat,halo};
+  return {question,markMat,capMat,halo};
+ }
+ // Earth has no desk and no additional globe. Its controls and simple name
+ // are fixed to the wall at the start of the long track.
+ const earthStation=new THREE.Group();earthStation.name='Hörstation Erde';earthStation.position.set(-HALF+.14,0,EARTH_TRACK_Z);earthStation.rotation.y=Math.PI/2;root.add(earthStation);
+ wallName('Earth',-HALF+.13,EARTH_TRACK_Z,Math.PI/2,2.16);
+ const earthControls=new THREE.Group();earthControls.position.set(-.55,1.18,.10);earthStation.add(earthControls);
+ button(engine,earthControls,0,0,'Start · Erdtag',earthStart,{w:.92,h:.26});
+ const earthQuizBase=new THREE.Group();earthQuizBase.position.set(.28,1.18,.12);earthQuizBase.rotation.x=Math.PI/2;earthStation.add(earthQuizBase);
+ const earthQuiz=questionButton(earthQuizBase,'Earth',STATION_KEYS.indexOf('Earth'),{x:0,y:0,z:0});
+ const quizTables=STATION_KEYS.map((key,i)=>{
+  if(key==='Earth')return {key,desk:earthStation,globe:null,...earthQuiz};
+  const loc=QUIZ_DESKS.find(q=>q.key===key),desk=makeDesk(engine,root,loc.x,loc.z,loc.yaw,2.55,1.15);
+  desk.name='Hörstation '+QUIZZES[key].name;wallName(key,HALF-.13,loc.z,loc.yaw);
+  const globeRoot=new THREE.Group();globeRoot.name=QUIZZES[key].name+' · Hörtext';desk.add(globeRoot);
+  let globe;
+  if(key==='Sun'){globe=sphere(.32,new THREE.MeshBasicMaterial({map:sunTex,toneMapped:false}));globeRoot.add(globe);}
+  else globe=buildPlanet(globeRoot,key,key==='Saturn'?.22:.30,images[key],{exhibit:true});
+  globeRoot.position.set(-.55,1.18,-.08);
+  const supportMat=mat(0x718390,{metalness:.68,roughness:.33});
+  const foot=new THREE.Mesh(new THREE.CylinderGeometry(.13,.16,.023,32),supportMat);foot.position.set(-.55,.819,-.08);
+  const stem=new THREE.Mesh(new THREE.CylinderGeometry(.025,.035,key==='Saturn'?.14:.07,24),supportMat);stem.position.set(-.55,.837+(key==='Saturn'?.07:.035),-.08);desk.add(foot,stem);
+  engine.register(globeRoot,{interactive:true,solid:false,hoverHint:QUIZZES[key].name+' · Hörtext abspielen / pausieren',onClick(){audio.toggle(key,QUIZZES[key].name);}});
+  return {key,desk,globe,...questionButton(desk,key,i)};
  });
-  const media=installWallVideo(engine,{videoSrc:'./assets/video3a.mp4',videoTitle:'VIDEO 3a',wallZ:HALF_DEPTH-.20,mountOnRail:true});
- const fall=buildDropChambers(engine,root,{x:-5.3,z:-HALF_DEPTH+1.45,lockedMessage:'Ordne zuerst die acht Namensschilder zu und löse die neun Hörquiz.',onComplete:()=>engine.completeLevel()});
+ const media=installWallVideo(engine,{videoSrc:'./assets/video3a.mp4',videoTitle:'VIDEO 3a',wallZ:VIDEO_SCREEN.z,wallX:VIDEO_SCREEN.x,wallYaw:VIDEO_SCREEN.yaw});
+ const fall=buildDropChambers(engine,root,{...FALL_STATION,lockedMessage:'Ordne zuerst die acht Namensschilder zu und löse die neun Hörquiz.',onComplete:()=>engine.completeLevel()});
  function updateTask(){if(mission.ready)fall.enable();}
  function reveal(){
   for(const plate of plates){const o=engine.objects.get(plate);o.draggable=false;o.hoverHint='';o.solid=false;engine.solids.delete(plate);}
@@ -221,10 +251,12 @@ export function buildLevel(engine){
  engine.setTaskProvider(p=>{
   if(audio.message)return audio.message;
   if(Math.hypot(p.x-orbitControl.position.x,p.z-orbitControl.position.z)<2.3&&!mission.ready)return "Umlaufmodell: Stelle Datum oder Geschwindigkeit ein. Echtgeschwindigkeit ist die langsamste Einstellung.";
-  const earthTable=quizTables.find(q=>q.key==='Earth');
-  if(earthDemo?.started&&Math.hypot(p.x-earthTable.desk.position.x,p.z-earthTable.desk.position.z)<3&&earthDemo.running)return earthDemo.info;
+  if(p.x<EARTH_TRACK_X+3.2&&p.z>EARTH_TRACK_Z-2&&p.z<EARTH_TRACK_Z+MODEL_ORBIT_LENGTH+2){
+   if(earthDemo.started&&earthDemo.running)return earthDemo.info;
+   if(!mission.quizzes[STATION_KEYS.indexOf('Earth')])return 'Erde: Starte am Anfang der Bahn die Animation und den Hörtext. Danach folgt das Fragezeichen.';
+  }
   const tasks=[{x:0,z:ROW_Z,done:()=>mission.named,text:()=>`Lege die acht Namensschilder unter die passenden Planeten · ${mission.placed}/8`},
-   ...quizTables.map((q,i)=>({x:q.desk.position.x,z:q.desk.position.z,done:()=>mission.quizzes[i],text:`${QUIZZES[q.key].name}: Klicke den Globus für den Hörtext und danach auf das blaue Fragezeichen.`}))];
+   ...quizTables.map((q,i)=>({x:q.desk.position.x,z:q.desk.position.z,done:()=>mission.quizzes[i],text:q.key==='Earth'?'Erde: Starte die Erdtag-Animation an der Seitenwand und löse das Hörquiz.':`${QUIZZES[q.key].name}: Klicke den Globus für den Hörtext und danach auf das blaue Fragezeichen.`}))];
   return nearestTask(p,tasks,fall.state.air?'Schalte die Vakuumpumpe ein und wiederhole den Fallversuch.':'Führe zum Schluss den Fallversuch mit Luft und im Vakuum durch.');
  });
  const lightDir=V(.30,.48,1).normalize();let exhibitTime=+now,clock=0;
@@ -234,12 +266,12 @@ export function buildLevel(engine){
   for(const p of planets)p.update(exDate,lightDir,engine.camera.position);
   orientBody(rowSun,'Sun',exDate);
   for(const [i,q] of quizTables.entries()){
-   if(q.key==='Sun')orientBody(q.globe,'Sun',exDate);else q.globe.update(exDate,lightDir,engine.camera.position);
-   const solved=mission.quizzes[i],value=solved?1:.62+.38*Math.sin(pulse*3.5);q.markMat.color.setHex(solved?0x4de88a:0x55b7ff).multiplyScalar(value);q.halo.color.setHex(solved?0x38e987:0x3e9fff);q.halo.intensity=solved?.65:.7*value;
+   if(q.key==='Sun')orientBody(q.globe,'Sun',exDate);else q.globe?.update(exDate,lightDir,engine.camera.position);
+   const solved=mission.quizzes[i],value=solved?1:.62+.38*Math.sin(pulse*3.5);q.markMat.color.setHex(solved?0x4de88a:0x55b7ff).multiplyScalar(value);q.halo.color.setHex(solved?0x38e987:0x3e9fff);q.halo.intensity=solved?.18:.24*value;q.capMat.emissive.setHex(solved?0x38e987:0x3e9fff);q.capMat.emissiveIntensity=solved?.55:.6*value;
   }
   if(state.running){orbitClock=Math.min(SOLAR_MAX,orbitClock+dt*state.speed*DAY);spinClock=Math.min(SOLAR_MAX,spinClock+dt*spinSpeed(state.speed)*DAY);state.date=new Date(orbitClock);state.spinDate=new Date(spinClock);layoutOrbit();clock+=dt;if(clock>.18){clock=0;dateDisplay.refresh(historicalText(state.date));}}
  }
  refresh(true);updateTask();planets.forEach(p=>p.update(now,lightDir,engine.camera.position));engine.setUpdate(update);
   engine.setCleanup(()=>{audio.dispose();media.dispose();fall.dispose();sunTex.dispose();Object.values(images).forEach(o=>Object.values(o).forEach(t=>t.dispose()));restore();});
- return {fall,state,mission,planets,plates,slots,quizTables,orbitGroup,orbiters,orbitControl,refresh,update,podium,rowSun,earthDemo};
+ return {media,fall,state,mission,planets,plates,slots,quizTables,orbitGroup,orbiters,orbitControl,refresh,update,podium,rowSun,earthDemo};
 }

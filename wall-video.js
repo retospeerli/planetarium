@@ -17,9 +17,13 @@ function messageTexture(title,lines,playIcon=false){
  const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;return tex;
 }
 
-export function installWallVideo(engine,{videoSrc='./assets/video3.mp4',videoTitle='SONNE, ERDE UND MOND',videoLabel=null,additionalVideos=[],wallZ=8.30,mountOnRail=false}={}){
+export function installWallVideo(engine,{videoSrc='./assets/video3.mp4',videoTitle='SONNE, ERDE UND MOND',videoLabel=null,additionalVideos=[],wallZ=8.30,mountOnRail=false,wallX=0,wallYaw=Math.PI}={}){
  const width=3.20,height=width*9/16,center=new THREE.Vector3(0,2.0,wallZ),yaw=Math.PI;
  const wallOffset=wallZ-8.30;
+ // Optional relocation of the entire assembly, including its controls and
+ // projector. Default coordinates for levels 1 and 2 remain identical.
+ const angle=wallYaw-yaw,axis=new THREE.Vector3(0,1,0),pivot=new THREE.Vector3(0,0,wallZ);
+ const place=o=>{if(wallX!==0||angle!==0){o.position.sub(pivot).applyAxisAngle(axis,angle).add(pivot);o.position.x+=wallX;o.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(axis,angle));}return o;};
  const clips=[{src:videoSrc,title:videoTitle,label:videoLabel||videoTitle},...additionalVideos];let selected=0;
  const panel=new THREE.Group();panel.name='Beamer-Leinwand';panel.position.copy(center);panel.rotation.y=yaw;
  const frame=M(0x26343a), white=M(0xd8dedc);
@@ -32,14 +36,14 @@ export function installWallVideo(engine,{videoSrc='./assets/video3.mp4',videoTit
  const black=new THREE.MeshBasicMaterial({color:0x000000,toneMapped:false});
  const screen=new THREE.Mesh(new THREE.PlaneGeometry(width,height),idle);screen.position.z=.023;screen.castShadow=false;screen.receiveShadow=false;panel.add(screen);
  const picture=new THREE.Mesh(new THREE.PlaneGeometry(width,height),black);picture.position.z=.025;picture.castShadow=false;picture.receiveShadow=false;picture.visible=false;panel.add(picture);
- engine.register(panel,{solid:true,interactive:true,onClick:togglePlayback});
+ engine.register(place(panel),{solid:true,interactive:true,onClick:togglePlayback});
  const title=label(clips.length>1?'LERNVIDEOS':'LERNVIDEO · '+videoTitle,3.34,.20);title.position.set(0,1.12,.025);panel.add(title);
  // Schalter an derselben Wand, auf bequemer Greifhöhe.
  const sw=new THREE.Group();sw.name='Beamer an/aus';sw.position.set(-2.08,1.24,8.28+wallOffset);sw.rotation.y=yaw;
  const led=M(0x743d35,{emissive:0x9b3229,emissiveIntensity:.4});
  sw.add(box(.34,.38,.10,frame),box(.22,.17,.055,M(0x71848b),0,-.035,.075),box(.09,.055,.03,led,0,.115,.065));
  const switchLabel=label('BEAMER AN/AUS',.80,.18);switchLabel.position.set(0,.32,.06);sw.add(switchLabel);
- engine.register(sw,{interactive:true,onClick:()=>setPower(!powered)});
+ engine.register(place(sw),{interactive:true,onClick:()=>setPower(!powered)});
  // Physical selection buttons underneath the same screen, not a second beamer.
  const choices=clips.length>1?clips.map((clip,i)=>{
   const button=new THREE.Group();button.name=clip.label;button.position.set((i-(clips.length-1)/2)*1.26,-1.11,.035);
@@ -52,9 +56,9 @@ export function installWallVideo(engine,{videoSrc='./assets/video3.mp4',videoTit
  // Open space platforms have no wall. A slim metal support at the rail
  // carries the same projection screen and the switch.
  if(mountOnRail){
-  for(const x of [-1.48,1.48])engine.add(box(.12,3.62,.13,frame,x,1.81,wallZ+.10),{solid:false});
-  engine.add(box(3.13,.12,.13,frame,0,3.62,wallZ+.10),{solid:false});
-  engine.add(box(.10,1.55,.12,frame,-2.08,.775,wallZ+.06),{solid:false});
+  for(const x of [-1.48,1.48])engine.add(place(box(.12,3.62,.13,frame,x,1.81,wallZ+.10)),{solid:false});
+  engine.add(place(box(3.13,.12,.13,frame,0,3.62,wallZ+.10)),{solid:false});
+  engine.add(place(box(.10,1.55,.12,frame,-2.08,.775,wallZ+.06)),{solid:false});
  }
  // Wandmontierter Kurzdistanz-Beamer; lokale Videodatei als WebGL-Textur.
  const projector=new THREE.Group();projector.position.set(0,3.45,7.48+wallOffset);projector.lookAt(center);
@@ -62,8 +66,8 @@ export function installWallVideo(engine,{videoSrc='./assets/video3.mp4',videoTit
  projector.add(box(.48,.16,.32,caseMat),box(.16,.12,.045,dark,.11,0,.18));
  const lens=new THREE.Mesh(new THREE.CylinderGeometry(.052,.052,.04,24),lensMat);lens.rotation.x=Math.PI/2;lens.position.set(.11,0,.215);projector.add(lens);
  for(let i=0;i<6;i++)projector.add(box(.012,.055,.012,dark,-.18+i*.026,.025,.167));
- engine.add(projector);engine.add(box(.09,.09,.80,frame,0,3.62,7.94+wallOffset));engine.add(box(.09,.22,.09,frame,0,3.54,7.58+wallOffset));
- const projectorLabel=label('BEAMER',.43,.12);projectorLabel.position.set(0,3.68,7.28+wallOffset);projectorLabel.rotation.y=yaw;engine.add(projectorLabel,{solid:false});
+ engine.add(place(projector));engine.add(place(box(.09,.09,.80,frame,0,3.62,7.94+wallOffset)));engine.add(place(box(.09,.22,.09,frame,0,3.54,7.58+wallOffset)));
+ const projectorLabel=label('BEAMER',.43,.12);projectorLabel.position.set(0,3.68,7.28+wallOffset);projectorLabel.rotation.y=yaw;engine.add(place(projectorLabel),{solid:false});
 
  let powered=false,disposed=false,video=null,texture=null,videoMaterial=null,revision=0,pending=false;
  // Kein iframe, kein CSS3D, kein Freigeben der Maus. play() wird synchron

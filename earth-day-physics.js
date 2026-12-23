@@ -14,3 +14,15 @@ export function narrationTime(p){
  if(p<=.80)return 36+5*(p-.64)/.16;
  return 41+7*Math.min(1,(p-.80)/.17);
 }
+
+// True length scale: mean Earth diameter 12,742 km becomes 0.10 m.
+// Circular mean orbit, not a magnified inset; the centre lies outside the room.
+export const MODEL_EARTH_DIAMETER=.10;
+export const MODEL_ORBIT_RADIUS=149597870.7/12742*MODEL_EARTH_DIAMETER;
+export const MODEL_ORBIT_LENGTH=MODEL_ORBIT_RADIUS*EARTH_ORBIT_STEP;
+export const SWISS_LAT=46.8182*Math.PI/180,SWISS_LON=8.2275*Math.PI/180;
+export function earthTrack(theta){
+ // Stable evaluation of R(1-cos(theta)) for a very shallow arc.
+ return {x:2*MODEL_ORBIT_RADIUS*Math.sin(theta/2)**2,z:MODEL_ORBIT_RADIUS*Math.sin(theta),distance:MODEL_ORBIT_RADIUS*theta};
+}
+export function swissNormal(){return [Math.cos(SWISS_LAT)*Math.cos(SWISS_LON),Math.sin(SWISS_LAT),-Math.cos(SWISS_LAT)*Math.sin(SWISS_LON)];}

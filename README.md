@@ -1,4 +1,12 @@
-# Astronomie-Escape-Room V1.31
+# Astronomie-Escape-Room V1.32
+
+## V1.32 – Level 3: Erdtag in echtem Längenmassstab und Raumaufteilung
+
+- Einzelne, wolkenlose Erdkugel (Durchmesser genau 0,10 m) mit Tag-/Nachttexturen, geneigter Rotationsachse und festem Pin bei 46,8182° N, 8,2275° E. Kein Tisch, keine Sonnenkugel, keine Zusatzkugel und kein vergrösserter Inset. Ein dünnes, paralleles Pfeilbündel zeigt die lokale Sonneneinstrahlung.
+- Massstäbliche mittlere Kreisbahn (Radius 1 AU im Erdmassstab ≈ 1174 m, Weg in 24 h ≈ 20,2 m). Start am Wandtaster oder am Globus; siderischer Tag, kurze Beobachtungspause und Restdrehung bis zum mittleren Sonnentag. Das Hörskript wurde an das neue Experiment angepasst.
+- Westliche Seitenwand ausschliesslich für die Erdbahn, gegenüber acht Hörquiz-Tische mit einfachen Wandnamensschildern und runden, blau pulsierenden Quiztastern (gelöst: grün). Erdquiz als runder Wandtaster, ohne Tisch. Bestehende Aufgaben und Namensschild-Zuordnung bleiben erhalten.
+- Beamer neben der Ausgangstür; Fallröhre an der anderen Seite der Vorderwand. Rückseitiger freier Gang hinter den Stahlgalerien; Raum neu 40 × 32,4 m für die durchgehenden seitlichen und rückwärtigen Zugänge, die Modelle behalten ihre Grössen und Positionen.
+- Update: nur geänderte Dateien übernehmen; keine neuen Bildtexturen oder Modelle. Audio-Dateinamen siehe V1.29 (insbesondere neptun.mp3).
 
 ## V1.31 – Level 3: zwei begehbare Beobachtungsgalerien
 

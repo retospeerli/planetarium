@@ -7,7 +7,7 @@ export const RADII=Object.freeze({Sun:695700,Mercury:2439.4,Venus:6051.8,Earth:6
 export const EQUATORIAL=Object.freeze({Mercury:2440.53,Venus:6051.8,Earth:6378.1366,Mars:3396.19,Jupiter:71492,Saturn:60268,Uranus:25559,Neptune:24764});
 export function shapeFactors(key){const q=EQUATORIAL[key]/RADII[key];return [q,1/(q*q),q];}
 export const AXES=Object.freeze({Mercury:.38709843,Venus:.72332102,Earth:1.00000018,Mars:1.52371243,Jupiter:5.20248019,Saturn:9.54149883,Uranus:19.18797948,Neptune:30.06952752});
-export const HALF=18,HALF_DEPTH=15,ROW_Z=6.9,ROW_Y=1.7,SIZE_SCALE=2.6/RADII.Jupiter;
+export const HALF=20,HALF_DEPTH=16.2,ROW_Z=6.9,ROW_Y=1.7,SIZE_SCALE=2.6/RADII.Jupiter;
 // Reserve the maximum equatorial/ring extent plus a small separation.
 // Tiny planets have space for their own 1.42 m name plates.
 const rowExtent=PLANETS.map(k=>RADII[k]*SIZE_SCALE*shapeFactors(k)[0]*(k==='Saturn'?2.32:k==='Venus'?1.018:k==='Earth'?1.012:1));
