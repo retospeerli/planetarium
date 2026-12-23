@@ -80,33 +80,94 @@ export function buildSuitNiche(engine,root,floor){
 export function buildSampleHatch(engine,base,{floor,x,z,yaw,id,capacity,canUse,begin,finish}){
  const g=new THREE.Group();g.name='Probenluke '+(id+1)+' · Vakuumtransfer';g.position.set(x,floor+1.18,z);g.rotation.y=yaw;base.root.add(g);
  const dark=mat(0x1c282f),steel=mat(0x84939a,{metalness:.7}),gold=mat(0xa99564,{metalness:.55}),black=mat(0x151d22);
- // Actual recessed transfer chamber with a floor, back and side walls.
  const chamber=new THREE.Group();g.add(chamber);
  chamber.add(box(1.20,.80,.07,black,0,0,-.19),box(1.20,.085,.51,steel,0,-.357,.03),box(1.20,.085,.51,steel,0,.357,.03),box(.095,.63,.51,steel,-.552,0,.03),box(.095,.63,.51,steel,.552,0,.03));
- const lip=box(1.05,.05,.08,dark,0,-.302,.27);chamber.add(lip);
- const door=new THREE.Group();door.name='Probenluke · Deckel';door.position.set(0,0,.335);g.add(door);
+ chamber.add(box(1.05,.045,.08,dark,0,-.31,.27));
+ // Hinged metal flap: the empty chamber is visible before the rock enters.
+ const hinge=new THREE.Group();hinge.position.set(0,.335,.335);g.add(hinge);
+ const door=new THREE.Group();door.name='Probenluke · Deckel';door.position.y=-.335;hinge.add(door);
  door.add(box(.97,.63,.10,gold),box(.38,.09,.09,dark,0,-.03,.083));
  const lamp=new THREE.MeshStandardMaterial({color:0x6ec8ac,emissive:0x2b6c5a,emissiveIntensity:.8});g.add(box(.16,.045,.035,lamp,.40,.36,.30));
- let t=-1,payload=null,filled=0;
+ let t=-1,payload=null,filled=0,entered=false,hidden=false;
  const plaque=panel(.32,.14,[(id+1)+' · '+filled+'/'+capacity]);plaque.mesh.position.set(0,.205,.055);door.add(plaque.mesh);
  const updateStatus=()=>{plaque.refresh([(id+1)+' · '+filled+'/'+capacity]);const options=engine.objects.get(g);if(options)options.hoverHint='Probenluke '+(id+1)+' · '+filled+'/'+capacity;};
+ const ease=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);};
+ let origin=null;
  engine.register(g,{interactive:true,solid:false,silentClick:true,hoverHint:'Probenluke '+(id+1)+' · 0/'+capacity,onClick(){
   if(t>=0||!canUse())return;
   payload=begin();if(!payload?.length)return;
-  // Visibly deposit the same collected GLB(s) inside the vacuum chamber.
-  const spacing=Math.min(.29,.90/payload.length);
-  for(const [i,ex] of payload.entries()){
-   g.add(ex.pivot);ex.pivot.position.set((i-(payload.length-1)/2)*spacing,-.307,.035);
-   ex.pivot.rotation.set(0,0,0);ex.pivot.scale.setScalar(Math.min(1,spacing*.83/ex.meta.size));ex.pivot.visible=true;
-  }
-  t=0;lamp.color.setHex(0xe9b765);lamp.emissive.setHex(0xcf8b2d);
+  // Do not parent or show the sample yet. The chamber opens visibly empty.
+  origin=g.worldToLocal(engine.camera.localToWorld(new THREE.Vector3(.33,-.63,-.56)));
+  origin.z=Math.max(.65,origin.z);t=0;entered=hidden=false;
+  lamp.color.setHex(0xe9b765);lamp.emissive.setHex(0xcf8b2d);
  }});
  chamber.updateWorldMatrix(true,true);engine.furniture.push(new THREE.Box3().setFromObject(chamber));
- return {root:g,update(dt){
+ return {root:g,door:hinge,update(dt){
   if(t<0)return;t+=dt;
-  const open=Math.min(1,t/.48)*Math.min(1,Math.max(0,(1.40-t)/.48));
-  door.position.y=.73*open;
-  if(t>=1.40){const p=payload;payload=null;t=-1;door.position.y=0;filled+=p.length;lamp.color.setHex(filled>=capacity?0x5595e8:0x6ec8ac);lamp.emissive.setHex(filled>=capacity?0x245f9a:0x2b6c5a);
-  for(const ex of p)ex.pivot.scale.setScalar(1);updateStatus();finish(p);}
- },get busy(){return t>=0;}};
+  const open=ease(t/.75)*(1-ease((t-2.20)/.75));hinge.rotation.x=-1.47*open;
+  if(t>=.80&&!entered){
+   entered=true;const spacing=Math.min(.30,.85/payload.length);
+   for(const [i,ex] of payload.entries()){
+    g.add(ex.pivot);ex.pivot.position.copy(origin);ex.pivot.rotation.set(0,0,0);ex.pivot.scale.setScalar(Math.min(1,spacing*.83/ex.meta.size));ex.pivot.visible=true;
+   }
+  }
+  if(entered&&!hidden&&t<2.96){
+   const f=ease((t-.80)/1.08);
+   for(const [i,ex] of payload.entries()){
+    const end=new THREE.Vector3((i-(payload.length-1)/2)*.30,-.307,.035);
+    ex.pivot.position.copy(origin).lerp(end,f);ex.pivot.position.y+=.22*Math.sin(Math.PI*f);
+   }
+  }
+  if(t>=2.96&&!hidden){hidden=true;for(const ex of payload)ex.pivot.visible=false;}
+  if(t>=3.40){const p=payload;payload=null;t=-1;hinge.rotation.x=0;filled+=p.length;lamp.color.setHex(filled>=capacity?0x5595e8:0x6ec8ac);lamp.emissive.setHex(filled>=capacity?0x245f9a:0x2b6c5a);
+   for(const ex of p)ex.pivot.scale.setScalar(1);updateStatus();finish(p);}
+ },get busy(){return t>=0;},get phase(){return t<0?'idle':t<.80?'opening':t<2.20?'loading':t<2.96?'closing':'sealed';}};
+}
+
+// Loud pneumatic cycling is audible inside the pressure chamber / through the
+// suit structure, never as an airborne sound across the lunar vacuum.
+export function createVentSound(getContext){
+ let active=null;
+ function stop(){if(!active)return;const {ctx,source,gain,filter,compressor}=active;active=null;try{gain.gain.setTargetAtTime(.0001,ctx.currentTime,.09);source.stop(ctx.currentTime+.35);}catch{}source.onended=()=>{source.disconnect();gain.disconnect();filter.disconnect();compressor.disconnect();};}
+ return {update(on,pressure,venting){
+  if(!on){stop();return;}const ctx=getContext();if(!ctx||ctx.state!=='running')return;
+  if(!active){const b=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+   const source=ctx.createBufferSource();source.buffer=b;source.loop=true;
+   const filter=ctx.createBiquadFilter();filter.type='bandpass';filter.frequency.value=1850;filter.Q.value=.45;
+   const gain=ctx.createGain();gain.gain.value=.0001;const compressor=ctx.createDynamicsCompressor();compressor.threshold.value=-14;compressor.ratio.value=5;
+   source.connect(filter).connect(gain).connect(compressor).connect(ctx.destination);source.start();active={ctx,source,filter,gain,compressor};
+  }
+  // Relative to the quiet footsteps and door motor, this is a strong hiss;
+  // dynamic compression limits peaks rather than clipping the audio output.
+  active.gain.gain.setTargetAtTime(.20+.48*(venting?pressure:1-pressure),ctx.currentTime,.055);
+  active.filter.frequency.setTargetAtTime(venting?1350+900*pressure:1750+500*(1-pressure),ctx.currentTime,.12);
+ },dispose:stop};
+}
+
+// The selected original GLB is lifted from its exact ground position, brought
+// into view, then lowered into the astronaut's sample bag. No teleport/fade.
+export function createSamplePickup(engine){
+ let pending=null;
+ const ease=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);};
+ const cameraPoint=(x,y,z)=>engine.camera.localToWorld(new THREE.Vector3(x,y,z));
+ function start(ex,finish){
+  if(pending||ex.state!=='ground')return false;
+  ex.pivot.updateWorldMatrix(true,true);
+  pending={ex,finish,t:0,origin:ex.pivot.getWorldPosition(new THREE.Vector3()),rotation:ex.pivot.quaternion.clone(),scale:ex.pivot.scale.clone()};
+  ex.state='collecting';engine.select(null);return true;
+ }
+ function update(dt){
+  if(!pending)return;const a=pending,{ex}=a;a.t+=dt;
+  engine.camera.updateWorldMatrix(true,false);
+  const held=cameraPoint(.21,-.32,-.83),bag=cameraPoint(.47,-1.00,-.45);
+  let from=a.origin.clone(),p;
+  if(a.t<.7){const t=ease(a.t/.7);p=from.lerp(held,t);p.y+=.22*Math.sin(Math.PI*t);}
+  else p=held.lerp(bag,ease((a.t-.7)/.58));
+  ex.pivot.position.copy(ex.pivot.parent.worldToLocal(p));
+  const spin=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),.60*ease(a.t/.7));
+  ex.pivot.quaternion.copy(a.rotation).multiply(spin);
+  ex.pivot.scale.copy(a.scale).multiplyScalar(1-.65*ease((a.t-.7)/.58));
+  if(a.t>=1.28){ex.pivot.visible=false;ex.pivot.scale.copy(a.scale);ex.pivot.quaternion.copy(a.rotation);pending=null;a.finish();}
+ }
+ return {start,update,get busy(){return !!pending;},dispose(){pending=null;}};
 }

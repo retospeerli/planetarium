@@ -209,6 +209,7 @@
   <noscript>Bitte aktiviere JavaScript, um das Labor zu spielen.</noscript>
 
   <script type="module">
+    import {showLocalVideo,APOLLO_LAUNCH_VIDEO} from "./local-video.js?v=1.22";
     // Die HTML-Datei enthält nur die UI und die Ablaufsteuerung.
     let masterActive=false; // Nur für die laufende Sitzung, kein localStorage.
     const $ = id => document.getElementById(id);
@@ -229,11 +230,11 @@
       // eine defekte Level-Abhängigkeit darf die anderen Räume nicht blockieren.
       const [{normalizeName, validateName, codeForLevel, levelFromCode, LEVEL_COUNT},
              {LabEngine}] = await Promise.all([
-        import('./crypto.js?v=1.03'), import('./engine.js?v=5.25.2')
+        import('./crypto.js?v=1.03'), import('./engine.js?v=5.25.3')
       ]);
       const levelResults = await Promise.allSettled([
         import('./level0.js?v=1.17'), import('./level1.js?v=1.17'), import('./level2.js?v=1.18'),
-        import('./level3.js?v=1.17'), import('./level4.js?v=1.21'), import('./level5.js?v=1.17'), import('./level6.js?v=1.17'), import('./level7.js?v=1.17')
+        import('./level3.js?v=1.22'), import('./level4.js?v=1.23'), import('./level5.js?v=1.17'), import('./level6.js?v=1.17'), import('./level7.js?v=1.17')
       ]);
       const levelModules = levelResults.map(result=>result.status==='fulfilled'?result.value:null);
       const LEVEL_BUILDERS = Object.freeze(levelModules.map((module, number) => {
@@ -257,7 +258,7 @@
         LEVEL_BUILDERS[levelNumber](engine);
       }
       let player = '', level = 0, activeCode = null, activeQuiz = null, fadeRevision = 0, pendingBlack=false;
-      let progress=createRewardProgress(LEVEL_COUNT), successor=0;
+      let progress=createRewardProgress(LEVEL_COUNT), successor=0, launchClip=null;
       const progressKey=name=>'planetarium.completed.v2:'+name;
       const oldProgressKey=name=>'planetarium.completed.v1:'+name;
       function restoreProgress(name,fresh=false){
@@ -281,7 +282,7 @@
         return engine.completeLevel();
       }
       const blackout=$('blackout');
-      function clearFade(){fadeRevision++;blackout.classList.remove('black');}
+      function clearFade(){fadeRevision++;launchClip?.dispose();launchClip=null;blackout.classList.remove('black');}
       const engine = new LabEngine($('viewport'), {
         onWin: showSuccess,
         onExit: () => { $('reset').hidden=true; blackout.classList.add('black'); },
@@ -383,6 +384,16 @@
       function showSuccess() {
         // onWin wird von der Engine erst nach dem tatsächlichen Türdurchgang ausgelöst.
         if(level>LEVEL_COUNT)return;
+        if(level===3){
+          // After the actual door crossing, play Apollo launch; only then show
+          // the existing success/code popup (or continue in master mode).
+          if(launchClip)return;
+          launchClip=showLocalVideo({src:APOLLO_LAUNCH_VIDEO,title:'Apollo 11 · Raketenstart',transition:true,admin:masterActive,onClose(){launchClip=null;finishSuccess();}});
+          return;
+        }
+        finishSuccess();
+      }
+      function finishSuccess(){
         if(masterActive){level=nextRoom(level,LEVEL_COUNT,progress,true);startLevel(true);return;}
         progress.record(level);saveProgress();
         successor=nextRoom(level,LEVEL_COUNT,progress);

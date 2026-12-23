@@ -137,6 +137,7 @@ export class LabAudio {
     osc.onended=()=>{osc.disconnect();gain.disconnect();};
   }
   play(name) {
+    if(this.contactOverride?.(name))return;
     const t=(...args)=>this.tone(...args);
     switch(name) {
       case 'confirm': t(523,523,.10,.045,'triangle'); t(784,784,.16,.055,'triangle',.10); break;
@@ -475,7 +476,7 @@ export class LabEngine {
   setPlanetariumMode(enabled=false) {
     this.roomHalf=enabled?5.5:ROOM;
     this.circularWalk=false;this.groundHeight=null;
-    this.surfaceMovement=null;this.surfaceJump=null;this.surfaceFrame=null;
+    this.surfaceMovement=null;this.surfaceJump=null;this.surfaceFrame=null;this.levelInput=null;
     this.doorShiftZ=ROOM-this.roomHalf;
     for(const part of this.roomShell)part.visible=!enabled;
     for(const {object,z} of this.portalParts)object.position.z=z+this.doorShiftZ;
@@ -763,6 +764,7 @@ export class LabEngine {
       e.preventDefault();this.audio.unlock();
       if(!this.locked){if(e.button===0)this.captureMouse();return;}
       if(this.labWork){this.labWork.click(e.button);return;}
+      if(this.levelInput?.(e))return;
       if(this.state==='escaping'){const o=this.objects.get(this.pick());if(o?.allowAfterComplete&&e.button===0){if(!o.silentClick)this.audio.play('click');o.onClick?.();}return;}
       if(this.state!=='playing'||this.ride)return;
       if(e.button===0&&!this.held&&this.rideTargets.size){const hit=this.aimTarget();if(hit?.ride){this.enterRide(hit);this.updateCrosshair();return;}}

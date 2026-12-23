@@ -1,8 +1,9 @@
 import {THREE,box} from './engine.js?v=5.25';
 import {planetHeliocentric,PLANET_INFO} from './astro.js';
 import {ephemeris,eclToWorld,advance,MAX_DATE} from './ephemeris.js';
-import {V,TAU,texture,mat,room,consoleStand,display,button,solarVisual,litMaterial,orientBody,dateText,dateDialog,changeDate,simpleExit} from './astro-room.js?v=1.15';
-export const INSTRUCTIONS='Erkunde die acht Planeten. Nutze das Kontrollpanel für die Reihung, die Datumspositionen sowie den Vergleich der Grössen und Distanzen. Beantworte am Ausgang eine einfache Frage.';
+import {buildDropChambers} from './drop-experiment.js?v=1.22';
+import {V,TAU,texture,mat,room,consoleStand,display,button,solarVisual,litMaterial,orientBody,dateText,dateDialog,changeDate,simpleExit} from './astro-room.js?v=1.22';
+export const INSTRUCTIONS='Erkunde die acht Planeten. Nutze das Kontrollpanel für die Reihung, die Datumspositionen sowie den Vergleich der Grössen und Distanzen. Beantworte am Ausgang die Frage und führe den Fallversuch mit Hammer und Feder durch.';
 export const PLACEHOLDER=false;
 const DAY=864e5,HALF=19,Y=2.75,KEYS=Object.keys(PLANET_INFO);
 // Mean radii (km), semi-major axes (AU); separate size and distance models.
@@ -31,7 +32,8 @@ export function buildLevel(engine){
  button(engine,control,-1.88,1.19,'Datum / UTC',()=>dateDialog(engine,state,()=>{state.mode='orbit';apply(true);}),{w:1.14});button(engine,control,-.63,1.19,'−1 Tag',()=>{changeDate(state,-DAY);state.mode='orbit';apply(true);},{w:1.14});button(engine,control,.62,1.19,'+1 Tag',()=>{changeDate(state,DAY);state.mode='orbit';apply(true);},{w:1.14});button(engine,control,1.87,1.19,'Pause',()=>{state.running=false;apply(false);},{w:1.14});
  [1,5,30].forEach((v,i)=>button(engine,control,-1.88+i*1.25,.92,`${v} Tag${v===1?'':'e'}/s`,()=>{state.speed=v;state.mode='orbit';state.running=true;apply(true);},{w:1.14,h:.20}));button(engine,control,1.87,.92,'Heute',()=>{state.date=new Date();state.running=false;state.mode='orbit';apply(true);},{w:1.14,h:.20});
  const sunLabel=display(sun.root,0,-1.7,1.35,.22,'Sonne');const sunMetric=display(sun.root,0,-1.95,1.55,.20,'');sunMetric.mesh.visible=false;
- simpleExit(engine,{half:HALF,prompt:'Welcher Planet ist der grösste?',answers:['Jupiter','Mars'],correct:0});
+ const fall=buildDropChambers(engine,root,{onComplete:()=>engine.completeLevel()});
+ simpleExit(engine,{half:HALF,prompt:'Welcher Planet ist der grösste?',answers:['Jupiter','Mars'],correct:0,onSolved:()=>fall.enable(),successStatus:'Fallversuch links'});
  const center=V(0,Y,0);let lastOrbitDate=NaN;
  function layout(){const m=state.mode;const sizeScale=.26/RADII.Jupiter; // common size scale for every body, including the Sun
  const distanceScale=25/AXES.Neptune;const sunScale=m==='size'?RADII.Sun*sizeScale/1.35:m==='distance'?.14/1.35:1;
@@ -49,9 +51,10 @@ export function buildLevel(engine){
  if(m==='distance'&&i<4){p.namePlate.mesh.scale.setScalar(.57);p.metric.mesh.scale.setScalar(.57);}else{p.namePlate.mesh.scale.setScalar(1);p.metric.mesh.scale.setScalar(1);}
  }if(redo&&m==='orbit')lastOrbitDate=now;orientBody(sun.surface,'Sun',state.date);}
  function apply(force){layout();const labels={line:'Reihung · vereinfacht',orbit:'Umlauf · Distanzen komprimiert',size:'Einheitlicher Grössenmassstab',distance:'Einheitlicher Distanzmassstab'};main.refresh([dateText(state.date),labels[state.mode]]);sub.refresh([state.running?`${state.speed} Tag/e pro s`:'PAUSE',state.mode==='distance'?'Körper nicht massstäblich':'']);modes.forEach(([m,label],i)=>modeButtons[i].refresh(label,m===state.mode?'#1c493c':'#101e28'));}
- apply(true);let simulatedDays=0,sizeSeconds=0,distanceSeconds=0;engine.setUpdate(dt=>{if(state.mode==='size'){sizeSeconds+=dt;if(sizeSeconds>=2)seen.size=true;}if(state.mode==='distance'){distanceSeconds+=dt;if(distanceSeconds>=2)seen.distance=true;}if(state.running){simulatedDays+=dt*state.speed;if(simulatedDays>=2)seen.sim=true;state.date=advance(state.date,dt,state.speed);if(+state.date>=MAX_DATE)state.running=false;apply(false);}const p=systems[1];const d=engine.camera.position.distanceTo(p.anchor.position);const r=VIS[1]*p.body.scale.x;const surfaceDistance=d-r;const a=THREE.MathUtils.smoothstep(surfaceDistance,1.05,2.45);p.atmosphere.material.uniforms.alpha.value=a;p.atmosphere.visible=a>.01;if(a<.1)seen.venus=true;
+ apply(true);let simulatedDays=0,sizeSeconds=0,distanceSeconds=0;engine.setUpdate(dt=>{fall.update(dt);if(state.mode==='size'){sizeSeconds+=dt;if(sizeSeconds>=2)seen.size=true;}if(state.mode==='distance'){distanceSeconds+=dt;if(distanceSeconds>=2)seen.distance=true;}if(state.running){simulatedDays+=dt*state.speed;if(simulatedDays>=2)seen.sim=true;state.date=advance(state.date,dt,state.speed);if(+state.date>=MAX_DATE)state.running=false;apply(false);}const p=systems[1];const d=engine.camera.position.distanceTo(p.anchor.position);const r=VIS[1]*p.body.scale.x;const surfaceDistance=d-r;const a=THREE.MathUtils.smoothstep(surfaceDistance,1.05,2.45);p.atmosphere.material.uniforms.alpha.value=a;p.atmosphere.visible=a>.01;if(a<.1)seen.venus=true;
  // Labels face the player, but their anchors stay fixed to the non-rotating planet positions.
  for(const s of systems){s.namePlate.mesh.quaternion.copy(engine.camera.quaternion);s.metric.mesh.quaternion.copy(engine.camera.quaternion);}sunLabel.mesh.quaternion.copy(engine.camera.quaternion);sunMetric.mesh.quaternion.copy(engine.camera.quaternion);
  });
  engine.setCleanup(()=>{sunTex.dispose();systems.forEach(p=>p.textures.forEach(t=>t.dispose()));restore();});
+ return {fall,state};
 }

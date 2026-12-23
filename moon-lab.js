@@ -2,6 +2,7 @@
 // measured chemistry or spectroscopy of the supplied photogrammetric models.
 import {THREE,box} from './engine.js?v=5.25';
 import {panel} from './astro-room.js?v=1.15';
+import {createSoftGlove} from './soft-glove.js?v=1.23';
 
 export const MOON_VIDEO='./assets/video4a.mp4';
 export const MOON_REPORT=[
@@ -19,7 +20,6 @@ const clamp=THREE.MathUtils.clamp;
 function cyl(r,h,m,x=0,y=0,z=0,r2=r){const o=new THREE.Mesh(new THREE.CylinderGeometry(r2,r,h,20),m);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;return o;}
 function ellipsoid(m,x,y,z,sx,sy,sz){const o=new THREE.Mesh(new THREE.SphereGeometry(1,16,10),m);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.castShadow=true;return o;}
 function ring(r,t,m,x,y,z){const o=new THREE.Mesh(new THREE.TorusGeometry(r,t,12,48),m);o.position.set(x,y,z);o.castShadow=true;return o;}
-function beamBetween(o,a,b,r){const d=b.clone().sub(a);o.position.copy(a).lerp(b,.5);o.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.clone().normalize());o.scale.set(r,d.length(),r);}
 function noiseSound(ctx,kind){
  if(!ctx||ctx.state!=='running')return ()=>{};
  const t=ctx.currentTime,master=ctx.createGain();master.gain.setValueAtTime(.0001,t);master.gain.exponentialRampToValueAtTime(.18,t+.08);master.connect(ctx.destination);const nodes=[];
@@ -39,7 +39,7 @@ function ping(ctx){if(!ctx||ctx.state!=='running')return;const o=ctx.createOscil
 // Local +Z is towards the seated user; the rock and tools remain inside the box.
 export function buildGloveStation(engine,root,{id,x,z,floor,progress,notice,finished,inCabin,canSit}){
  const spec=EXPERIMENTS[id],g=new THREE.Group();g.name='Reinraum-Arbeitsplatz '+spec.title;g.position.set(x,floor,z);g.rotation.y=Math.PI;root.add(g);
- const steel=mat(0x889ba5,{metalness:.65}),white=mat(0xdee6e7),dark=mat(0x26353e),rubber=mat(0x586b79,{roughness:.88}),seal=mat(0x303c43),glass=mat(0x9dcee5,{transparent:true,opacity:.075,depthWrite:false,side:THREE.DoubleSide,roughness:.12}),em=mat(0xeefaff,{emissive:0xccecff,emissiveIntensity:1.8});
+ const steel=mat(0x889ba5,{metalness:.65}),white=mat(0xdee6e7),dark=mat(0x26353e),rubber=mat(0x384e61,{roughness:.94}),seal=mat(0x303c43),glass=mat(0x9dcee5,{transparent:true,opacity:.075,depthWrite:false,side:THREE.DoubleSide,roughness:.12}),em=mat(0xeefaff,{emissive:0xccecff,emissiveIntensity:1.8});
  const bench=box(1.70,.82,.96,white,0,.41,0);g.add(bench,box(1.76,.08,1.0,steel,0,.86,0),box(1.50,.15,.04,dark,0,.72,.49));
  const boxRoot=new THREE.Group();boxRoot.position.y=.90;g.add(boxRoot);
  const w=1.62,d=1.0,h=.79;
@@ -61,6 +61,9 @@ export function buildGloveStation(engine,root,{id,x,z,floor,progress,notice,fini
  // Tray has a genuine moving sample mount. Transfer preserves the original GLB.
  const tray=new THREE.Group();tray.position.set(-.10,.055,-.03);boxRoot.add(tray);tray.add(box(.44,.045,.40,dark,0,.023,0),box(.38,.014,.34,steel,0,.048,0));
  if(id===2)boxRoot.add(box(1.16,.022,.055,steel,0,.045,-.03),box(1.16,.022,.055,steel,0,.045,.15));
+ // The interior transfer slot is normally sealed. Only after the exterior
+ // hatch has closed does the tray advance inside the clean work chamber.
+ const receiveDoor=box(.57,.43,.044,dark,-.10,.29,-.452);boxRoot.add(receiveDoor);
  const lampTarget=new THREE.Vector3(.43,.055,-.03),switchTarget=new THREE.Vector2(.57,.25);
  const violet=new THREE.PointLight(0x9261ff,0,1.1,2);violet.position.set(.43,.59,-.03);boxRoot.add(violet);
  let lampFace=null,switchLever=null;
@@ -68,20 +71,11 @@ export function buildGloveStation(engine,root,{id,x,z,floor,progress,notice,fini
   const housing=new THREE.Group();housing.position.set(.43,.69,-.03);boxRoot.add(housing);housing.add(box(.46,.095,.40,dark),box(.43,.035,.36,steel,0,-.055,0));lampFace=mat(0x524764,{emissive:0x000000});housing.add(box(.37,.02,.29,lampFace,0,-.076,0));
   boxRoot.add(box(.16,.10,.13,dark,switchTarget.x,.095,switchTarget.y));switchLever=box(.034,.075,.035,steel,switchTarget.x,.17,switchTarget.y);switchLever.rotation.x=-.45;boxRoot.add(switchLever);
  }
- // Two actual articulated rubber gloves with sleeves attached to the ports.
- const gloves=handPorts.map((xx,i)=>{
-  const arm=new THREE.Mesh(new THREE.CylinderGeometry(.70,1.24,1,20),rubber);boxRoot.add(arm);
-  // Pleated, tapered rubber sleeve leading to the articulated hand.
-  for(let j=0;j<5;j++){const q=new THREE.Mesh(new THREE.TorusGeometry(1.24-(j+.5)*.54/5,.045,8,22),rubber);q.rotation.x=Math.PI/2;q.position.y=-.5+(j+.5)/5;arm.add(q);}
-  const hand=new THREE.Group();boxRoot.add(hand);
-  hand.add(ellipsoid(rubber,0,0,.026,.061,.041,.085));
-  for(let j=0;j<4;j++){const finger=ellipsoid(rubber,(j-1.5)*.025,-.022,-.055,.017,.023,.05);finger.rotation.x=-.38;hand.add(finger);}
-  const thumb=ellipsoid(rubber,i?-.06:.06,-.012,.006,.018,.027,.052);thumb.rotation.y=i?-.65:.65;hand.add(thumb);
-  return {arm,hand,port:new THREE.Vector3(xx,.34,.49)};
- });
+ // One human-style, deformable rubber arm per sealed glove port.
+ const gloves=handPorts.map((xx,i)=>createSoftGlove(boxRoot,rubber,new THREE.Vector3(xx,.34,.49),i?1:-1));
  let bit=null;
  const active=gloves[1].hand;
- const tool=new THREE.Group();tool.position.set(0,-.04,-.035);active.add(tool);
+ const tool=new THREE.Group();tool.position.set(0,-.005,-.08);tool.scale.setScalar(id===0?.65:.72);active.add(tool);
  if(id===0){
   // Compact drill motor, grip, rotating chuck and fluted bit.
   const blue=mat(0x5282a5),shaft=mat(0xcad1d4,{metalness:.85,roughness:.24});
@@ -97,37 +91,56 @@ export function buildGloveStation(engine,root,{id,x,z,floor,progress,notice,fini
  const dustCount=100,positions=new Float32Array(dustCount*3),speeds=new Float32Array(dustCount*3),life=new Float32Array(dustCount);
  positions.fill(-5);const dustGeo=new THREE.BufferGeometry();dustGeo.setAttribute('position',new THREE.BufferAttribute(positions,3));
  const dust=new THREE.Points(dustGeo,new THREE.PointsMaterial({color:0xc5c0ae,size:.017,transparent:true,opacity:.83,depthWrite:false}));dust.frustumCulled=false;dust.visible=false;boxRoot.add(dust);
- let sample=null,top=.30,target=new THREE.Vector2(.39,.17),phase='empty',t=0,sound=()=>{},seated=null,workHint=null,grabbing=false,uvPlaced=false,dustIndex=0,done=false;
- const height=()=>id===2?.19:Math.min(.70,Math.max(.38,top+.33));
- function placeGloves(){
-  gloves[1].hand.position.set(target.x,height(),target.y);
-  gloves[0].hand.position.set(-.38,.32,.12);
-  for(const a of gloves){beamBetween(a.arm,a.port,a.hand.position.clone().add(new THREE.Vector3(0,0,.095)),.074);}
+ let sample=null,top=.30,target=new THREE.Vector2(.25,.06),phase='empty',t=0,sound=()=>{},seated=null,workHint=null,workCrosshair=null,grabbing=false,uvPlaced=false,dustIndex=0,done=false,receipt=0;
+ const height=()=>id===2?.205:Math.min(.61,Math.max(.27,top+(id===0?.149:.142)));
+ function gaze(){
+  if(!seated)return;
+  // The actual finger tip defines the look direction, not a 2D guess. The
+  // camera is at the glass, and the central crosshair is on the moving glove.
+  const tip=gloves[1].tipWorld,dir=tip.clone().sub(engine.camera.position).normalize();
+  engine.yaw=Math.atan2(-dir.x,-dir.z);engine.pitch=Math.asin(THREE.MathUtils.clamp(dir.y,-1,1));engine.applyView();
+ }
+ function placeGloves(dt=.016,press=0){
+  const flex=id<2?.81:grabbing?.72:uvPlaced?.15:.10;
+  gloves[1].pose(new THREE.Vector3(target.x,height()-press,target.y),{flex,dt,twist:-target.x*.22});
+  const supportX=THREE.MathUtils.clamp(-.38+(target.x+.10)*.18,-.59,-.16),supportZ=THREE.MathUtils.clamp(target.y+.09,-.25,.33);
+  gloves[0].pose(new THREE.Vector3(supportX,.24+(phase==='run'?.025:0),supportZ),{flex:phase==='run'?.49:.20,dt,twist:.12});
+  // Keep the tool just beneath the real gripping fingers, aligned to the
+  // selected contact point. The fingers curl around the handle.
+  if(id<2)tool.position.copy(gloves[1].tipLocal).add(new THREE.Vector3(.009,.000,-.019));
+  gaze();
  }
  function status(lines,color=0xc29346){card.refresh([spec.title,...lines]);led.color.setHex(color);led.emissive.setHex(color);}
  function mount(ex){
   sample=ex;tray.add(ex.pivot);ex.pivot.rotation.set(0,0,0);const original=ex.modelBounds.getSize(new THREE.Vector3()).multiplyScalar(ex.modelScale);
-  const scale=Math.min(1,.30/Math.max(original.x,original.z),.25/Math.max(.001,original.y));ex.pivot.scale.setScalar(scale);ex.pivot.position.set(0,.055,0);ex.pivot.visible=true;ex.state='lab';
-  top=tray.position.y+.055+original.y*scale;phase='ready';status(['PROBE '+String.fromCharCode(65+progress.sampleAt(id))+' · BEREIT'],0x76cf9e);placeGloves();
+  const scale=Math.min(1,.30/Math.max(original.x,original.z),.25/Math.max(.001,original.y));ex.pivot.scale.setScalar(scale);ex.pivot.position.set(0,.055,0);ex.pivot.visible=false;ex.state='lab';
+  top=tray.position.y+.055+original.y*scale;phase='receiving';receipt=0;tray.position.z=-.34;ex.pivot.visible=false;status(['PROBENÜBERGABE'],0xc29346);placeGloves();
+ }
+ function finishReceipt(){phase='ready';status(['PROBE '+String.fromCharCode(65+progress.sampleAt(id))+' · BEREIT'],0x76cf9e);placeGloves();
  }
  let hint=()=>phase==='done'?'Analyse abgeschlossen · ESC / WASD: aufstehen':phase==='run'||phase==='analysis'?'Analyse läuft · ESC / WASD: aufstehen':id===2?(uvPlaced?'Maus: zum Kippschalter führen · Rechtsklick: UV einschalten':grabbing?'Maus: Probe unter die Lampe schieben · Rechtsklick: absetzen':spec.hint):spec.hint;
  function enter(){
   if(done){notice(spec.title,spec.result);return;}
-  if(!sample||progress.delivered!==progress.required){notice(spec.title,'Zuerst je eine Gesteinsprobe über die drei Aussenluken einschleusen.');return;}
+  if(!sample||phase==='receiving'||progress.delivered!==progress.required){notice(spec.title,'Zuerst je eine Gesteinsprobe über die drei Aussenluken einschleusen.');return;}
   if(!inCabin()||engine.labWork||engine.state!=='playing'||engine.dialogOpen)return;
   if(!canSit()){notice(spec.title,'Lege den Raumanzug in der Luftschleuse ab.');return;}
-  seated={pos:engine.camera.position.clone(),yaw:engine.yaw,pitch:engine.pitch};
+  seated={pos:engine.camera.position.clone(),yaw:engine.yaw,pitch:engine.pitch,near:engine.camera.near,fov:engine.camera.fov};
   engine.keys.clear();engine.select(null);
-  const pos=g.localToWorld(new THREE.Vector3(0,1.42,1.53));engine.camera.position.copy(pos);engine.yaw=Math.PI;engine.pitch=-.20;engine.applyView();
-  engine.labWork={move,click,leave,hint};
+  // Seated eye position leans right up to the glass (not behind the chair).
+  // This magnifies the actual 3D laboratory workspace without cutting away
+  // the rock, instrument or walls. Mouse movement pans across the box.
+  const pos=boxRoot.localToWorld(new THREE.Vector3(0,.745,.490));
+  engine.camera.position.copy(pos);engine.camera.near=.023;engine.camera.fov=76;engine.camera.updateProjectionMatrix();
+  engine.labWork={move,click,leave,hint};placeGloves(.1);gaze();
+  workCrosshair=document.createElement('div');workCrosshair.setAttribute('aria-hidden','true');workCrosshair.style.cssText='position:fixed;z-index:13;left:50%;top:50%;width:12px;height:12px;border:1.5px solid #fff;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none;box-shadow:0 0 2px #000,inset 0 0 2px #000';document.body.append(workCrosshair);
   workHint=document.createElement('aside');workHint.style.cssText='position:fixed;left:18px;bottom:22px;z-index:12;max-width:min(480px,48vw);background:rgba(12,25,34,.90);border:1px solid #698594;border-radius:8px;color:#e8f2f4;padding:10px 13px;font:14px/1.45 system-ui;pointer-events:none';document.body.append(workHint);
   workHint.textContent=hint()+' · ESC / WASD: aufstehen';engine.syncHUD();engine.setReachHint();
  }
  function leave(){
-  if(!seated)return;const s=seated;seated=null;engine.labWork=null;workHint?.remove();workHint=null;engine.camera.position.copy(s.pos);engine.yaw=s.yaw;engine.pitch=s.pitch;engine.keys.clear();engine.applyView();engine.setReachHint();engine.syncHUD();
+  if(!seated)return;const s=seated;seated=null;engine.labWork=null;workHint?.remove();workHint=null;workCrosshair?.remove();workCrosshair=null;engine.camera.near=s.near;engine.camera.fov=s.fov;engine.camera.updateProjectionMatrix();engine.camera.position.copy(s.pos);engine.yaw=s.yaw;engine.pitch=s.pitch;engine.keys.clear();engine.applyView();engine.setReachHint();engine.syncHUD();
  }
  function move(dx,dy){
-  if(phase!=='ready')return;
+  if(!seated||phase!=='ready')return;
   target.x=clamp(target.x+dx*.0028,-.66,.66);target.y=clamp(target.y+dy*.0028,-.36,.35);
   if(grabbing){tray.position.x=clamp(target.x,-.43,.43);tray.position.z=-.03;}placeGloves();
  }
@@ -149,17 +162,21 @@ export function buildGloveStation(engine,root,{id,x,z,floor,progress,notice,fini
   speeds[j]=(Math.random()-.5)*.24;speeds[j+1]=.10+Math.random()*.18;speeds[j+2]=(Math.random()-.5)*.24;life[j/3]=1.1;
  }
  function update(dt){
+  if(phase==='receiving'){receipt+=dt;const q=THREE.MathUtils.smoothstep(receipt,0,.45);receiveDoor.position.y=.29+.40*q;if(receipt>.45){sample.pivot.visible=true;tray.position.z=THREE.MathUtils.lerp(-.34,-.03,THREE.MathUtils.smoothstep(receipt,.45,1.25));}if(receipt>1.25)receiveDoor.position.y=.69-.40*THREE.MathUtils.smoothstep(receipt,1.25,1.65);if(receipt>=1.65){receiveDoor.position.y=.29;tray.position.z=-.03;finishReceipt();}}
+  if(seated&&phase==='ready')placeGloves(dt);
   if(workHint)workHint.textContent=hint()+(phase==='ready'?' · ESC / WASD: aufstehen':'');
   if(phase==='run'){
    t+=dt;
    if(id===0){
     const contact=Math.min(1,t/.45)*Math.min(1,Math.max(0,(2.8-t)/.42));
-    gloves[1].hand.position.y=height()-.096*contact;beamBetween(gloves[1].arm,gloves[1].port,gloves[1].hand.position.clone().add(new THREE.Vector3(0,0,.095)),.074);bit.rotation.y+=dt*45;dust.visible=true;
+    placeGloves(dt,.025*contact);bit.rotation.y+=dt*45;dust.visible=true;
     if(t>.4&&t<2.42)for(let j=0;j<3;j++)spawnDust();
    }else if(id===1){
+    placeGloves(dt,.037*Math.sin(Math.PI*Math.min(1,t/1.1)));
     if(t>.45&&t<.95){drop.visible=true;drop.position.set(tray.position.x,top+.10*(1-(t-.45)/.50)**2,tray.position.z);}
     if(t>=.95){drop.visible=false;wet.visible=true;wet.position.set(tray.position.x,top+.003,tray.position.z);}
    }
+   if(id===2)placeGloves(dt);
    if(t>=2.8){phase='analysis';t=0;sound();sound=noiseSound(engine.audio.ctx,'analysis');status(['ANALYSE LÄUFT'],0x70b0e5);placeGloves();}
   }else if(phase==='analysis'){
    t+=dt;if(t>=2.3){phase='done';done=true;sound();ping(engine.audio.ctx);status(['ANALYSE ABGESCHLOSSEN'],0x76cf9e);if(progress.analyze(id)){notice(spec.title,spec.result);finished();}}
@@ -168,7 +185,7 @@ export function buildGloveStation(engine,root,{id,x,z,floor,progress,notice,fini
  }
  placeGloves();g.updateWorldMatrix(true,true);
  engine.register(g,{solid:false,interactive:true,hoverHint:spec.title+' · Hinsetzen',onClick:enter});
- return {root:g,mount,update,enter,leave,move,click,get phase(){return phase;},get target(){return target.clone();},get sample(){return sample;},dispose(){leave();sound();}};
+ return {root:g,mount,update,enter,leave,move,click,get phase(){return phase;},get target(){return target.clone();},get sample(){return sample;},get fingertip(){return gloves[1].tipWorld;},dispose(){leave();sound();}};
 }
 
 // A small terrestrial-style map in the helmet, not a physical sign outside.

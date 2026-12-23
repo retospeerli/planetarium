@@ -1,0 +1,30 @@
+// Synthetic contact acoustics: helmet/structure transmission is not airborne
+// sound propagating in vacuum. A dropped tool, not in contact with the
+// astronaut, makes no artificial airborne impact outside.
+function noiseBuffer(ctx){
+ const b=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*.27),ctx.sampleRate),d=b.getChannelData(0);
+ for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1);return b;
+}
+export function createLunarSound(engine,{isVacuum,isGrounded}){
+ const ctx=()=>engine.audio.ctx;let noise=null,previous=null,distance=0;
+ function contact(kind='step',muffled=isVacuum()){
+  const c=ctx();if(!c||c.state!=='running')return;
+  if(!noise||noise.sampleRate!==c.sampleRate)noise=noiseBuffer(c);
+  const now=c.currentTime,src=c.createBufferSource();src.buffer=noise;
+  const filter=c.createBiquadFilter();filter.type='lowpass';filter.frequency.value=muffled?165:kind==='hammer'?2800:1600;filter.Q.value=.6;
+  const g=c.createGain(),duration=kind==='hammer'?.22:kind==='step'?.15:.085;
+  g.gain.setValueAtTime(.0001,now);g.gain.exponentialRampToValueAtTime(muffled?.13:kind==='hammer'?.25:.16,now+.009);
+  g.gain.exponentialRampToValueAtTime(.0001,now+duration);
+  src.connect(filter).connect(g).connect(c.destination);src.start(now);src.stop(now+duration+.025);src.onended=()=>{src.disconnect();filter.disconnect();g.disconnect();};
+  engine.audio.tone(muffled?72:kind==='hammer'?210:115,muffled?39:kind==='hammer'?76:52,duration,muffled?.045:kind==='hammer'?.10:.05,'triangle');
+  if(kind==='hammer'&&!muffled)engine.audio.tone(620,235,.11,.035,'sine',.014);
+ }
+ const old=engine.audio.contactOverride;
+ engine.audio.contactOverride=name=>{if(isVacuum()&&(name==='click'||name==='drop'||name==='key')){contact('touch',true);return true;}return old?.(name)===true;};
+ return {contact,update(active,climbing=false){
+  const p=engine.camera.position;
+  if(!active||engine.labWork||climbing){previous=p.clone();distance=0;return;}
+  if(previous){const delta=Math.hypot(p.x-previous.x,p.z-previous.z);if(delta<.85&&isGrounded()){distance+=delta;if(distance>=.60){distance%=.60;contact('step');}}else if(delta>=.85)distance=0;}
+  previous=p.clone();
+ },dispose(){engine.audio.contactOverride=old;previous=null;noise=null;}};
+}

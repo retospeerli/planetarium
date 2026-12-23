@@ -2,7 +2,9 @@
 // One unit = metre. The shell is a set of actual wall/roof panels, not a solid cylinder.
 import {THREE,box,EYE,WALK_SPEED} from './engine.js?v=5.25';
 import {panel} from './astro-room.js?v=1.15';
-import {roundWindowWall} from './moon-base.js?v=1.21';
+import {roundWindowWall} from './moon-base.js?v=1.23';
+import {lunarAirlockState} from './moon-airlock.js?v=1.23';
+import {buildRoundPressureDoor,buildDoorButton,buildPressureLever} from './moon-airlock-hardware.js?v=1.23';
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),PI=Math.PI;
 export const BASE=Object.freeze({front:20,back:34,airlock:16,floor:.36,half:9.45,mid:3.15,exit:35.7});
 const mat=(color,extra={})=>new THREE.MeshStandardMaterial({color,roughness:.72,...extra});
@@ -132,18 +134,30 @@ export function buildHabitat(engine,world,{kind,notice,deposit,exitTask,moonMiss
  const ramp=box(2.55,.12,2.75,steel,0,F/2-.075,14.64);ramp.rotation.x=-Math.atan2(F,2.75);root.add(ramp);
  for(let i=0;i<11;i++){const z=13.35+i*.25;details(0,z,2.48,.045,.028,(z-13.25)/2.75*F+.008,dark);}
  for(const x of [-1.27,1.27]){beam(root,[x,.09,13.31],[x,F+.09,16],.045,steel);for(const z of [13.5,14.7,15.9])beam(root,[x,(z-13.25)/2.75*F,z],[x,(z-13.25)/2.75*F+.77,z],.032,steel);beam(root,[x,.83,13.5],[x,F+.79,16],.035,steel);}
- const air=airlockState(),airGates=[];
+ const air=moonMission?lunarAirlockState():airlockState(),airGates=[];let pressureLever=null;
  function hatch(z,id,label){
   const group=new THREE.Group();group.name=label;group.position.set(0,F,z);root.add(group);
   group.add(box(2.68,.13,.27,steel,0,2.48,0));for(const s of [-1,1])group.add(box(.14,2.45,.27,steel,s*1.25,1.225,0));
-  const leaf=[];for(const s of [-1,1]){const g=new THREE.Group();g.position.set(s*.57,0,0);group.add(g);g.add(box(1.14,2.37,.20,foam,0,1.185,0),box(.09,2.28,.24,steel,-s*.48,1.19,0));
+  const round=moonMission&&id===0?buildRoundPressureDoor(group,{steel,dark,foam}):null;
+  const leaf=[];if(!round)for(const s of [-1,1]){const g=new THREE.Group();g.position.set(s*.57,0,0);group.add(g);g.add(box(1.14,2.37,.20,foam,0,1.185,0),box(.09,2.28,.24,steel,-s*.48,1.19,0));
    for(const face of [-1,1]){g.add(box(.15,.36,.10,dark,-s*.40,1.05,face*.14));g.add(box(.05,.26,.12,steel,-s*.40,1.05,face*.21));}
    g.add(box(1.07,.04,.23,blue,0,.22,0),box(1.07,.04,.23,blue,0,2.13,0));leaf.push(g);}
   const status=mat(0x3aad70,{emissive:0x38df78,emissiveIntensity:1.1});group.add(box(.33,.075,.29,status,0,2.56,0));
-  const action=()=>{if(moonMission&&!moonMission.allowGate(id,air.doors[id]))return;air.request(id);notice('Luftschleuse',air.pending>=0?'Die andere Tür wird zuerst geschlossen.':'Tür wird bewegt. Innen- und Aussentür sind gegeneinander verriegelt.');};
-  engine.register(group,{solid:false,interactive:true,silentClick:!mars&&id===0,hoverHint:'Luftschleusentür',onClick:action});airGates.push({z,leaf,status,group});
+  const action=()=>{if(moonMission&&!moonMission.allowGate(id,air.doors[id]))return;const result=air.request(id);
+   if(moonMission){if(!result.ok)notice('Luftschleuse',result.reason);return;}
+   notice('Luftschleuse',air.pending>=0?'Die andere Tür wird zuerst geschlossen.':'Tür wird bewegt. Innen- und Aussentür sind gegeneinander verriegelt.');
+  };
+  const buttons=[];
+  if(moonMission){
+   // One physical pushbutton on each side of each door. The outer entry
+   // button is the only necessary outdoor control and makes no air sound.
+   const positions=id===0?[[1.19,F+1.20,z-.20,PI],[-1.18,F+1.24,z+.53,PI/2]]:[[1.48,F+1.23,z+.15,0],[-1.18,F+1.24,z-.42,PI/2]];
+   for(const [x,y,bz,yaw] of positions)buttons.push(buildDoorButton(engine,root,{x,y,z:bz,yaw,label:label+' · Taster',action:()=>{if(id===1||air.pressure>.001)engine.audio.play('click');else moonMission.contact?.();action();},door:air.doors[id],allowed:()=>air.doors[id].target===1||!air.cycle&&air.doors[1-id].open<.001&&air.doors[1-id].target===0&&(id===0?air.pressure<.001:air.pressure>.999)}));
+  }else engine.register(group,{solid:false,interactive:true,hoverHint:'Luftschleusentür',onClick:action});
+  airGates.push({z,leaf,status,group,round,buttons});
  }
  hatch(16,0,'Äussere Luftschleusentür');hatch(20,1,'Innere Luftschleusentür');
+ if(moonMission)pressureLever=buildPressureLever(engine,root,{floor:F,air,action(){const result=air.togglePressure({inside:moonMission.inLock(),worn:moonMission.worn()});if(!result.ok)notice('Luftschleuse',result.reason);}});
  const airlight=new THREE.PointLight(0xebf6ff,19,4,2);airlight.position.set(0,F+2.2,18);root.add(airlight);
  // Exit hatch inside the habitat, replacing the standard room portal. It uses
  // the existing engine's completion and transition state, not a second game.
@@ -231,17 +245,18 @@ export function buildHabitat(engine,world,{kind,notice,deposit,exitTask,moonMiss
 
  if(!mars)plaque(root,2.25,.29,'Gesteinslabor · Mond',-9.31,F+2.14,25,PI/2);
  const displaySites=[[-4.9,22.0,PI/2],[-8.0,mars?32.4:25.9,PI/2],[-5.0,24.1,PI/2],[4.85,24.0,-PI/2],[7.9,26.0,-PI/2],[7.9,28.6,-PI/2],[7.9,31.5,-PI/2]];
- return {root,air,airGates,exitLeaves,analyzer,glovebox:glove,displaySites,orb,moonMonitors, floorAt(x,z){
+ return {root,air,airGates,pressureLever,exitLeaves,analyzer,glovebox:glove,displaySites,orb,moonMonitors, floorAt(x,z){
   if(Math.abs(x)<B.half&&z>=20&&z<=34||Math.abs(x)<1.31&&z>=16&&z<=36.8||!mars&&x>=1.31&&x<3.07&&z>16.68&&z<19.32)return F;
   if(Math.abs(x)<1.31&&z>13.25&&z<16)return Math.max(world.height(x,z),F*(z-13.25)/2.75);
   return world.height(x,z);
  },
  ceilingAt(x,z){if(Math.abs(x)<B.half&&z>20&&z<34)return F+2.73;if(Math.abs(x)<1.35&&z>=16&&z<=36.8||!mars&&x>=1.31&&x<3.07&&z>16.68&&z<19.32)return F+2.45;return Infinity;},
- blocked(x,z,feet){const r=.22;if(Math.abs(x)<1.39){for(let i=0;i<2;i++)if((blockedDoor(air.doors[i])||moonMission?.blockGate(i))&&Math.abs(z-airGates[i].z)<r+.14)return true;if(!engine.doorOpen&&Math.abs(z-34)<r+.13)return true;}return false;},
- update(dt){const pos=engine.camera.position,oldInner=air.doors[1].open;air.update(dt,i=>Math.abs(pos.x)<1.40&&Math.abs(pos.z-airGates[i].z)<.55);
+ blocked(x,z,feet){const r=.22;if(Math.abs(x)<1.39){for(let i=0;i<2;i++)if((blockedDoor(air.doors[i])||moonMission?.blockGate(i)||moonMission&&i===0&&Math.abs(x)>.64)&&Math.abs(z-airGates[i].z)<r+.14)return true;if(!engine.doorOpen&&Math.abs(z-34)<r+.13)return true;}return false;},
+ update(dt){const pos=engine.camera.position,oldInner=air.doors[1].open;air.update(dt,i=>Math.abs(pos.x)<1.40&&Math.abs(pos.z-airGates[i].z)<.55,pos,airGates.map(g=>g.z));
+  pressureLever?.update(dt);moonMission?.ventMotion(air.cycle,air.pressure);
   moonMission?.innerMotion(air.doors[1].open-oldInner);
   if(moonMission){const p=moonMission.progress;missionStatus.refresh('PROBEN '+p.delivered+'/3 · LUKEN '+p.usedHatches+'/3');missionInfo.refresh(p.complete?'ENTRIEGELT':'ANALYSIERT '+p.analyses+'/3');}
-  airGates.forEach(({leaf,status},i)=>{const d=air.doors[i];leaf.forEach((g,j)=>g.position.x=(j?1:-1)*(.57+1.15*d.open));status.color.setHex(d.open>.92?0x48c783:0xc76530);status.emissive.setHex(d.open>.92?0x38df78:0xff782f);});
+  airGates.forEach(({leaf,status,round,buttons},i)=>{const d=air.doors[i];round?.update(d.open);buttons.forEach(b=>b.update(dt));leaf.forEach((g,j)=>g.position.x=(j?1:-1)*(.57+1.15*d.open));status.color.setHex(d.open>.92?0x48c783:0xc76530);status.emissive.setHex(d.open>.92?0x38df78:0xff782f);});
   const q=engine.door.rotation.y/(PI/2);exitLeaves.forEach((g,i)=>g.position.x=(i?1:-1)*(.59+1.17*q));orb.rotation.y+=dt*.18;
  }};
 }
