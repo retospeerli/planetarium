@@ -1,4 +1,11 @@
-# Astronomie-Escape-Room V1.34
+# Astronomie-Escape-Room V1.35
+
+## V1.35 – Level 3: synchronisierter Erdtag-Hörtext
+
+- Neue Audiodatei separat in `assets/wahretageslaenge.mp3` hochladen. Beim Starttaster beginnt sie bei 0:00 und die Erde zeigt 12:00 WOZ.
+- Erst bei Audioposition 0:28 beginnt die Bewegung und entsteht der erste Erdklon. Die vollständige siderische Eigendrehung (11:56 WOZ) wird bei Audioposition 1:47 exakt erreicht; die Bewegung dauert 79 Sekunden. Dort bleibt das Modell vorerst stehen, der Hörtext läuft zu Ende. Die bisherige Restdrehung zum Sonnentag ist bis zu einer weiteren Zeitmarke ausgesetzt.
+- Die Bewegung und Stundenbilder folgen der tatsächlichen MP3-Position, nicht einem unabhängigen Frame-Timer. Beim Nachladen bleibt die Animation synchron; Neustart löscht die bisherigen Klone und startet die MP3 von vorn. Der separate Erd-Steckbrief (`earth.mp3`) bleibt unverändert. Andere Hörstationen unterbrechen wie bisher die aktuelle Wiedergabe.
+- Keine Audioaufnahme im Update enthalten.
 
 ## V1.34 – Level 3: Stundenbilder und Hörstation Erde
 

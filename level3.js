@@ -1,7 +1,7 @@
 import {nearestTask} from './task-guidance.js?v=1.29';
 import {buildPlanetPodium} from './planet-podium.js?v=1.31';
-import {createPlanetAudio} from './planet-audio.js?v=1.29';
-import {buildEarthDayModel} from './earth-day-model.js?v=1.34';
+import {createPlanetAudio} from './planet-audio.js?v=1.35';
+import {buildEarthDayModel} from './earth-day-model.js?v=1.35';
 import {tableFrame,roundedSlab} from './lab-furniture.js?v=1.27';
 import {installWallVideo} from './wall-video.js?v=1.32';
 import {EARTH_TRACK_X,EARTH_TRACK_Y,EARTH_TRACK_Z,EARTH_DESK,QUIZ_DESKS,VIDEO_SCREEN,FALL_STATION} from './level3-layout.js?v=1.34';
@@ -197,7 +197,7 @@ export function buildLevel(engine){
  // Eight listening desks together, directly opposite the dedicated Earth wall.
  const audio=createPlanetAudio();let pulse=0;
  const earthDemo=buildEarthDayModel(root,images.Earth);
- function earthStart(){earthDemo.start();}
+ function earthStart(){earthDemo.start();audio.startEarthDay();}
  engine.register(earthDemo.earth,{interactive:true,solid:false,hoverHint:'Erdtag-Animation neu starten',onClick:earthStart});
  function wallName(key,x,z,yaw,y=2.10){
   const label=panel(1.36,.35,QUIZZES[key].name);label.refresh(QUIZZES[key].name,'#26343e','#e9f3f7');label.mesh.position.set(x,y,z);label.mesh.rotation.y=yaw;root.add(label.mesh);return label.mesh;
@@ -255,7 +255,7 @@ export function buildLevel(engine){
   if(audio.message)return audio.message;
   if(Math.hypot(p.x-orbitControl.position.x,p.z-orbitControl.position.z)<2.3&&!mission.ready)return "Umlaufmodell: Stelle Datum oder Geschwindigkeit ein. Echtgeschwindigkeit ist die langsamste Einstellung.";
   if(p.x<EARTH_TRACK_X+3.2&&p.z>EARTH_TRACK_Z-2&&p.z<EARTH_TRACK_Z+MODEL_ORBIT_LENGTH+2){
-   if(earthDemo.started&&earthDemo.running)return earthDemo.info;
+   if(earthDemo.started&&(earthDemo.waiting||earthDemo.running))return earthDemo.info;
    if(!mission.quizzes[STATION_KEYS.indexOf('Earth')])return 'Erde: Am Erdtisch kannst du die Animation starten, den Hörtext separat abspielen und das Quiz öffnen.';
   }
   const tasks=[{x:0,z:ROW_Z,done:()=>mission.named,text:()=>`Lege die acht Namensschilder unter die passenden Planeten · ${mission.placed}/8`},
@@ -264,7 +264,7 @@ export function buildLevel(engine){
  });
  const lightDir=V(.30,.48,1).normalize();let exhibitTime=+now,clock=0;
  function update(dt){
-  fall.update(dt);earthDemo.update(dt);exhibitTime+=dt*900000;pulse+=dt;
+  fall.update(dt);earthDemo.update(audio.earthDayTime);exhibitTime+=dt*900000;pulse+=dt;
   const exDate=new Date(exhibitTime);
   for(const p of planets)p.update(exDate,lightDir,engine.camera.position);
   orientBody(rowSun,'Sun',exDate);

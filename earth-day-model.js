@@ -1,6 +1,7 @@
 import {THREE,box} from './engine.js?v=5.25';
 import {V,litMaterial,mat} from './astro-room.js?v=1.29';
-import {earthDayState,earthPose,woz,EARTH_DAY_MARKS,EARTH_AXIS_AZIMUTH,EARTH_OBLIQUITY,EARTH_ORBIT_STEP,EARTH_DAY_DURATION,earthTrack,swissNormal,MODEL_EARTH_DIAMETER} from './earth-day-physics.js?v=1.34';
+import {earthDayState,earthPose,woz,EARTH_DAY_MARKS,EARTH_AXIS_AZIMUTH,EARTH_OBLIQUITY,EARTH_ORBIT_STEP,earthTrack,swissNormal,MODEL_EARTH_DIAMETER} from './earth-day-physics.js?v=1.34';
+import {narratedEarthTime} from './earth-day-narration.js?v=1.35';
 import {EARTH_TRACK_X,EARTH_TRACK_Y,EARTH_TRACK_Z} from './level3-layout.js?v=1.34';
 
 // One freely moving 10 cm globe. Neither a tabletop nor a compressed orbit.
@@ -75,7 +76,9 @@ export function buildEarthDayModel(root,images){
   }
   snapshots.length=0;nextMark=0;
  }
- let elapsed=0,running=false,started=false;
+ // Noon is visible before playback, but the first ghost is created only at 0:28.
+ const initialClock=clockLabel(EARTH_DAY_MARKS[0]);initialClock.position.set(0,.16,0);group.add(initialClock);
+ let elapsed=0,phase='idle',started=false;
  function sync(){
   const st=earthDayState(elapsed),p=earthTrack(st.orbit),sunDirection=V(Math.cos(st.orbit),0,-Math.sin(st.orbit));earth.position.set(p.x,0,p.z);
   spin.rotation.y=st.spinAngle;material.uniforms.sunDir.value.copy(sunDirection);
@@ -90,11 +93,18 @@ export function buildEarthDayModel(root,images){
   rayGeo.attributes.position.needsUpdate=true;rayGeo.computeBoundingSphere();
  }
  function record(){const seconds=earthDayState(elapsed).seconds;while(nextMark<EARTH_DAY_MARKS.length&&EARTH_DAY_MARKS[nextMark].seconds<=seconds+1e-7)addSnapshot(EARTH_DAY_MARKS[nextMark++]);}
- sync();record();return {group,earth,globe,pin,rays,track,ghosts,snapshots,
-  start(){resetSnapshots();elapsed=0;started=true;running=true;sync();record();},
-  update(dt){if(running){elapsed=Math.min(EARTH_DAY_DURATION,elapsed+Math.max(0,dt));sync();record();if(elapsed===EARTH_DAY_DURATION)running=false;}},
+ sync();return {group,earth,globe,pin,rays,track,ghosts,snapshots,
+  start(){resetSnapshots();elapsed=0;started=true;phase='waiting';initialClock.visible=true;sync();},
+  update(audioSeconds){
+   if(!started||audioSeconds===null||phase==='sidereal')return;
+   const cue=narratedEarthTime(audioSeconds);phase=cue.phase;
+   if(!cue.record)return;
+   // Use absolute playback time; a delayed frame still records every crossed
+   // hour at its exact astronomical position, without cumulative drift.
+   elapsed=cue.elapsed;initialClock.visible=false;sync();record();
+  },
   dispose(){resetSnapshots();},
-  get running(){return running;},get started(){return started;},get elapsed(){return elapsed;},
-  get info(){const s=earthDayState(elapsed),d=earthTrack(s.orbit).distance;return woz(s.seconds)+' Uhr WOZ · '+s.phase+' · '+d.toFixed(2)+' m auf der Erdbahn';}
+  get running(){return phase==='rotating';},get waiting(){return phase==='waiting';},get phase(){return phase;},get started(){return started;},get elapsed(){return elapsed;},
+  get info(){if(phase==='waiting')return '12:00 Uhr WOZ';const s=earthDayState(elapsed),d=earthTrack(s.orbit).distance;return woz(s.seconds)+' Uhr WOZ · '+s.phase+' · '+d.toFixed(2)+' m auf der Erdbahn';}
  };
 }
