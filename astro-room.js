@@ -1,5 +1,5 @@
 import {createResearchProgress} from './puzzle.js';
-import {THREE,box,createDarkLabFloorMaterial} from './engine.js?v=5.24';
+import {THREE,box,createDarkLabFloorMaterial} from './engine.js?v=5.25';
 import {MIN_DATE,MAX_DATE,bodyBasis} from './ephemeris.js';
 export const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),TAU=2*Math.PI;
 export const mat=(color,extra={})=>new THREE.MeshStandardMaterial({color,roughness:.72,...extra});

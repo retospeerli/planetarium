@@ -1,5 +1,5 @@
 // Shared museum display machinery. No changes to the original engine.
-import {THREE,box,createDarkLabFloorMaterial} from './engine.js?v=5.24';
+import {THREE,box,createDarkLabFloorMaterial} from './engine.js?v=5.25';
 import {mat,panel,button,display,simpleExit} from './astro-room.js?v=1.15';
 import {exhibitionLighting,modelStatus,startModelLoading} from './model-loader.js?v=1.15';
 function put(parent,p,x,y,z){p.mesh.position.set(x,y,z);parent.add(p.mesh);return p;}

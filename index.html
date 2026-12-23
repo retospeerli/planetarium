@@ -155,13 +155,14 @@
       <ul>
         <li><strong>Maus:</strong> Umsehen und mit dem Fadenkreuz zielen.</li>
         <li><strong>Pfeiltasten / WASD:</strong> Vorwärts, rückwärts und seitwärts gehen.</li>
-        <li><strong>Linksklick:</strong> Geh nahe genug heran (max. <span id="reachValue">2,40</span> m), nimm den Gegenstand auf und klicke erneut zum Absetzen.</li>
+        <li><strong>Linksklick:</strong> Geh nahe genug heran (max. <span id="reachValue">2,40</span> m), <span id="clickInstruction">nimm den Gegenstand auf und klicke erneut zum Absetzen.</span></li>
         <li><strong>Klick auf einen Schalter:</strong> Gerät ein- oder ausschalten (bei beweglichen Geräten auch Rechtsklick).</li>
-        <li><strong>Q / E:</strong> Ausgewähltes Objekt horizontal drehen (Schrittweite je nach Objekt).</li>
-        <li><strong>R / F und T / G:</strong> Objekt nach vorne/hinten oder seitlich kippen. Warte jeweils, bis die Drehung beendet ist.</li>
+        <li id="rotateInstruction"><strong>Q / E:</strong> Ausgewähltes Objekt horizontal drehen (Schrittweite je nach Objekt).</li>
+        <li id="tiltInstruction"><strong>R / F und T / G:</strong> Objekt nach vorne/hinten oder seitlich kippen. Warte jeweils, bis die Drehung beendet ist.</li>
         <li><strong>Ausgang:</strong> Wenn die Tür offen ist, gehe selbst hindurch. Erst dann erhältst du deinen nächsten Code.</li>
+        <li id="surfaceInstruction" hidden><strong>Leertaste:</strong> Springen. Klicke die Schleusentür an, um sie zu öffnen. Sammle Gesteine mit Linksklick und bringe sie zum Labor.</li>
         <li id="rideInstruction" hidden><strong>Mitfahren (Erde / Mond):</strong> Aus maximal 2,20 m anklicken. Mit Maus umsehen, WASD über die Kugeloberfläche gehen. Eine Erdrotation dauert beim Mitfahren 30 Sekunden. Leertaste oder Esc führt ins Labor zurück.</li>
-        <li><strong>Mausrad:</strong> Gehaltenen Gegenstand näher heranholen oder weiter wegschieben.</li>
+        <li id="carryInstruction"><strong>Mausrad:</strong> Gehaltenen Gegenstand näher heranholen oder weiter wegschieben.</li>
         <li><strong>Esc:</strong> Maus freigeben, etwa für «Raum zurücksetzen». Ins Labor klicken, um weiterzuforschen.</li>
       </ul>
       <p class="muted">Notiere nach jedem Labor den neuen Code zusammen mit deinem Spielernamen und der Levelnummer.</p>
@@ -214,11 +215,11 @@
       // eine defekte Level-Abhängigkeit darf die anderen Räume nicht blockieren.
       const [{normalizeName, validateName, codeForLevel, levelFromCode, LEVEL_COUNT},
              {LabEngine}] = await Promise.all([
-        import('./crypto.js?v=1.03'), import('./engine.js?v=5.24')
+        import('./crypto.js?v=1.03'), import('./engine.js?v=5.25')
       ]);
       const levelResults = await Promise.allSettled([
-        import('./level0.js?v=1.16'), import('./level1.js?v=1.16'), import('./level2.js?v=1.16'),
-        import('./level3.js?v=1.16'), import('./level4.js?v=1.16'), import('./level5.js?v=1.16'), import('./level6.js?v=1.16'), import('./level7.js?v=1.16')
+        import('./level0.js?v=1.17'), import('./level1.js?v=1.17'), import('./level2.js?v=1.17'),
+        import('./level3.js?v=1.17'), import('./level4.js?v=1.17'), import('./level5.js?v=1.17'), import('./level6.js?v=1.17'), import('./level7.js?v=1.17')
       ]);
       const levelModules = levelResults.map(result=>result.status==='fulfilled'?result.value:null);
       const LEVEL_BUILDERS = Object.freeze(levelModules.map((module, number) => {
@@ -326,7 +327,11 @@
         pendingBlack=fromBlack; player = name; level = number;
         $('instructionLevel').textContent = level===0?'Level 0 · Tutorial und Ausstellung':`Labor ${level} von ${LEVEL_COUNT}`;
         $('rideInstruction').hidden=number!==2;
-        $('reachValue').textContent='1,80';
+        const surfaceLevel=number===4||number===5;
+        $('surfaceInstruction').hidden=!surfaceLevel;
+        $('clickInstruction').textContent=surfaceLevel?'klicke das Modell für Informationen oder nimm eine Gesteinsprobe in die Probentasche.':'nimm den Gegenstand auf und klicke erneut zum Absetzen.';
+        for(const id of ['rotateInstruction','tiltInstruction','carryInstruction'])$(id).hidden=surfaceLevel;
+        $('reachValue').textContent=number===4||number===5?'2,40':'1,80';
         $('instructionIntro').textContent=levelModules[number]?.INSTRUCTIONS ?? 'Erkunde das Labor und überprüfe deine Beobachtungen durch eigene Versuche.';
         $('instructionLevel').textContent=number===2?`Labor 2 von ${LEVEL_COUNT} · Planetarium`:$('instructionLevel').textContent;
         show('instructions'); $('go').focus();

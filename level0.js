@@ -1,5 +1,5 @@
 // Level 0: Steuerungstutorial und exakt sechs Lernziel-Tische.
-import {THREE,TABLE,box} from './engine.js?v=5.24';
+import {THREE,TABLE,box} from './engine.js?v=5.25';
 import {mat,texture,V,litMaterial} from './astro-room.js?v=1.15';
 import {hall} from './museum.js?v=1.15';
 import {ALL_EXHIBITS} from './exhibits.js?v=1.09';

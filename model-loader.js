@@ -1,5 +1,5 @@
 // Einheitlicher GLB-Loader für alle Ausstellungen, Three.js r170.
-import {THREE} from './engine.js?v=5.24';
+import {THREE} from './engine.js?v=5.25';
 export const THREE_ADDONS='https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/';
 // DRACOLoader hängt Dateinamen an den Pfad an. Deshalb vollständiges Verzeichnis mit /,
 // NICHT die Domain https://jsdelivr.net ohne Decoder-Dateien.

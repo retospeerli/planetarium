@@ -1,4 +1,4 @@
-import {THREE,box} from './engine.js?v=5.24';
+import {THREE,box} from './engine.js?v=5.25';
 import {ephemeris,EARTH_KM,MOON_KM,eclToWorld,advance,moonFraction,MAX_DATE} from './ephemeris.js';
 import {V,TAU,texture,mat,room,panel,display,button,solarVisual,litMaterial,orientBody,dateText,dateDialog,changeDate} from './astro-room.js?v=1.15';
 export const INSTRUCTIONS='Erkunde Erde, Mond, Sonne und die Ausstellung in Ruhe. Mit dem Schalter am Ausgang öffnest du die Tür zum nächsten Raum.';

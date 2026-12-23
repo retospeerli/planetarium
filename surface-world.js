@@ -1,25 +1,26 @@
 // Lunar/Martian landscape environments. One Three.js unit = one metre.
 // Near the exhibits the ground is almost level, while real 3-D relief continues
 // far beyond the invisible circular walk boundary. No room walls or ceiling.
-import {THREE,EYE,box} from './engine.js?v=5.24';
-import {mat,simpleExit} from './astro-room.js?v=1.15';
-import {modelStatus,startModelLoading} from './model-loader.js?v=1.15';
-import {addExhibit} from './museum.js?v=1.15';
+import {THREE} from './engine.js?v=5.25';
 
 const TAU=2*Math.PI,SURFACE_RADIUS=240;
 const MAPS={
- moon:['./assets/surface/moon-regolith.webp','./assets/surface/moon-normal.webp'],
- mars:['./assets/surface/mars-regolith.webp','./assets/surface/mars-normal.webp']
+ moon:['./assets/surface/moon-regolith117.webp','./assets/surface/moon-normal117.webp','./assets/surface/moon-rough117.webp'],
+ mars:['./assets/surface/mars-regolith117.webp','./assets/surface/mars-normal117.webp','./assets/surface/mars-rough117.webp']
 };
 const smooth=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);};
 export function random(seed){return ()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);}
-export function surfaceHeight(kind,half,zones=[]){
+export function surfaceHeight(kind,half,zones=[],habitat=false){
  const moon=kind==='moon';
  // Distant topography, not an invented map of a specific historic landing site.
  const craters=moon?[[36,-39,11,2.1],[-42,28,14,2.6],[-70,-55,23,3.4],[78,39,19,3.1],[22,98,24,3.7]]:[[-55,-49,22,2.1],[67,64,27,3.0]];
  return (x,z)=>{
   const r=Math.hypot(x,z),a=Math.atan2(z,x);
   let h=.022*Math.sin(x*.83+Math.sin(z*.43))+.016*Math.cos(z*1.14-x*.31)+.009*Math.sin(x*2.4+z*1.6);
+  if(habitat){
+   h+=.16*Math.sin(x*.23+Math.sin(z*.20)*1.5)+.12*Math.cos(z*.29-x*.12)+.065*Math.sin(x*.72+z*.77);
+   for(const [cx,cz,rad,depth] of craters){const d=Math.hypot(x-cx,z-cz)/rad;if(d<1.5)h+=-depth*Math.max(0,1-d*d)**2+depth*.25*Math.exp(-(((d-1)/.19)**2));}
+  }
   for(const q of zones){const d=Math.hypot(x-q.x,z-q.z);h*=smooth(q.r,q.r+1.8,d);}
   // Keep the existing door/tunnel floor flush with the planetary surface.
   if(Math.abs(x)<2.0&&z< -half+3)h*=smooth(.9,2,Math.abs(x));
@@ -31,6 +32,10 @@ export function surfaceHeight(kind,half,zones=[]){
   for(const [cx,cz,rad,depth] of craters){
    const d=Math.hypot(x-cx,z-cz)/rad;
    if(d<1.6)h+=far*(-depth*Math.max(0,1-d*d)**1.7+depth*.36*Math.exp(-(((d-1)/.19)**2)));
+  }
+  if(habitat){
+   const mountains=moon?[[70,-110,36,9],[-90,-85,33,11],[150,40,42,13]]:[[75,-100,27,17],[-90,-78,27,19],[130,45,38,15],[-58,120,30,13]];
+   for(const [cx,cz,rad,H] of mountains){const d=Math.hypot(x-cx,z-cz)/rad;h+=H*(1-smooth(moon?.02:.42,1.20,d))*(.84+.16*Math.sin(x*.13+z*.12));}
   }
   return h;
  };
@@ -48,7 +53,7 @@ function terrainMesh(kind,half,height,renderer){
  const p=[],uv=[],colors=[],idx=[];
  for(const r of radii)for(let j=0;j<=n;j++){
   const a=TAU*j/n,x=r*Math.cos(a),z=r*Math.sin(a),y=height(x,z);
-  p.push(x,y,z);uv.push(x/3.0,z/3.0);
+  p.push(x,y,z);uv.push(x/2.4,z/2.4);
   const shade=1+.09*Math.sin(x*.38+Math.sin(z*.19))+.075*Math.cos(z*.25-x*.17)+.04*Math.sin(x*.93+z*.61);
   colors.push(shade,shade,shade);
  }
@@ -59,22 +64,37 @@ function terrainMesh(kind,half,height,renderer){
  const center=p.length/3;p.push(0,height(0,0),0);uv.push(0,0);colors.push(1,1,1);
  for(let j=0;j<n;j++)idx.push(center,j+1,j);
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));g.setIndex(idx);g.computeVertexNormals();
- const [color,normal]=MAPS[kind],material=new THREE.MeshStandardMaterial({map:texture(color,false,renderer),normalMap:texture(normal,true,renderer),normalScale:new THREE.Vector2(.83,.83),roughness:1,metalness:0,vertexColors:true});
+ const [color,normal,rough]=MAPS[kind],material=new THREE.MeshPhysicalMaterial({specularIntensity:kind==='moon'?.30:.12,map:texture(color,false,renderer),normalMap:texture(normal,true,renderer),roughnessMap:texture(rough,true,renderer),normalScale:new THREE.Vector2(kind==='moon'?.9:.63,kind==='moon'?.9:.63),roughness:1,metalness:0,vertexColors:true});
  const m=new THREE.Mesh(g,material);m.receiveShadow=true;m.raycast=()=>{};return m;
 }
-function marsSky(){
+// Angular sky radiance: the solar disc and forward-scattered dust share the
+// actual direction of the shadow-casting light. Lunar glare is optical, not atmosphere.
+function planetarySky(moon,sunDir){
  const m=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,toneMapped:true,
- vertexShader:'varying vec3 vDir; void main(){vDir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
- fragmentShader:`varying vec3 vDir;void main(){float y=normalize(vDir).y;
- vec3 horizon=vec3(.62,.36,.21),high=vec3(.22,.105,.065);
- vec3 c=mix(horizon,high,smoothstep(-.02,.86,y));
+ uniforms:{uSun:{value:sunDir},uMoon:{value:moon?1:0}},
+ vertexShader:'varying vec3 vWorld; void main(){vec4 p=modelMatrix*vec4(position,1.);vWorld=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}',
+ fragmentShader:`varying vec3 vWorld;uniform vec3 uSun;uniform int uMoon;
+ float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+ void main(){vec3 d=normalize(vWorld-cameraPosition);float a=acos(clamp(dot(d,uSun),-1.,1.));vec3 c;
+ if(uMoon==1){
+  vec2 uv=vec2(atan(d.z,d.x)/6.283185+.5,asin(d.y)/3.14159+.5)*vec2(1250.,625.);
+  vec2 cell=floor(uv),f=fract(uv)-.5;float star=step(.9975,hash(cell))*exp(-dot(f,f)*110.);
+  c=vec3(star*.72)+vec3(1.,.98,.92)*(2.8*exp(-a*a/.00020)+.22*exp(-a*a/.003));
+  c+=vec3(16.)*(1.-smoothstep(.0043,.0054,a));
+ }else{
+  float y=max(0.,d.y);vec3 horizon=vec3(.60,.35,.19),high=vec3(.24,.14,.095);
+  c=mix(horizon,high,smoothstep(0.,.9,y));
+  float forward=exp(-a*a/.025);c=mix(c,vec3(.20,.44,.76),forward*.92);
+  c+=vec3(.25,.52,1.)*(.85*exp(-a*a/.0018));
+  c+=vec3(.32,1.5,3.5)*(1.-smoothstep(.0030,.0044,a));
+ }
  gl_FragColor=vec4(c,1.);
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
  }`});
- const mesh=new THREE.Mesh(new THREE.SphereGeometry(SURFACE_RADIUS+25,48,28),m);mesh.renderOrder=-100;mesh.raycast=()=>{};return mesh;
+ const mesh=new THREE.Mesh(new THREE.SphereGeometry(SURFACE_RADIUS+25,64,40),m);mesh.name='Planetarischer Himmel';mesh.renderOrder=-100;mesh.raycast=()=>{};return mesh;
 }
-function addRocks(root,kind,half,height,zones,excluded){
+function addRocks(root,kind,half,height,zones,excluded,engine){
  const rnd=random(kind==='moon'?3491:93619),mars=kind==='mars';
  const shapes=[];
  for(let s=0;s<5;s++){
@@ -88,20 +108,21 @@ function addRocks(root,kind,half,height,zones,excluded){
   g.computeVertexNormals();shapes.push(g);
  }
  const rockMat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,flatShading:true});
- const groups=shapes.map(g=>new THREE.InstancedMesh(g,rockMat,mars?260:90));
+ const groups=shapes.map(g=>new THREE.InstancedMesh(g,rockMat,mars?450:350));
  const counts=groups.map(()=>0),dummy=new THREE.Object3D(),color=new THREE.Color();
- for(let i=0;i<(mars?1150:350);i++){
+ for(let i=0;i<(mars?2100:1500);i++){
   const r=2+Math.sqrt(rnd())*(half+60),a=rnd()*TAU,x=r*Math.cos(a),z=r*Math.sin(a);
   if(z < -half+5&&Math.abs(x)<3.8||zones.some(q=>Math.hypot(x-q.x,z-q.z)<q.r+1)||excluded?.(x,z))continue;
   const k=Math.floor(rnd()*groups.length),group=groups[k];if(counts[k]>=group.count)continue;
-  const near=r<half+3,scale=near?(mars?.035+.28*rnd()**3:.015+.095*rnd()**3):.14+1.35*rnd()**3;
+  const near=r<half+3,scale=near?(mars?.035+.70*rnd()**4:.018+.43*rnd()**4):.14+1.35*rnd()**3;
   dummy.position.set(x,height(x,z)+scale*.22,z);dummy.rotation.set((rnd()-.5)*.6,rnd()*TAU,(rnd()-.5)*.7);
   dummy.scale.set(scale*(.7+rnd()*.8),scale*(.5+rnd()*.55),scale*(.7+rnd()*.8));dummy.updateMatrix();
   const c=.75+rnd()*.36;
   color.set(mars?0x8b6650:0x77736d).multiplyScalar(c);
   group.setMatrixAt(counts[k],dummy.matrix);group.setColorAt(counts[k]++,color);
+  if(near&&scale>.24&&engine){const b=new THREE.Box3().setFromCenterAndSize(dummy.position,new THREE.Vector3(scale*1.35,scale*.9,scale*1.35));engine.furniture.push(b);}
  }
- groups.forEach((g,i)=>{g.count=counts[i];g.castShadow=mars;g.receiveShadow=true;g.raycast=()=>{};g.instanceMatrix.needsUpdate=true;if(g.instanceColor)g.instanceColor.needsUpdate=true;root.add(g);});
+ groups.forEach((g,i)=>{g.count=counts[i];g.castShadow=true;g.receiveShadow=true;g.raycast=()=>{};g.instanceMatrix.needsUpdate=true;if(g.instanceColor)g.instanceColor.needsUpdate=true;root.add(g);});
 }
 // A simple outdoor PBR environment (only sky and regolith, not an indoor RoomEnvironment).
 function surfaceEnvironment(engine,kind){
@@ -116,47 +137,32 @@ function surfaceEnvironment(engine,kind){
  }catch(error){console.error('Gelände-PBR-Umgebung:',error);}
  return ()=>{engine.scene.environment=old;engine.scene.environmentIntensity=intensity;target?.dispose();};
 }
-export function surfaceRoom(engine,{kind,half,zones=[],excluded}){
+export function surfaceRoom(engine,{kind,half,zones=[],excluded,habitat=false}){
  const scene=engine.scene,prev={far:engine.camera.far,bg:scene.background,fog:scene.fog,ambient:engine.ambientLight.intensity,main:engine.mainLight.intensity,fill:engine.fillLight.intensity};
  engine.setMainTableVisible(false);engine.roomHalf=half;engine.circularWalk=true;engine.doorShiftZ=8.5-half;
  engine.roomShell.forEach(o=>o.visible=false);for(const {object,z} of engine.portalParts)object.position.z=z+engine.doorShiftZ;
- const moon=kind==='moon',height=surfaceHeight(kind,half,zones);engine.groundHeight=height;engine.interactionReach=2.1;
+ const moon=kind==='moon',height=surfaceHeight(kind,half,zones,habitat);engine.groundHeight=height;engine.interactionReach=2.1;
  scene.background=new THREE.Color(moon?0x020202:0x9c6549);
- scene.fog=moon?null:new THREE.Fog(0xb17b58,48,220);
+ scene.fog=moon?null:new THREE.FogExp2(0xb17b58,.010);
  engine.camera.far=SURFACE_RADIUS+40;engine.camera.updateProjectionMatrix();
  engine.ambientLight.intensity=0;engine.mainLight.intensity=0;engine.fillLight.intensity=0;
  const root=new THREE.Group();root.name=moon?'Mondoberfläche':'Marsoberfläche';engine.add(root,{solid:false});
- if(!moon)root.add(marsSky());
+ const sunDir=new THREE.Vector3(moon?-.72:-.55,moon?.63:.145,-.84).normalize();
+ root.add(planetarySky(moon,sunDir));
+ if(moon){
+  const rng=random(1969),p=[],col=[];for(let i=0;i<2100;i++){const y=rng()*.98+.02,a=rng()*TAU,r=Math.sqrt(1-y*y),c=.18+rng()*.48;p.push(230*r*Math.cos(a),230*y,230*r*Math.sin(a));col.push(c,c,c*1.05);}
+  const sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.Float32BufferAttribute(p,3));sg.setAttribute('color',new THREE.Float32BufferAttribute(col,3));const star=new THREE.Points(sg,new THREE.PointsMaterial({vertexColors:true,size:1.15,sizeAttenuation:false,transparent:true,opacity:.82,fog:false,depthWrite:false,toneMapped:false}));star.raycast=()=>{};root.add(star);
+  const map=texture("./assets/level3-earth.jpg",false,engine.renderer);const earth=new THREE.Mesh(new THREE.SphereGeometry(3.65,64,40),new THREE.MeshStandardMaterial({map,roughness:1,fog:false}));earth.position.set(146,40,-163);earth.name="Erde am Mondhorizont";root.add(earth);earth.raycast=()=>{};}
  root.add(terrainMesh(kind,half,height,engine.renderer));
  // Sunlight and shadows: very directional on the airless Moon, softer on Mars.
- const hemi=new THREE.HemisphereLight(moon?0xd5d2cb:0xf6e0d1,moon?0x65605a:0xb89578,moon?.35:1.10);root.add(hemi);
- const sun=new THREE.DirectionalLight(moon?0xfff5e6:0xffeddc,moon?3.4:2.35);sun.position.set(-21,28,16);sun.target.position.set(0,0,0);root.add(sun,sun.target);
- sun.castShadow=true;const d=half+4;Object.assign(sun.shadow.camera,{left:-d,right:d,top:d,bottom:-d,near:.2,far:110});sun.shadow.camera.updateProjectionMatrix();sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.00018;sun.shadow.normalBias=.024;sun.shadow.radius=moon?1:2;
- addRocks(root,kind,half,height,zones,excluded);
+ const hemi=new THREE.HemisphereLight(moon?0xd5d2cb:0xf6e0d1,moon?0x65605a:0xb89578,moon?.065:.85);root.add(hemi);
+ const sun=new THREE.DirectionalLight(moon?0xfffaf3:0xbfd6ff,moon?3.25:2.15);sun.position.copy(sunDir).multiplyScalar(150);sun.target.position.set(0,0,0);root.add(sun,sun.target);
+ sun.castShadow=true;const d=half+4;Object.assign(sun.shadow.camera,{left:-d,right:d,top:d,bottom:-d,near:1,far:310});sun.shadow.camera.updateProjectionMatrix();sun.shadow.mapSize.set(4096,4096);sun.shadow.bias=-.00018;sun.shadow.normalBias=.024;sun.shadow.radius=moon?1:2;
+ addRocks(root,kind,half,height,zones,excluded,habitat?engine:null);
  const restoreEnv=surfaceEnvironment(engine,kind);
  return {root,height,restore(){
   restoreEnv();scene.background=prev.bg;scene.fog=prev.fog;engine.camera.far=prev.far;engine.camera.updateProjectionMatrix();engine.ambientLight.intensity=prev.ambient;engine.mainLight.intensity=prev.main;engine.fillLight.intensity=prev.fill;engine.setPlanetariumMode(false);
  }};
-}
-// Small sign next to the real model, never a pedestal underneath it.
-export function groundExhibit(engine,world,meta){
- const pivot=new THREE.Group();pivot.position.set(meta.x,world.height(meta.x,meta.z),meta.z);pivot.rotation.y=meta.yaw??0;engine.add(pivot,{solid:false});
- const [dx,dz]=meta.signOffset??[1.8,1.0],control=new THREE.Group();
- control.position.set(meta.x+dx,world.height(meta.x+dx,meta.z+dz),meta.z+dz);control.rotation.y=meta.signYaw??0;
- control.add(box(.09,.80,.10,mat(0x555352),0,.40,-.07),box(1.68,.44,.075,mat(0x303941),0,.96,-.045));
- engine.addFurniture(control,new THREE.Box3().setFromObject(control));
- const status=modelStatus(1.62,.40,meta.name);status.mesh.position.set(0,.96,.003);control.add(status.mesh);
- engine.register(status.mesh,{solid:false,interactive:true,hoverHint:'Modellinformationen',onClick(){engine.showInteractionNotice(meta.name+' — '+meta.kind+'\n'+status.message);}});
- const ex={meta:{...meta,groundModel:true,height:0},pivot,control,status,loaded:false,rotating:false};
- ex.onModelLoaded=gltf=>{
-  pivot.updateWorldMatrix(true,true);
-  const bb=new THREE.Box3().setFromObject(ex.modelHolder);if(meta.collisionCore){
-   const [w,d]=meta.collisionCore;bb.min.x=meta.x-w/2;bb.max.x=meta.x+w/2;bb.min.z=meta.z-d/2;bb.max.z=meta.z+d/2;
-  }
-  engine.furniture.push(bb);
-  meta.onLoaded?.(ex,gltf,world);
- };
- return ex;
 }
 // Surface-conforming decal, with no collision and no floating rectangle.
 function strip(root,height,texture,point,width,segments=120){
@@ -225,20 +231,4 @@ export function lunarFootprints(world){
    m.receiveShadow=true;m.raycast=()=>{};m.renderOrder=1;world.root.add(m);
   }
  }
-}
-// Shared lifecycle, so leaving a landscape restores the standard engine,
-// stops asynchronous loading and disposes the Perseverance mixer.
-export function buildSurfaceLevel(engine,{kind,half,ground,secondary=[],exitTask,spawn,excluded,decorate}){
- engine.setTask(null,'');
- const zones=[...ground.map(m=>({x:m.x,z:m.z,r:m.clearRadius??3})),...secondary.map(m=>({x:m.x,z:m.z,r:Math.hypot(m.width??2.8,m.depth??2.7)/2+.4}))];
- const world=surfaceRoom(engine,{kind,half,zones,excluded});
- const objects=ground.map(m=>groundExhibit(engine,world,m));
- for(const m of secondary){const ex=addExhibit(engine,m);if(ex)objects.push(ex);}
- decorate?.(world);
- simpleExit(engine,{half,...exitTask,z:-half+.88});
- engine.camera.position.set(spawn[0],EYE+world.height(spawn[0],spawn[1]),spawn[1]);engine.yaw=0;engine.pitch=spawn[2]??.04;engine.applyView();
- const loading=startModelLoading(objects);
- engine.setUpdate(dt=>{for(const ex of objects){if(ex.loaded&&ex.rotating)ex.pivot.rotation.y+=dt*.55;ex.animation?.update(dt);}});
- engine.setCleanup(()=>{loading.stop();for(const ex of objects)ex.animation?.dispose();world.restore();});
- return {world,objects};
 }

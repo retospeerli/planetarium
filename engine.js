@@ -475,6 +475,7 @@ export class LabEngine {
   setPlanetariumMode(enabled=false) {
     this.roomHalf=enabled?5.5:ROOM;
     this.circularWalk=false;this.groundHeight=null;
+    this.surfaceMovement=null;this.surfaceJump=null;this.surfaceFrame=null;
     this.doorShiftZ=ROOM-this.roomHalf;
     for(const part of this.roomShell)part.visible=!enabled;
     for(const {object,z} of this.portalParts)object.position.z=z+this.doorShiftZ;
@@ -686,6 +687,8 @@ export class LabEngine {
     this.syncHUD();
   }
   movePlayer(dt) {
+    // Optionale planetare Boden-/Sprungphysik; alle anderen Level unverändert.
+    if(this.surfaceMovement){this.surfaceMovement(dt);return;}
     const down=(...codes)=>codes.some(code=>this.keys.has(code));
     const forward=Number(down('ArrowUp','KeyW'))-Number(down('ArrowDown','KeyS'));
     const strafe=Number(down('ArrowRight','KeyD'))-Number(down('ArrowLeft','KeyA'));
@@ -804,6 +807,7 @@ export class LabEngine {
         e.preventDefault();this.keys.add(e.code);return;
       }
       if(this.state!=='playing'||this.ride)return;
+      if(e.code==='Space'&&this.surfaceJump){e.preventDefault();if(!e.repeat)this.surfaceJump();return;}
       const rotations={KeyQ:'Q',KeyE:'E',KeyR:'R',KeyF:'F',KeyT:'T',KeyG:'G',Space:'E',ControlLeft:'F',ControlRight:'F'};
       if(rotations[e.code]){
         e.preventDefault();if(e.repeat)return;
@@ -1132,6 +1136,7 @@ export class LabEngine {
     }
     if(this.state==='transitioning'&&now-this.transitionAt>=FADE_MS){this.state='won';this.onWin();}
     if(this.ride)this.updateRideCamera(); // nach der Modellbewegung, ohne Frame-Verzögerung
+    this.surfaceFrame?.(dt);
     this.syncOptics();
     this.renderer.render(this.scene,this.camera);
   }
