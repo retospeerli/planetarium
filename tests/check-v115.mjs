@@ -4,13 +4,13 @@ import {APOLLO_EXHIBITS,MARS_EXHIBITS,ISS_EXHIBITS} from '../exhibits.js';
 const read=f=>readFileSync(new URL('../'+f,import.meta.url),'utf8');
 const planet=read('level2.js'),solar=read('level3.js'),moon=read('level4.js'),mars=read('level5.js'),iss=read('level6.js'),world=read('surface-world.js'),loader=read('model-loader.js'),engine=read('engine.js'),index=read('index.html');
 assert(planet.includes('PLANETARIUM_HALF=9'));
-assert(planet.includes('earthMarker.position.set(earth.position.x,.023,earth.position.z)'));
-assert(planet.includes('sun,earth,moon,earthMarker,...eclipseStation.bodyRoots'));
+assert(planet.includes('floorEarthMarker.position.set(earth.position.x,0,earth.position.z)'));
+assert(planet.includes('sun,earth,moon,floorEarthMarker,...eclipseStation.bodyRoots'));
 assert(solar.includes('HALF=19'));
-assert(moon.includes('MOON_HALF=20')&&moon.includes('lifeSize:true,fit:\'height\''));
+assert(moon.includes('MOON_HALF=56')&&moon.includes('lifeSize:true,fit:\'height\''));
 assert(moon.includes('LUNAR_MODULE_HEIGHT=22*.3048+11*.0254'));
 assert(moon.includes('decorate:lunarFootprints'));
-assert(mars.includes('MARS_HALF=23')&&mars.includes('worldScale:1'));
+assert(mars.includes('MARS_HALF=60')&&mars.includes('worldScale:1'));
 assert(iss.includes('ISS_EXHIBITS')&&iss.includes('buildMuseum'));
 assert(index.includes('4 · Mond / Apollo')&&index.includes('5 · Mars')&&index.includes('6 · ISS'));
 const layout=Function('return '+mars.slice(mars.indexOf('export const ROVER_LAYOUT=')+'export const ROVER_LAYOUT='.length,mars.indexOf(';\n// Existing non-vehicle')))();
@@ -40,7 +40,7 @@ for(const kind of ['moon','mars']){
  assert(hi-lo>4,'Fernrelief fehlt');
 }
 assert(world.includes('engine.roomShell.forEach(o=>o.visible=false)')&&world.includes('engine.circularWalk=true'));
-assert(world.includes('height(a[0],a[1])+.009')&&world.includes('meta.onLoaded?.(ex,gltf,world)'));
+assert(world.includes('height(a[0],a[1])+.009')&&read('habitat-level.js').includes('m.onLoaded?.(ex,gltf,world)'));
 assert(engine.includes('this.circularWalk=false;this.groundHeight=null')&&engine.includes('Math.hypot(x,z)>edge'));
 assert(loader.includes('meta.worldScale??(meta.lifeSize?meta.size/max')&&loader.includes('o.castShadow=!!meta.groundModel'));
 assert(mars.includes('createMastAnimation(THREE,gltf')&&mars.includes('wheelTracks(world,ex,layout.track)'));

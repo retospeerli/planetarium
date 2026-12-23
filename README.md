@@ -1,4 +1,13 @@
-# Astronomie-Escape-Room V1.17
+# Astronomie-Escape-Room V1.18
+
+## V1.18 – Planetarium (Level 2)
+
+- Planetarium aus dem bereitgestellten Level-3-Modul V5.73 übernommen. Das Astronomie-Projekt bleibt eigenständig: Level 2, bisherige Three.js-0.170.0-Engine, bisheriger dunkler Boden/Brüstung, 18 × 18 m Raum und bisherige einfache Ausgangsfrage. Kalender- und Mondphasenaufgaben, Mitfahrmodus und weitere Forschungsstationen bleiben freiwillig verfügbar. Kein fachfremder Recherche-PC oder neues Pflicht-PIN-Rätsel.
+- Neuer Finsternistisch: 4,90 × 2,45 m mit 1,60 m Durchmesser der geneigten Mondbahn; Sonne und Erde an den Tischenden, Gehstreifen auf allen Seiten. Vier flache Bedienknöpfe und das runde i-Signet nebeneinander. Die farbigen Linien für die statischen Schattenstellungen bleiben; keine farbigen Beschriftungstafeln. Während des Durchlaufs berechnet der Shader den Schatten aus den astronomischen Radien und Entfernungen, unabhängig von den vergrösserten Modellkörpern.
+- 24 Sekunden Durchlauf entsprechen 8 Stunden (−4 h bis +4 h um den zentralen Kontakt); gemeinsame Uhr für Erdrotation, Erdumlauf und Kepler-Mondbahn. Zeit-/Kontaktanzeige und Info-Dialog aus der gelieferten Vorlage, einschliesslich Erklärung zu Grössen- und Abstandsverhältnissen. Die Beispielbahn ist eine Modellfinsternis in Knotennähe und Erdnähe, kein rekonstruiertes Datum. Die übrigen Darstellungen bleiben Anschauungsmodelle. Der leuchtende Bodenmarker folgt der tatsächlichen Modell-Erdposition auch bei Pausen und Zeitsprüngen.
+- Die Level 0, 1, 3–7 und alle ihre Quellen/Assets bleiben bytegenau unverändert. Vorhandene lokale Planetentexturen werden weiterhin verwendet. Die optionalen Medien `textures/milkyway.jpg`, `textures/earth_day.jpg`, `textures/earth_clouds.jpg`, `textures/moon.jpg`, `assets/mondphasen.jpg` und `assets/video3.mp4` sind nicht in den gelieferten Archiven enthalten; vorhandene Rückfallmechanismen bleiben aktiv.
+- Prüfung: `node tests/check.mjs` bestanden; lokaler Chromium/WebGL-Test: Level 2 geladen, Shader gerendert, Info geöffnet/geschlossen, Sonnen- und Mondfinsternis ausgewählt, Zeitdurchlauf mit Erdrotation kontrolliert, Bodenmarker bewegt, bisherige Tür geöffnet. Keine vollständige manuelle Durchspielung oder Performance-Messung auf Schulcomputern. Keine Veröffentlichung auf GitHub durchgeführt.
+- **Installation:** Update für V1.17 in der Repository-Wurzel entpacken und überschreiben. Keine Modelle oder Texturen nochmals hochladen. Das Komplettpaket enthält sämtliche bisherigen Projektdateien.
 
 ## V1.17 – Betretbare Mond- und Marsbasis
 

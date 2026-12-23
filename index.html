@@ -185,6 +185,20 @@
       <form id="doorForm" novalidate><label id="doorLabel" for="doorCode">Buchstabencode</label><input id="doorCode" autocomplete="off" spellcheck="false" maxlength="24" required><div id="numberPad" hidden></div><p id="doorError" class="error" role="alert"></p><button type="submit">Tür entriegeln</button><button type="button" id="doorCancel" class="secondary">Zurück ins Labor</button></form>
     </div>
   </section>
+  <section class="overlay" id="eclipseInfo" role="dialog" aria-modal="true" aria-labelledby="eclipseInfoTitle" hidden>
+    <div class="panel" style="width:min(100%,680px);font-size:1.08rem">
+      <h2 id="eclipseInfoTitle">Warum ist das Modell nicht massstäblich?</h2>
+      <p>Im Modell sind Sonne, Erde und Mond so gross und so nahe beieinander dargestellt, dass du ihre Bewegungen gut beobachten kannst.</p>
+      <p><strong>Wenn die Erde wirklich 24 cm Durchmesser hätte, müsste …</strong></p>
+      <ul>
+        <li>die Sonne rund 26 m Durchmesser haben und etwa 2,8 km entfernt stehen,</li>
+        <li>der Mond nur etwa 6,5 cm Durchmesser haben und im Mittel gut 7 m von der Erde entfernt sein.</li>
+      </ul>
+      <p>Das passt nicht auf den Tisch! Deshalb sind die sichtbaren Kugeln, Abstände und eingezeichneten Schattenstrahlen nur ein Modell.</p>
+      <p><strong>Die Zeit stimmt:</strong> 24 Sekunden im Spiel entsprechen 8 Stunden im Weltall. Die Erde dreht sich in dieser Zeit um rund 120°, der Mond bewegt sich nur wenige Grad auf seiner Bahn und die Erde rückt auf ihrer Sonnenumlaufbahn ein kleines Stück weiter. Der Schatten auf den Kugeln wird mit astronomischen Grössen und Abständen berechnet.</p>
+      <div class="actions"><button type="button" id="eclipseInfoClose" class="secondary">Zurück ins Planetarium</button></div>
+    </div>
+  </section>
   <section class="overlay" id="quizDialog" role="dialog" aria-modal="true" aria-labelledby="quizTitle" hidden>
     <div class="panel"><div class="tag">Forschungsstation</div><h2 id="quizTitle"></h2><p id="quizDescription"></p>
       <div id="quizItems"></div><p id="quizFeedback" class="quizFeedback" role="status"></p><div id="quizReward" hidden></div>
@@ -198,7 +212,7 @@
     // Die HTML-Datei enthält nur die UI und die Ablaufsteuerung.
     let masterActive=false; // Nur für die laufende Sitzung, kein localStorage.
     const $ = id => document.getElementById(id);
-    const screens = ['start','instructions','success','fatal','codeDialog','quizDialog'];
+    const screens = ['start','instructions','success','fatal','codeDialog','quizDialog','eclipseInfo'];
     function show(screen) {
       for (const id of screens) $(id).hidden = id !== screen;
       $('reset').hidden = screen !== null;
@@ -218,7 +232,7 @@
         import('./crypto.js?v=1.03'), import('./engine.js?v=5.25')
       ]);
       const levelResults = await Promise.allSettled([
-        import('./level0.js?v=1.17'), import('./level1.js?v=1.17'), import('./level2.js?v=1.17'),
+        import('./level0.js?v=1.17'), import('./level1.js?v=1.17'), import('./level2.js?v=1.18'),
         import('./level3.js?v=1.17'), import('./level4.js?v=1.17'), import('./level5.js?v=1.17'), import('./level6.js?v=1.17'), import('./level7.js?v=1.17')
       ]);
       const levelModules = levelResults.map(result=>result.status==='fulfilled'?result.value:null);
@@ -275,6 +289,18 @@
         onQuiz: openQuiz,
         onCode: request => { activeCode=request; $('codeTitle').textContent=request.title; $('doorCode').value=''; $('doorError').textContent=''; $('doorLabel').textContent=request.numeric?`${request.length}-stelliger Zahlencode`:'Buchstabencode'; $('doorCode').maxLength=request.numeric?request.length:24; $('doorCode').inputMode=request.numeric?'numeric':'text'; $('doorCode').classList.toggle('numeric',!!request.numeric); $('doorCode').classList.toggle('longPin',!!request.numeric&&request.length>6); $('numberPad').hidden=!request.numeric; show('codeDialog'); $('doorCode').focus(); }
       });
+      // Read-only information for the small eclipse experiment (level 2).
+      function openEclipseInfo(){
+        if(level!==2||engine.dialogOpen||!['playing','escaping'].includes(engine.state))return;
+        engine.dialogOpen=true;engine.releaseMouse();show('eclipseInfo');$('eclipseInfoClose').focus();
+      }
+      function closeEclipseInfo(){
+        if($('eclipseInfo').hidden)return;
+        show(null);engine.dialogOpen=false;engine.syncHUD();engine.captureMouse();
+      }
+      engine.canvas.addEventListener('eclipse-info',openEclipseInfo);
+      $('eclipseInfoClose').addEventListener('click',closeEclipseInfo);
+      document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('eclipseInfo').hidden){e.preventDefault();closeEclipseInfo();}});
       // Generische Quiz-Oberfläche. Antwortreihenfolge bleibt in der Level-Datei.
       let quizAnswers=[];
       function phaseIcon(fraction,waxing) {

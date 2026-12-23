@@ -30,3 +30,6 @@ import "./check-v114.mjs";
 import "./check-v115.mjs";
 
 import "./check-v116.mjs";
+
+import "./check-v117.mjs";
+import "./check-v118.mjs";
