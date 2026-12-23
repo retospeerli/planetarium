@@ -6,6 +6,7 @@ import {panel} from './astro-room.js?v=1.29';
 import {roundWindowWall} from './moon-base.js?v=1.23';
 import {lunarAirlockState} from './moon-airlock.js?v=1.23';
 import {buildRoundPressureDoor,buildDoorButton,buildPressureLever} from './moon-airlock-hardware.js?v=1.23';
+import {createMoonPCScreen} from './moon-pc-screen.js?v=1.33';
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),PI=Math.PI;
 export const BASE=Object.freeze({front:20,back:34,airlock:16,floor:.36,half:9.45,mid:3.15,exit:35.7});
 const mat=(color,extra={})=>new THREE.MeshStandardMaterial({color,roughness:.72,...extra});
@@ -208,7 +209,7 @@ export function buildHabitat(engine,world,{kind,notice,deposit,exitTask,moonMiss
   const seat=new THREE.Mesh(new THREE.SphereGeometry(1,20,12),cushion);seat.scale.set(.26,.085,.26);seat.position.set(0,.50,.015);g.add(seat);
   const back=new THREE.Mesh(new THREE.SphereGeometry(1,20,12),cushion);back.scale.set(.245,.29,.083);back.rotation.x=-.13;back.position.set(0,.78,-.19);g.add(back);
   for(const s of [-1,1]){g.add(box(.045,.17,.05,steel,s*.22,.62,.01));const arm=new THREE.Mesh(new THREE.SphereGeometry(1,16,8),dark);arm.scale.set(.05,.028,.15);arm.position.set(s*.22,.71,.01);g.add(arm);}for(let i=0;i<5;i++){const a=i*2*PI/5;beam(g,[0,.12,0],[.27*Math.cos(a),.12,.27*Math.sin(a)],.035,steel);g.add(cylinder(.054,.045,dark,.27*Math.cos(a),.065,.27*Math.sin(a)));}return furniture(engine,root,g);}
- function addMonitor(g,title,lines,x,y,z,yaw=0,w=.76,h=.46){const holder=new THREE.Group();holder.position.set(x,y,z);holder.rotation.y=yaw;g.add(holder);holder.add(box(w+.05,h+.05,.065,dark),box(.07,.20,.08,steel,0,-h/2-.10,-.03),box(.29,.035,.18,steel,0,-h/2-.20,.03));const m=screen(title,lines,w,h);m.position.z=.04;holder.add(m);return holder;}
+ function addMonitor(g,title,lines,x,y,z,yaw=0,w=.76,h=.46,status=null){const holder=new THREE.Group();holder.position.set(x,y,z);holder.rotation.y=yaw;g.add(holder);holder.add(box(w+.05,h+.05,.065,dark),box(.07,.20,.08,steel,0,-h/2-.10,-.03),box(.29,.035,.18,steel,0,-h/2-.20,.03));const m=status?.mesh??screen(title,lines,w,h);m.position.z=.04;holder.add(m);return holder;}
  function hardware(g,x,z,type,action){const control=new THREE.Group();control.position.set(x,.85,z);g.add(control);control.add(box(.22,.035,.20,dark));let moving;
   if(type==='lever'){moving=new THREE.Group();moving.position.y=.025;moving.add(box(.035,.16,.035,steel,0,.08,0),box(.11,.05,.055,blue,0,.17,0));control.add(moving);}
   else if(type==='toggle'){moving=box(.038,.095,.04,steel,0,.065,0);control.add(moving);}
@@ -226,8 +227,8 @@ export function buildHabitat(engine,world,{kind,notice,deposit,exitTask,moonMiss
  const moonMonitors=[];
  if(mars){for(const [x,yaw] of [[-.77,.20],[0,0],[.77,-.20]]){const m=addMonitor(pc,'MARS / SOL',['OBERFLÄCHENKARTE','DATENMODELL'],x,1.25,-.29,yaw,.72,.46);engine.register(m,{solid:false,interactive:true,hoverHint:'PC-Lernstation',onClick(){notice('PC-Lernstation','Der Mars hat eine dünne CO₂-Atmosphäre. Der bläuliche Sonnenuntergang entsteht durch die Streuung an feinem Staub.');}});}}
  else{for(const [i,title] of ['MONDBERICHT','LERNVIDEO','SOLARPANELE'].entries()){
-  const m=addMonitor(pc,title,['MONDMISSION','WARTET AUF ANALYSEN'],(i-1)*.85,1.28,-.27,0,.80,.56);
-  const status=plaque(m,.74,.50,[title,i===2?'0/3 REPARIERT':'WARTET AUF 3 ANALYSEN'],0,0,.09);
+  const status=createMoonPCScreen(.80,.56,[title,i===2?'0/3 REPARIERT':'WARTET AUF 3 ANALYSEN']);
+  const m=addMonitor(pc,title,[],(i-1)*.85,1.28,-.27,0,.80,.56,status);
   moonMonitors.push(status);engine.register(m,{solid:false,interactive:true,allowAfterComplete:true,hoverHint:title,onClick(){moonMission.openPC(i);}});
  }}
  const kb=box(.76,.045,.28,dark,0,.86,.18);pc.add(kb);for(let i=0;i<12;i++)for(let j=0;j<4;j++)pc.add(box(.045,.015,.045,foam,(i-5.5)*.057,.89,.07+j*.055));

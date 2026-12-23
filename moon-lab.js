@@ -4,6 +4,7 @@ import {LUNAR_CRATERS,BONUS_CHEST,SOLAR_SITES,LAUNCH} from './lunar-expedition.j
 // measured chemistry or spectroscopy of the supplied photogrammetric models.
 import {THREE,box} from './engine.js?v=5.25';
 import {panel} from './astro-room.js?v=1.29';
+import {showLocalVideo} from './local-video.js?v=1.33';
 import {createSoftGlove} from './soft-glove.js?v=1.30';
 
 export const MOON_VIDEO='./assets/video4a.mp4';
@@ -261,26 +262,25 @@ export function createSampleMap(engine,science,progress,bag,{bonusCase,solar}={}
 // PC information and optional local video. Missing media never blocks progress.
 export function createMoonComputers(engine,monitors,progress,notice){
  let read=false,active=null,last='';
- function close(resume=true){if(!active)return;const {d,video}=active;active=null;if(video){video.pause();video.removeAttribute('src');video.load();}d.remove();engine.dialogOpen=false;engine.syncHUD();if(resume&&engine.canMove)engine.captureMouse();}
+ function close(resume=true){
+  if(!active)return;const item=active;active=null;item.player?.dispose();item.d?.remove();engine.dialogOpen=false;engine.syncHUD();if(resume&&engine.canMove)engine.captureMouse();
+ }
  function open(i){
   if(!progress.complete){notice('PC','Der Mondbericht wird nach den drei Untersuchungen freigeschaltet.');return;}
   if(i===1&&!read){notice('Lernvideo','Öffne zuerst den Mondbericht am Computer daneben.');return;}
   if(active||engine.dialogOpen)return;
   engine.dialogOpen=true;engine.releaseMouse();engine.syncHUD();
-  const d=document.createElement('dialog');d.style.cssText='max-width:min(760px,90vw);width:min(760px,90vw);max-height:90vh;background:#15242e;color:#eef6f9;border:1px solid #7a97a4;border-radius:9px;padding:22px;font:16px/1.55 system-ui';
-  const title=document.createElement('h2');title.style.cssText='margin:0 0 12px;font-size:23px';title.textContent=i===0?'Der Mond – Gestein und Entstehung':'Lernvideo · Mond';d.append(title);
-  let video=null;
-  if(i===0){
-   for(const text of MOON_REPORT){const p=document.createElement('p');p.textContent=text;d.append(p);}
-   const credit=document.createElement('small');credit.textContent='Grundlage: NASA Science – Moon Composition / Moon Formation.';d.append(credit);read=true;
-  }else{
-   video=document.createElement('video');video.controls=true;video.playsInline=true;video.preload='metadata';video.style.cssText='width:100%;max-height:60vh;background:#03070a';const msg=document.createElement('p');msg.style.color='#ffdca3';
-   video.addEventListener('error',()=>{msg.textContent='Video nicht verfügbar: '+MOON_VIDEO.replace('./','')+'. Bitte Dateipfad und MP4-Format prüfen.';});
-   video.src=MOON_VIDEO;d.append(video,msg);
+  if(i===1){
+   const item={player:null};active=item;
+   item.player=showLocalVideo({src:MOON_VIDEO,title:'Lernvideo · Mond',fullscreen:true,onClose(){if(active!==item)return;active=null;engine.dialogOpen=false;engine.syncHUD();if(engine.canMove)engine.captureMouse();}});
+   return;
   }
+  const d=document.createElement('dialog');d.style.cssText='max-width:min(760px,90vw);width:min(760px,90vw);max-height:90vh;background:#15242e;color:#eef6f9;border:1px solid #7a97a4;border-radius:9px;padding:22px;font:16px/1.55 system-ui';
+  const title=document.createElement('h2');title.style.cssText='margin:0 0 12px;font-size:23px';title.textContent='Der Mond – Gestein und Entstehung';d.append(title);
+  for(const text of MOON_REPORT){const p=document.createElement('p');p.textContent=text;d.append(p);}
+  const credit=document.createElement('small');credit.textContent='Grundlage: NASA Science – Moon Composition / Moon Formation.';d.append(credit);read=true;
   const ok=document.createElement('button');ok.textContent='Schliessen';ok.style.cssText='display:block;margin:16px 0 0 auto;padding:8px 18px';ok.onclick=()=>close();d.append(ok);
-  d.addEventListener('cancel',e=>{e.preventDefault();close();});document.body.append(d);active={d,video};try{d.showModal();ok.focus();}catch{close(false);}
-  if(video)video.play().catch(()=>{/* native play control remains available */});
+  d.addEventListener('cancel',e=>{e.preventDefault();close();});document.body.append(d);active={d};try{d.showModal();ok.focus();}catch{close(false);}
  }
  function update(){const key=progress.complete+' '+read;if(last===key)return;last=key;monitors[0].refresh(['MONDBERICHT',progress.complete?'LESEN':'WARTET AUF 3 ANALYSEN']);monitors[1].refresh(['LERNVIDEO',progress.complete&&read?'VIDEO ABSPIELEN':'GESPERRT']);}
  return {open,update,dispose(){close(false);}};

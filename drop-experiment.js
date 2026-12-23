@@ -3,7 +3,10 @@ import {THREE,box} from './engine.js?v=5.25';
 import {panel} from './astro-room.js?v=1.29';
 import {pairTrial,FALL_HEIGHT,EARTH_G} from './fall-physics.js?v=1.22';
 import {startModelLoading} from './model-loader.js?v=1.15';
-import {showLocalVideo,DROP_VIDEO} from './local-video.js?v=1.22';
+import {showLocalVideo,DROP_VIDEO} from './local-video.js?v=1.33';
+import {createMoonPCScreen} from './moon-pc-screen.js?v=1.33';
+import {createImpactDust} from './lunar-dust.js?v=1.33';
+import {vacuumImpacts,HAMMER_SETTLE_TIME} from './lunar-motion.js?v=1.33';
 const v=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
 const mat=(color,more={})=>new THREE.MeshStandardMaterial({color,roughness:.62,...more});
 function cyl(r,h,m,x=0,y=0,z=0,r2=r){const o=new THREE.Mesh(new THREE.CylinderGeometry(r2,r,h,18),m);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;return o;}
@@ -99,10 +102,11 @@ export function buildDropChambers(engine,parent,{x=-3.9,z=-17.55,lockedMessage='
 // Level 4: actual portable objects, interior drop, vacuum-safe staging in
 // the existing airlock, then a second release on the real lunar ground.
 export function buildLunarDrop(engine,world,base,{inCabin,inAirlock,isVacuum,wearingSuit,notice,onComplete,impact,canPlace}){
+ const dust=createImpactDust(engine,world);let impactEvents=[];
  const parent=base.root,F=base.floorAt(0,25),steel=mat(0x84949c,{metalness:.48}),dark=mat(0x273b44),white=mat(0xe0e5e5);
  const desk=new THREE.Group();desk.name='Fallversuch · Labor';desk.position.set(-8.45,F,28.65);desk.rotation.y=Math.PI/2;parent.add(desk);
  const bench=tableFrame(1.86,.96,.85,{topMaterial:white,frameMaterial:steel});desk.add(bench);collider(engine,bench);
- const computer=new THREE.Group();computer.name='Video · Hammer und Feder';computer.position.set(0,1.30,-.30);desk.add(computer);computer.add(box(1.25,.68,.08,dark),box(.12,.16,.08,steel,0,-.40,0));const screen=label(computer,1.19,.62,['VOR DEM VERSUCH','VIDEO ANSEHEN'],0,0,.05);
+ const computer=new THREE.Group();computer.name='Video · Hammer und Feder';computer.position.set(0,1.30,-.30);desk.add(computer);computer.add(box(1.25,.68,.08,dark),box(.12,.16,.08,steel,0,-.40,0));const screen=createMoonPCScreen(1.19,.62,['VOR DEM VERSUCH','VIDEO ANSEHEN'],{curved:false});screen.mesh.position.z=.041;computer.add(screen.mesh);
  const tray=new THREE.Group();tray.position.set(0,.86,.15);desk.add(tray);tray.add(box(1.36,.045,.47,dark,0,.022,0));
  const pair=makeDropPair(world.root,{notice:msg=>notice('Fallversuch',msg)});const p0=tray.localToWorld(v(-.34,.052,0)),p1=tray.localToWorld(v(.34,.052,0));movePair(pair,[p0,p1],Math.PI/2);
  // Narrow staging shelf on the opposite side to the suit niche, inside lock.
@@ -137,7 +141,7 @@ export function buildLunarDrop(engine,world,base,{inCabin,inAirlock,isVacuum,wea
  const hint=document.createElement('aside');hint.style.cssText='position:fixed;left:18px;bottom:22px;z-index:12;max-width:min(430px,46vw);background:rgba(12,25,34,.9);color:#eef6fa;border:1px solid #698594;border-radius:8px;padding:9px 12px;font:14px/1.4 system-ui;pointer-events:none;display:none';document.body.append(hint);
  function openVideo(){
   if(engine.dialogOpen||video)return;engine.dialogOpen=true;engine.releaseMouse();engine.syncHUD();
-  video=showLocalVideo({src:DROP_VIDEO,title:'Hammer und Feder · Lernvideo',requireWatched:true,onWatched(){watched=true;screen.refresh(['VIDEO ANGESEHEN','HAMMER UND FEDER']);},onClose(){video=null;engine.dialogOpen=false;engine.syncHUD();if(engine.canMove)engine.captureMouse();}});
+  video=showLocalVideo({src:DROP_VIDEO,title:'Hammer und Feder · Lernvideo',fullscreen:true,requireWatched:true,onWatched(){watched=true;screen.refresh(['VIDEO ANGESEHEN','HAMMER UND FEDER']);},onClose(complete){video=null;engine.dialogOpen=false;engine.syncHUD();if(!complete&&!watched)notice('Fallversuch','Schau das Video vollständig an, bevor du den Versuch beginnst.');if(engine.canMove)engine.captureMouse();}});
  }
  engine.register(computer,{solid:false,interactive:true,hoverHint:'Lernvideo Hammer und Feder',onClick:openVideo});
  function pick(){
@@ -179,12 +183,12 @@ export function buildLunarDrop(engine,world,base,{inCabin,inAirlock,isVacuum,wea
   if(!pos.every(p=>canPlace(p,air))||Math.abs(base.floorAt(pos[0].x,pos[0].z)-base.floorAt(pos[1].x,pos[1].z))>.04){notice('Fallversuch','Suche eine freie Stelle mit ausreichend Platz vor dir.');return true;}
   
   dropYaw=engine.yaw;origins=pos.map(p=>{p.y=base.floorAt(p.x,p.z);return p;});
-  trial=pairTrial({air});elapsed=0;landed=false;stage='falling';pickable(pair,false);
+  trial=pairTrial({air});elapsed=0;landed=false;impactEvents=air?[]:vacuumImpacts(trial);stage='falling';pickable(pair,false);
   names.forEach((k,i)=>pose(k,origins[i].clone().add(v(0,FALL_HEIGHT,0)),dropYaw,k==='feather'?Math.PI/2:0));engine.pitch=-.46;engine.applyView();return true;
  }
  const oldInput=engine.levelInput;engine.levelInput=e=>stage==='held'&&e.button===2?release():oldInput?.(e)===true;
  function update(dt,active){ 
-  pulseTime+=dt;syncShelf(active);
+  pulseTime+=dt;syncShelf(active);if(active)dust.update(dt);
   if(pair.ready&&!restInitialized){restInitialized=true;flatPair([p0,p1],Math.PI/2);}
   if(stage==='placing'&&active){
    placement.time+=dt;const u=THREE.MathUtils.clamp(placement.time/.65,0,1),q=u*u*(3-2*u);
@@ -198,7 +202,7 @@ export function buildLunarDrop(engine,world,base,{inCabin,inAirlock,isVacuum,wea
   if(stage!=='falling'||!active)return;elapsed+=dt;
   const air=trial.times.feather>trial.times.hammer+.1;
   names.forEach((k,i)=>{
-   const height=trial.at(elapsed,k),impactTime=trial.times[k],after=Math.max(0,elapsed-impactTime),settle=THREE.MathUtils.smoothstep(after,0,.48);
+   const height=trial.at(elapsed,k),impactTime=trial.times[k],after=Math.max(0,elapsed-impactTime),settle=THREE.MathUtils.smoothstep(after,0,HAMMER_SETTLE_TIME);
    const p=origins[i].clone();p.y+=height;
    let tilt=k==='feather'?Math.PI/2:0,roll=0,yaw=dropYaw;
    if(k==='feather'&&air){
@@ -211,12 +215,23 @@ export function buildLunarDrop(engine,world,base,{inCabin,inAirlock,isVacuum,wea
    pose(k,p,yaw,tilt,roll);
   });
   if(!landed&&elapsed>=trial.times.hammer){landed=true;if(air)impact();}
-  if(trial.complete(elapsed)&&elapsed>=Math.max(trial.times.hammer,trial.times.feather)+.48){
+  // Both vacuum events share exactly the same simulated impact time. Even
+  // at variable frame rates, their dust ages are identical on the first frame.
+  while(impactEvents.length&&elapsed>=impactEvents[0].time){
+   const ev=impactEvents.shift(),point=origins[ev.kind==='feather'?1:0].clone();
+   if(ev.kind==='hammer-settle'){
+    // Second contact is the head of the now-flat original hammer GLB.
+    const head=pair.hammer.getObjectByName('Boek__0');
+    if(head)new THREE.Box3().setFromObject(head,true).getCenter(point);
+   }
+   point.y=world.height(point.x,point.z);dust.emit(point,ev.kind,elapsed-ev.time);
+  }
+  if(trial.complete(elapsed)&&elapsed>=Math.max(trial.times.hammer,trial.times.feather)+HAMMER_SETTLE_TIME){
    stage='floor';pickable(pair,true);
    if(air){const first=!insideDone;insideDone=true;stagedForSuit=false;notice('Fallversuch',first?'Innenversuch beendet. Hebe beide Gegenstände wieder auf und lege sie in die Schleuse.':'Innenversuch wiederholt.');}
    else{const first=!outsideDone;outsideDone=true;notice('Fallversuch',first?'Aussenversuch beendet. Kehre zur Mondbasis zurück.':'Aussenversuch wiederholt.');if(first)onComplete();}
   }
  }
- return {root:desk,pair,shelf,shelfPulse,computer,openVideo,pick,stash,release,onEquip,allowEquip,allowOutside,update,get watched(){return watched;},get insideDone(){return insideDone;},get complete(){return outsideDone;},get stage(){return stage;},
- dispose(){pair.dispose();if(video){video.dispose();video=null;engine.dialogOpen=false;}hint.remove();if(engine.levelInput)engine.levelInput=oldInput;}};
+ return {root:desk,pair,dust,shelf,shelfPulse,computer,openVideo,pick,stash,release,onEquip,allowEquip,allowOutside,update,get watched(){return watched;},get insideDone(){return insideDone;},get complete(){return outsideDone;},get stage(){return stage;},
+ dispose(){dust.dispose();pair.dispose();if(video){video.dispose();video=null;engine.dialogOpen=false;}hint.remove();if(engine.levelInput)engine.levelInput=oldInput;}};
 }

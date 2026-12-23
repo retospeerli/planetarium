@@ -1,4 +1,11 @@
-# Astronomie-Escape-Room V1.32
+# Astronomie-Escape-Room V1.33
+
+## V1.33 – Level 4: Solar-Drehkränze, Mondstaub und PC-Vollbild
+
+- Die beiden identischen Solarpanele stehen mit Reparaturbox und Kabel auf einem niedrigen gemeinsamen Drehkranz mit seitlichem Träger. Die Box befindet sich ausserhalb der Schwenkfläche. Zuerst erfolgt die horizontale Ausrichtung (2,5 s), anschliessend die Neigung (2,5 s). Der grosse Solargenerator behält seine ursprüngliche Animation; die Stromfreigabe erfolgt weiterhin erst nach vollständiger Ausrichtung aller drei Anlagen.
+- Hammer und Feder erzeugen im Aussenversuch beim gemeinsamen Aufsetzen jeweils einen kleinen, lokal ballistisch verteilten Regolith-Staubstoss. Ein weiterer Stoss entsteht am Hammerkopf, wenn der Hammer nach 0,48 s flach liegt. Staubpartikel fallen mit g = 1,62 m/s² zurück; keine atmosphärische Rauchwolke und kein Aussenklang. Der Innenversuch bleibt unverändert.
+- Videos 4a, 4b und 4c in Vollbild (Browser-Vollbild, wenn erlaubt, andernfalls gesamte Browser-Inhaltsfläche); bei Ende automatische Rückkehr ins Spiel. Die vollständige Wiedergabe von 4b ist weiterhin Pflicht für den Fallversuch. Anstelle zusätzlicher Tafeln zeigen die tatsächlichen Bildschirmoberflächen die Statusmeldungen.
+- Nur geänderte Dateien übernehmen. Keine neuen Assets erforderlich; bestehende MP4s unverändert.
 
 ## V1.32 – Level 3: Erdtag in echtem Längenmassstab und Raumaufteilung
 

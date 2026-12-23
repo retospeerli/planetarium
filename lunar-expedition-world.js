@@ -1,6 +1,7 @@
 import {THREE,box} from './engine.js?v=5.25';
 import {SOLAR_SITES,BONUS_CHEST} from './lunar-expedition.js?v=1.26';
-import {showLocalVideo} from './local-video.js?v=1.22';
+import {showLocalVideo} from './local-video.js?v=1.33';
+import {azimuthTurn,SOLAR_YAW_TIME,SOLAR_TRACK_TIME,SMALL_SERVICE_OFFSET} from './lunar-motion.js?v=1.33';
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),PI=Math.PI;
 const m=(color,extra={})=>new THREE.MeshStandardMaterial({color,roughness:.63,...extra});
 const steel=m(0x8b9ca5,{metalness:.66,roughness:.43}),dark=m(0x28383e,{metalness:.18}),cream=m(0xd8d9d3),gold=m(0xb99552,{metalness:.65}),orange=m(0xb57734),black=m(0x161e21),rubber=m(0x414b4e,{roughness:.95});
@@ -61,19 +62,38 @@ export function buildSolarMission(engine,world,{makeModel,wearingSuit,notice,mon
  for(const [i,p] of SOLAR_SITES.entries()){
   const large=i===1,rotation=i===2?.4:0,meta={name:'Solarpanel '+(i+1),file:'./assets/models/lunar-base/'+(large?'large_solar_panel_array.glb':'solar_panels.glb'),
     x:p.x,z:p.z,size:p.size,lifeSize:true,fit:'horizontal',yaw:rotation,detailNode:large?11:4,collisionCore:large?[1.45,1.45]:[.9,.9]};
-  const root=new THREE.Group();root.name='Servicegehäuse Solarpanel '+(i+1);root.position.set(p.x,world.height(p.x,p.z),p.z-(large?2.3:1.12));world.root.add(root);
+  // Both identical arrays, their service box and the cable sit on the same
+  // azimuth turntable. The low foundation stays fixed on the lunar ground.
+  // The box is outside the entire swept radius of the tilting solar surface.
+  let turntable=null,boxBounds=null,carrierBounds=null,extension=null;
+  if(!large){
+   const footing=new THREE.Group();footing.position.set(p.x,world.height(p.x,p.z),p.z);world.root.add(footing);
+   cyl(footing,1.64,.13,dark,0,.065,0);
+   turntable=new THREE.Group();turntable.name='Horizontaler Drehkranz · Solarpanel '+(i+1);turntable.position.y=.23;footing.add(turntable);
+   cyl(turntable,1.94,.10,steel,0,-.05,0);cyl(turntable,1.95,.035,cream,0,-.082,0);
+   // Radial mounting arm and a low shelf under the displaced service box.
+   extension=b(turntable,.81,.10,1.24,steel,0,-.05,-2.31);
+   b(turntable,.77,.028,.68,dark,0,.014,-SMALL_SERVICE_OFFSET);
+   collision(engine,footing.children[0]);collision(engine,turntable.children[0]);
+   carrierBounds=new THREE.Box3().setFromObject(extension);engine.furniture.push(carrierBounds);
+   for(let k=0;k<12;k++){const a=k*PI/6;cyl(turntable,.04,.018,dark,1.84*Math.cos(a),.01,1.84*Math.sin(a));}
+  }
+  const root=new THREE.Group();root.name='Servicegehäuse Solarpanel '+(i+1);
+  if(large){root.position.set(p.x,world.height(p.x,p.z),p.z-2.3);world.root.add(root);}
+  else{root.position.set(0,.028,-SMALL_SERVICE_OFFSET);turntable.add(root);}
   const base=new THREE.Group();root.add(base);b(base,.71,.13,.64,dark,0,.075,0);b(base,.59,.62,.48,steel,0,.44,0);b(base,.65,.06,.54,cream,0,.78,0);
   const hatch=new THREE.Group();hatch.position.set(-.31,.46,-.26);root.add(hatch);b(hatch,.60,.48,.067,cream,.30,0,0);
   for(const x of [.08,.52])for(const y of [-.19,.19])cyl(hatch,.035,.025,black,x,y,-.047,'z');
   b(base,.41,.30,.032,dark,0,.50,-.26);const led=m(0x9e3229,{emissive:0xb53121,emissiveIntensity:.7});b(base,.075,.055,.03,led,.17,.63,-.30);
   const socket=cyl(base,.073,.075,gold,-.09,.50,-.31,'z');const connector=new THREE.Group();connector.position.set(-.09,.33,-.47);root.add(connector);cyl(connector,.052,.13,steel,0,0,0,'z');cyl(connector,.065,.04,black,0,0,-.055,'z');
   pipe(root,[V(.22,.18,-.22),V(.28,.14,-.42),V(.0,.19,-.55),V(-.09,.33,-.47)],.024,black);
-  pipe(root,[V(0,.18,.24),V(0,.09,.68),V(0,.09,large?1.95:.85)],.028,black);
-  collision(engine,base);
-  const ex=makeModel(meta,{solid:true,onClick:repair});entries.push(ex);
+  pipe(root,[V(0,.18,.24),V(0,.09,.68),V(0,.09,large?1.95:SMALL_SERVICE_OFFSET-1.14)],.028,black);
+  if(large)collision(engine,base);
+  else{root.updateWorldMatrix(true,true);boxBounds=new THREE.Box3().setFromObject(base);engine.furniture.push(boxBounds);}
+  const ex=makeModel(meta,{solid:large,onClick:repair,...(turntable?{parent:turntable,position:V()}: {})});entries.push(ex);
   let good=null;
   if(large){good=makeModel({...meta,name:'Solarpanel 2 · intakter Originalzustand',detailNode:3},{onClick:repair});good.pivot.visible=false;entries.push(good);}
-  const unit={root,ex,good,hatch,connector,led,phase:'fault',time:0,tracking:null};units.push(unit);
+  const unit={root,ex,good,hatch,connector,led,turntable,boxBounds,carrierBounds,boxBody:base,extension,phase:'fault',time:0,tracking:null};units.push(unit);
   function repair(){
    if(!wearingSuit()){notice('Solarpanel','Die Aussenarbeiten erfolgen im Raumanzug.');return;}
    if(unit.phase==='done'){notice('Solarpanel','Dieses Panel liefert wieder Strom.');return;}
@@ -87,20 +107,38 @@ export function buildSolarMission(engine,world,{makeModel,wearingSuit,notice,mon
   engine.register(root,{solid:false,interactive:true,hoverHint:'',onClick:repair});
  }
  // The original GLBs contain explicitly separate articulated array nodes.
- // Turn the array around its own mounting point, not its foundation or ladder.
+ // For the identical small units, follow the azimuth first, then the panel's
+ // elevation hinge. The large array keeps its existing articulation.
+ function tiltTarget(node,localNormal,sun){
+  node.updateWorldMatrix(true,false);
+  const worldQ=node.getWorldQuaternion(new THREE.Quaternion()),normal=localNormal.clone().applyQuaternion(worldQ).normalize();
+  const desired=new THREE.Quaternion().setFromUnitVectors(normal,sun).multiply(worldQ);
+  return node.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(desired);
+ }
  function beginTracking(u){
   const ex=u.good??u.ex,node=ex.modelHolder.getObjectByName(u.good?'SolarPanelArray':'SolarPanel_Panel');
   if(!node){console.error('Solarpanel: Original-Drehknoten fehlt',ex.meta.file);return;}
   node.updateWorldMatrix(true,false);
   const localNormal=u.good?V(0,1,0):V(0,0,1),worldQ=node.getWorldQuaternion(new THREE.Quaternion()),sun=world.sunDirection.clone().normalize();
-  const normal=localNormal.applyQuaternion(worldQ).normalize();
-  const desired=new THREE.Quaternion().setFromUnitVectors(normal,sun).multiply(worldQ);
-  const target=node.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(desired);
-  u.tracking={node,start:node.quaternion.clone(),target,time:0};
+  const normal=localNormal.clone().applyQuaternion(worldQ).normalize();
+  const yawStart=u.turntable?.rotation.y??0,yawEnd=yawStart+azimuthTurn(normal,sun);
+  u.tracking={node,start:node.quaternion.clone(),target:u.turntable?null:tiltTarget(node,localNormal,sun),localNormal,sun,yawStart,yawEnd,time:0};
  }
  function update(dt,active){
   if(active)for(const u of units){
-   if(u.tracking){const a=u.tracking;a.time+=dt;a.node.quaternion.slerpQuaternions(a.start,a.target,ease(a.time/5));if(a.time>=5)u.tracking=null;}
+   if(u.tracking){
+    const a=u.tracking;a.time+=dt;
+    if(u.turntable){
+     u.turntable.rotation.y=THREE.MathUtils.lerp(a.yawStart,a.yawEnd,ease(a.time/SOLAR_YAW_TIME));
+     u.turntable.updateWorldMatrix(true,true);
+     u.boxBounds.setFromObject(u.boxBody);u.carrierBounds.setFromObject(u.extension);
+     if(a.time>=SOLAR_YAW_TIME){
+      if(!a.target)a.target=tiltTarget(a.node,a.localNormal,a.sun);
+      a.node.quaternion.slerpQuaternions(a.start,a.target,ease((a.time-SOLAR_YAW_TIME)/(SOLAR_TRACK_TIME-SOLAR_YAW_TIME)));
+     }
+    }else a.node.quaternion.slerpQuaternions(a.start,a.target,ease(a.time/SOLAR_TRACK_TIME));
+    if(a.time>=SOLAR_TRACK_TIME)u.tracking=null;
+   }
   }
   if(active)for(const u of units)if(u.phase==='repair'){
    u.time+=dt;const t=u.time;
@@ -123,7 +161,7 @@ export function buildSolarMission(engine,world,{makeModel,wearingSuit,notice,mon
   if(!units.every(u=>u.phase==='done')){notice('PC','Repariere zuerst die drei Solaranlagen draussen.');return;}
   if(video||engine.dialogOpen)return;
   engine.dialogOpen=true;engine.releaseMouse();engine.syncHUD();
-  video=showLocalVideo({src:'./assets/video4c.mp4',title:'Lernvideo · Solarenergie',onClose(){video=null;engine.dialogOpen=false;engine.syncHUD();if(engine.canMove)engine.captureMouse();}});
+  video=showLocalVideo({src:'./assets/video4c.mp4',title:'Lernvideo · Solarenergie',fullscreen:true,onClose(){video=null;engine.dialogOpen=false;engine.syncHUD();if(engine.canMove)engine.captureMouse();}});
  }
  refresh();
  return {entries,units,update,openVideo,get repaired(){return units.filter(u=>u.phase==='done').length;},get complete(){return powered;},dispose(){if(video){video.dispose();video=null;engine.dialogOpen=false;}}};
