@@ -160,7 +160,7 @@ export function surfaceRoom(engine,{kind,half,zones=[],excluded,habitat=false}){
  sun.castShadow=true;const d=half+4;Object.assign(sun.shadow.camera,{left:-d,right:d,top:d,bottom:-d,near:1,far:310});sun.shadow.camera.updateProjectionMatrix();sun.shadow.mapSize.set(4096,4096);sun.shadow.bias=-.00018;sun.shadow.normalBias=.024;sun.shadow.radius=moon?1:2;
  addRocks(root,kind,half,height,zones,excluded,habitat?engine:null);
  const restoreEnv=surfaceEnvironment(engine,kind);
- return {root,height,restore(){
+ return {root,height,sunDirection:sunDir.clone(),restore(){
   restoreEnv();scene.background=prev.bg;scene.fog=prev.fog;engine.camera.far=prev.far;engine.camera.updateProjectionMatrix();engine.ambientLight.intensity=prev.ambient;engine.mainLight.intensity=prev.main;engine.fillLight.intensity=prev.fill;engine.setPlanetariumMode(false);
  }};
 }

@@ -56,7 +56,7 @@ export function buildBonusCase(engine,world,{bag,wearingSuit,notice,pickup}){
 // intact versions. A cover opens, the connector mates, and the damaged panel
 // is replaced by the original intact GLB without inventing a different asset.
 export function buildSolarMission(engine,world,{makeModel,wearingSuit,notice,monitor,onComplete}){
- const entries=[],units=[];let video=null,last='';
+ const entries=[],units=[];let video=null,last='',powered=false;
  const refresh=()=>{const count=units.filter(u=>u.phase==='done').length,key=String(count);if(key===last)return;last=key;monitor?.refresh(['SOLARPANELE',count===units.length?'VIDEO ABSPIELEN':count+'/'+units.length+' REPARIERT']);};
  for(const [i,p] of SOLAR_SITES.entries()){
   const large=i===1,rotation=i===2?.4:0,meta={name:'Solarpanel '+(i+1),file:'./assets/models/lunar-base/'+(large?'large_solar_panel_array.glb':'solar_panels.glb'),
@@ -73,7 +73,7 @@ export function buildSolarMission(engine,world,{makeModel,wearingSuit,notice,mon
   const ex=makeModel(meta,{solid:true,onClick:repair});entries.push(ex);
   let good=null;
   if(large){good=makeModel({...meta,name:'Solarpanel 2 · intakter Originalzustand',detailNode:3},{onClick:repair});good.pivot.visible=false;entries.push(good);}
-  const unit={root,ex,good,hatch,connector,led,phase:'fault',time:0};units.push(unit);
+  const unit={root,ex,good,hatch,connector,led,phase:'fault',time:0,tracking:null};units.push(unit);
   function repair(){
    if(!wearingSuit()){notice('Solarpanel','Die Aussenarbeiten erfolgen im Raumanzug.');return;}
    if(unit.phase==='done'){notice('Solarpanel','Dieses Panel liefert wieder Strom.');return;}
@@ -86,7 +86,22 @@ export function buildSolarMission(engine,world,{makeModel,wearingSuit,notice,mon
   unit.repair=repair;
   engine.register(root,{solid:false,interactive:true,hoverHint:'',onClick:repair});
  }
+ // The original GLBs contain explicitly separate articulated array nodes.
+ // Turn the array around its own mounting point, not its foundation or ladder.
+ function beginTracking(u){
+  const ex=u.good??u.ex,node=ex.modelHolder.getObjectByName(u.good?'SolarPanelArray':'SolarPanel_Panel');
+  if(!node){console.error('Solarpanel: Original-Drehknoten fehlt',ex.meta.file);return;}
+  node.updateWorldMatrix(true,false);
+  const localNormal=u.good?V(0,1,0):V(0,0,1),worldQ=node.getWorldQuaternion(new THREE.Quaternion()),sun=world.sunDirection.clone().normalize();
+  const normal=localNormal.applyQuaternion(worldQ).normalize();
+  const desired=new THREE.Quaternion().setFromUnitVectors(normal,sun).multiply(worldQ);
+  const target=node.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(desired);
+  u.tracking={node,start:node.quaternion.clone(),target,time:0};
+ }
  function update(dt,active){
+  if(active)for(const u of units){
+   if(u.tracking){const a=u.tracking;a.time+=dt;a.node.quaternion.slerpQuaternions(a.start,a.target,ease(a.time/5));if(a.time>=5)u.tracking=null;}
+  }
   if(active)for(const u of units)if(u.phase==='repair'){
    u.time+=dt;const t=u.time;
    u.hatch.rotation.y=1.75*ease(t/.55)*(1-ease((t-2.65)/.70));
@@ -97,10 +112,11 @@ export function buildSolarMission(engine,world,{makeModel,wearingSuit,notice,mon
     u.ex.pivot.visible=false;u.good.pivot.visible=true;
    }
    if(t>=3.35){
-    u.phase='done';u.hatch.rotation.y=0;u.led.color.setHex(0x3d9b66);u.led.emissive.setHex(0x3ba576);notice('Solarpanel','Stromversorgung wiederhergestellt ('+units.filter(v=>v.phase==='done').length+'/'+units.length+').');
-    if(units.every(v=>v.phase==='done')){notice('Mondbasis','Alle Solarpanele funktionieren. Das neue Lernvideo ist am PC verfügbar.');onComplete?.();}
+    u.phase='done';beginTracking(u);u.hatch.rotation.y=0;u.led.color.setHex(0x3d9b66);u.led.emissive.setHex(0x3ba576);notice('Solarpanel','Stromversorgung wiederhergestellt ('+units.filter(v=>v.phase==='done').length+'/'+units.length+').');
+    if(units.every(v=>v.phase==='done'))notice('Mondbasis','Alle Solarpanele sind repariert und richten sich zur Sonne aus.');
    }
   }
+  if(!powered&&units.every(v=>v.phase==='done'&&!v.tracking)){powered=true;notice('Mondbasis','Alle Solarpanele sind zur Sonne ausgerichtet. Strom im Druckgang und am Startturm verfügbar.');onComplete?.();}
   refresh();
  }
  function openVideo(){
@@ -110,7 +126,7 @@ export function buildSolarMission(engine,world,{makeModel,wearingSuit,notice,mon
   video=showLocalVideo({src:'./assets/video4c.mp4',title:'Lernvideo · Solarenergie',onClose(){video=null;engine.dialogOpen=false;engine.syncHUD();if(engine.canMove)engine.captureMouse();}});
  }
  refresh();
- return {entries,units,update,openVideo,get repaired(){return units.filter(u=>u.phase==='done').length;},get complete(){return units.every(u=>u.phase==='done');},dispose(){if(video){video.dispose();video=null;engine.dialogOpen=false;}}};
+ return {entries,units,update,openVideo,get repaired(){return units.filter(u=>u.phase==='done').length;},get complete(){return powered;},dispose(){if(video){video.dispose();video=null;engine.dialogOpen=false;}}};
 }
 
 // Interior detail: visible rivet rows and welded panel edges, fabric cargo

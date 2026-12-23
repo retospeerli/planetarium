@@ -1,9 +1,11 @@
 import {THREE,box} from './engine.js?v=5.25';
+import {LUNAR_QUIZZES,createDepartureQuiz} from './lunar-quiz.js?v=1.30';
+import {shuffledOptions} from './solar-mission.js?v=1.29';
 import {buildDoorButton} from './moon-airlock-hardware.js?v=1.23';
 import {LAUNCH as L,departureContains,departureFloor,upperFloor,transferLock} from './lunar-expedition.js?v=1.26';
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),PI=Math.PI;
 const M=(color,extra={})=>new THREE.MeshStandardMaterial({color,roughness:.68,...extra});
-const tubeMetal=M(0xaab8bc,{metalness:.42,roughness:.44}),foam=M(0xdde3e3),dark=M(0x29363d,{metalness:.35}),steel=M(0x78878c,{metalness:.68,roughness:.44}),rim=M(0x4a5960,{metalness:.66}),amber=M(0xdba649,{metalness:.24}),lightMat=M(0xe2f3fa,{emissive:0xc6e9ff,emissiveIntensity:1.4});
+const tubeMetal=M(0xaab8bc,{metalness:.42,roughness:.44}),foam=M(0xdde3e3),dark=M(0x29363d,{metalness:.35}),steel=M(0x78878c,{metalness:.68,roughness:.44}),rim=M(0x4a5960,{metalness:.66}),amber=M(0xdba649,{metalness:.24}),lightMat=M(0xe2f3fa,{emissive:0xc6e9ff,emissiveIntensity:0});
 function addBox(root,w,h,d,m,x,y,z){const o=box(w,h,d,m,x,y,z);root.add(o);return o;}
 function beam(root,a,b,r,m=steel){const d=b.clone().sub(a),o=new THREE.Mesh(new THREE.CylinderGeometry(r,r,d.length(),8),m);o.position.copy(a).lerp(b,.5);o.quaternion.setFromUnitVectors(V(0,1,0),d.normalize());o.castShadow=o.receiveShadow=true;root.add(o);return o;}
 function ring(root,r,t,m,x,y,z,yaw=0){const o=new THREE.Mesh(new THREE.TorusGeometry(r,t,8,56),m);o.position.set(x,y,z);o.rotation.y=yaw;o.castShadow=true;root.add(o);return o;}
@@ -14,12 +16,13 @@ function rivets(root,points,r=.023){
 // Pressurized stair tower, isolated two-door transfer chamber and long raised
 // corridor. It ends in a sealed boarding vestibule at the launch tower;
 // no transition can happen on the outside lunar surface.
-export function buildLunarDeparture(engine,world,base,{wearingSuit,notice}){
+export function buildLunarDeparture(engine,world,base,{wearingSuit,notice,missionReady}){
  const root=new THREE.Group();root.name='Druckgang zur Startrampe';world.root.add(root);
  const F=base.floorAt(0,27),U=upperFloor(F),zw=L.centerZ,h=L.halfWidth,roof=U+2.68,lock=transferLock();
  const walls=(w,height,d,x,y,z,m=foam)=>{const o=addBox(root,w,height,d,m,x,y,z);collision(engine,o);return o;};
  const floor=(x,z,w,d,y)=>{addBox(root,w,.22,d,dark,x,y-.11,z);addBox(root,w-.06,.014,d-.06,rim,x,y+.007,z);};
- const ribPoints=[];
+ const ribPoints=[],poweredLights=[],corridorLamp=lightMat.clone();let powered=false;
+ function setPowered(value){powered=!!value;corridorLamp.emissiveIntensity=powered?1.4:0;for(const l of poweredLights)l.intensity=powered?19:0;}
  // Lower landing and 14 real, individually rendered tread/riser units.
  floor(0,34.42,2*h,.84,F);
  for(let i=0;i<L.steps;i++){
@@ -72,16 +75,38 @@ export function buildLunarDeparture(engine,world,base,{wearingSuit,notice}){
   const q=new THREE.Mesh(new THREE.TubeGeometry(a,24,.055,8,false),steel);q.castShadow=true;g.add(q);
   // Raised tunnel is supported by real ground pylons.
   for(const z of [zw-1.05,zw+1.05]){const gy=world.height(x,z);addBox(root,.37,U-gy,.37,steel,x,(U+gy)/2-.10,z);beam(root,V(x-.75,gy+.2,z),V(x+.75,U-.25,z),.07,rim);}
-  addBox(root,.70,.065,.42,lightMat,x,roof-.05,zw);
-  if(x<5||x>12&&x<16||x>22){const l=new THREE.PointLight(0xeaf9ff,19,8,2);l.position.set(x,roof-.28,zw);root.add(l);}
+  addBox(root,.70,.065,.42,corridorLamp,x,roof-.05,zw);
+  if(x<5||x>12&&x<16||x>22){const l=new THREE.PointLight(0xeaf9ff,0,8,2);l.position.set(x,roof-.28,zw);root.add(l);poweredLights.push(l);}
  }
- for(const z of [35.8,39.2,43.5]){const l=new THREE.PointLight(0xf4f7ef,19,7,2);l.position.set(0,roof-.35,z);root.add(l);addBox(root,.78,.065,.24,lightMat,0,roof-.09,z);}
+ for(const z of [35.8,39.2,43.5]){const l=new THREE.PointLight(0xf4f7ef,0,7,2);l.position.set(0,roof-.35,z);root.add(l);poweredLights.push(l);addBox(root,.78,.065,.24,corridorLamp,0,roof-.09,z);}
  rivets(root,ribPoints);
  // Two mutually interlocked transfer doors and the final boarding hatch.
  // Both sides are pressurized, so no venting into vacuum and no suit needed.
- const passed=[false,false,false];let prev=null,finished=false;
+ const passed=[false,false,false],quiz=createDepartureQuiz();let prev=null,finished=false,pulse=0;
  const axis=[{x:0,z:L.gateA,yaw:0},{x:0,z:L.gateB,yaw:0},{x:L.tubeEnd,z:zw,yaw:PI/2}];
- const canUse=i=>engine.doorOpen&&!wearingSuit()&&(i===0||passed[i-1]);
+ const canUse=i=>!wearingSuit()&&(i===0||passed[i-1])&&(engine.doorOpen||missionReady()&&quiz.solved[i]);
+ // Each question mark is on the side wall, before its corresponding gate.
+ // It never occupies or replaces the independently clickable door switch.
+ const canvas=document.createElement('canvas');canvas.width=canvas.height=256;const cx=canvas.getContext('2d');
+ cx.font='bold 224px system-ui';cx.textAlign='center';cx.textBaseline='middle';cx.fillStyle='#fff';cx.fillText('?',128,132);
+ const texture=new THREE.CanvasTexture(canvas);
+ const marks=axis.map((a,i)=>{
+  const material=new THREE.MeshBasicMaterial({map:texture,color:0x62bfff,transparent:true,depthWrite:false,toneMapped:false,side:THREE.DoubleSide});
+  const mark=new THREE.Mesh(new THREE.PlaneGeometry(.64,.64),material);mark.name='Quiz · '+LUNAR_QUIZZES[i].title;
+  if(i<2){mark.position.set(-h+.055,U+1.63,a.z-.85);mark.rotation.y=PI/2;}
+  else{mark.position.set(a.x-.90,U+1.63,zw-h+.055);}
+  root.add(mark);const halo=new THREE.PointLight(0x3e9fff,0,1.2,2);halo.position.copy(mark.position);root.add(halo);
+  engine.register(mark,{solid:false,interactive:false,hoverHint:'Lernquiz öffnen',onClick(){
+   if(wearingSuit()||!quiz.available(i,missionReady(),passed))return;
+   const data=LUNAR_QUIZZES[i];
+   engine.requestQuiz({title:data.title,items:shuffledOptions(data.items),source:mark,completed:quiz.solved[i]?{ok:true,message:'Quiz bestanden.'}:null,check:answers=>{
+    if(!quiz.submit(i,answers,missionReady(),passed))return {ok:false,message:'Noch nicht ganz richtig. Überprüfe deine Antworten.'};
+    return {ok:true,message:'Quiz bestanden. Betätige den Türschalter.'};
+   }});
+  }});
+  return {mark,material,halo};
+ });
+ function task(){const i=quiz.solved.findIndex((s,j)=>!s||!passed[j]);return i<0?'Gehe in die Transferkabine zur Startrampe.':!missionReady()?'Erledige zuerst alle Pflichtmissionen in der Mondbasis.':quiz.solved[i]?'Öffne die nächste Drucktür mit dem Taster.':'Beantworte das Quiz am leuchtenden Fragezeichen.';}
  const gates=axis.map(({x,z,yaw},i)=>{
   const g=new THREE.Group();g.name=i===2?'Einstieg Transferkabine':'Transfer-Drucktür '+(i+1);g.position.set(x,U,z);g.rotation.y=yaw;root.add(g);
   const leaves=[];
@@ -98,7 +123,7 @@ export function buildLunarDeparture(engine,world,base,{wearingSuit,notice}){
   for(const s of [-1,1]){
    const point=g.localToWorld(V(s*1.17,1.24,s*.27));
    const b=buildDoorButton(engine,root,{x:point.x,y:point.y,z:point.z,yaw:yaw+(s<0?PI:0),label:g.name+' · Taster',door:d,
-    action(){if(!lock.request(i,canUse(i))){notice('Druckgang',engine.doorOpen?(wearingSuit()?'Lege den Raumanzug zuvor in der Hauptschleuse ab.':'Die andere Drucktür muss geschlossen sein.'):'Die Mondmission ist noch nicht abgeschlossen.');return;}
+    action(){if(!lock.request(i,canUse(i))){notice('Druckgang',wearingSuit()?'Lege den Raumanzug zuvor in der Hauptschleuse ab.':!engine.doorOpen&&!missionReady()?'Die Mondmission ist noch nicht abgeschlossen.':!engine.doorOpen&&!quiz.solved[i]?'Löse zuerst das Quiz am Fragezeichen.':'Die andere Drucktür muss geschlossen sein.');return;}
      engine.audio.play('click');},allowed:()=>d.target===1||canUse(i)&&lock.doors.every((o,j)=>j===i||o.open<.001&&!o.target)});
    engine.objects.get(b.root).allowAfterComplete=true;buttons.push(b);
   }
@@ -108,6 +133,15 @@ export function buildLunarDeparture(engine,world,base,{wearingSuit,notice}){
  const along=(p,i)=>i===2?p.x-L.tubeEnd:p.z-axis[i].z;
  function blocked(x,z,feet){if(feet<U-.34)return false;return axis.some((_,i)=>transverse({x,z},i)<1.38&&Math.abs(along({x,z},i))<.36&&(lock.doors[i].open<.92||transverse({x,z},i)>.83));}
  function update(dt){
+  pulse+=dt;marks.forEach(({mark,material,halo},i)=>{
+   const visible=quiz.available(i,missionReady(),passed),done=quiz.solved[i];
+   mark.visible=visible;engine.objects.get(mark).interactive=visible;
+   material.color.setHex(done?0x54ef81:0x62bfff);material.opacity=done?1:.56+.44*(1+Math.sin(pulse*3.5))/2;
+   halo.color.setHex(done?0x54ef81:0x3e9fff);halo.intensity=visible?(done?.7:.35+.55*material.opacity):0;
+  });
+  // Finish only after the final quiz dialog has closed; keep the engine's
+  // normal quiz submit / cancel lifecycle and physical final switch intact.
+  if(quiz.complete&&missionReady()&&!engine.dialogOpen&&engine.state==='playing')engine.completeLevel();
   const p=engine.camera.position,onUpper=p.y>U+1.1;
   if(prev&&onUpper)for(let i=0;i<3;i++){
    const a=along(prev,i),b=along(p,i);
@@ -117,7 +151,7 @@ export function buildLunarDeparture(engine,world,base,{wearingSuit,notice}){
    }
   }
   lock.tick(dt,i=>onUpper&&transverse(p,i)<1.35&&Math.abs(along(p,i))<.53);
-  gates.forEach(({leaves,buttons,lamp},i)=>{const d=lock.doors[i];leaves.forEach((m,j)=>m.position.x=(j?1:-1)*(.53+1.08*d.open));buttons.forEach(b=>b.update(dt));lamp.color.setHex(d.open>.92?0x5bbb86:0xb24d37);lamp.emissive.setHex(d.open>.92?0x308b5a:0x652214);});
+  gates.forEach(({leaves,buttons,lamp},i)=>{const d=lock.doors[i];leaves.forEach((m,j)=>m.position.x=(j?1:-1)*(.53+1.08*d.open));buttons.forEach(b=>b.update(dt));lamp.color.setHex(d.open>.92?0x5bbb86:0xb24d37);lamp.emissive.setHex(d.open>.92?0x308b5a:0x652214);lamp.emissiveIntensity=powered?.8:0;});
   if(!finished&&engine.state==='escaping'&&engine.doorOpen&&passed.every(Boolean)&&prev&&prev.x<=26.05&&p.x>26.05&&Math.abs(p.z-zw)<.9&&onUpper){finished=true;engine.beginExit();}
   prev={x:p.x,z:p.z};
  }
@@ -127,7 +161,7 @@ export function buildLunarDeparture(engine,world,base,{wearingSuit,notice}){
  base.floorAt=(x,z)=>departureContains(x,z)?(z<=L.stairEnd?departureFloor(z,F):U):oldFloor(x,z);
  base.ceilingAt=(x,z)=>departureContains(x,z)?roof:oldCeil(x,z);
  base.blocked=(x,z,feet)=>blocked(x,z,feet)||oldBlocked(x,z,feet);
- return {root,lock,gates,passed,update,contains:departureContains,upper:U};
+ return {root,lock,gates,passed,quiz,marks,task,setPowered,update,contains:departureContains,upper:U,get powered(){return powered;}};
 }
 
 // A visually detailed hypothetical lunar launch complex. This is an exhibit
@@ -147,6 +181,12 @@ export function buildLaunchPad(world){
  // Structural access tower with cross bracing, service floors, railings,
  // pipes, cable baskets and a sealed transfer cabin at the corridor end.
  const tx=29.5,tz=L.z,tw=4.8,th=50;
+ const towerLamp=M(0xffcc78,{emissive:0xe9b55c,emissiveIntensity:0}),towerLights=[];let powered=false;
+ function setPowered(value){powered=!!value;towerLamp.emissiveIntensity=powered?2.8:0;for(const l of towerLights)l.intensity=powered?65:0;}
+ for(const y of [4,12,20,28,36,44,49])for(const x of [tx-tw/2,tx+tw/2]){
+  addBox(root,.24,.17,.24,towerLamp,x,y,tz-tw/2-.08);
+  if(x<tx&&[4,20,36,49].includes(y)){const l=new THREE.PointLight(0xffdfb4,0,9,2);l.position.set(x-.20,y,tz-tw/2-.3);root.add(l);towerLights.push(l);}
+ }
  for(const sx of [-1,1])for(const sz of [-1,1]){
   const x=tx+sx*tw/2,z=tz+sz*tw/2;
   addBox(root,.34,th,.34,strut,x,th/2,z);addBox(root,1.25,.48,1.25,foundation,x,.24,z);
@@ -174,7 +214,7 @@ export function buildLaunchPad(world){
  for(let i=0;i<5;i++){
   const a=PI*.22+i*.42,x=L.x+Math.cos(a)*10.8,z=L.z+Math.sin(a)*10.8;
   addBox(root,1.4,.84,.75,foundation,x,.65,z);for(let j=0;j<5;j++)addBox(root,.065,.52,.055,rim,x-.4+j*.18,.65,z+.398);
-  const lamp=M(0xffcc78,{emissive:0xe9b55c,emissiveIntensity:1.2});addBox(root,.26,.16,.26,lamp,x,1.24,z);
+  addBox(root,.26,.16,.26,towerLamp,x,1.24,z);
  }
- return {root,rocketPosition:V(L.x,Y,L.z)};
+ return {root,rocketPosition:V(L.x,Y,L.z),setPowered,get powered(){return powered;}};
 }

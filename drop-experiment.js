@@ -112,7 +112,28 @@ export function buildLunarDrop(engine,world,base,{inCabin,inAirlock,isVacuum,wea
  shelfPulse.rotation.x=-Math.PI/2;shelfPulse.position.y=.781;shelfPulse.visible=false;shelf.add(shelfPulse);
  let pulseTime=0;
  const stagingPositions=[shelf.localToWorld(v(0,.785,-.26)),shelf.localToWorld(v(0,.785,.26))];
- let stage='table',watched=false,insideDone=false,outsideDone=false,stagedForSuit=false,trial=null,elapsed=0,landed=false,video=null,origins=null,dropYaw=0;
+ let stage='table',watched=false,insideDone=false,outsideDone=false,stagedForSuit=false,trial=null,elapsed=0,landed=false,video=null,origins=null,dropYaw=0,placement=null,restInitialized=false;
+ // The GLBs were fitted upright for the Earth fall tube. In this level use
+ // a centred pose with the exact support face on the chosen horizontal surface.
+ const contactCorners=new Map();
+ function corners(k){
+  if(contactCorners.has(k))return contactCorners.get(k);
+  const pivot=pair[k],points=[];pivot.updateWorldMatrix(true,true);const inverse=pivot.matrixWorld.clone().invert();
+  pivot.traverse(o=>{if(!o.isMesh||!o.visible)return;o.geometry.computeBoundingBox();const b=o.geometry.boundingBox,m=inverse.clone().multiply(o.matrixWorld);
+   for(const x of [b.min.x,b.max.x])for(const y of [b.min.y,b.max.y])for(const z of [b.min.z,b.max.z])points.push(v(x,y,z).applyMatrix4(m));
+  });contactCorners.set(k,points);return points;
+ }
+ function pose(k,position,yaw,tilt,roll=0){
+  const pivot=pair[k];pivot.rotation.set(tilt,yaw,roll,'YXZ');
+  const b=new THREE.Box3();for(const c of corners(k))b.expandByPoint(c.clone().applyQuaternion(pivot.quaternion));
+  const center=b.getCenter(v());pivot.position.copy(position).sub(v(center.x,b.min.y,center.z));
+ }
+ function flatPair(positions,yaw=0){names.forEach((k,i)=>pose(k,positions[i],yaw,Math.PI/2));}
+ function placePair(positions,destination){
+  placement={positions:positions.map(p=>p.clone()),from:names.map(k=>{const b=new THREE.Box3().setFromObject(pair[k]);const c=b.getCenter(v());c.y=b.min.y;return c;}),destination,time:0,yaw:engine.yaw};
+  stage='placing';pickable(pair,false);syncShelf();
+ }
+ 
  const hint=document.createElement('aside');hint.style.cssText='position:fixed;left:18px;bottom:22px;z-index:12;max-width:min(430px,46vw);background:rgba(12,25,34,.9);color:#eef6fa;border:1px solid #698594;border-radius:8px;padding:9px 12px;font:14px/1.4 system-ui;pointer-events:none;display:none';document.body.append(hint);
  function openVideo(){
   if(engine.dialogOpen||video)return;engine.dialogOpen=true;engine.releaseMouse();engine.syncHUD();
@@ -121,28 +142,31 @@ export function buildLunarDrop(engine,world,base,{inCabin,inAirlock,isVacuum,wea
  engine.register(computer,{solid:false,interactive:true,hoverHint:'Lernvideo Hammer und Feder',onClick:openVideo});
  function pick(){
   if(!pair.ready){notice('Fallversuch',pair.errors[0]??'Hammer und Feder werden geladen.');return;}
-  if(stage==='falling'||stage==='held'||stage==='staged'||outsideDone)return;
+  if(stage==='falling'||stage==='placing'||stage==='held')return;
+  if(!restInitialized){restInitialized=true;flatPair([p0,p1],Math.PI/2);}
   if(!watched){notice('Fallversuch','Schau zuerst das Video am Laborcomputer an.');return;}
   if(wearingSuit()&&!insideDone){notice('Fallversuch','Führe den ersten Versuch in der Basis ohne Raumanzug durch.');return;}
-  if(stage==='table'&&!inCabin()||stage==='floor'&&!insideDone)return;
-  stage='held';pickable(pair,false);engine.select(null);syncShelf();notice('Fallversuch','Hammer und Feder aufgenommen.');
+  if(stage==='table'&&!inCabin()||stage==='staged'&&!inAirlock())return;
+  stage='held';stagedForSuit=wearingSuit();pickable(pair,false);engine.select(null);syncShelf();notice('Fallversuch','Hammer und Feder aufgenommen.');
  }
- for(const k of names)engine.register(pair[k],{solid:false,interactive:true,hoverHint:'Hammer und Feder aufnehmen',onClick:pick});
+ for(const k of names)engine.register(pair[k],{solid:false,interactive:true,allowAfterComplete:true,hoverHint:'Hammer und Feder aufnehmen',onClick:pick});
  function stash(){
   if(!needsStaging()||!inAirlock())return;
-  stage='staged';stagedForSuit=false;movePair(pair,stagingPositions,Math.PI/2);pickable(pair,true);syncShelf();notice('Fallversuch','Hammer und Feder abgelegt. Ziehe jetzt den Raumanzug an.');
+  placePair(stagingPositions,'staged');notice('Fallversuch','Hammer und Feder werden abgelegt.');
  }
- function needsStaging(){return stage==='held'&&insideDone&&!stagedForSuit&&!outsideDone&&!wearingSuit();}
- engine.register(shelf,{solid:false,interactive:false,hoverHint:'',onClick:stash});
+ function needsStaging(){return stage==='held'&&inAirlock();}
+ engine.register(tray,{solid:false,interactive:false,hoverHint:'Hammer und Feder ablegen',onClick(){if(stage==='held'&&inCabin())placePair([p0,p1],'table');}});
+ engine.objects.get(tray).allowAfterComplete=true;
+ engine.register(shelf,{solid:false,interactive:false,allowAfterComplete:true,hoverHint:'',onClick:stash});
  function syncShelf(active=engine.canMove){
   const needed=needsStaging();
   shelfPulse.visible=needed&&active;
-  engine.objects.get(shelf).interactive=needed;
+  engine.objects.get(shelf).interactive=needed;engine.objects.get(tray).interactive=stage==='held'&&inCabin();
   pulseMaterial.opacity=shelfPulse.visible?.25+.22*(1+Math.sin(pulseTime*4))/2:0;
  }
- function onEquip(value){if(value&&stage==='staged'){stagedForSuit=true;stage='held';pickable(pair,false);engine.select(null);syncShelf();} }
- function allowEquip(value){if(value&&stage==='held'&&!stagedForSuit&&!outsideDone){notice('Fallversuch','Lege Hammer und Feder zuerst auf die Ablage in der Luftschleuse.');return false;}return true;}
- function allowOutside(){if(stage==='held'&&!stagedForSuit){notice('Fallversuch','Lege Hammer und Feder zuerst in der Schleuse ab und ziehe den Raumanzug an.');return false;}return true;}
+ function onEquip(value){if(stage==='staged'){stagedForSuit=value;stage='held';pickable(pair,false);engine.select(null);syncShelf();}}
+ function allowEquip(value){if(stage==='placing'||stage==='held'){notice('Fallversuch','Lege Hammer und Feder zuerst auf die Ablage in der Luftschleuse.');return false;}return true;}
+ function allowOutside(){if(stage==='placing'||stage==='held'&&(!stagedForSuit||!insideDone)){notice('Fallversuch','Lege Hammer und Feder zuerst in der Schleuse ab und ziehe den Raumanzug an.');return false;}return true;}
  function points(distance){
   const p=engine.camera.position,yaw=engine.yaw,forward=v(-Math.sin(yaw),0,-Math.cos(yaw)),right=v(Math.cos(yaw),0,-Math.sin(yaw));
   return [-.34,.34].map(s=>p.clone().addScaledVector(forward,distance).addScaledVector(right,s));
@@ -153,26 +177,44 @@ export function buildLunarDrop(engine,world,base,{inCabin,inAirlock,isVacuum,wea
   if(!air&&!vacuum){notice('Fallversuch','Lass beide Gegenstände in der Basis oder draussen auf dem Mond gleichzeitig fallen.');return true;}
   const pos=points(1.48);
   if(!pos.every(p=>canPlace(p,air))||Math.abs(base.floorAt(pos[0].x,pos[0].z)-base.floorAt(pos[1].x,pos[1].z))>.04){notice('Fallversuch','Suche eine freie Stelle mit ausreichend Platz vor dir.');return true;}
-  if(!air&&outsideDone)return true;
+  
   dropYaw=engine.yaw;origins=pos.map(p=>{p.y=base.floorAt(p.x,p.z);return p;});
   trial=pairTrial({air});elapsed=0;landed=false;stage='falling';pickable(pair,false);
-  movePair(pair,origins.map(p=>p.clone().add(v(0,FALL_HEIGHT,0))),dropYaw);engine.pitch=-.46;engine.applyView();return true;
+  names.forEach((k,i)=>pose(k,origins[i].clone().add(v(0,FALL_HEIGHT,0)),dropYaw,k==='feather'?Math.PI/2:0));engine.pitch=-.46;engine.applyView();return true;
  }
  const oldInput=engine.levelInput;engine.levelInput=e=>stage==='held'&&e.button===2?release():oldInput?.(e)===true;
  function update(dt,active){ 
   pulseTime+=dt;syncShelf(active);
+  if(pair.ready&&!restInitialized){restInitialized=true;flatPair([p0,p1],Math.PI/2);}
+  if(stage==='placing'&&active){
+   placement.time+=dt;const u=THREE.MathUtils.clamp(placement.time/.65,0,1),q=u*u*(3-2*u);
+   names.forEach((k,i)=>{const p=placement.from[i].clone().lerp(placement.positions[i],q);p.y+=.055*Math.sin(Math.PI*u);pose(k,p,placement.yaw,k==='feather'?Math.PI/2:Math.PI/2*q,k==='feather'?.12*Math.sin(Math.PI*u):0);});
+   if(u===1){stage=placement.destination;flatPair(placement.positions,placement.yaw);placement=null;pickable(pair,true);}
+  }
   hint.style.display=stage==='held'&&active&&!engine.dialogOpen&&!engine.labWork?'block':'none';
   if(stage==='held'&&active){
-   const poses=points(.98);for(const p of poses)p.y=engine.camera.position.y-.55;movePair(pair,poses,engine.yaw);hint.textContent=insideDone&&!stagedForSuit?'Hammer und Feder · In die Schleuse legen': 'Hammer und Feder · Rechtsklick: fallen lassen';
+   const poses=points(.98);for(const p of poses)p.y=engine.camera.position.y-.55;names.forEach((k,i)=>pose(k,poses[i],engine.yaw,k==='feather'?Math.PI/2:0));hint.textContent=inAirlock()?'Hammer und Feder · Auf pulsierende Ablage legen':'Hammer und Feder · Rechtsklick: fallen lassen';
   }
   if(stage!=='falling'||!active)return;elapsed+=dt;
-  names.forEach((k,i)=>{const p=pair[k];p.position.copy(origins[i]);p.position.y+=trial.at(elapsed,k);if(k==='feather'&&trial.times.feather>trial.times.hammer+.1&&elapsed<trial.times.feather){p.position.x+=.035*Math.sin(elapsed*3);p.rotation.y=dropYaw+.55*Math.sin(elapsed*5);p.rotation.z=.25*Math.sin(elapsed*4);}else{p.rotation.y=dropYaw;p.rotation.z=0;}});
   const air=trial.times.feather>trial.times.hammer+.1;
+  names.forEach((k,i)=>{
+   const height=trial.at(elapsed,k),impactTime=trial.times[k],after=Math.max(0,elapsed-impactTime),settle=THREE.MathUtils.smoothstep(after,0,.48);
+   const p=origins[i].clone();p.y+=height;
+   let tilt=k==='feather'?Math.PI/2:0,roll=0,yaw=dropYaw;
+   if(k==='feather'&&air){
+    const t=Math.min(elapsed,impactTime),fade=1-settle;
+    // Rock, yaw and tumble in air, with continuous sideways drift.
+    const drift=Math.sin(t*2.3)*.11+.09*Math.sin(t*4.7);p.x+=drift;p.z+=.10*Math.sin(t*2.6);
+    tilt+=fade*.78*Math.sin(t*4.4);roll=fade*.58*Math.sin(t*5.7);yaw+=.65*Math.sin(t*2.7)*fade;
+   }
+   if(k==='hammer')tilt=Math.PI/2*settle;
+   pose(k,p,yaw,tilt,roll);
+  });
   if(!landed&&elapsed>=trial.times.hammer){landed=true;if(air)impact();}
-  if(trial.complete(elapsed)){
+  if(trial.complete(elapsed)&&elapsed>=Math.max(trial.times.hammer,trial.times.feather)+.48){
    stage='floor';pickable(pair,true);
-   if(air){insideDone=true;stagedForSuit=false;notice('Fallversuch','Innenversuch beendet. Hebe beide Gegenstände wieder auf und lege sie in die Schleuse.');}
-   else{outsideDone=true;notice('Fallversuch','Aussenversuch beendet. Kehre zur Mondbasis zurück.');onComplete();}
+   if(air){const first=!insideDone;insideDone=true;stagedForSuit=false;notice('Fallversuch',first?'Innenversuch beendet. Hebe beide Gegenstände wieder auf und lege sie in die Schleuse.':'Innenversuch wiederholt.');}
+   else{const first=!outsideDone;outsideDone=true;notice('Fallversuch',first?'Aussenversuch beendet. Kehre zur Mondbasis zurück.':'Aussenversuch wiederholt.');if(first)onComplete();}
   }
  }
  return {root:desk,pair,shelf,shelfPulse,computer,openVideo,pick,stash,release,onEquip,allowEquip,allowOutside,update,get watched(){return watched;},get insideDone(){return insideDone;},get complete(){return outsideDone;},get stage(){return stage;},

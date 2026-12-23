@@ -4,8 +4,11 @@ import {THREE} from './engine.js?v=5.25';
 import {solveArm,ARM_LENGTHS} from './arm-kinematics.js?v=1.27';
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),TAU=Math.PI*2;
 function meshSkin(parent,material,rings,sides=24){
- const geo=new THREE.BufferGeometry(),positions=new Float32Array(rings*sides*3),index=[];
+ const geo=new THREE.BufferGeometry(),positions=new Float32Array((rings*sides+2)*3),index=[];
  for(let i=0;i<rings-1;i++)for(let j=0;j<sides;j++){const a=i*sides+j,b=i*sides+(j+1)%sides,c=a+sides,d=b+sides;index.push(a,b,c,b,d,c);}
+ // Seal both ends of every skin with consistently wound triangle fans.
+ const start=rings*sides,end=start+1;
+ for(let j=0;j<sides;j++){const k=(j+1)%sides,a=(rings-1)*sides+j,b=(rings-1)*sides+k;index.push(start,k,j,end,a,b);}
  geo.setAttribute('position',new THREE.BufferAttribute(positions,3).setUsage(THREE.DynamicDrawUsage));geo.setIndex(index);
  const mesh=new THREE.Mesh(geo,material);mesh.castShadow=mesh.receiveShadow=true;mesh.frustumCulled=false;parent.add(mesh);
  return {mesh,update(points,radii,width=.96){
@@ -18,6 +21,7 @@ function meshSkin(parent,material,rings,sides=24){
    const b=t.clone().cross(n).normalize(),r=radii[i];
    for(let j=0;j<sides;j++){const a=TAU*j/sides,k=(i*sides+j)*3,cu=Math.cos(a)*r,sv=Math.sin(a)*r*(Array.isArray(width)?width[i]:width);positions[k]=points[i].x+n.x*cu+b.x*sv;positions[k+1]=points[i].y+n.y*cu+b.y*sv;positions[k+2]=points[i].z+n.z*cu+b.z*sv;}
   }
+  points[0].toArray(positions,start*3);points.at(-1).toArray(positions,end*3);
   geo.attributes.position.needsUpdate=true;geo.computeVertexNormals();
  }};
 }
@@ -34,6 +38,13 @@ export function createSoftGlove(root,material,port,side){
  palm.update(zs.map((z,i)=>V(0,-.009*(1-i/10),z)),
   [.028,.030,.029,.029,.027,.026,.025,.024,.023,.021,.016],
   [1,1.04,1.23,1.48,1.75,1.96,2.12,2.30,2.42,2.55,3.05]);
+ // Overlapping sealed rubber transitions at the palm heel and the knuckles.
+ // Their centres and the original IK pose do not change.
+ sphere(hand,material,V(.034,.031,.024),V(0,-.009,.106));
+ for(let i=0;i<4;i++)sphere(hand,material,V(.016,.018,.021),V((i-1.5)*.026,0,-.013));
+ sphere(hand,material,V(.022,.023,.030),V(-side*.034,-.002,.057));
+ // The flange closes the annular gap between port and flexible sleeve.
+ const flange=sphere(root,material,V(.119,.119,.026),port.clone().add(V(0,0,.022)));
  const lengths=side===1?[.073,.087,.081,.063]:[.063,.081,.087,.073];
  const fingers=Array.from({length:4},(_,i)=>({mesh:meshSkin(hand,material,13,12),tip:sphere(hand,material,V(.010,.010,.011),V()),x:(i-1.5)*.026,length:lengths[i]}));
  const thumb={mesh:meshSkin(hand,material,13,12),tip:sphere(hand,material,V(.013,.013,.014),V())};

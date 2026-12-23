@@ -93,7 +93,7 @@ export function buildHabitat(engine,world,{kind,notice,deposit,exitTask,moonMiss
   endWall(cx,20,6.30,cx===0,true);endWall(cx,34,6.30,cx===0,false);
   // Interior ceiling light strip and a limited number of local luminaires.
   for(const z of [22,27,32]){details(cx,z,1.8,.24,.075,roofBase+1.02,dark);details(cx,z,1.68,.17,.04,roofBase+.96,em);const l=new THREE.PointLight(0xe9f5ff,30,7,2);l.position.set(cx,roofBase+.86,z);root.add(l);interiorLights.push(l);}
-  for(const x of [cx-2.84,cx+2.84]){details(x,27,.11,13.8,.10,F+.08,steel);details(x,27,.08,13.8,.10,F+2.3,steel);for(const z of [21,24,30,33])details(x,z,.11,.11,2.23,F+1.15,steel);}
+  for(const x of [cx-2.84,cx+2.84]){details(x,27,.11,13.8,.10,F+.08,steel);details(x,27,.08,13.8,.10,F+2.3,steel);if(mars||Math.abs(x)<8)for(const z of [21,24,30,33])details(x,z,.11,.11,2.23,F+1.15,steel);}
  }
  // Visible outer ribs, corner reinforcement, insulated utility runs and end ring.
  for(const cx of [-6.30,0,6.30]){
@@ -113,7 +113,7 @@ export function buildHabitat(engine,world,{kind,notice,deposit,exitTask,moonMiss
  for(const x of [-B.half,B.half]){sideWall(x,20,24.7,true);sideWall(x,24.7,28.7,false);sideWall(x,28.7,34,true);}
  for(const x of [-B.mid,B.mid]){sideWall(x,20,25.7);sideWall(x,28.3,34);wall(x,27,.20,2.6,.32,F+2.29);for(const z of [25.65,28.35])details(x,z,.34,.13,2.4,F+1.2,steel);details(x,27,.34,2.7,.12,F+2.12,steel);}
  for(const x of [-9.58,9.58]){
-  for(const z of [20.3,24.7,28.7,33.7]){beam(root,[x,.16,z],[x,F+2.49,z],.069,steel);for(const y of [F+.19,F+2.28])details(x,z,.21,.26,.10,y,dark);}
+  for(const z of [20.3,24.7,28.7,33.7]){if(mars)beam(root,[x,.16,z],[x,F+2.49,z],.069,steel);for(const y of [F+.19,F+2.28])details(x,z,.21,.26,.10,y,dark);}
   beam(root,[x,F+.32,20.2],[x,F+.32,33.8],.048,gold);beam(root,[x,F+.47,20.2],[x,F+.47,33.8],.037,steel);
   // Side service tank and external radiator, low enough not to obscure windows.
   const tank=cylinder(.19,2.65,gold,x+(x<0?-.27:.27),F+.53,26.6);tank.rotation.x=PI/2;root.add(tank);

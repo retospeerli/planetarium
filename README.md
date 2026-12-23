@@ -1,4 +1,14 @@
-# Astronomie-Escape-Room V1.29
+# Astronomie-Escape-Room V1.30
+
+## V1.30 – Mondlabor und Druckgang
+
+- Mondbasis: freie Sicht durch die Bullaugen; die bisherigen menschlichen Armposen und die Maussteuerung bleiben unverändert. Die Handschuhhäute sind an beiden Enden geschlossen und die Übergänge überlappen.
+- Labor: Messköpfe, Leitungen, digitale Anzeigen mit fortlaufenden Zahlen und UV-Kurve; beim Säureversuch animierte Bläschen. Die mit SIM bezeichneten Werte sind simulierte Beispielwerte und keine echte chemische Identifikation der verwendeten GLBs.
+- Hammer und Feder bleiben im Level. Beide sind auf dem Tisch, in der Luftschleuse und nach dem Fall flach abgelegt. Mit Luft flattert die Feder; im Vakuum bleiben die Fallzeiten gleich. Das Paar lässt sich nach dem Versuch erneut aufnehmen und ablegen, auch bei Rückkehr: in der Schleuse ablegen, Anzug umziehen, beide wieder mitnehmen. Die erste erfolgreiche Durchführung zählt dauerhaft für die Mission.
+- Nach Abschluss aller Pflichtaufgaben werden die drei Quiz im Druckgang nacheinander zugänglich. Die blauen Fragezeichen werden nach Erfolg grün. Die separaten Drucktür-Taster bleiben erhalten. ASTROMASTER kann die Lernchecks wie bisher umgehen.
+- Nach jeder Reparatur dreht sich die Original-Panelfläche langsam ohne Ton zur Sonnenrichtung. Sind alle drei Anlagen repariert und ausgerichtet, gehen die Lichter im Druckgang und am Startturm an.
+- Die drei Lernchecks behandeln Mondentstehung/Gestein und Solarenergie, Gravitation/Luftwiderstand, Apollo/Kennedy/Saturn V. Fachlicher Hintergrund: [NASA – Moon Formation](https://science.nasa.gov/moon/formation/), [NASA – Moon Facts](https://science.nasa.gov/moon/facts/), [NASA – Apollo 15 hammer-feather drop](https://science.nasa.gov/resource/the-apollo-15-hammer-feather-drop/), [NASA – Apollo 11](https://www.nasa.gov/mission/apollo-11/), [NASA – Apollo-Programm](https://www.nasa.gov/learning-resources/for-kids-and-students/what-was-the-apollo-program/), [NASA – Solarenergie in der Raumfahrt](https://spaceplace.nasa.gov/what-powers-a-spacecraft/en/).
+- Update: nur neue und geänderte Dateien übernehmen, alle bestehenden Assets beibehalten. Keine zusätzlichen Modelle oder Audiodateien erforderlich.
 
 ## V1.29 – Ortsabhängige Aufgaben, Planetengalerie und Hörstationen
 

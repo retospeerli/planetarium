@@ -4,7 +4,7 @@ import {LUNAR_CRATERS,BONUS_CHEST,SOLAR_SITES,LAUNCH} from './lunar-expedition.j
 // measured chemistry or spectroscopy of the supplied photogrammetric models.
 import {THREE,box} from './engine.js?v=5.25';
 import {panel} from './astro-room.js?v=1.29';
-import {createSoftGlove} from './soft-glove.js?v=1.27';
+import {createSoftGlove} from './soft-glove.js?v=1.30';
 
 export const MOON_VIDEO='./assets/video4a.mp4';
 export const MOON_REPORT=[
@@ -93,6 +93,33 @@ export function buildGloveStation(engine,root,{id,x,z,floor,progress,notice,fini
  const dustCount=100,positions=new Float32Array(dustCount*3),speeds=new Float32Array(dustCount*3),life=new Float32Array(dustCount);
  positions.fill(-5);const dustGeo=new THREE.BufferGeometry();dustGeo.setAttribute('position',new THREE.BufferAttribute(positions,3));
  const dust=new THREE.Points(dustGeo,new THREE.PointsMaterial({color:0xc5c0ae,size:.017,transparent:true,opacity:.83,depthWrite:false}));dust.frustumCulled=false;dust.visible=false;boxRoot.add(dust);
+ // Wired measuring head, instrument and live, explicitly simulated readout.
+ const sensorMat=mat(0x7a979f,{metalness:.7,roughness:.3}),cableMat=mat(0x20272c),sensorLed=mat(0x65d8a4,{emissive:0x2e8d59,emissiveIntensity:1.2});
+ const sensorX=id===2?.70:.44;
+ boxRoot.add(box(.20,.14,.17,dark,sensorX,.57,-.31),cyl(.045,.12,sensorMat,sensorX,.47,-.28),cyl(.025,.03,sensorLed,sensorX,.397,-.28));
+ const instrument=new THREE.Group();instrument.position.set(-.56,.49,-.425);boxRoot.add(instrument);
+ instrument.add(box(.40,.26,.105,dark),box(.36,.22,.015,steel,0,0,.057));
+ const displayCanvas=document.createElement('canvas');displayCanvas.width=512;displayCanvas.height=300;
+ const dc=displayCanvas.getContext('2d'),displayTexture=new THREE.CanvasTexture(displayCanvas);displayTexture.colorSpace=THREE.SRGBColorSpace;
+ const display=new THREE.Mesh(new THREE.PlaneGeometry(.348,.202),new THREE.MeshBasicMaterial({map:displayTexture,toneMapped:false}));display.position.z=.068;instrument.add(display);
+ for(const [j,color] of [[0,0x34383c],[1,0xb87b36],[2,0x445e79]]){
+  const wire=new THREE.CatmullRomCurve3([new THREE.Vector3(-.64+j*.055,.35,-.38),new THREE.Vector3(-.65+j*.055,.19,-.45),new THREE.Vector3(sensorX+j*.025,.17,-.43),new THREE.Vector3(sensorX+j*.025,.48,-.40),new THREE.Vector3(sensorX+j*.025,.55,-.33)]);
+  boxRoot.add(new THREE.Mesh(new THREE.TubeGeometry(wire,30,.008,8,false),mat(color,{roughness:.85})));
+ }
+ const bubbles=Array.from({length:32},(_,i)=>{
+  const o=ellipsoid(mat(0xa7dfec,{transparent:true,opacity:.72,roughness:.14,metalness:.12,depthWrite:false}),0,0,0,1,1,1);o.visible=false;drops.add(o);return o;
+ });
+ let measurement=0,displayClock=0;
+ function drawMeasurement(value){
+  dc.fillStyle='#06171d';dc.fillRect(0,0,512,300);dc.font='bold 25px monospace';dc.fillStyle='#81c9d0';dc.fillText(['BOHRTIEFE','SÄURETEST','UV-SPEKTRUM'][id]+'  SIM',18,36);
+  dc.fillStyle='#a6f9b4';dc.font='bold 62px monospace';dc.fillText(value.toFixed(1)+(id===0?' mm':id===1?' u':' %'),18,106);
+  dc.strokeStyle='#21464c';dc.lineWidth=2;for(let i=0;i<6;i++){dc.beginPath();dc.moveTo(18,136+i*26);dc.lineTo(494,136+i*26);dc.stroke();}
+  const ratio=value/[8.4,76.2,100][id];dc.beginPath();dc.strokeStyle='#75d9f0';dc.lineWidth=4;
+  for(let i=0;i<=120;i++){const f=i/120,v=id===2?(.08+.75*Math.exp(-(((f-.22)/.085)**2))+.54*Math.exp(-(((f-.54)/.105)**2))+.28*Math.exp(-(((f-.80)/.06)**2))):(.06+.72*f+.05*Math.sin(i*.30));
+   const y=280-140*ratio*v;i?dc.lineTo(18+476*f,y):dc.moveTo(18,y);}
+  dc.stroke();displayTexture.needsUpdate=true;
+ }
+ drawMeasurement(0);
  let sample=null,top=.30,target=new THREE.Vector2(.25,.06),phase='empty',t=0,sound=()=>{},seated=null,workHint=null,workCrosshair=null,grabbing=false,uvPlaced=false,dustIndex=0,done=false,receipt=0;
  const height=()=>id===2?.205:Math.min(.61,Math.max(.27,top+(id===0?.149:.142)));
  function gaze(){
@@ -149,7 +176,7 @@ export function buildGloveStation(engine,root,{id,x,z,floor,progress,notice,fini
  }
  function near(x,z,r=.15){return Math.hypot(target.x-x,target.y-z)<r;}
  function start(){
-  phase='run';t=0;status(['VERSUCH LÄUFT'],0x70b0e5);sound();sound=noiseSound(engine.audio.ctx,id===0?'drill':id===1?'pipette':'uv');
+  phase='run';t=0;measurement=0;drawMeasurement(0);status(['VERSUCH LÄUFT'],0x70b0e5);sound();sound=noiseSound(engine.audio.ctx,id===0?'drill':id===1?'pipette':'uv');
  }
  function click(button){
   if(button!==2||phase!=='ready')return;
@@ -170,6 +197,7 @@ export function buildGloveStation(engine,root,{id,x,z,floor,progress,notice,fini
   if(workHint)workHint.textContent=hint()+(phase==='ready'?' · ESC / WASD: aufstehen':'');
   if(phase==='run'){
    t+=dt;
+   measurement=[8.4,76.2,100][id]*THREE.MathUtils.clamp((t-(id===1?.95:id===0?.4:0))/(2.8-(id===1?.95:id===0?.4:0)),0,1);
    if(id===0){
     const contact=Math.min(1,t/.45)*Math.min(1,Math.max(0,(2.8-t)/.42));
     placeGloves(dt,.025*contact);bit.rotation.y+=dt*45;dust.visible=true;
@@ -178,12 +206,19 @@ export function buildGloveStation(engine,root,{id,x,z,floor,progress,notice,fini
     placeGloves(dt,.037*Math.sin(Math.PI*Math.min(1,t/1.1)));
     if(t>.45&&t<.95){drop.visible=true;drop.position.set(tray.position.x,top+.10*(1-(t-.45)/.50)**2,tray.position.z);}
     if(t>=.95){drop.visible=false;wet.visible=true;wet.position.set(tray.position.x,top+.003,tray.position.z);}
+    // Successive bubbles nucleate at the wet contact, rise, swell and pop.
+    for(const [i,o] of bubbles.entries()){
+     const age=t-.95-i*.038,cycle=.62+(i%5)*.11,f=age%cycle/cycle,rad=.004+.012*Math.sin(Math.PI*f);
+     o.visible=age>=0&&f<.94;
+     if(o.visible){const a=i*2.39996,r=.026*Math.sqrt((i%13)/13);o.position.set(tray.position.x+r*Math.cos(a)+.009*f*Math.sin(i),top+.006+.061*f,tray.position.z+r*Math.sin(a));o.scale.setScalar(rad);o.material.opacity=.72*(1-f*f);}
+    }
    }
    if(id===2)placeGloves(dt);
-   if(t>=2.8){phase='analysis';t=0;sound();sound=noiseSound(engine.audio.ctx,'analysis');status(['ANALYSE LÄUFT'],0x70b0e5);placeGloves();}
+   if(t>=2.8){bubbles.forEach(o=>o.visible=false);measurement=[8.4,76.2,100][id];drawMeasurement(measurement);phase='analysis';t=0;sound();sound=noiseSound(engine.audio.ctx,'analysis');status(['ANALYSE LÄUFT'],0x70b0e5);placeGloves();}
   }else if(phase==='analysis'){
    t+=dt;if(t>=2.3){phase='done';done=true;sound();ping(engine.audio.ctx);status(['ANALYSE ABGESCHLOSSEN'],0x76cf9e);if(progress.analyze(id)){notice(spec.title,spec.result);finished();}}
   }
+  displayClock+=dt;if(phase==='run'&&displayClock>.065){displayClock=0;drawMeasurement(measurement);}
   if(dust.visible){for(let i=0;i<dustCount;i++){if(life[i]<=0)continue;const j=i*3;life[i]-=dt;speeds[j+1]-=1.62*dt;for(let k=0;k<3;k++)positions[j+k]+=speeds[j+k]*dt;if(positions[j+1]<.12)life[i]=0;if(life[i]<=0)positions[j+1]=-5;}dustGeo.attributes.position.needsUpdate=true;}
  }
  placeGloves();g.updateWorldMatrix(true,true);
