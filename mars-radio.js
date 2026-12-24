@@ -1,13 +1,13 @@
 import {THREE} from './engine.js?v=5.25';
 import {V,PI} from './mars-render.js?v=1.42';
-import {RADIO_SITE as SITE,RADIO_TARGET,RADIO_INITIAL,RADIO_STAIR,radioFloor,alignment} from './mars-layout.js?v=1.43';
+import {RADIO_SITE as SITE,RADIO_TARGET,RADIO_INITIAL,RADIO_STAIR,radioFloor,alignment} from './mars-layout.js?v=1.45';
 // Reference installation: 34 m reflector. The uploaded game asset has no
 // audited physical dimensions; its width is normalised to this reference.
 export function buildRadioStation(engine,world,k,mission,notice,wearing){
  const {mat,M,b,cyl,group,rod,screen,slab,collider}=k;const root=group(world.root,SITE.x,world.height(SITE.x,SITE.z),SITE.z),s=RADIO_STAIR;
  // An open steel service stair, with 20 cm risers and anti-slip grating;
  // all steps and the control deck have real walking heights.
- const deck=group(root);b(deck,5.4,.13,2.65,mat.edge,11.30,s.rise-.065,-1.325);
+ const deck=group(root);b(deck,4.4,.13,2.65,mat.edge,11.80,s.rise-.065,-1.325);
  for(let i=0;i<s.steps;i++){const top=(i+1)*s.rise/s.steps,z=s.z1-(i+.5)*(s.z1-s.z0)/s.steps;b(deck,s.width,.055,(s.z1-s.z0)/s.steps+.01,mat.edge,s.x,top-.0275,z);
   for(let j=0;j<7;j++)b(deck,s.width-.08,.012,.014,mat.gasket,s.x,top+.005,z+(j-3)*.038);
  }
@@ -17,11 +17,11 @@ export function buildRadioStation(engine,world,k,mission,notice,wearing){
   rod(deck,V(x,.55,s.z1+.05),V(x,s.rise+.55,0),.022,mat.steel);
   for(let i=0;i<=s.steps;i+=4){const y=i*s.rise/s.steps,z=s.z1-i*(s.z1-s.z0)/s.steps;rod(deck,V(x,y-.05,z),V(x,y+1.06,z),.031,mat.steel);}
  }
- for(const [a,c] of [[V(8.6,s.rise+1,-2.65),V(14,s.rise+1,-2.65)],[V(8.6,s.rise+1,-2.65),V(8.6,s.rise+1,0)],[V(14,s.rise+1,-2.65),V(14,s.rise+1,0)],[V(8.6,s.rise+1,0),V(s.x-s.width/2,s.rise+1,0)]]){
+ for(const [a,c] of [[V(9.6,s.rise+1,-2.65),V(14,s.rise+1,-2.65)],[V(9.6,s.rise+1,-2.65),V(9.6,s.rise+1,0)],[V(14,s.rise+1,-2.65),V(14,s.rise+1,0)],[V(9.6,s.rise+1,0),V(s.x-s.width/2,s.rise+1,0)]]){
   rod(deck,a,c,.038,mat.steel);rod(deck,a.clone().add(V(0,-.48,0)),c.clone().add(V(0,-.48,0)),.024,mat.steel);
   for(let i=0;i<=Math.ceil(a.distanceTo(c));i++){const p=a.clone().lerp(c,i/Math.ceil(a.distanceTo(c)));rod(deck,p.clone().add(V(0,-1,0)),p,.032,mat.steel);}
  }
- for(const x of [9,13.65])for(const z of [-2.3,-.3]){rod(deck,V(x,0,z),V(x,s.rise,z),.065,mat.edge);rod(deck,V(x,0,z),V(11.3,s.rise,z),.035,mat.steel);}
+ for(const x of [9.85,13.65])for(const z of [-2.3,-.3]){rod(deck,V(x,0,z),V(x,s.rise,z),.065,mat.edge);rod(deck,V(x,0,z),V(11.3,s.rise,z),.035,mat.steel);}
  const control=group(root,11.4,s.rise,-1.95);slab(control,1.42,.92,.52,mat.shell,0,.46,0,.05);b(control,1.52,.055,.62,mat.edge,0,.94,0);collider(control);
  const display=screen(control,1.28,.63,0,1.39,-.16,'FUNK · ERDE',['STEUERUNG']);display.root.rotation.x=-.09;
  const buttons=[];let az=RADIO_INITIAL.az,el=RADIO_INITIAL.el,angle=az,elevation=el,auto=false,elapsed=0,azPivot,pitchPivot,loaded=false;
@@ -52,5 +52,13 @@ export function buildRadioStation(engine,world,k,mission,notice,wearing){
   display.set('FUNK · ERDSIGNAL',[('AZ '+angle.toFixed(0)+'° / SOLL '+target().az.toFixed(0)+'°'),('EL '+elevation.toFixed(0)+'° / SOLL '+target().el.toFixed(0)+'°'),('SIGNAL '+signal+' %'),auto?'AUTOMATIK AKTIV':a.ok?'SIGNAL ERFASST · AUTO':'MANUELL · SIMULATION']);
   buttons.forEach((v,i)=>{v.t=Math.max(0,v.t-dt);v.button.position.y=1.0-(v.t>0?.018:0);if(i===4&&auto){v.m.emissive.setHex(0x5fe797);v.m.emissiveIntensity=1.4;}});
  }
- return {attach,update,floorAt:(x,z,h)=>radioFloor(x,z,h),blocked(x,z,feet){return Math.abs(x-SITE.x)<8.45&&Math.abs(z-SITE.z)<8.45&&feet<world.height(SITE.x,SITE.z)+s.rise+.1;},controller:{x:SITE.x+11.4,z:SITE.z-1.95}};
+ return {attach,update,floorAt:(x,z,h)=>radioFloor(x,z,h),blocked(x,z,feet){const lx=x-SITE.x,lz=z-SITE.z,gy=root.position.y;
+ if(lx>-8.54&&lx<9.32&&lz>-8.50&&lz<9.18&&feet<gy+16.3)return true;
+ // prevent falling through guardrails (but keep stair entrance and junction clear)
+ if(feet>gy+.16&&feet<gy+s.rise+1.4){
+  if(lz>.10&&lz<s.z1-.10&&Math.abs(Math.abs(lx-s.x)-s.width/2)<.20)return true;
+  if(lz>=-2.85&&lz<=.12&&(Math.abs(lx-9.6)<.20||Math.abs(lx-14)<.20))return true;
+  if(lx>9.6&&lx<14&&Math.abs(lz+2.65)<.20)return true;
+  if(lx>9.6&&lx<s.x-s.width/2&&Math.abs(lz)<.20)return true;
+ }return false;},controller:{x:SITE.x+11.4,z:SITE.z-1.95}};
 }

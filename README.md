@@ -1,4 +1,23 @@
-# Astronomie-Escape-Room V1.43
+# Astronomie-Escape-Room V1.45
+
+## V1.45 – Level 5: Druck, Gewächshäuser, Cobot und Startaufzug
+
+- Sojourner kann beim Tragen jederzeit per **Rechtsklick auf einer freien Fläche vor dem Spieler** abgesetzt und danach erneut angeklickt werden. Die Karte übernimmt den neuen Standort. Die Werkbank bleibt durch normalen Linksklick erreichbar.
+- Marsdruck ist kein Vakuum: Schleusen zeigen absolute Druckwerte an (0,636 kPa aussen, 101,325 kPa im Habitat). Das Basisdisplay zeigt Temperatur, Druck, O₂, CO₂ und N₂; beim Tragen des Anzugs erscheint ein Helm-HUD. Die Mars-Luftzusammensetzung basiert auf NASA/JPL-Referenzwerten (CO₂ 95,32 %, N₂ 2,70 %, O₂ 0,13 %); die Restgase, vor allem Argon, sind nicht angezeigt. Lufttemperatur und Modell-Bodentemperatur werden getrennt; der Boden reagiert auf Gelände-/Gebäudeschatten und Sturm. Das sind repräsentative simulierte Werte für den Sonnenuntergang, keine Live-Messungen. Quelle: [NASA/JPL – Mars at a Glance](https://www.jpl.nasa.gov/news/press_kits/insight/landing/facts/mars-at-a-glance/), [NASA TP 20220019141, Tab. 3-2](https://ntrs.nasa.gov/api/citations/20220019141/downloads/NASA-TP-20220019141.pdf).
+- Mars-Terrain wirft selbst Schatten; lokale hochauflösende nachgeführte Sonnenschatten, weniger künstliche Aufhellung und geringerer Normal-Bias. Die Mondbeleuchtung bleibt unverändert.
+- Antennensockel mit konservativer, an die Originalmodell-Bounds angepasster Kollisionszone, freier Service-Treppe, seitlichen Geländern und Bedienplattform in 4,8 m Höhe über dem Hügel.
+- Beide Gewächshäuser lassen sich im Raumanzug über eine einzeln verriegelte Druckschleuse betreten. Türtaster, Druckhebel, automatische Schliessung und begehbare Mittelgänge. Nach dem Sturm je einen Bewässerungstest am Pumpenmodul durchführen; beide sind Pflichtmissionen.
+- Auf der Werkbank wird ein selbst gestalteter Blockeditor auf weisser Arbeitsfläche geöffnet. Befehle per Drag-and-drop (alternativ Block und Einsetzstelle anklicken) anordnen, inklusive Wenn/Dann/Sonst. Nur eine gültige Folge startet den gegliederten Cobot. Er simuliert Diagnose, Panel-/Motorreparatur und prüft danach im zweiten Durchlauf die Einsatzbereitschaft. Die Mission ist ein grafisches Programmierpuzzle, kein ausführbares Scratch-Projekt.
+- Startrampe: unpressurierte begehbare Servicehalle mit Startquiz; 57-m-Lift, Einstiegsebene und abschliessender Einstiegstaster. Die Rakete und die Startanlage sind weiterhin ein fiktives Szenario; der Original-GLB bleibt unverändert. Admin-F8 umgeht die Lernkontrolle.
+- Tests: `node tests/check.mjs` und optional `node tests/check-v145-geometry.mjs` mit lokal installiertem Three.js 0.170.0. Geometrieprüfung simuliert den Gang durch die Gewächshausschleuse, Antennentreppen und Liftfahrt mit der echten Bewegungssteuerung. WebGL-Sichtprüfung und Original-GLB-Rendering nicht im Test möglich. Keine neuen Medien-/GLB-Dateien benötigt.
+
+## V1.44 – Level 3: Äquator und Tagundnachtgleiche
+
+- Der Pin der Erdtag-Animation sitzt jetzt bei 0° geografischer Breite und 20° östlicher Länge in Zentralafrika. Der Start ist als 21. März (idealisierte Frühlings-Tagundnachtgleiche) beschriftet.
+- Die unveränderte Achsneigung von 23,439° liegt zu Beginn senkrecht zur Sonnenrichtung: beide Pole befinden sich auf der Tag-Nacht-Grenze, und die Sonne steht am Äquator-Pin im Zenit. Während die Erde auf der Kreisbahn weiterwandert, nimmt die nördliche Sonnendeklination zu.
+- Der Sterntag bleibt 23 h 56 min 4 s. Der wahre Sonnentag wird jetzt für diese Achsenorientierung exakt bis zum nächsten lokalen Mittag berechnet (im idealisierten Modell ca. 23 h 59 min 40 s, gegenüber 24 h mittlerem Sonnentag). Die Uhren zeigen weiterhin 12:00, 11:56 und 12:00 WOZ. Die Modellbahn ist weiterhin rund 20,2 m lang.
+- Alle Audiomarken (0:28, 1:47, 2:03 und 2:10), der rote Referenzstrahl und die 26 Stunden-/Endmarken bleiben erhalten. Die Datei `hoertexte/earth.txt` wurde inhaltlich an den neuen Standort angepasst. Die separat hochgeladenen MP3-Aufnahmen werden nicht ersetzt; falls sie die Schweiz nennen, müssen sie neu eingesprochen werden.
+- Prüfung: vollständiger Node-Test und separate Three.js-Prüfung der tatsächlichen UV-Koordinaten, Ausrichtung, Stundenklone und des Zurücksetzens. Die übrigen Levels sind unverändert.
 
 ## V1.43 – Level 5: Mars-Expedition und Sandsturm
 

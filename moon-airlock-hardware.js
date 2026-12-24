@@ -52,7 +52,7 @@ export function buildDoorButton(engine,root,{x,y,z,yaw,label,action,door,allowed
   const busy=Math.abs(door.open-door.target)>.001,ok=allowed();green.color.setHex(busy?0xe6a640:ok?0x43ad7b:0xbf4e3c);green.emissive.setHex(busy?0xb8791a:ok?0x1f8353:0x7b231a);
  }};
 }
-export function buildPressureLever(engine,root,{floor,air,action}){
+export function buildPressureLever(engine,root,{floor,air,action,environment=null}){
  const g=new THREE.Group();g.name='Druckhebel · Be- und Entlüftung';g.position.set(-1.19,floor+1.31,18.83);g.rotation.y=PI/2;root.add(g);
  const dark=mat(0x243239,{metalness:.34}),steel=mat(0x909fa5,{metalness:.78,roughness:.32}),polished=mat(0xc3ccd1,{metalness:.87,roughness:.25}),red=mat(0xb51d20,{metalness:.12,roughness:.36}),black=mat(0x161b1d,{roughness:.86});
  // Recessed, bevelled steel faceplate with mounting screws and a
@@ -100,6 +100,6 @@ export function buildPressureLever(engine,root,{floor,air,action}){
   if(targetAngle!==to){from=angle;to=targetAngle;motion=0;}
   motion=Math.min(1,motion+Math.max(0,dt)/.65);angle=THREE.MathUtils.lerp(from,to,smooth(motion));lever.rotation.x=angle;
   if(cycle){rotor.rotation.y+=dt*5.2;lamp.emissiveIntensity=3.2;light.intensity=19;lens.material.emissive.setHex(0xf78a12);lens.material.emissiveIntensity=.55;}else{lamp.emissiveIntensity=0;light.intensity=0;lens.material.emissive.setHex(0x000000);lens.material.emissiveIntensity=0;}
-  const text=cycle?(cycle.to===0?'ENTLÜFTEN …':'BELÜFTEN …'):air.pressure<.001?'VAKUUM':'KABINENDRUCK';const value=Math.round(air.pressure*100)+' %';const key=text+value;if(key!==old){old=key;status.refresh([text,value]);}
+  const text=cycle?(cycle.to===0?'ENTLÜFTEN …':'BELÜFTEN …'):air.pressure<.001?(environment?'MARSDRUCK':'VAKUUM'):'KABINENDRUCK';const value=environment?environment(air.pressure):Math.round(air.pressure*100)+' %';const key=text+value;if(key!==old){old=key;status.refresh([text,value]);}
  }};
 }

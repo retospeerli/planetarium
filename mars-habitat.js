@@ -1,8 +1,9 @@
+import {CABIN,pressureAt,atmosphereRows} from './mars-atmosphere.js?v=1.45';
 import {THREE,EYE} from './engine.js?v=5.25';
-import {FLOOR,CEILING,LOCK,ROOMS,indoors,inLock,inRamp,roomAt,floorAt} from './mars-layout.js?v=1.42';
+import {FLOOR,CEILING,LOCK,ROOMS,indoors,inLock,inRamp,roomAt,floorAt} from './mars-layout.js?v=1.45';
 import {V,PI,ease} from './mars-render.js?v=1.42';
-import {lunarAirlockState} from './moon-airlock.js?v=1.23';
-import {buildRoundPressureDoor,buildDoorButton,buildPressureLever} from './moon-airlock-hardware.js?v=1.39';
+import {lunarAirlockState} from './moon-airlock.js?v=1.45';
+import {buildRoundPressureDoor,buildDoorButton,buildPressureLever} from './moon-airlock-hardware.js?v=1.45';
 import {buildSuitNiche,createVisor,createPressureSound,createVentSound} from './moon-base.js?v=1.23';
 const Y=FLOOR,H=CEILING;
 export function buildMarsHabitat(engine,world,k,notice,objects,makeModel){
@@ -93,6 +94,7 @@ export function buildMarsHabitat(engine,world,k,notice,objects,makeModel){
  const inner=group(root,0,Y,LOCK.inner);for(const side of [-1,1])b(inner,.22,H,.31,mat.edge,side*1.20,H/2,0);b(inner,2.62,.52,.34,mat.shell,0,2.76,0);
  const leaves=[-1,1].map(side=>{const g=group(inner,side*.605,0,0);b(g,1.21,2.45,.16,mat.steel,0,1.225,0);for(const s of [-1,1])b(g,1.06,2.18,.035,mat.shell,0,1.225,s*.09);return g;});
  const gateZ=[LOCK.outer,LOCK.inner];
+ const lockDisplay=screen(root,.70,.35,-1.12,Y+1.92,11.85,'DRUCKAUSGLEICH',['101.33 kPa']);lockDisplay.root.rotation.y=PI/2;
  function request(i){
   if(air.doors[i].target===0&&i===0&&!worn){notice('Luftschleuse','Ziehe den Raumanzug an.');return;}
   if(air.doors[i].target===0&&i===1&&worn){notice('Luftschleuse','Lege den Raumanzug erst bei Kabinendruck in der Nische ab.');return;}
@@ -101,7 +103,7 @@ export function buildMarsHabitat(engine,world,k,notice,objects,makeModel){
  for(let i=0;i<2;i++)for(const s of [-1,1]){
   const g=buildDoorButton(engine,root,{x:1.02,y:Y+1.39,z:gateZ[i]+s*.30,yaw:s===1?0:PI,label:'Drucktür-Taster',door:air.doors[i],allowed:()=>!air.cycle&&(i===0?air.pressure<.001&&worn:air.pressure>.999&&!worn)&&air.doors[1-i].open<.001,action:()=>request(i)});buttons.push(g);engine.objects.get(g.root).allowAfterComplete=true;
  }
- const leverParent=group(root,0,0,12.77-18.83);const lever=buildPressureLever(engine,leverParent,{floor:Y,air,action(){const a=air.togglePressure({inside:lockNow(),worn});if(!a.ok)notice('Druckausgleich',a.reason);}});
+ const leverParent=group(root,0,0,12.77-18.83);const lever=buildPressureLever(engine,leverParent,{floor:Y,air,environment:f=>pressureAt(f).toFixed(2)+' kPa',action(){const a=air.togglePressure({inside:lockNow(),worn});if(!a.ok)notice('Druckausgleich',a.reason);}});
  engine.objects.get(lever.root).allowAfterComplete=true;
  const nicheParent=group(root,0,0,-6);const niche=buildSuitNiche(engine,nicheParent,Y);
  const suit=makeModel({name:'Raumanzug',file:'./assets/models/apollo/astronaut.glb',x:2.48,z:12,lifeSize:true,size:1.85,fit:'height',yaw:niche.yaw},{parent:root,position:V(2.48,Y+.055,12),onClick(){if(lockNow()&&!worn){worn=true;suit.pivot.visible=false;notice('Raumanzug','Angezogen. Druckausgleich mit dem roten Hebel.');}}});
@@ -113,7 +115,7 @@ export function buildMarsHabitat(engine,world,k,notice,objects,makeModel){
  function console(x,z,w,title,rows,yaw=0){const g=group(root,x,Y,z,yaw);slab(g,w,.09,.82,mat.white,0,.85,0,.07);for(const sx of [-1,1]){b(g,.17,.77,.66,mat.dark,sx*(w/2-.19),.41,0);b(g,.075,.055,.72,mat.steel,sx*(w/2-.19),.055,0);}collider(g);const s=screen(g,w-.24,.57,0,1.25,-.32,title,rows);keyboard(g,0,.914,.18);
   for(let i=0;i<4;i++){cyl(g,.025,.035,i===1?mat.orange:mat.teal,-w/2+.15+i*.10,.93,.19);rod(g,V(w/2-.13,.91,.15),V(w/2-.13,1.04,.15),.018);}
   tube(g,[V(-w/2+.15,1.12,-.36),V(-w/2+.13,.64,-.38),V(-w/2+.16,.14,-.31)],.018,mat.gasket);return {g,s};}
- const command=console(-4.1,16.65,2.3,'BASIS · TELEMETRIE',['ATM  100 %','ENERGIE · STANDBY'],PI/2);
+ const command=console(-4.1,16.65,2.3,'BASIS · TELEMETRIE',atmosphereRows(CABIN),PI/2);
  const pc=console(4.1,16.65,2.3,'ROVER · MISSION',['FELDDATEN  0 / 6','SOLAR      0 / 3'],-PI/2);
  chair(root,-2.9,Y,16.65,-PI/2);chair(root,2.9,Y,16.65,PI/2);
  const central=table(root,2.7,1.1,0,Y,22.2);const hologram=group(central,0,.95,0);cyl(hologram,.45,.08,mat.dark);ring(hologram,.39,.019,mat.grow,0,.056,0,'y');
@@ -236,7 +238,7 @@ export function buildMarsHabitat(engine,world,k,notice,objects,makeModel){
   const p=pos(),zone=inLock(p.x,p.z)?'lock':indoors(p.x,p.z)?'inside':'outside';if(zone==='lock'&&lastZone!=='lock')lockIntent=lastZone==='outside'?'in':'out';lastZone=zone;
   air.update(dt,i=>Math.abs(p.x)<1.37&&Math.abs(p.z-gateZ[i])<.53,p,gateZ);
   round.update(air.doors[0].open);for(let i=0;i<2;i++)leaves[i].position.x=(i===0?-1:1)*(.605+1.18*air.doors[1].open);
-  buttons.forEach(o=>o.update(dt));lever.update(dt);
+  buttons.forEach(o=>o.update(dt));lever.update(dt);lockDisplay.set('DRUCKAUSGLEICH',[pressureAt(air.pressure).toFixed(2)+' kPa',air.cycle?'AUSGLEICH LÄUFT':air.pressure<.001?'MARSDRUCK':'KABINENDRUCK']);
   const active=engine.state==='playing'||engine.state==='escaping';
   pressure.update(active&&(lockNow()||inCabin())?air.doors[1].open-oldInner:0);oldInner=air.doors[1].open;
   vent.update(active&&lockNow()&&!!air.cycle,air.pressure,air.cycle?.to===0);visor.show(worn&&active);globe.rotation.y+=dt*.10;

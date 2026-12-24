@@ -1,4 +1,4 @@
-import {MARS_HALF,ROOMS,DOMES,SOLAR_SITES,ROVER_LAYOUT,RADIO_SITE,LANDER,LAUNCH,indoors} from './mars-layout.js?v=1.43';
+import {MARS_HALF,ROOMS,DOMES,SOLAR_SITES,ROVER_LAYOUT,RADIO_SITE,LANDER,LAUNCH,indoors} from './mars-layout.js?v=1.45';
 const PI=Math.PI, S=720, C=S/2,scale=3.44;
 export function cartography(engine,world,mission,base){
  const wrapper=document.createElement('div'),cv=document.createElement('canvas'),caption=document.createElement('div');
@@ -22,9 +22,9 @@ export function cartography(engine,world,mission,base){
   const active=['playing','escaping'].includes(engine.state),p=engine.camera.position;
   wrapper.style.display=active&&(large||base.worn&&!indoors(p.x,p.z))?'block':'none';if(!active||(!large&&(!base.worn||indoors(p.x,p.z))))return;tick+=dt;if(tick<.13)return;tick=0;
   c.drawImage(terrain,0,0);c.fillStyle='#e1ece8';for(const r of ROOMS){const a=to(r.x0,r.z0),b=to(r.x1,r.z1);c.fillRect(a[0],a[1],b[0]-a[0],b[1]-a[1]);}
-  dot(0,20,'#e1ece8',7,'Basis');DOMES.forEach((d,i)=>dot(d.x,d.z,'#83c9ab',d.r*scale,large&&i===1?'Treibhäuser':''));
+  dot(0,20,'#e1ece8',7,'Basis');DOMES.forEach((d,i)=>dot(d.x,d.z,mission.irrigation[i]?'#72e6a0':'#83c9ab',d.r*scale,large&&i===1?'Treibhäuser':''));
   SOLAR_SITES.forEach((q,i)=>dot(q.x,q.z,mission.solar[i]?'#6fe7a0':'#f8bb67',9,large?'Solar '+(i+1):''));
-  ROVER_LAYOUT.forEach((r,i)=>{if(r.name==='Sojourner'&&mission.sojourner!=='ground')return;if(mission.seen.has(r.name)){dot(r.x,r.z,'#72e6a0',8,r.name);return;}
+  ROVER_LAYOUT.forEach((r,i)=>{if(r.name==='Sojourner'&&mission.sojourner!=='ground')return;if(mission.seen.has(r.name)){dot(r.name==='Sojourner'?(mission.roverPosition?.x??r.x):r.x,r.name==='Sojourner'?(mission.roverPosition?.z??r.z):r.z,'#72e6a0',8,r.name);return;}
    // Approximate search circle deliberately off centre, not GPS pinpoint.
    const x=r.x+5*Math.cos(i*2.4+.6),z=r.z+5*Math.sin(i*2.4+.6),[u,v]=to(x,z);c.fillStyle='#64bbef26';c.strokeStyle='#9bdcff';c.lineWidth=2.5;c.setLineDash([7,7]);c.beginPath();c.arc(u,v,11*scale,0,PI*2);c.fill();c.stroke();c.setLineDash([]);if(large){c.font='bold 17px system-ui';c.fillStyle='#def0ff';c.textAlign='center';c.fillText('?',u,v+5);c.textAlign='left';}
   });

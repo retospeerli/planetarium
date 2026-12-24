@@ -26,7 +26,7 @@ export const RADIO_INITIAL={az:80,el:27};
 export const RADIO_STAIR={x:13.1,z0:0,z1:8.4,width:1.65,rise:4.8,steps:24};
 export function radioFloor(x,z,ground){
  const lx=x-RADIO_SITE.x,lz=z-RADIO_SITE.z,s=RADIO_STAIR;
- if(lx>=8.6&&lx<=14.0&&lz>=-2.65&&lz<=0)return Math.max(ground,5.2+s.rise);
+ if(lx>=9.6&&lx<=14.0&&lz>=-2.65&&lz<=0)return Math.max(ground,5.2+s.rise);
  if(Math.abs(lx-s.x)<=s.width/2&&lz>=s.z0&&lz<=s.z1){const k=Math.min(s.steps,Math.max(0,Math.ceil((s.z1-lz)/(s.z1-s.z0)*s.steps-1e-8)));return Math.max(ground,5.2+k*s.rise/s.steps);}
  return ground;
 }

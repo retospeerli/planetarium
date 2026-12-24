@@ -1,9 +1,9 @@
 // Lunar life-support interlock (relative pressure: 1 = cabin, 0 = vacuum).
 // No automatic opening: a deliberate pump cycle and a separate button press.
-export function lunarAirlockState(){
+export function lunarAirlockState(initialPressure=1){
  const doors=[{open:0,target:0},{open:0,target:0}];
  const EPS=.001,closed=()=>doors.every(d=>d.open<EPS&&d.target===0);
- let pressure=1,cycle=null,autoClose=[false,false],previous=null;
+ let pressure=initialPressure,cycle=null,autoClose=[false,false],previous=null;
  function request(i){
   if(i!==0&&i!==1)return {ok:false,reason:'Ungültige Tür.'};
   const d=doors[i],other=doors[1-i];
