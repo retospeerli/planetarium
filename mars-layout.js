@@ -19,7 +19,18 @@ export function floorAt(height,x,z){if(indoors(x,z))return FLOOR;if(inRamp(x,z))
 // Shared elevated infrastructure plateau to the west of the habitat.
 export const SOLAR_HILL=Object.freeze({x:-36,z:24,height:5.2,top:17,foot:28});
 export const SOLAR_SITES=[{x:-30,z:17,yaw:1.8},{x:-42,z:18,yaw:-.7},{x:-30,z:31,yaw:2.7}];
-export const RADIO_SITE=Object.freeze({x:-43,z:32,r:5.8,height:12,yaw:.48,file:'./assets/models/mars-base/satellite__radio_telescope_from_votv.glb'});
+export const RADIO_SITE=Object.freeze({x:-53,z:42,r:13,height:55.72,diameter:34,yaw:0,file:'./assets/models/mars-base/satellite__radio_telescope_from_votv.glb'});
+// 34 m reference dish and the accessible service platform (all metres).
+export const RADIO_TARGET={az:125,el:42};
+export const RADIO_INITIAL={az:80,el:27};
+export const RADIO_STAIR={x:13.1,z0:0,z1:8.4,width:1.65,rise:4.8,steps:24};
+export function radioFloor(x,z,ground){
+ const lx=x-RADIO_SITE.x,lz=z-RADIO_SITE.z,s=RADIO_STAIR;
+ if(lx>=8.6&&lx<=14.0&&lz>=-2.65&&lz<=0)return Math.max(ground,5.2+s.rise);
+ if(Math.abs(lx-s.x)<=s.width/2&&lz>=s.z0&&lz<=s.z1){const k=Math.min(s.steps,Math.max(0,Math.ceil((s.z1-lz)/(s.z1-s.z0)*s.steps-1e-8)));return Math.max(ground,5.2+k*s.rise/s.steps);}
+ return ground;
+}
+export function alignment(az,el,target=RADIO_TARGET){const da=((target.az-az+540)%360)-180,de=target.el-el;return {da,de,ok:Math.abs(da)<=2&&Math.abs(de)<=2};}
 // Exact crop composition per greenhouse, one type per raised bed.
 export const DOME_CROPS=[['potato','corn','corn','tomato'],['potato','tomato','tomato','corn']];
 export const MARS_PALETTE=Object.freeze({sand:[156,131,105],rocks:[0xaf8a68,0xb9926d,0x9f7e5e,0xc59f77,0x9a7d63],rockGlow:0x9e7d60,normalScale:.45,emissiveIntensity:.20});
@@ -32,16 +43,16 @@ export const ROCKS=[
  {name:'Betty’s Rock · Sol 498',file:'./assets/samples/m2020_zcam_--_bettys_rock_sol_498.glb',x:-31,z:-40,size:2.25,fixed:true,terrainScan:true,info:'Dieses Modell stammt von einer Mastcam-Z-Aufnahme der Perseverance-Mission (Sol 498); es verbindet den Felsen mit dem umgebenden Boden.'}
  ];
 export const ROVER_LAYOUT=[
- {name:'Perseverance',x:0,z:0,yaw:.43,worldScale:1,clearRadius:3,
+ {name:'Perseverance',x:54,z:-25,yaw:.43,worldScale:1,clearRadius:3,
   track:{gauge:1.14,width:.42,rear:-1.02,pitch:.09,length:13,curve:.7,style:'perseverance'}},
- {name:'Mars Exploration Rover',x:-34,z:-7,yaw:.5,worldScale:1,clearRadius:2.5,
+ {name:'Mars Exploration Rover',x:-75,z:-1,yaw:.5,worldScale:1,clearRadius:2.5,
   track:{gauge:.535,width:.165,rear:-.524,pitch:.105,length:10,curve:.42,style:'mer'}},
- {name:'Opportunity (MER-B)',x:35,z:-15,yaw:-.9,lifeSize:true,size:2.3,fit:'horizontal',clearRadius:3,
+ {name:'Opportunity (MER-B)',x:71,z:16,yaw:-.9,lifeSize:true,size:2.3,fit:'horizontal',clearRadius:3,
   track:{gauge:.371,width:.11,rear:-.35,pitch:.075,length:12,curve:-.42,style:'mer'}},
- {name:'Sojourner',x:30,z:4,yaw:-.4,worldScale:1,clearRadius:2,
+ {name:'Sojourner',x:-21,z:-49,yaw:-.4,worldScale:1,clearRadius:2,
   track:{gauge:.215,width:.084,rear:-.22,pitch:.036,length:6,curve:-.25,style:'sojourner'}},
- {name:'Ingenuity',x:13,z:-24,lifeSize:true,size:1.2,fit:'horizontal',clearRadius:2},
- {name:'Curiosity',file:'./assets/models/mars-base/curiosity_mars_rover.glb',x:-19,z:-23,yaw:0,worldScale:1,clearRadius:4,
+ {name:'Ingenuity',x:19,z:-73,lifeSize:true,size:1.2,fit:'horizontal',clearRadius:2},
+ {name:'Curiosity',file:'./assets/models/mars-base/curiosity_mars_rover.glb',x:-68,z:-48,yaw:0,worldScale:1,clearRadius:4,
   kind:'2012 · Mars Science Laboratory',credit:'Hochgeladenes Modell',track:{gauge:1.12,width:.40,rear:-1.15,pitch:.09,length:15,curve:.62,style:'mer'}}
 ];
 export const FACTS={
@@ -73,11 +84,12 @@ const smooth=(a,b,v)=>{const t=Math.max(0,Math.min(1,(v-a)/(b-a)));return t*t*(3
 // down to zero at the solar panels or antenna.
 export function solarHillHeight(x,z){
  const d=Math.hypot(x-SOLAR_HILL.x,z-SOLAR_HILL.z);
- return SOLAR_HILL.height*(1-smooth(SOLAR_HILL.top,SOLAR_HILL.foot,d))*(1-smooth(-19.0,-16.5,x));
+ const radio=Math.hypot(x-RADIO_SITE.x,z-RADIO_SITE.z);
+ return SOLAR_HILL.height*Math.max(1-smooth(SOLAR_HILL.top,SOLAR_HILL.foot,d),1-smooth(20,31,radio))*(1-smooth(-19.0,-16.5,x));
 }
 export function marsRelief(base,zones,x,z){
  let h=base;
- const mesas=[[-61,7,16,6.5],[48,48,18,10],[-56,-63,18,8.3],[64,-3,13,5.7],[-4,64,24,13],[3,-70,18,6.7]];
+ const mesas=[[-61,7,16,6.5],[48,48,18,10],[-56,-63,18,8.3],[64,-3,13,5.7],[-4,64,24,13],[3,-70,18,6.7],[32,-6,11,5.8],[-10,-30,10,4.9],[55,6,10,5.2]];
  for(const [cx,cz,r,y] of mesas){const a=Math.atan2(z-cz,x-cx),d=Math.hypot(x-cx,z-cz)/(r*(1+.09*Math.sin(5*a)+.052*Math.cos(9*a)));h+=y*(1-smooth(.54,1.20,d))*(.94+.06*Math.sin(14*d));}
  h+=.28*Math.sin(x*.14+z*.21)*Math.sin(x*.29-z*.08)+.095*Math.sin(x*1.65+z*.84);
  // Behind the habitat, the slope meets the buried roof; no mound interrupts the floor.

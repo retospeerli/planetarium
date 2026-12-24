@@ -1,4 +1,15 @@
-# Astronomie-Escape-Room V1.42
+# Astronomie-Escape-Room V1.43
+
+## V1.43 – Level 5: Mars-Expedition und Sandsturm
+
+- Sechs Rover-/Fluggerät-Standorte weitläufig hinter Erhebungen und nahe der Geländebegrenzung. Taste **M** schaltet eine grosse Höhenkarte mit ungefähren Suchgebieten ein/aus. Gefundene Modelle erscheinen exakt auf der Karte; Sojourner verschwindet aus dem Feld, sobald er getragen wird.
+- Besuch der Gewächshäuser löst eine Sturmwarnung mit Funkgeräusch aus. Der Spieler kehrt durch die Druckschleuse in die Basis zurück. Der Sturm verdunkelt die Sonne, reduziert die Sichtweite und erzeugt getriebene Staubpartikel sowie rotierende Staubwirbel. Die Aussenaufgaben bleiben bis zur Entwarnung und zum erneuten Verlassen der Basis gesperrt. Die Wetterdauer ist für den Unterricht beschleunigt, nicht meteorologisch massstäblich.
+- Nach dem Sturm: Fahrzeuge untersuchen, Perseverance-Mast vollständig aufrichten, drei Solaranlagen reinigen und elektrisch verbinden, Sojourner aufnehmen und zur Werkbank im hinteren Technikraum bringen und reparieren. Die Funkstation auf das simulierte Erdsignal ausrichten, dann AUTO aktivieren.
+- Dünnere Solarstütze und rückversetzte Drehachse: keine Paneldurchdringung über den gesamten Schwenkbereich. Das Servicegehäuse besitzt einen echten Hohlraum, eine nach aussen schwingende Klappe und ein beweglich mit dem Stecker verbundenes Kabel. Die Verbindung bleibt beim Schliessen vollständig innerhalb des Gehäuses.
+- Original-GLB der Parabolantenne auf **34 m Reflektordurchmesser / rund 56 m Gesamthöhe** als lebensgrosse Referenzinstallation skaliert. Das hochgeladene Modell enthält keine belastbare Original-Massangabe; deshalb ist dies ein gewählter physischer Referenzmassstab, keine vermessene reale Anlage. Begehbare 24-stufige Service-Treppe mit Bedienplattform, Original-Azimutbaugruppe und Original-Schüssel getrennt animiert. Die Zielrichtung der Erde ist eine didaktische Simulation, keine astronomische Echtzeit-Ephemeride.
+- Die bestehende Auswertung und Startrampe werden erst nach allen Pflichtmissionen freigegeben. Adminmodus und sämtliche anderen Level unverändert.
+- Zwei neue lokal abgespielte Soundeffektdateien: `assets/audio/mars-stormalarm.mp3`, `assets/audio/mars-stormwind.mp3`. Die Assets aus V1.42 bleiben an ihren bisherigen Orten.
+- Prüfung: `node tests/check.mjs`; zusätzliche lokale Three.js-Geometrie- und Erreichbarkeitsprüfung. Eine visuelle WebGL-Abnahme im Browser war in der Testumgebung nicht möglich.
 
 ## V1.42 – Level 5: Nutzpflanzen, rosa Pflanzenlicht und Marsfarben
 

@@ -1,7 +1,7 @@
 import {THREE} from './engine.js?v=5.25';
 import {buildRoundPressureDoor} from './moon-airlock-hardware.js?v=1.39';
 import {V,PI,ease} from './mars-render.js?v=1.42';
-import {DOMES,DOME_CROPS,SOLAR_SITES,LAUNCH,LANDER} from './mars-layout.js?v=1.42';
+import {DOMES,DOME_CROPS,SOLAR_SITES,LAUNCH,LANDER} from './mars-layout.js?v=1.43';
 export function buildGreenhouses(engine,world,k){
  const {mat,mesh,b,slab,cyl,ring,rod,tube,group,aabb,light}=k,plantSites=[];
  const domeGlass=mat.glass.clone();domeGlass.roughness=.028;domeGlass.transmission=.99;domeGlass.thickness=.035;domeGlass.envMapIntensity=.70;domeGlass.fog=true;
@@ -62,15 +62,19 @@ function cellTexture(){
  for(let row=0;row<7;row++)for(let col=0;col<12;col++){const x=col*w,y=row*h;c.fillStyle=g;c.fillRect(x+2,y+2,w-4,h-4);c.strokeStyle='#8394a5';c.lineWidth=.9;for(let j=1;j<15;j++){c.beginPath();c.moveTo(x+4,y+j*h/15);c.lineTo(x+w-4,y+j*h/15);c.stroke();}c.strokeStyle='#c2c5c4';c.lineWidth=2;for(let j=1;j<4;j++){c.beginPath();c.moveTo(x+j*w/4,y+2);c.lineTo(x+j*w/4,y+h-2);c.stroke();}}
  const t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace;return t;
 }
-export function buildMarsSolar(engine,world,k,mission,notice,wearing){
+export function buildMarsSolar(engine,world,k,mission,notice,wearing,canService=()=>true){
  const {mat,M,mesh,b,slab,cyl,ring,rod,tube,group,collider,bolt}=k;
  const cells=new THREE.MeshPhysicalMaterial({map:cellTexture(),metalness:.38,roughness:.22,clearcoat:1,clearcoatRoughness:.12,side:THREE.DoubleSide});
  const units=[];let powered=false;
  for(let i=0;i<SOLAR_SITES.length;i++){
   const site=SOLAR_SITES[i],g=group(world.root,site.x,world.height(site.x,site.z),site.z);g.name='Solarfeld '+(i+1);
   const foot=cyl(g,1.03,.25,mat.edge,0,.125,0);collider(foot);for(let j=0;j<12;j++){const a=j*PI/6;bolt(g,.90*Math.cos(a),.257,.90*Math.sin(a),'y',.036);}
-  const turn=group(g,0,.25,0,site.yaw);cyl(turn,.83,.16,mat.steel,0,.08,0);cyl(turn,.30,1.74,mat.edge,0,.97,0);ring(turn,.31,.045,mat.dark,0,.29,0,'y');
-  const hinge=group(turn,0,2.04,0);hinge.rotation.x=.95;const frame=group(hinge);
+  const turn=group(g,0,.25,0,site.yaw);cyl(turn,.83,.16,mat.steel,0,.08,0);cyl(turn,.145,1.89,mat.edge,0,1.105,0);ring(turn,.151,.035,mat.dark,0,.29,0,'y');
+  // Axle and fixed mast stay BEHIND the entire panel plane, at every tilt.
+  const hinge=group(turn,0,2.10,0);hinge.rotation.x=.95;const frame=group(hinge,0,.34,0);
+  cyl(turn,.10,.24,mat.steel,0,2.10,0,'x');
+  cyl(hinge,.075,.76,mat.steel,0,0,0,'x');
+  for(const x of [-.28,.28])rod(hinge,V(x,0,0),V(x,.23,0),.051,mat.steel);
   // 4 x 2 photovoltaic modules, thin aluminium and silver busbars.
   const dust=M(0xaf8969,{transparent:true,opacity:.44,depthWrite:false,roughness:1,side:THREE.DoubleSide});
   for(let col=0;col<4;col++)for(let row=0;row<2;row++){
@@ -80,19 +84,32 @@ export function buildMarsSolar(engine,world,k,mission,notice,wearing){
    const q=mesh(frame,new THREE.PlaneGeometry(1.23,.99),dust,xx,.036,zz);q.rotation.x=-PI/2;q.castShadow=false;q.receiveShadow=false;q.raycast=()=>{};
   }
   rod(frame,V(-2.64,-.096,0),V(2.64,-.096,0),.050,mat.edge);
-  for(const x of [-.32,.32])rod(turn,V(x,.47,0),V(x,2.04,0),.055,mat.steel);
+  // No vertical strut crosses the rotating array's swept volume.
   // Static service cabinet safely outside the 2.85 m swept array radius.
-  const service=group(g,0,0,-3.52);const body=slab(service,.95,.85,.61,mat.edge,0,.53,0,.065);collider(body);b(service,1.01,.07,.68,mat.white,0,1.0,0);
-  tube(g,[V(0,.10,-3.20),V(0,.10,-2.9),V(.35,.10,-1.0),V(.21,.35,0)],.032,mat.gasket);
-  const lid=group(service,-.46,.57,-.33);b(lid,.92,.72,.065,mat.shell,.46,0,0);rod(lid,V(.78,-.10,-.06),V(.78,.12,-.06),.023,mat.steel);
-  const socket=cyl(service,.075,.065,mat.dark,-.14,.58,-.34,'z');
-  const plug=group(service,-.14,.40,-.49);cyl(plug,.052,.15,mat.steel,0,0,0,'z');ring(plug,.054,.014,mat.gasket,0,0,-.04);
-  tube(service,[V(.24,.22,-.31),V(.19,.28,-.56),V(-.14,.40,-.49)],.023,mat.gasket);
-  const led=M(0xb83e25,{emissive:0x7e160a,emissiveIntensity:1.2});cyl(service,.032,.024,led,.30,.963,-.348,'z');
-  const u={site,g,turn,hinge,frame,service,lid,plug,led,dust,opened:false,clean:false,connected:false,cleanTime:-1,connectTime:-1,angleTime:-1,lidAngle:0};units.push(u);
-  function allowed(){if(!wearing()){notice('Solarfeld','Alle Aussenarbeiten erfolgen im Raumanzug.');return false;}return true;}
+  const service=group(g,0,0,-3.52);
+  // Hollow stationary enclosure; the connector and the cable bend remain
+  // within its front plane, even during connection and door closure.
+  collider(b(service,.94,.10,.72,mat.edge,0,.12,0));
+  b(service,.94,.80,.07,mat.edge,0,.56,.325);
+  for(const x of [-.435,.435])b(service,.07,.80,.65,mat.edge,x,.56,0);
+  b(service,.94,.09,.72,mat.edge,0,.96,0);b(service,1.01,.055,.78,mat.white,0,1.025,0);
+  k.aabb(site.x,g.position.y+.53,site.z-3.52,.96,1.0,.76);
+  // Cable enters from beneath, no wire passes through the swinging door.
+  const outerCable=[V(0,.16,-3.52),V(.24,.055,-3.32),V(.38,.055,-2.0),V(.35,.055,-1.05),V(.21,.18,0)];
+  for(const q of outerCable)q.y+=world.height(site.x+q.x,site.z+q.z)-g.position.y;
+  tube(g,outerCable,.032,mat.gasket);
+  const lid=group(service,-.48,.56,-.38);b(lid,.96,.76,.055,mat.shell,.48,0,0);rod(lid,V(.78,-.10,-.06),V(.78,.12,-.06),.023,mat.steel);
+  const socket=cyl(service,.075,.10,mat.dark,-.14,.61,.20,'z');
+  const plug=group(service,-.14,.41,-.105);cyl(plug,.052,.15,mat.steel,0,0,0,'z');ring(plug,.054,.014,mat.gasket,0,0,-.04);
+  const gland=V(.23,.22,.12);cyl(service,.046,.09,mat.dark,gland.x,gland.y,gland.z,'y');
+  // Its very last vertex is always attached to the plug's moving cable tail.
+  function cableCurve(){const tail=plug.position.clone().add(V(0,0,-.075));return new THREE.TubeGeometry(new THREE.CatmullRomCurve3([gland.clone(),V(.23,.28,-.04),V(.07,.32,-.20),tail.clone().add(V(.05,-.055,-.025)),tail]),30,.023,10,false);}
+  const cable=mesh(service,cableCurve(),mat.gasket);cable.raycast=()=>{};
+  const led=M(0xb83e25,{emissive:0x7e160a,emissiveIntensity:1.2});cyl(service,.032,.024,led,.30,.963,-.37,'z');
+  const u={site,g,turn,hinge,frame,service,lid,plug,cable,cableCurve,led,dust,opened:false,clean:false,connected:false,cleanTime:-1,connectTime:-1,angleTime:-1,lidAngle:0};units.push(u);
+  function allowed(){if(!wearing()){notice('Solarfeld','Alle Aussenarbeiten erfolgen im Raumanzug.');return false;}if(!canService()){notice('Solarfeld','Erst nach dem Sandsturm können die Aussenanlagen gewartet werden.');return false;}return true;}
   function open(){if(!allowed()||u.connected)return;u.opened=true;notice('Solarfeld','Das Servicegehäuse ist offen. Die Verbindung ist lose. Klicke den Stecker im Gehäuse an.');}
-  function connect(){if(!allowed())return;if(!u.opened){open();return;}if(u.connectTime>=0||u.connected)return;u.connectTime=0;notice('Solarfeld','Steckverbindung wird gesichert.');}
+  function connect(){if(!allowed())return;if(!u.opened){open();return;}if(u.lidAngle<1.05)return;if(u.connectTime>=0||u.connected)return;u.connectTime=0;notice('Solarfeld','Steckverbindung wird gesichert.');}
   function clean(){if(!allowed())return;if(u.cleanTime>=0||u.clean)return;u.cleanTime=0;notice('Solarfeld','Feinen Staub von den Solarzellen entfernen.');}
   engine.register(lid,{interactive:true,solid:false,hoverHint:'',onClick:open});
   engine.register(plug,{interactive:true,solid:false,hoverHint:'',onClick:connect});
@@ -105,7 +122,7 @@ export function buildMarsSolar(engine,world,k,mission,notice,wearing){
   for(let i=0;i<units.length;i++){
    const u=units[i],target=u.opened&&!u.connected?1.40:0;u.lidAngle=THREE.MathUtils.lerp(u.lidAngle,target,1-Math.exp(-dt*4.3));u.lid.rotation.y=u.lidAngle;
    if(u.cleanTime>=0&&!u.clean){u.cleanTime+=dt;u.dust.opacity=.44*(1-ease(u.cleanTime/1.6));if(u.cleanTime>=1.6){u.clean=true;u.dust.opacity=0;}}
-   if(u.connectTime>=0&&!u.connected){u.connectTime+=dt;const t=ease(u.connectTime/1.1);u.plug.position.set(-.14,.40+.18*t,-.49+.12*t);if(u.connectTime>=1.1)u.connected=true;}
+   if(u.connectTime>=0&&!u.connected){u.connectTime+=dt;const t=ease(u.connectTime/1.1);u.plug.position.set(-.14,.41+.20*t,-.105+.180*t);u.cable.geometry.dispose();u.cable.geometry=u.cableCurve();if(u.connectTime>=1.1)u.connected=true;}
    if(u.clean&&u.connected&&u.angleTime<0){u.angleTime=0;u.startYaw=u.turn.rotation.y;const s=world.sunDirection;u.endYaw=Math.atan2(s.x,s.z);u.endYaw=u.startYaw+Math.atan2(Math.sin(u.endYaw-u.startYaw),Math.cos(u.endYaw-u.startYaw));u.endTilt=Math.atan2(Math.hypot(s.x,s.z),s.y);}
    if(u.angleTime>=0&&!mission.solar[i]){
     u.angleTime+=dt;u.turn.rotation.y=THREE.MathUtils.lerp(u.startYaw,u.endYaw,ease(u.angleTime/2.3));

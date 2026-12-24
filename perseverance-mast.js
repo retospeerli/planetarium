@@ -24,5 +24,5 @@ export function createMastAnimation(THREE,gltf,onState){
  // jedes Bild dieselbe absolute Zeit, auch beim Wechsel der Bewegungsrichtung.
  for(const clip of clips)mixer.clipAction(clip).play();
  const timeline=mastTimeline(t=>mixer.setTime(t),onState);
- return {toggle:()=>timeline.toggle(),update:dt=>timeline.update(dt),dispose(){mixer.stopAllAction();mixer.uncacheRoot(gltf.scene);}};
+ return {toggle:()=>timeline.toggle(),update:dt=>timeline.update(dt),get time(){return timeline.time;},get target(){return timeline.target;},dispose(){mixer.stopAllAction();mixer.uncacheRoot(gltf.scene);}};
 }
