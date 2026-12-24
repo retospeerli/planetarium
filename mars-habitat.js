@@ -1,6 +1,6 @@
 import {THREE,EYE} from './engine.js?v=5.25';
-import {FLOOR,CEILING,LOCK,ROOMS,indoors,inLock,inRamp,roomAt,floorAt} from './mars-layout.js?v=1.41';
-import {V,PI,ease} from './mars-render.js?v=1.41';
+import {FLOOR,CEILING,LOCK,ROOMS,indoors,inLock,inRamp,roomAt,floorAt} from './mars-layout.js?v=1.42';
+import {V,PI,ease} from './mars-render.js?v=1.42';
 import {lunarAirlockState} from './moon-airlock.js?v=1.23';
 import {buildRoundPressureDoor,buildDoorButton,buildPressureLever} from './moon-airlock-hardware.js?v=1.39';
 import {buildSuitNiche,createVisor,createPressureSound,createVentSound} from './moon-base.js?v=1.23';
@@ -176,9 +176,39 @@ export function buildMarsHabitat(engine,world,k,notice,objects,makeModel){
  const grow=group(labFront,-.48,.93,0);slab(grow,1.42,.055,.74,mat.edge,0,.025,0,.05);for(const x of [-.69,.69])for(const z of [-.34,.34])rod(grow,V(x,0,z),V(x,.80,z),.024,mat.steel);
  for(const x of [-.695,.695])mesh(grow,new THREE.BoxGeometry(.026,.75,.66),mat.glass,x,.40,0);
  mesh(grow,new THREE.BoxGeometry(1.35,.75,.020),mat.glass,0,.40,.34);mesh(grow,new THREE.BoxGeometry(1.35,.75,.020),mat.glass,0,.40,-.34);
- slab(grow,1.42,.052,.74,mat.edge,0,.81,0,.05);for(const z of [-.20,.20])b(grow,1.28,.04,.045,mat.grow,0,.753,z);
- slab(grow,1.20,.09,.57,mat.deepSoil,0,.095,0,.03);light(grow,0,.68,0,3,0xcbf2ff,2);
- grow.updateWorldMatrix(true,true);plantSites.push({model:'potato',position:grow.localToWorld(V(0,.15,0)),size:1.12,fit:'horizontal'});
+ slab(grow,1.42,.052,.74,mat.edge,0,.81,0,.05);for(const z of [-.20,0,.20])b(grow,1.28,.025,.045,z===0?mat.plantBlue:mat.plantPink,0,.753,z);
+ slab(grow,1.20,.09,.57,mat.edge,0,.095,0,.03);light(grow,0,.69,0,8,0xff63cb,2.0);light(grow,0,.65,-.18,2.3,0xb291ff,1.8);
+ grow.updateWorldMatrix(true,true);
+ plantSites.push({model:'potted',position:grow.localToWorld(V(-.35,.15,0)),size:.43,fit:'height'});
+ plantSites.push({model:'potato',position:grow.localToWorld(V(.31,.15,0)),size:.39,fit:'height'});
+ // Separate two-tier controlled-environment plant rack along the bio-lab
+ // sidewall. Pink/red and blue LED rails illuminate the REAL plant meshes.
+ // Cultures remain in their own pots; no pink overlay on the camera.
+ const rack=group(root,14.12,Y,22.72,-PI/2);
+ slab(rack,2.34,.10,.79,mat.dark,0,.12,0,.05);
+ for(const sx of [-1.12,1.12])for(const zz of [-.34,.34])rod(rack,V(sx,.14,zz),V(sx,2.57,zz),.035,mat.steel);
+ for(const yy of [.83,1.73]){
+  slab(rack,2.30,.065,.77,mat.edge,0,yy,0,.04);
+  slab(rack,2.12,.045,.64,mat.dark,0,yy+.045,0,.028);
+  slab(rack,2.30,.065,.77,mat.edge,0,yy+.77,0,.04);
+  for(const zz of [-.22,0,.22]){b(rack,2.10,.034,.064,mat.dark,0,yy+.722,zz);
+   for(let j=0;j<12;j++)b(rack,.153,.012,.035,(j+Math.round(zz*5))%3===0?mat.plantBlue:mat.plantPink,-.97+.176*j,yy+.700,zz);}
+  for(const xx of [-.64,.64])light(rack,xx,yy+.64,0,8.5,0xff54bf,2.4);
+  light(rack,0,yy+.62,0,3,0xa588ff,1.9);
+  rack.updateWorldMatrix(true,true);
+  for(let j=0;j<3;j++)plantSites.push({model:'pottedset',position:rack.localToWorld(V((j-1)*.70,yy+.07,0)),size:.43+(j%2)*.08,fit:'height',yaw:j*.42+PI/2});
+ }
+ // Two real wavelengths are visually mixed; the simulation is not a
+ // quantitative measurement of photosynthetic efficiency.
+ b(rack,2.32,.060,.75,mat.shell,0,2.55,0);b(rack,2.16,1.7,.046,mat.dark,0,1.70,-.39);
+ tube(rack,[V(-1.07,2.49,-.29),V(-1.15,2.30,-.32),V(-1.15,.20,-.32)],.025,mat.gasket);
+ aabb(14.12,Y+1.35,22.72,.86,2.67,2.40);
+ // Pink strip just above the hermetic culture vessels, independently lit.
+ const lamps=group(lab,-1.75,1.87,0);
+ slab(lamps,2.45,.085,.38,mat.dark,0,0,0,.035);
+ for(const zz of [-.11,.11])b(lamps,2.30,.018,.055,zz<0?mat.plantBlue:mat.plantPink,0,-.050,zz);
+ light(lamps,-.65,-.12,0,5,0xff61c8,2.0);light(lamps,.65,-.12,0,5,0xff61c8,2.0);
+
  const assay=screen(labFront,.66,.37,1.00,1.21,-.24,'KULTUR',['TEMP  21°C','RH    61 %']);monitors.push(assay);
  const sampleTray=group(labFront,.91,.94,.19);slab(sampleTray,1.02,.07,.49,mat.edge,0,.035,0,.04);slab(sampleTray,.93,.025,.40,mat.dark,0,.083,0,.018);
  // Closed clear cover, with a distinct rim and gas-tight seals.

@@ -1,7 +1,7 @@
 import {THREE} from './engine.js?v=5.25';
 import {buildRoundPressureDoor} from './moon-airlock-hardware.js?v=1.39';
-import {V,PI,ease} from './mars-render.js?v=1.41';
-import {DOMES,SOLAR_SITES,LAUNCH,LANDER} from './mars-layout.js?v=1.41';
+import {V,PI,ease} from './mars-render.js?v=1.42';
+import {DOMES,DOME_CROPS,SOLAR_SITES,LAUNCH,LANDER} from './mars-layout.js?v=1.42';
 export function buildGreenhouses(engine,world,k){
  const {mat,mesh,b,slab,cyl,ring,rod,tube,group,aabb,light}=k,plantSites=[];
  const domeGlass=mat.glass.clone();domeGlass.roughness=.028;domeGlass.transmission=.99;domeGlass.thickness=.035;domeGlass.envMapIntensity=.70;domeGlass.fog=true;
@@ -25,8 +25,17 @@ export function buildGreenhouses(engine,world,k){
    const xx=beds[j],d=2*Math.sqrt((r-.54)**2-xx*xx)-.55,w=r*.27;
    slab(g,w,.40,d,mat.edge,xx,.57,0,.06);slab(g,w-.15,.04,d-.14,mat.deepSoil,xx,.80,0,.035);for(const s of [-1,1])b(g,.035,.034,d-.22,mat.steel,xx+s*(w/2-.10),.83,0);
    tube(g,[V(xx,.85,-d/2+.1),V(xx,.85,0),V(xx,.85,d/2-.1)],.016,mat.teal);
-   for(let zz=-d/2+.60;zz<d/2-.3;zz+=1.24){
-    for(const sx of [-1,1])plantSites.push({model:di===0?'potato':j%2?'lupine':'rhyzome',position:V(x+xx+sx*w*.20,world.height(x,z)+.83,z+zz),size:di===0?.73:.42,fit:di===0?'horizontal':'height',yaw:((j+zz)*1.11)%PI});
+   const crop=DOME_CROPS[di][j],height=crop==='corn'?1.72:crop==='tomato'?1.04:.46;
+   // Maize and tomatoes form staggered, recognisable single rows; potatoes
+   // use two offset rows of individual variants from the four-plant GLB.
+   const step=crop==='corn'?.74:crop==='tomato'?.80:.80,rows=crop==='potato'?[-1,1]:[0];
+   for(const sx of rows)for(let zz=-d/2+.48+(sx===1?step*.45:0);zz<d/2-.38;zz+=step){
+    plantSites.push({model:crop,position:V(x+xx+sx*w*.22,world.height(x,z)+.83,z+zz),size:height*(.94+.09*Math.sin(j*7+zz*3)),fit:'height',yaw:((j+zz)*1.11)%PI});
+   }
+   if(crop==='tomato'){
+    // Thin plant stakes and support wires, without blocking the dome view.
+    for(let zz=-d/2+.50;zz<d/2-.22;zz+=1.58)rod(g,V(xx+.24,.82,zz),V(xx+.24,1.99,zz),.012,mat.edge);
+    rod(g,V(xx+.24,1.84,-d/2+.36),V(xx+.24,1.84,d/2-.36),.009,mat.edge);
    }
   }
   // Airlock vestibule is exterior greenhouse hardware; greenhouse interior

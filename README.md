@@ -1,4 +1,12 @@
-# Astronomie-Escape-Room V1.41
+# Astronomie-Escape-Room V1.42
+
+## V1.42 – Level 5: Nutzpflanzen, rosa Pflanzenlicht und Marsfarben
+
+- Beide Glasgewächshäuser besitzen je vier Pflanzbeete mit Mais, Kartoffeln und Tomaten. Die Pflanzen werden aus den Original-GLBs in passenden Grössen instanziert. Bei Kartoffeln und der Topfpflanzensammlung werden die einzelnen Varianten aus der Sammlung ausgewählt und separat skaliert; keine winzigen Exemplare des gesamten Modellsets. Die Gewächshäuser bleiben druckdicht und von aussen einsehbar.
+- Zweistöckiges Pflanzenregal im Biolabor mit den beiden neuen Topfpflanzen-GLBs sowie lokalem rosa/blauem LED-Pflanzenlicht. Auch die bisherigen geschlossenen Kulturen und die Wachstumskammer sind mit farbigem Pflanzenlicht ausgestattet. Dies ist eine visuelle Simulation, keine quantitative Lichtmessung.
+- Drei reparierbare Solaranlagen und die hochgeladene Parabolantenne auf dem zusammenhängenden, 5,2 m erhöhten Hügel westlich der Basis. Die Antenne zeigt modellhaft die gerichtete Erde–Mars-Kommunikation; sie ergänzt die Ausstellung, ohne die bestehende Mission zu verändern.
+- Mars-Regolith und Gesteine farblich an den beiden hochgeladenen Curiosity-Bildern orientiert: mattes, moderat warmes Ocker-/Beigebraun, dunklerer Sand und hellere Sandsteinplatten, feine Windrippeln und Risse. Drei neue nahtlose PBR-Texturen, entschärfte Normal-Map und eine geringe Lichtstreuungs-Näherung im Material. Auch ohne heruntergeladene Maps bleibt der Boden sichtbar in der Referenzfarbpalette. Die Texturflächen besitzen von Beginn an die endgültige Grösse, um WebGL-Upload-Fehler beim Wechsel aus der Ersatztextur zu vermeiden. Keine Fototapete.
+- Neue GLB-Dateien unverändert in `assets/models/mars-base/`; drei neue Maps in `assets/surface/`. Nur Level 5 ist geändert; Mondlevel, Rover-Mission, Ausgang und andere Levels bleiben unverändert.
 
 ## V1.41 – Level 5: Marsbasis, Biologie, Rover und Solarenergie
 

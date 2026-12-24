@@ -16,7 +16,13 @@ export const inLock=(x,z)=>{const r=roomAt(x,z);return r?.id==='airlock'||r?.id=
 export const indoors=(x,z)=>!!roomAt(x,z);
 export const inRamp=(x,z)=>Math.abs(x)<=LOCK.half&&z>=LOCK.ramp&&z<LOCK.outer;
 export function floorAt(height,x,z){if(indoors(x,z))return FLOOR;if(inRamp(x,z))return Math.max(height(x,z),FLOOR*(z-LOCK.ramp)/(LOCK.outer-LOCK.ramp));return height(x,z);}
-export const SOLAR_SITES=[{x:-24,z:10,yaw:1.8},{x:-36,z:13,yaw:-.7},{x:-28,z:24,yaw:2.7}];
+// Shared elevated infrastructure plateau to the west of the habitat.
+export const SOLAR_HILL=Object.freeze({x:-36,z:24,height:5.2,top:17,foot:28});
+export const SOLAR_SITES=[{x:-30,z:17,yaw:1.8},{x:-42,z:18,yaw:-.7},{x:-30,z:31,yaw:2.7}];
+export const RADIO_SITE=Object.freeze({x:-43,z:32,r:5.8,height:12,yaw:.48,file:'./assets/models/mars-base/satellite__radio_telescope_from_votv.glb'});
+// Exact crop composition per greenhouse, one type per raised bed.
+export const DOME_CROPS=[['potato','corn','corn','tomato'],['potato','tomato','tomato','corn']];
+export const MARS_PALETTE=Object.freeze({sand:[156,131,105],rocks:[0xaf8a68,0xb9926d,0x9f7e5e,0xc59f77,0x9a7d63],rockGlow:0x9e7d60,normalScale:.45,emissiveIntensity:.20});
 export const DOMES=[{x:26,z:19,r:5.2},{x:39,z:26,r:4.6}];
 export const LAUNCH={x:49,z:-48,r:12,height:70,gateX:49,gateZ:-37};
 export const LANDER={x:-47,z:-29,r:10};
@@ -62,6 +68,13 @@ export function createMarsMission(roverNames=ROVER_LAYOUT.map(r=>r.name),solarCo
 // Height of a sharply eroded sandstone escarpment. The pressure shell sits
 // inside the excavated flat footprint, a separate continuous cap covers it.
 const smooth=(a,b,v)=>{const t=Math.max(0,Math.min(1,(v-a)/(b-a)));return t*t*(3-2*t);};
+// A broad, walkable rise. Equipment foundations sit on one continuous level
+// crown; unlike the previous site clearing, the elevation is never multiplied
+// down to zero at the solar panels or antenna.
+export function solarHillHeight(x,z){
+ const d=Math.hypot(x-SOLAR_HILL.x,z-SOLAR_HILL.z);
+ return SOLAR_HILL.height*(1-smooth(SOLAR_HILL.top,SOLAR_HILL.foot,d))*(1-smooth(-19.0,-16.5,x));
+}
 export function marsRelief(base,zones,x,z){
  let h=base;
  const mesas=[[-61,7,16,6.5],[48,48,18,10],[-56,-63,18,8.3],[64,-3,13,5.7],[-4,64,24,13],[3,-70,18,6.7]];

@@ -26,6 +26,8 @@ export function createMarsKit(engine,world){
   white:M(0xdce2e0,{roughness:.58,bumpMap:coat,bumpScale:.004,fog:false}),fabric:M(0x9ca7a1,{roughness:.94,fog:false}),
   soil:M(0x71503a,{roughness:1}),deepSoil:M(0x4a3826,{roughness:1,fog:false}),
   grow:M(0xa6cfee,{emissive:0xccdcff,emissiveIntensity:2.1,fog:false}),
+  plantPink:M(0xffa8e1,{emissive:0xff57c0,emissiveIntensity:3.5,fog:false}),
+  plantBlue:M(0xc5acff,{emissive:0x8655ff,emissiveIntensity:2.8,fog:false}),
   warm:M(0xffd2a2,{emissive:0xffbd78,emissiveIntensity:1.7,fog:false}),
   teal:M(0x366773,{metalness:.35,fog:false}),
   glass:new THREE.MeshPhysicalMaterial({color:0xf0fbff,metalness:0,roughness:.027,transmission:.99,thickness:.06,ior:1.47,clearcoat:1,clearcoatRoughness:.035,side:THREE.DoubleSide,envMapIntensity:.82,fog:false}),

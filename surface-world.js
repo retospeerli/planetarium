@@ -40,10 +40,18 @@ export function surfaceHeight(kind,half,zones=[],habitat=false){
   return h;
  };
 }
-function texture(file,linear,renderer){
- const t=new THREE.TextureLoader().load(file,undefined,undefined,error=>console.error('Geländetextur:',file,error));
- t.colorSpace=linear?THREE.NoColorSpace:THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;
- t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return t;
+function texture(file,linear,renderer,fallback=null){
+ const configure=t=>{t.colorSpace=linear?THREE.NoColorSpace:THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return t;};
+ if(!fallback)return configure(new THREE.TextureLoader().load(file,undefined,undefined,error=>console.error('Geländetextur:',file,error)));
+ // Mars only: the same texture object is shared by terrain, roof and rocky
+ // foundations. A valid coloured image exists even before the download and
+ // remains present on a failed request, instead of a black GPU placeholder.
+ // Keep the canvas dimensions fixed: WebGL2 uses immutable texture storage.
+ // Replacing a 2px texture with a 1536px image after its first frame can
+ // otherwise produce GL_INVALID_VALUE and leave the terrain black.
+ const c=document.createElement('canvas');c.width=c.height=1536;const ctx=c.getContext('2d');ctx.fillStyle='rgb('+fallback.join(',')+')';ctx.fillRect(0,0,c.width,c.height);
+ const t=configure(new THREE.CanvasTexture(c));t.userData.marsFallback=true;
+ new THREE.ImageLoader().load(file,img=>{ctx.drawImage(img,0,0,c.width,c.height);t.userData.marsFallback=false;t.needsUpdate=true;},undefined,error=>console.error('Geländetextur (Ersatzfarbe aktiv):',file,error));return t;
 }
 function terrainMesh(kind,half,height,renderer,opts={}){
  // Dense near mesh, gradually coarser far mesh. Polar topology makes a round horizon.
@@ -64,7 +72,10 @@ function terrainMesh(kind,half,height,renderer,opts={}){
  const center=p.length/3;p.push(0,height(0,0),0);uv.push(0,0);colors.push(1,1,1);
  for(let j=0;j<n;j++)idx.push(center,j+1,j);
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));g.setIndex(idx);g.computeVertexNormals();
- const [color,normal,rough]=opts.maps??MAPS[kind],material=new THREE.MeshPhysicalMaterial({specularIntensity:kind==='moon'?.30:.12,map:texture(color,false,renderer),normalMap:texture(normal,true,renderer),roughnessMap:texture(rough,true,renderer),normalScale:new THREE.Vector2(kind==='moon'?.9:.63,kind==='moon'?.9:.63),roughness:1,metalness:0,vertexColors:true});
+ const [color,normal,rough]=opts.maps??MAPS[kind],palette=opts.palette;
+ const map=texture(color,false,renderer,palette?.sand??null),normalMap=texture(normal,true,renderer,palette?[128,128,255]:null),roughnessMap=texture(rough,true,renderer,palette?[237,237,237]:null);
+ const nScale=palette?.normalScale??(kind==='moon'?.9:.63);
+ const material=new THREE.MeshPhysicalMaterial({specularIntensity:kind==='moon'?.30:.12,map,normalMap,roughnessMap,normalScale:new THREE.Vector2(nScale,nScale),roughness:1,metalness:0,vertexColors:true,...(palette?{emissive:0xffffff,emissiveMap:map,emissiveIntensity:palette.emissiveIntensity,envMapIntensity:.85}: {})});
  const m=new THREE.Mesh(g,material);m.name="Durchgehendes Gelände";m.userData.terrainGrid={radii,segments:n};m.receiveShadow=true;m.raycast=()=>{};return m;
 }
 // Angular sky radiance: the solar disc and forward-scattered dust share the
@@ -94,7 +105,7 @@ function planetarySky(moon,sunDir){
  }`});
  const mesh=new THREE.Mesh(new THREE.SphereGeometry(SURFACE_RADIUS+25,64,40),m);mesh.name='Planetarischer Himmel';mesh.renderOrder=-100;mesh.raycast=()=>{};return mesh;
 }
-function addRocks(root,kind,half,height,zones,excluded,engine){
+function addRocks(root,kind,half,height,zones,excluded,engine,palette=null){
  const rnd=random(kind==='moon'?3491:93619),mars=kind==='mars';
  const shapes=[];
  for(let s=0;s<5;s++){
@@ -107,7 +118,7 @@ function addRocks(root,kind,half,height,zones,excluded,engine){
   }
   g.computeVertexNormals();shapes.push(g);
  }
- const rockMat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,flatShading:true});
+ const rockMat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,flatShading:true,...(palette?{emissive:palette.rockGlow,emissiveIntensity:.12}: {})});
  const groups=shapes.map(g=>new THREE.InstancedMesh(g,rockMat,mars?450:350));
  const counts=groups.map(()=>0),dummy=new THREE.Object3D(),color=new THREE.Color();
  for(let i=0;i<(mars?2100:1500);i++){
@@ -118,7 +129,7 @@ function addRocks(root,kind,half,height,zones,excluded,engine){
   dummy.position.set(x,height(x,z)+scale*.22,z);dummy.rotation.set((rnd()-.5)*.6,rnd()*TAU,(rnd()-.5)*.7);
   dummy.scale.set(scale*(.7+rnd()*.8),scale*(.5+rnd()*.55),scale*(.7+rnd()*.8));dummy.updateMatrix();
   const c=.75+rnd()*.36;
-  color.set(mars?0x8b6650:0x77736d).multiplyScalar(c);
+  color.set(palette?palette.rocks[Math.floor(rnd()*palette.rocks.length)]:mars?0x8b6650:0x77736d).multiplyScalar(c);
   group.setMatrixAt(counts[k],dummy.matrix);group.setColorAt(counts[k]++,color);
   if(near&&scale>.24&&engine){const b=new THREE.Box3().setFromCenterAndSize(dummy.position,new THREE.Vector3(scale*1.35,scale*.9,scale*1.35));engine.furniture.push(b);}
  }
@@ -155,10 +166,10 @@ export function surfaceRoom(engine,{kind,half,zones=[],excluded,habitat=false,te
   const map=texture("./assets/level3-earth.jpg",false,engine.renderer);const earth=new THREE.Mesh(new THREE.SphereGeometry(3.65,64,40),new THREE.MeshStandardMaterial({map,roughness:1,fog:false}));earth.position.set(146,40,-163);earth.name="Erde am Mondhorizont";root.add(earth);earth.raycast=()=>{};}
  const terrain=terrainMesh(kind,half,height,engine.renderer,terrainOptions);root.add(terrain);
  // Sunlight and shadows: very directional on the airless Moon, softer on Mars.
- const hemi=new THREE.HemisphereLight(moon?0xd5d2cb:0xf6e0d1,moon?0x65605a:0xb89578,moon?.065:.85);root.add(hemi);
+ const hemi=new THREE.HemisphereLight(moon?0xd5d2cb:0xf6e0d1,moon?0x65605a:0xb89578,moon?.065:terrainOptions.hemiIntensity??.85);root.add(hemi);
  const sun=new THREE.DirectionalLight(moon?0xfffaf3:0xbfd6ff,moon?3.25:2.15);sun.position.copy(sunDir).multiplyScalar(150);sun.target.position.set(0,0,0);root.add(sun,sun.target);
  sun.castShadow=true;const d=half+4;Object.assign(sun.shadow.camera,{left:-d,right:d,top:d,bottom:-d,near:1,far:310});sun.shadow.camera.updateProjectionMatrix();sun.shadow.mapSize.set(4096,4096);sun.shadow.bias=-.00018;sun.shadow.normalBias=.024;sun.shadow.radius=moon?1:2;
- addRocks(root,kind,half,height,zones,excluded,habitat?engine:null);
+ addRocks(root,kind,half,height,zones,excluded,habitat?engine:null,terrainOptions.palette??null);
  const restoreEnv=surfaceEnvironment(engine,kind);
  return {root,height,terrain,sun,sunDirection:sunDir.clone(),restore(){
   restoreEnv();scene.background=prev.bg;scene.fog=prev.fog;engine.camera.far=prev.far;engine.camera.updateProjectionMatrix();engine.ambientLight.intensity=prev.ambient;engine.mainLight.intensity=prev.main;engine.fillLight.intensity=prev.fill;engine.setPlanetariumMode(false);
