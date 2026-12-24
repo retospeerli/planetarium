@@ -1,6 +1,7 @@
 import {APOLLO_EXHIBITS} from './exhibits.js?v=1.09';
-import {lunarFootprints} from './surface-world.js?v=1.17';
-import {buildHabitatLevel} from './habitat-level.js?v=1.39';
+import {lunarFootprints} from './surface-world.js?v=1.40';
+import {buildHabitatLevel} from './habitat-level.js?v=1.40';
+import {installLunarFootprints} from './lunar-footprints.js?v=1.40';
 import {BASE} from './habitat-base.js?v=1.39';
 import {createMoonNarration,touchesMoonSoil} from './moon-audio.js?v=1.19';
 export const INSTRUCTIONS='Öffne die Luftschleusentür mit dem Taster. Nach dem Durchgehen schliesst sie automatisch. Ziehe in der Schleuse den Raumanzug an und betätige bei geschlossenen Türen den roten Druckhebel. Öffne erst nach dem Druckausgleich die entsprechende Tür. Sammle die drei Pflichtproben (A, B und C auf der Karte) und gib je eine an den drei Probenluken ab. Belüfte die Schleuse nach der Rückkehr und lege den Raumanzug ab und führe die drei Untersuchungen an den Handschuhkästen durch. Schau das Fallversuch-Video an und wiederhole den Versuch mit Hammer und Feder in der Basis und draussen. Repariere die drei Solaranlagen draussen. Optional: Bringe die weit entfernte vierte Probe D zur Transportkiste beim LEM. Nach Abschluss der Pflichtmission löse die drei Quiz im Druckgang und öffne jede Drucktür mit ihrem Taster. Der Mondbericht steht nach den drei Gesteinsanalysen am PC bereit. Leertaste: Mond-Sprung.';
@@ -19,6 +20,7 @@ export function buildLevel(engine){
  // Only the moon level adds historical audio. Preserve the habitat's
  // existing per-frame updates and cleanup; other levels need no changes.
  const narration=createMoonNarration(engine.audio.ctx);
+ const footprints=installLunarFootprints(engine,level,BASE);level.footprints=footprints;
  const habitatFrame=engine.surfaceFrame,habitatCleanup=engine.levelCleanup;
  engine.surfaceFrame=dt=>{
   habitatFrame?.(dt);
@@ -26,6 +28,6 @@ export function buildLevel(engine){
   const p=engine.camera.position;
   narration.update(active,active&&touchesMoonSoil(p,level.physics.feet,level.world.height(p.x,p.z),BASE.airlock));
  };
- engine.setCleanup(()=>{narration.dispose();habitatCleanup?.();});
+ engine.setCleanup(()=>{footprints.dispose();narration.dispose();habitatCleanup?.();});
  return level;
 }

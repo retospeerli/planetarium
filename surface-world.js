@@ -65,7 +65,7 @@ function terrainMesh(kind,half,height,renderer){
  for(let j=0;j<n;j++)idx.push(center,j+1,j);
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));g.setIndex(idx);g.computeVertexNormals();
  const [color,normal,rough]=MAPS[kind],material=new THREE.MeshPhysicalMaterial({specularIntensity:kind==='moon'?.30:.12,map:texture(color,false,renderer),normalMap:texture(normal,true,renderer),roughnessMap:texture(rough,true,renderer),normalScale:new THREE.Vector2(kind==='moon'?.9:.63,kind==='moon'?.9:.63),roughness:1,metalness:0,vertexColors:true});
- const m=new THREE.Mesh(g,material);m.receiveShadow=true;m.raycast=()=>{};return m;
+ const m=new THREE.Mesh(g,material);m.name="Durchgehendes Gelände";m.userData.terrainGrid={radii,segments:n};m.receiveShadow=true;m.raycast=()=>{};return m;
 }
 // Angular sky radiance: the solar disc and forward-scattered dust share the
 // actual direction of the shadow-casting light. Lunar glare is optical, not atmosphere.
@@ -153,14 +153,14 @@ export function surfaceRoom(engine,{kind,half,zones=[],excluded,habitat=false}){
   const rng=random(1969),p=[],col=[];for(let i=0;i<2100;i++){const y=rng()*.98+.02,a=rng()*TAU,r=Math.sqrt(1-y*y),c=.18+rng()*.48;p.push(230*r*Math.cos(a),230*y,230*r*Math.sin(a));col.push(c,c,c*1.05);}
   const sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.Float32BufferAttribute(p,3));sg.setAttribute('color',new THREE.Float32BufferAttribute(col,3));const star=new THREE.Points(sg,new THREE.PointsMaterial({vertexColors:true,size:1.15,sizeAttenuation:false,transparent:true,opacity:.82,fog:false,depthWrite:false,toneMapped:false}));star.raycast=()=>{};root.add(star);
   const map=texture("./assets/level3-earth.jpg",false,engine.renderer);const earth=new THREE.Mesh(new THREE.SphereGeometry(3.65,64,40),new THREE.MeshStandardMaterial({map,roughness:1,fog:false}));earth.position.set(146,40,-163);earth.name="Erde am Mondhorizont";root.add(earth);earth.raycast=()=>{};}
- root.add(terrainMesh(kind,half,height,engine.renderer));
+ const terrain=terrainMesh(kind,half,height,engine.renderer);root.add(terrain);
  // Sunlight and shadows: very directional on the airless Moon, softer on Mars.
  const hemi=new THREE.HemisphereLight(moon?0xd5d2cb:0xf6e0d1,moon?0x65605a:0xb89578,moon?.065:.85);root.add(hemi);
  const sun=new THREE.DirectionalLight(moon?0xfffaf3:0xbfd6ff,moon?3.25:2.15);sun.position.copy(sunDir).multiplyScalar(150);sun.target.position.set(0,0,0);root.add(sun,sun.target);
  sun.castShadow=true;const d=half+4;Object.assign(sun.shadow.camera,{left:-d,right:d,top:d,bottom:-d,near:1,far:310});sun.shadow.camera.updateProjectionMatrix();sun.shadow.mapSize.set(4096,4096);sun.shadow.bias=-.00018;sun.shadow.normalBias=.024;sun.shadow.radius=moon?1:2;
  addRocks(root,kind,half,height,zones,excluded,habitat?engine:null);
  const restoreEnv=surfaceEnvironment(engine,kind);
- return {root,height,sunDirection:sunDir.clone(),restore(){
+ return {root,height,terrain,sunDirection:sunDir.clone(),restore(){
   restoreEnv();scene.background=prev.bg;scene.fog=prev.fog;engine.camera.far=prev.far;engine.camera.updateProjectionMatrix();engine.ambientLight.intensity=prev.ambient;engine.mainLight.intensity=prev.main;engine.fillLight.intensity=prev.fill;engine.setPlanetariumMode(false);
  }};
 }
@@ -220,7 +220,7 @@ function bootPrintTexture(){
 export function lunarFootprints(world){
  const tex=bootPrintTexture(),rnd=random(19690720);
  // A short alternating boot-print trail from the LM ladder, plus a branch.
- // No wheel tracks, wind, or player-generated marks on the Moon.
+ // These initial historical-style traces are independent of the player trail.
  for(const [sx,sz,count,heading] of [[0,4.8,17,.30],[1.1,8.4,11,-1.04]]){
   for(let i=0;i<count;i++){
    const a=heading+Math.sin(i*.17)*.10,x=sx+Math.sin(heading)*i*.44+(i%2?1:-1)*.135+(.5-rnd())*.045,

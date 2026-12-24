@@ -1,4 +1,10 @@
-# Astronomie-Escape-Room V1.39
+# Astronomie-Escape-Room V1.40
+
+## V1.40 – Level 4: eigene Mond-Fussabdrücke
+
+- Beim Gehen über den Regolith entsteht alle rund 64 cm ein abwechselnd linker bzw. rechter, rund 35 cm langer Apollo-Schuhabdruck mit quer geripptem Sohlenprofil nach dem Vorbild der Mondfotografie von Apollo 11. Die Spuren werden aus vielen feinen Profil- und Staubdetails erzeugt, ohne die Fotografie als rechteckige Bodenfläche zu verwenden.
+- Der Strahltest wird nicht benötigt: Die Abdruckgeometrie wird exakt auf die tatsächlich gerenderten Gelände-Dreiecke zugeschnitten, auch in Kratern und auf geneigtem Untergrund. Sie erscheint ausschliesslich bei einem realen Bodenkontakt im Raumanzug; keine durchgehenden Spuren während eines Sprungs, auf der Leiter, Rampe oder im Habitat. Landungen hinterlassen ein Paar.
+- Die Spur bleibt während des gesamten Level-Durchgangs sichtbar; kein Verblassen, kein begrenzter Ringspeicher. Gemeinsame Textur und zusammengefasste Geometrieabschnitte verhindern tausende Einzelobjekte. Beim Neustart bzw. Levelwechsel werden die eigenen Abdrücke gelöscht. Historische Spuren und alle übrigen Funktionen bleiben unverändert. Keine neuen Assets.
 
 ## V1.39 – Level 4: Gesteinskontakt, feiner Staub, Schleusenhebel und Quiz
 
