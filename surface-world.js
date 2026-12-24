@@ -45,15 +45,15 @@ function texture(file,linear,renderer){
  t.colorSpace=linear?THREE.NoColorSpace:THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;
  t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return t;
 }
-function terrainMesh(kind,half,height,renderer){
+function terrainMesh(kind,half,height,renderer,opts={}){
  // Dense near mesh, gradually coarser far mesh. Polar topology makes a round horizon.
- const n=256,radii=[0.001];for(let r=.25;r<=half+5;r+=.25)radii.push(r);
+ const n=opts.segments??256,radii=[0.001];for(let r=.25;r<=half+5;r+=.25)radii.push(r);
  for(let r=half+5.8;r<SURFACE_RADIUS;r+=Math.max(.8,(r-half-5)*.065))radii.push(r);
  radii.push(SURFACE_RADIUS);
  const p=[],uv=[],colors=[],idx=[];
  for(const r of radii)for(let j=0;j<=n;j++){
   const a=TAU*j/n,x=r*Math.cos(a),z=r*Math.sin(a),y=height(x,z);
-  p.push(x,y,z);uv.push(x/2.4,z/2.4);
+  p.push(x,y,z);uv.push(x/(opts.tile??2.4),z/(opts.tile??2.4));
   const shade=1+.09*Math.sin(x*.38+Math.sin(z*.19))+.075*Math.cos(z*.25-x*.17)+.04*Math.sin(x*.93+z*.61);
   colors.push(shade,shade,shade);
  }
@@ -64,7 +64,7 @@ function terrainMesh(kind,half,height,renderer){
  const center=p.length/3;p.push(0,height(0,0),0);uv.push(0,0);colors.push(1,1,1);
  for(let j=0;j<n;j++)idx.push(center,j+1,j);
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));g.setIndex(idx);g.computeVertexNormals();
- const [color,normal,rough]=MAPS[kind],material=new THREE.MeshPhysicalMaterial({specularIntensity:kind==='moon'?.30:.12,map:texture(color,false,renderer),normalMap:texture(normal,true,renderer),roughnessMap:texture(rough,true,renderer),normalScale:new THREE.Vector2(kind==='moon'?.9:.63,kind==='moon'?.9:.63),roughness:1,metalness:0,vertexColors:true});
+ const [color,normal,rough]=opts.maps??MAPS[kind],material=new THREE.MeshPhysicalMaterial({specularIntensity:kind==='moon'?.30:.12,map:texture(color,false,renderer),normalMap:texture(normal,true,renderer),roughnessMap:texture(rough,true,renderer),normalScale:new THREE.Vector2(kind==='moon'?.9:.63,kind==='moon'?.9:.63),roughness:1,metalness:0,vertexColors:true});
  const m=new THREE.Mesh(g,material);m.name="Durchgehendes Gelände";m.userData.terrainGrid={radii,segments:n};m.receiveShadow=true;m.raycast=()=>{};return m;
 }
 // Angular sky radiance: the solar disc and forward-scattered dust share the
@@ -137,13 +137,13 @@ function surfaceEnvironment(engine,kind){
  }catch(error){console.error('Gelände-PBR-Umgebung:',error);}
  return ()=>{engine.scene.environment=old;engine.scene.environmentIntensity=intensity;target?.dispose();};
 }
-export function surfaceRoom(engine,{kind,half,zones=[],excluded,habitat=false}){
+export function surfaceRoom(engine,{kind,half,zones=[],excluded,habitat=false,terrainOptions={}}){
  const scene=engine.scene,prev={far:engine.camera.far,bg:scene.background,fog:scene.fog,ambient:engine.ambientLight.intensity,main:engine.mainLight.intensity,fill:engine.fillLight.intensity};
  engine.setMainTableVisible(false);engine.roomHalf=half;engine.circularWalk=true;engine.doorShiftZ=8.5-half;
  engine.roomShell.forEach(o=>o.visible=false);for(const {object,z} of engine.portalParts)object.position.z=z+engine.doorShiftZ;
- const moon=kind==='moon',height=surfaceHeight(kind,half,zones,habitat);engine.groundHeight=height;engine.interactionReach=2.1;
+ const moon=kind==='moon',baseHeight=surfaceHeight(kind,half,zones,habitat),height=terrainOptions.height?((x,z)=>terrainOptions.height(baseHeight(x,z),x,z)):baseHeight;engine.groundHeight=height;engine.interactionReach=2.1;
  scene.background=new THREE.Color(moon?0x020202:0x9c6549);
- scene.fog=moon?null:new THREE.FogExp2(0xb17b58,.010);
+ scene.fog=moon?null:new THREE.FogExp2(terrainOptions.fogColor??0xb17b58,terrainOptions.fogDensity??.010);
  engine.camera.far=SURFACE_RADIUS+40;engine.camera.updateProjectionMatrix();
  engine.ambientLight.intensity=0;engine.mainLight.intensity=0;engine.fillLight.intensity=0;
  const root=new THREE.Group();root.name=moon?'Mondoberfläche':'Marsoberfläche';engine.add(root,{solid:false});
@@ -153,14 +153,14 @@ export function surfaceRoom(engine,{kind,half,zones=[],excluded,habitat=false}){
   const rng=random(1969),p=[],col=[];for(let i=0;i<2100;i++){const y=rng()*.98+.02,a=rng()*TAU,r=Math.sqrt(1-y*y),c=.18+rng()*.48;p.push(230*r*Math.cos(a),230*y,230*r*Math.sin(a));col.push(c,c,c*1.05);}
   const sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.Float32BufferAttribute(p,3));sg.setAttribute('color',new THREE.Float32BufferAttribute(col,3));const star=new THREE.Points(sg,new THREE.PointsMaterial({vertexColors:true,size:1.15,sizeAttenuation:false,transparent:true,opacity:.82,fog:false,depthWrite:false,toneMapped:false}));star.raycast=()=>{};root.add(star);
   const map=texture("./assets/level3-earth.jpg",false,engine.renderer);const earth=new THREE.Mesh(new THREE.SphereGeometry(3.65,64,40),new THREE.MeshStandardMaterial({map,roughness:1,fog:false}));earth.position.set(146,40,-163);earth.name="Erde am Mondhorizont";root.add(earth);earth.raycast=()=>{};}
- const terrain=terrainMesh(kind,half,height,engine.renderer);root.add(terrain);
+ const terrain=terrainMesh(kind,half,height,engine.renderer,terrainOptions);root.add(terrain);
  // Sunlight and shadows: very directional on the airless Moon, softer on Mars.
  const hemi=new THREE.HemisphereLight(moon?0xd5d2cb:0xf6e0d1,moon?0x65605a:0xb89578,moon?.065:.85);root.add(hemi);
  const sun=new THREE.DirectionalLight(moon?0xfffaf3:0xbfd6ff,moon?3.25:2.15);sun.position.copy(sunDir).multiplyScalar(150);sun.target.position.set(0,0,0);root.add(sun,sun.target);
  sun.castShadow=true;const d=half+4;Object.assign(sun.shadow.camera,{left:-d,right:d,top:d,bottom:-d,near:1,far:310});sun.shadow.camera.updateProjectionMatrix();sun.shadow.mapSize.set(4096,4096);sun.shadow.bias=-.00018;sun.shadow.normalBias=.024;sun.shadow.radius=moon?1:2;
  addRocks(root,kind,half,height,zones,excluded,habitat?engine:null);
  const restoreEnv=surfaceEnvironment(engine,kind);
- return {root,height,terrain,sunDirection:sunDir.clone(),restore(){
+ return {root,height,terrain,sun,sunDirection:sunDir.clone(),restore(){
   restoreEnv();scene.background=prev.bg;scene.fog=prev.fog;engine.camera.far=prev.far;engine.camera.updateProjectionMatrix();engine.ambientLight.intensity=prev.ambient;engine.mainLight.intensity=prev.main;engine.fillLight.intensity=prev.fill;engine.setPlanetariumMode(false);
  }};
 }

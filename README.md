@@ -1,4 +1,16 @@
-# Astronomie-Escape-Room V1.40
+# Astronomie-Escape-Room V1.41
+
+## V1.41 – Level 5: Marsbasis, Biologie, Rover und Solarenergie
+
+- Neue begehbare, in ein Sedimentkliff eingelassene Basis mit vier Bereichen (Kommandozentrale, Wohnbereich mit Kojen und Raumfahrtküche, Biolabor, Gerätebereich). Nach aussen gewölbte runde Druckfenster, Regolithdach, Druckschleuse mit Anzugnische, automatischer Türschliessung und Druckhebel.
+- Rund 188 m grosses Aussengelände mit ockerfarbenem, geschichtetem Marsrelief, Dünen, Basaltgestein, prozeduralen PBR-Farb-, Normal- und Rauheitsmaps, staubiger Atmosphäre und blauem Sonnenuntergang. Die Referenzfotografie dient zur optischen Orientierung, nicht als Bodenfoto. Reale Marsgravitation 3,72 m/s².
+- Sechs Fahrzeuge, darunter das neue Curiosity-Originalmodell, mit Fahrspuren (ausser Ingenuity); direkter Klick auf Perseverance bewegt seinen Kameramast. Bestehende Gesteins-GLBs liegen am Boden; die Ränder des Mastcam-Z-Scans sind an das Gelände angepasst. Zwei optionale Proben können ins Labor gebracht werden.
+- Zwei geschlossene Glasgewächshäuser mit den hochgeladenen Pflanzenmodellen, hermetische Kulturen und Messgeräte in der Basis. Die Pflanzenmodelle werden gemeinsam instanziert; die Gewächshäuser sind von aussen einsehbar, jedoch nicht betretbar.
+- Mission: sechs Fahrzeuge aufsuchen und untersuchen, drei Solaranlagen durch Entfernen des Staubs und Anschluss der Steckverbindung instand setzen. Jede Anlage richtet sich danach in zwei Achsen zur Sonne aus. Die Kartenanzeige und situationsbezogene Aufgabenführung zeigen den Fortschritt. Das Energiequiz auf dem Kommando-PC wird erst nach den Feldaufgaben freigegeben. Danach führt die Transferkabine an der Startrampe in das nächste Level; Adminfreigabe bleibt möglich.
+- Das tatsächlich hochgeladene Raketenmodell zeigt eine Falcon Heavy, nicht Falcon 9. Die 70-m-Rakete, der Habitat-Landepod, die Marsbasis und die Startrampe sind ein fiktives Zukunftsszenario, keine dokumentierte bemannte Marsmission. Die Rover-Energieversorgung entspricht den NASA-Missionen: Curiosity und Perseverance nutzen Radioisotopen-Generatoren, Spirit und Opportunity Solarzellen.
+- Die sieben Originalmodelle liegen in `assets/models/mars-base/`. Die drei neuen Oberflächenmaps liegen in `assets/surface/`. Alle übrigen Level, darunter die Mond-Fussabdrücke in Level 4, bleiben unverändert. Die neuen Innenräume und Glasflächen sind 3D-PBR-Simulationen, keine Fotogrammetrie der Basis.
+
+Fachliche Quellen: [NASA – The Power of the Rovers](https://www.nasa.gov/podcasts/on-a-mission/the-power-of-the-rovers-s4e10/), [NASA – Perseverance Rover Components](https://science.nasa.gov/mission/mars-2020-perseverance/rover-components/), [SpaceX – Falcon Heavy](https://www.spacex.com/vehicles/falcon-heavy/).
 
 ## V1.40 – Level 4: eigene Mond-Fussabdrücke
 
