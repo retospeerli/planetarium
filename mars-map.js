@@ -1,4 +1,4 @@
-import {MARS_HALF,ROOMS,DOMES,SOLAR_SITES,ROVER_LAYOUT,RADIO_SITE,LANDER,LAUNCH,indoors} from './mars-layout.js?v=1.45';
+import {MARS_HALF,ROOMS,DOMES,SOLAR_SITES,ROVER_LAYOUT,RADIO_SITE,LANDER,LAUNCH,SOJOURNER_RETURN,indoors} from './mars-layout.js?v=1.46';
 const PI=Math.PI, S=720, C=S/2,scale=3.44;
 export function cartography(engine,world,mission,base){
  const wrapper=document.createElement('div'),cv=document.createElement('canvas'),caption=document.createElement('div');
@@ -16,7 +16,7 @@ export function cartography(engine,world,mission,base){
  let large=false,tick=.2;
  function key(e){if(e.code!=='KeyM'||e.repeat||!['playing','escaping'].includes(engine.state)||engine.dialogOpen)return;e.preventDefault();large=!large;tick=.2;layout();}
  window.addEventListener('keydown',key);
- function layout(){wrapper.style.top=large?'50%':'86px';wrapper.style.left=large?'50%':'15px';wrapper.style.transform=large?'translate(-50%,-50%)':'none';wrapper.style.width=large?'min(88vw,82vh)':'152px';wrapper.style.zIndex=large?'20':'9';caption.style.fontSize=large?'15px':'12px';caption.textContent=large?'M · Karte schliessen   |   Blau: Rover-Suchgebiet · Grün: gefunden/erledigt · Orange: Solar':'M · Karte vergrössern';}
+ function layout(){wrapper.style.top=large?'50%':'86px';wrapper.style.left=large?'50%':'15px';wrapper.style.transform=large?'translate(-50%,-50%)':'none';wrapper.style.width=large?'min(88vw,82vh)':'152px';wrapper.style.zIndex=large?'20':'9';caption.style.fontSize=large?'15px':'12px';caption.textContent=large?'M · Karte schliessen   |   Blau: Rover-Suchgebiet / Ablageort · Grün: gefunden/erledigt · Orange: Solar':'M · Karte vergrössern';}
  function dot(x,z,color,r=7,label=''){const [u,v]=to(x,z);c.fillStyle=color;c.beginPath();c.arc(u,v,r,0,PI*2);c.fill();if(label&&large){c.font='bold 15px system-ui';c.strokeStyle='#282721';c.lineWidth=4;c.strokeText(label,u+12,v-7);c.fillText(label,u+12,v-7);}}
  return {update(dt){
   const active=['playing','escaping'].includes(engine.state),p=engine.camera.position;
@@ -28,6 +28,7 @@ export function cartography(engine,world,mission,base){
    // Approximate search circle deliberately off centre, not GPS pinpoint.
    const x=r.x+5*Math.cos(i*2.4+.6),z=r.z+5*Math.sin(i*2.4+.6),[u,v]=to(x,z);c.fillStyle='#64bbef26';c.strokeStyle='#9bdcff';c.lineWidth=2.5;c.setLineDash([7,7]);c.beginPath();c.arc(u,v,11*scale,0,PI*2);c.fill();c.stroke();c.setLineDash([]);if(large){c.font='bold 17px system-ui';c.fillStyle='#def0ff';c.textAlign='center';c.fillText('?',u,v+5);c.textAlign='left';}
   });
+  if(mission.repaired){const q=SOJOURNER_RETURN;dot(q.x,q.z,mission.sojourner==="returned"?"#72e6a0":"#42aaff",10,"Sojourner · Ablageort");}
   dot(RADIO_SITE.x,RADIO_SITE.z,mission.radioReady?'#72e6a0':'#dce2e5',11,'Funkstation');dot(LANDER.x,LANDER.z,'#ddd0ba',8,'Landemodul');dot(LAUNCH.x,LAUNCH.z,mission.complete?'#72e6a0':'#dfaaa0',10,'Startrampe');
   const [x,z]=to(p.x,p.z);c.save();c.translate(x,z);c.rotate(-engine.yaw);c.strokeStyle='#141a1c';c.lineWidth=3;c.fillStyle='#fff';c.beginPath();c.moveTo(0,-15);c.lineTo(10,11);c.lineTo(0,6);c.lineTo(-10,11);c.closePath();c.stroke();c.fill();c.restore();
   c.fillStyle='#f5eee1';c.font='bold 23px sans-serif';c.fillText('N',C-8,28);c.fillStyle='#f5eee1';c.font='16px system-ui';c.fillText('20 m',28,S-22);c.fillRect(28,S-44,20*scale,3);

@@ -1,10 +1,10 @@
-import {LAUNCH_QUIZ} from './mars-launch-quiz.js?v=1.45';
+import {LAUNCH_QUIZ} from './mars-launch-quiz.js?v=1.46';
 import {shuffledOptions} from './solar-mission.js?v=1.33';
-import {greenhouseAccess} from './mars-greenhouse.js?v=1.45';
+import {greenhouseAccess} from './mars-greenhouse.js?v=1.46';
 import {THREE} from './engine.js?v=5.25';
 import {buildRoundPressureDoor} from './moon-airlock-hardware.js?v=1.39';
 import {V,PI,ease} from './mars-render.js?v=1.42';
-import {DOMES,DOME_CROPS,SOLAR_SITES,LAUNCH,LANDER} from './mars-layout.js?v=1.45';
+import {DOMES,DOME_CROPS,SOLAR_SITES,LAUNCH,LANDER} from './mars-layout.js?v=1.46';
 export function buildGreenhouses(engine,world,k,mission,notice,wearing){
  const {mat,mesh,b,slab,cyl,ring,rod,tube,group,aabb,light}=k,plantSites=[],access=[];
  const domeGlass=mat.glass.clone();domeGlass.roughness=.028;domeGlass.transmission=.99;domeGlass.thickness=.035;domeGlass.envMapIntensity=.70;domeGlass.fog=true;
@@ -157,7 +157,7 @@ export function buildMarsLaunch(engine,world,k,notice,wearing,ready){
  for(const x of [8.1,10.0]){const tank=cyl(g,.75,3.1,mat.shell,x,.94,-3.8,'z');for(const z of [-5.35,-2.25]){const sphere=mesh(g,new THREE.SphereGeometry(.75,24,16),mat.shell,x,.94,z);sphere.scale.z=.45;}for(const z of [-4.6,-3.1])b(g,1.42,.24,.18,mat.dark,x,.24,z);collider(tank);}
  tube(g,[V(9,.30,-1.8),V(7,.26,-1.0),V(6.9,.4,1.1),V(5.6,.50,1.1)],.065,mat.steel);
  // Open, unpressurised launch service hall. The suit remains mandatory.
- const cabin=group(g,0,0,13.0),h=3.2,W=5.8,D=5.5,top=57;
+ const cabin=group(g,0,0,13.0),h=3.2,W=5.8,D=5.5,top=65;
  b(cabin,W,.20,D,mat.edge,0,.14,0);
  for(const s of [-1,1]){b(cabin,.18,h,D,mat.shell,s*(W/2-.09),h/2,0);collider(cabin.children.at(-1));}
  b(cabin,W,h,.18,mat.shell,0,h/2,-D/2+.09);collider(cabin.children.at(-1));
@@ -166,51 +166,73 @@ export function buildMarsLaunch(engine,world,k,notice,wearing,ready){
  b(cabin,2.5,.16,1.3,mat.shell,0,h,-2.05);b(cabin,2.5,.16,1.1,mat.shell,0,h,2.15);
  const lx=0,lz=-.15,L=2.18,lift=group(cabin,lx,.24,lz);
  slab(lift,L,.16,L,mat.edge,0,-.08,0,.04);
- for(const side of [-1,1]){for(const zz of [-L/2+.035,L/2-.035])rod(lift,V(side*(L/2-.035),0,zz),V(side*(L/2-.035),1.12,zz),.035,mat.steel);
-  rod(lift,V(side*(L/2-.035),1.10,-L/2+.035),V(side*(L/2-.035),1.10,L/2-.035),.035,mat.steel);}
- const rear=group(lift);for(const yy of [.50,1.10])rod(rear,V(-L/2+.035,yy,-L/2+.035),V(L/2-.035,yy,-L/2+.035),.035,mat.steel);
- const barrier=group(lift,0,0,L/2);for(const yy of [.45,1.05])rod(barrier,V(-L/2+.05,yy,0),V(L/2-.05,yy,0),.033,mat.orange);barrier.visible=false;
+ // Unpressurised windowed lift cage, in which the astronaut remains suited.
+ const glass=mat.glass.clone();glass.transmission=.72;glass.opacity=.64;glass.transparent=true;glass.depthWrite=false;
+ for(const side of [-1,1]){
+  const x=side*(L/2-.035);
+  b(lift,.07,.36,L,mat.shell,x,.18,0);b(lift,.07,.26,L,mat.shell,x,2.20,0);
+  for(const zz of [-L/2+.035,L/2-.035])rod(lift,V(x,0,zz),V(x,2.31,zz),.048,mat.steel);
+  b(lift,.035,1.69,L-.16,glass,x,1.22,0);
+  rod(lift,V(x,.95,-L/2+.035),V(x,.95,L/2-.035),.026,mat.steel);
+ }
+ b(lift,L,.10,L,mat.shell,0,2.35,0);
+ function liftGate(z){const root=group(lift,0,0,z);for(const yy of [.42,1.15,2.12])rod(root,V(-L/2+.05,yy,0),V(L/2-.05,yy,0),.033,mat.steel);for(const x of [-.96,.96])rod(root,V(x,0,0),V(x,2.18,0),.031,mat.steel);return root;}
+ const rear=liftGate(-L/2),barrier=liftGate(L/2);barrier.visible=false;
  for(const side of [-1,1])for(const zz of [-1.22,1.22]){rod(cabin,V(side*1.23,.16,lz+zz),V(side*1.23,top+1.6,lz+zz),.063,mat.steel);for(let yy=3;yy<top;yy+=3.0)rod(cabin,V(side*1.23,yy,lz+zz),V(side*1.23,yy+.1,lz),.035,mat.edge);}
- // Access bridge at rocket boarding height, open lattice support and rail.
- const bridge=group(cabin,0,top,-2.5);b(bridge,2.18,.13,3.0,mat.edge,0,-.065,0);
- for(const side of [-1,1]){rod(bridge,V(side*1.09,.95,-1.5),V(side*1.09,.95,1.5),.04,mat.steel);for(let zz=-1.4;zz<=1.4;zz+=.7)rod(bridge,V(side*1.09,0,zz),V(side*1.09,.95,zz),.03,mat.steel);}
- const terminal=group(cabin,-2.10,.24,1.15);slab(terminal,.77,.92,.49,mat.shell,0,.46,0,.05);const qscreen=k.screen(terminal,.78,.46,.24,1.20,0,'STARTKONTROLLE',['LERNKONTROLLE']);qscreen.root.rotation.y=PI/2;collider(terminal);
- let reviewed=false,moving=false,arrived=false,height=.24,atTop=false,exitRequested=false;
- const controls=group(lift,.82,1.14,.15);slab(controls,.20,.40,.12,mat.dark,0,0,0,.025);
- const liftLamp=M(0x98622c,{emissive:0xaa5c1e,emissiveIntensity:1.1});cyl(controls,.07,.065,liftLamp,0,.06,-.085,'z');cyl(controls,.043,.065,mat.steel,0,-.10,-.085,'z');
- const liftDisplay=k.screen(lift,.68,.27,0,1.37,-1.04,'AUFZUG',['EBENE 0']);
- const exit=group(bridge,0,1.25,-1.30);slab(exit,.32,.45,.15,mat.edge,0,0,0,.04);cyl(exit,.075,.08,mat.teal,0,0,.11,'z');
- let last=0;
- engine.register(terminal,{interactive:true,solid:false,hoverHint:'Startkontrolle',onClick(){
-  if(!wearing())return;if(!ready()){notice('Startkontrolle','Schliesse zuerst alle Feldmissionen und die Auswertung in der Basis ab.');return;}
-  engine.requestQuiz({title:'Mars · Startkontrolle',items:shuffledOptions(LAUNCH_QUIZ),source:terminal,completed:reviewed?{ok:true,message:'Aufzug freigegeben.'}:null,check:answers=>{reviewed=answers.length===LAUNCH_QUIZ.length&&LAUNCH_QUIZ.every((q,i)=>answers[i]===q.correct);return reviewed?{ok:true,message:'Aufzug zur Einstiegsebene freigegeben.'}:{ok:false,message:'Prüfe deine Antworten.'};}});
- }});
+ // Elevated boarding bridge reaches the upper payload section; the door
+ // is simulated at the end of the service gantry, not cut into the source GLB.
+ const endZ=-10.16,doorZ=-9.26,bridge=group(cabin,0,top,0),startZ=lz-L/2+.08;
+ b(bridge,2.18,.13,startZ-endZ,mat.edge,0,-.065,(startZ+endZ)/2);
+ for(const side of [-1,1]){
+  rod(bridge,V(side*1.09,.99,endZ),V(side*1.09,.99,startZ),.04,mat.steel);
+  for(let zz=endZ;zz<=startZ;zz+=.64)rod(bridge,V(side*1.09,0,zz),V(side*1.09,.99,zz),.03,mat.steel);
+ }
+ const terminal=group(cabin,-2.10,.24,1.15);slab(terminal,.77,.92,.49,mat.shell,0,.46,0,.05);const qscreen=k.screen(terminal,.78,.46,.24,1.20,0,'STARTKONTROLLE',['AUFZUG']);qscreen.root.rotation.y=PI/2;collider(terminal);
+ let reviewed=false,moving=false,arrived=false,height=.24,atTop=false,exitRequested=false,doorOpen=0;
+ const controls=group(lift,.77,1.25,.05);slab(controls,.20,.40,.12,mat.dark,0,0,0,.025);
+ const liftLamp=M(0x98622c,{emissive:0xaa5c1e,emissiveIntensity:1.1});cyl(controls,.07,.065,liftLamp,0,.06,.085,'z');cyl(controls,.043,.065,mat.steel,0,-.10,.085,'z');controls.rotation.y=-PI/2;
+ const liftDisplay=k.screen(lift,.68,.27,0,1.94,-1.04,'AUFZUG',['EBENE 0']);
+ const entry=group(bridge,0,0,doorZ);
+ for(const x of [-1.02,1.02])b(entry,.14,2.34,.20,mat.edge,x,1.17,0);
+ b(entry,2.18,.16,.20,mat.edge,0,2.33,0);
+ const hatch=group(entry,-.93,0,0);slab(hatch,1.86,2.20,.13,mat.shell,.93,1.10,0,.08);
+ for(const y of [.22,1.98])b(hatch,1.72,.045,.04,mat.steel,.93,y,.085);
+ const exit=group(entry,.72,1.34,.34);slab(exit,.28,.40,.085,mat.dark,0,0,0,.035);const exitLamp=M(0x97794c,{emissive:0x885822,emissiveIntensity:1});cyl(exit,.076,.065,exitLamp,0,0,.065,'z');
  function local(x,z){return {x:x-LAUNCH.x,z:z-LAUNCH.z-13.0};}
  function onLift(x,z){const p=local(x,z);return Math.abs(p.x)<L/2-.12&&Math.abs(p.z-lz)<L/2-.12;}
+ function available(){return ready()||engine.state==='escaping';}
  engine.register(controls,{interactive:true,solid:false,allowAfterComplete:true,hoverHint:'Aufzug',onClick(){
-  const p=engine.camera.position;if(!wearing()&&! (engine.state==='escaping'))return;
-  if(!reviewed&&engine.state!=='escaping'){notice('Aufzug','Löse zuerst das Quiz an der Startkontrolle.');return;}
-  if(!onLift(p.x,p.z)){notice('Aufzug','Betritt die Plattform.');return;}if(moving)return;
+  const p=engine.camera.position;if(!wearing()&&engine.state!=='escaping')return;
+  if(!available()){notice('Aufzug','Schliesse zuerst die Feldmissionen und die Auswertung ab.');return;}
+  if(!onLift(p.x,p.z)){notice('Aufzug','Betritt die Kabine.');return;}if(moving)return;
   moving=true;atTop=height<1;barrier.visible=true;rear.visible=true;
  }});
- engine.register(exit,{interactive:true,solid:false,allowAfterComplete:true,hoverHint:'Einstieg',onClick(){if(!arrived||height<top-.1)return;if(engine.state==='playing')engine.completeLevel();exitRequested=true;}});
+ engine.register(exit,{interactive:true,solid:false,allowAfterComplete:true,hoverHint:'Einstieg · Startquiz',onClick(){
+  if(!arrived||height<top-.1)return;
+  if(reviewed||engine.state==='escaping'){reviewed=true;return;}
+  engine.requestQuiz({title:'Mars · Startkontrolle',items:shuffledOptions(LAUNCH_QUIZ),source:exit,check:answers=>{reviewed=answers.length===LAUNCH_QUIZ.length&&LAUNCH_QUIZ.every((q,i)=>answers[i]===q.correct);return reviewed?{ok:true,message:'Einstieg freigegeben. Schau dich noch um. Gehe durch die Tür, wenn du bereit bist.'}:{ok:false,message:'Überprüfe deine Antworten.'};}});
+ }});
  const baseY=g.position.y;
  return {rocketPosition:V(LAUNCH.x,baseY+1.04,LAUNCH.z),
-  floorAt(x,z,h){const p=local(x,z);if(onLift(x,z))return Math.max(h,baseY+height);if(height>=top-.01&&Math.abs(p.x)<1.05&&p.z>-3.85&&p.z<lz-.8)return Math.max(h,baseY+top);if(Math.abs(p.x)<W/2&&Math.abs(p.z)<D/2)return Math.max(h,baseY+.24);return h;},
+  floorAt(x,z,h){const p=local(x,z);if(onLift(x,z))return Math.max(h,baseY+height);if((height>=top-.01||engine.camera.position.y>=baseY+top)&&Math.abs(p.x)<1.05&&p.z>endZ&&p.z<lz-.8)return Math.max(h,baseY+top);if(Math.abs(p.x)<W/2&&Math.abs(p.z)<D/2)return Math.max(h,baseY+.24);return h;},
   blocked(x,z,feet){const p=local(x,z);if(Math.abs(p.x)<1.25&&Math.abs(p.z-lz)<1.28&&height>1&&feet<baseY+height-.36)return true;
    const was=onLift(engine.camera.position.x,engine.camera.position.z);if(moving&&was&&!onLift(x,z))return true;
    if(feet>baseY+h&&Math.abs(p.x)>L/2-.17&&Math.abs(p.x)<L/2+.35&&Math.abs(p.z-lz)<1.3)return true;
-   if(feet>baseY+h&&p.z<-3.75&&p.z>-4.1&&Math.abs(p.x)<1.35)return true;
-   if(feet>baseY+h&&p.z<-1.05&&p.z>-4.05&&Math.abs(p.x)>1.05&&Math.abs(p.x)<1.4)return true;
-   if(feet>baseY+h&&p.z>lz+L/2-.15&&p.z<lz+L/2+.35&&Math.abs(p.x)<1.35)return true;
+   if(feet>baseY+h&&p.z<endZ+.18&&p.z>endZ-.25&&Math.abs(p.x)<1.35)return true;
+   if(feet>baseY+h&&p.z<lz-.8&&p.z>endZ-.2&&Math.abs(p.x)>.87&&Math.abs(p.x)<1.45)return true;
+   if(feet>baseY+h&&p.z>lz+L/2-.17&&p.z<lz+L/2+.35&&Math.abs(p.x)<1.35)return true;
+   if(feet<baseY+h&&p.z<lz-L/2+.1&&p.z>lz-L/2-.35&&Math.abs(p.x)<1.35)return true;
+   if(feet>baseY+top-.45&&Math.abs(p.z-doorZ)<.25&&Math.abs(p.x)<1.1&&doorOpen<.95)return true;
    return false;},
-  update(dt){const available=reviewed||engine.state==='escaping';qscreen.set('STARTKONTROLLE',[available?'AUFZUG FREI':'QUIZ AUSSTEHEND','MARSDRUCK · ANZUG']);liftLamp.emissive.setHex(available?0x44c68b:0xaa5c1e);
-   if(available)for(const m of lamps){m.emissive.setHex(0xffae68);m.emissiveIntensity=2.0;}
+  update(dt){const unlocked=available();qscreen.set('STARTKONTROLLE',[unlocked?'AUFZUG FREI':'MISSION AUSSTEHEND','MARSDRUCK · ANZUG']);liftLamp.emissive.setHex(unlocked?0x44c68b:0xaa5c1e);
+   if(unlocked)for(const m of lamps){m.emissive.setHex(0xffae68);m.emissiveIntensity=2.0;}
    if(moving){const p=engine.camera.position,old=height,target=atTop?top:.24;height+=Math.sign(target-height)*Math.min(Math.abs(target-height),dt*5.2);lift.position.y=height;if(onLift(p.x,p.z))p.y+=height-old;
-    if(height===target){moving=false;barrier.visible=false;arrived=atTop;rear.visible=!arrived;}}
+    if(height===target){moving=false;barrier.visible=atTop;arrived=atTop;rear.visible=!arrived;}}
+   const p=engine.camera.position,loc=local(p.x,p.z);
+   if(reviewed){doorOpen=Math.min(1,doorOpen+dt*1.2);hatch.rotation.y=doorOpen*PI/2;exitLamp.emissive.setHex(0x28ad75);}
+   if(reviewed&&doorOpen>.95&&p.y>baseY+top&&loc.z<doorZ-.35&&loc.z>endZ&&Math.abs(loc.x)<.87){if(engine.state==='playing')engine.completeLevel();exitRequested=true;}
    liftDisplay.set('AUFZUG',[Math.round(height)+' m',moving?'FAHRT':arrived?'EINSTIEGSEBENE':'EBENE 0']);
    if(exitRequested&&engine.state==='escaping'&&engine.doorOpen)engine.beginExit();
-  },get open(){return availableForExit();},task(x,z){const p=local(x,z);if(Math.abs(p.x)>3.3||Math.abs(p.z)>4.3)return null;return moving?'Der Aufzug fährt.':arrived?'Gehe über den Steg zum Einstieg und klicke den Taster.':availableForExit()?'Betritt den Aufzug und drücke den Taster.':'Löse das Quiz an der Startkontrolle.';}
+  },get open(){return reviewed||engine.state==='escaping';},task(x,z){const p=local(x,z);if(Math.abs(p.x)>3.3||p.z<endZ-.5||p.z>4.3)return null;return moving?'Der Aufzug fährt.':arrived?(reviewed?'Sieh dich um. Gehe durch die Einstiegstür, wenn du bereit bist.':'Gehe über den Steg zur Einstiegstür und löse das Quiz.'):available()?'Betritt den Aufzug und drücke den Taster.':'Schliesse die Feldmissionen und die Auswertung ab.';}
  };
- function availableForExit(){return reviewed||engine.state==='escaping';}
 }

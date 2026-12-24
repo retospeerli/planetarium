@@ -1,6 +1,6 @@
 import {THREE} from './engine.js?v=5.25';
 import {V,PI} from './mars-render.js?v=1.42';
-import {RADIO_SITE as SITE,RADIO_TARGET,RADIO_INITIAL,RADIO_STAIR,radioFloor,alignment} from './mars-layout.js?v=1.45';
+import {RADIO_SITE as SITE,RADIO_TARGET,RADIO_INITIAL,RADIO_STAIR,radioFloor,alignment} from './mars-layout.js?v=1.46';
 // Reference installation: 34 m reflector. The uploaded game asset has no
 // audited physical dimensions; its width is normalised to this reference.
 export function buildRadioStation(engine,world,k,mission,notice,wearing){

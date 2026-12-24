@@ -1,4 +1,15 @@
-# Astronomie-Escape-Room V1.45
+# Astronomie-Escape-Room V1.46
+
+## V1.46 – Level 4/5: Mars-Schleusen, Cobot, Rücktransport und Einstieg
+
+- Gewächshäuser: dieselbe vertikale Druckhebel-Baugruppe wie im Habitat, inkl. Warnlicht, Druckanzeige und Türinterlock. Taster an beiden Seiten beider Türen auf gut zugänglichen Haltern. Automatische Schliessung beim Durchgehen bleibt bestehen.
+- Habitat: geschlossener Sturz über der runden Aussendrucktür und kontinuierliche, ins Gelände einlaufende Regolithabdeckung ohne separate lose Randplatten. Himmel folgt der Kamera; er kann nicht mehr durch die Kamerafar-Ebene abgeschnitten werden. 
+- Rover-Reparatur: unabhängige frei bewegliche Befehlsstapel, Einrasten in der Nähe der Verbinder, Blockrückgabe durch Ziehen in die Palette, separate Sonst-/Endblöcke. Eigene visuelle Gestaltung. Sechsachsiger Cobot mit zwei Gelenksegmenten, aus realen Sojourner-Modell-Bounds berechneten sicheren Inspektionspunkten und Kollisionsprüfung. Die konkrete Armvorlage lag nicht vor; die Armgeometrie ist eine eigene Cobot-Konstruktion. Die Reparatur ist eine Simulation.
+- Reparierten Sojourner aufnehmen und am blauen Kartenmarker vor der Basis wieder absetzen; erst dann Missionsauswertung möglich. Optional ein beliebiges freies Zwischenabstellen. Nichtmissions-Asteroiden und Marsmonde werden in Level 5 nicht mehr geladen. Pflanzen, Marsglobus, Rover, Funkantenne und die übrigen Missionsobjekte bleiben unverändert.
+- Aufzug mit seitlichen Fenstern; 65 m Einstiegsebene, begehbarer Steg und letzte Lernkontrolle an der Tür. Freier Blick nach dem Quiz; der Levelwechsel beginnt erst nach dem Hindurchgehen. Originalmodell: Falcon Heavy, nicht Falcon 9; das Startszenario auf dem Mars ist fiktiv.
+- Quiz: Schutz durch Regolith gegen Strahlung (kein globales Magnetfeld, dünne Atmosphäre), Marsdruck, Temperatur und CO₂. Quelle: [NASA Mars Facts](https://science.nasa.gov/mars/facts/).
+- Mond: Fussabdrücke folgen der Blickrichtung des Körpers, auch beim Seitwärts- und Rückwärtsgehen.
+- Prüfung: vollständige Node-Tests, zusätzlich realer Three.js-Geometrietest für das Anklicken des inneren Treibhaustürtasters, beide Durchgänge, Liftfahrt, Einstiegstür und Cobot-Pfade mit Modellabmessungen. Kein WebGL-Sichttest. Keine neuen Assets nötig.
 
 ## V1.45 – Level 5: Druck, Gewächshäuser, Cobot und Startaufzug
 

@@ -1,5 +1,5 @@
 import {THREE,EYE} from './engine.js?v=5.25';
-import {FOOT_LENGTH,FOOT_WIDTH,createFootstepTracker,projectFootprint} from './lunar-footprint-geometry.js?v=1.40';
+import {FOOT_LENGTH,FOOT_WIDTH,createFootstepTracker,projectFootprint} from './lunar-footprint-geometry.js?v=1.46';
 
 // Apollo overshoe impression: rounded toe, narrower heel, broad transverse
 // ribs, dark compressed grooves and a rough powder rim. No photographic

@@ -1,6 +1,6 @@
-import {CABIN,pressureAt,atmosphereRows} from './mars-atmosphere.js?v=1.45';
+import {CABIN,pressureAt,atmosphereRows} from './mars-atmosphere.js?v=1.46';
 import {THREE,EYE} from './engine.js?v=5.25';
-import {FLOOR,CEILING,LOCK,ROOMS,indoors,inLock,inRamp,roomAt,floorAt} from './mars-layout.js?v=1.45';
+import {FLOOR,CEILING,LOCK,ROOMS,indoors,inLock,inRamp,roomAt,floorAt} from './mars-layout.js?v=1.46';
 import {V,PI,ease} from './mars-render.js?v=1.42';
 import {lunarAirlockState} from './moon-airlock.js?v=1.45';
 import {buildRoundPressureDoor,buildDoorButton,buildPressureLever} from './moon-airlock-hardware.js?v=1.45';
@@ -69,19 +69,29 @@ export function buildMarsHabitat(engine,world,k,notice,objects,makeModel){
  }
  // Habitat roof is an actual soil-covered escarpment. The rock skin rises
  // over the separate pressure shell and joins the ridge at the rear.
- const cap=world.terrain.material.clone();cap.vertexColors=false;const P=[],U=[],I=[],nx=112,nz=84;
- function front(x){return 13.82+2.0*THREE.MathUtils.smoothstep(Math.abs(x),4.8,5.6);}
+ const cap=world.terrain.material.clone();cap.vertexColors=false;cap.side=THREE.DoubleSide;const P=[],U=[],I=[],nx=132,nz=100;
+ function front(x){return 13.72+2.0*THREE.MathUtils.smoothstep(Math.abs(x),5.22,5.95);}
  for(let j=0;j<=nz;j++)for(let i=0;i<=nx;i++){
-  const x=-17.3+34.6*i/nx,z=front(x)+(37.0-front(x))*j/nz;
-  const side=1-THREE.MathUtils.smoothstep(Math.abs(x),15.15,17.3),f=THREE.MathUtils.smoothstep(z,front(x),front(x)+3.5),back=THREE.MathUtils.smoothstep(z,32,37);
-  const peak=Y+H+.30+f*(1.55+.28*Math.sin(x*.78+z*.2))+.14*Math.sin(x*1.45+z*.9)*f;
-  const y=THREE.MathUtils.lerp(world.height(x,z),Math.max(Y+H+.18,peak),side*(1-back));
+  const x=-19+38*i/nx,z=front(x)+(39.0-front(x))*j/nz;
+  const side=1-THREE.MathUtils.smoothstep(Math.abs(x),15.35,19),f=THREE.MathUtils.smoothstep(z,front(x),front(x)+3.5),back=THREE.MathUtils.smoothstep(z,32.2,39);
+  const peak=Y+H+.87+f*(1.55+.28*Math.sin(x*.78+z*.2))+.14*Math.sin(x*1.45+z*.9)*f;
+  const y=THREE.MathUtils.lerp(world.height(x,z)-.12,Math.max(Y+H+.18,peak),side*(1-back));
   P.push(x,y,z);U.push(x/4.6,z/4.6);
   if(i<nx&&j<nz){const a=j*(nx+1)+i,c=a+nx+1;I.push(a,c,a+1,a+1,c,c+1);}
  }
  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(P,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));geo.setIndex(I);geo.computeVertexNormals();mesh(root,geo,cap).name='Regolithdach · Kliff';
- // Front eroded lip over the window band, seamless adjoining apron.
- for(let i=0;i<70;i++){const x=-15.35+i*.44,z=front(x);const h=.30+.10*Math.sin(i*.71);b(root,.46,h,.33,cap,x,Y+H+.16,z);}
+ // One connected front face, no floating tiles; skirts merge into the soil.
+ const fp=[],fu=[],fi=[];
+ for(let i=0;i<=nx;i++){
+  const x=P[i*3],y=P[i*3+1],z=P[i*3+2],t=THREE.MathUtils.smoothstep(Math.abs(x),15.25,19);
+  const bottom=THREE.MathUtils.lerp(Y+H+.05,world.height(x,z)-.07,t);
+  fp.push(x,y,z,x,Math.min(y,bottom),z+.035);
+  fu.push(x/4.6,y/4.6,x/4.6,bottom/4.6);
+  if(i<nx){const a=i*2;fi.push(a,a+1,a+2,a+2,a+1,a+3);}
+ }
+ const fascia=new THREE.BufferGeometry();fascia.setAttribute('position',new THREE.Float32BufferAttribute(fp,3));fascia.setAttribute('uv',new THREE.Float32BufferAttribute(fu,2));fascia.setIndex(fi);fascia.computeVertexNormals();mesh(root,fascia,cap).name='Geschlossene Regolithkante';
+ // The side/back apron is a single surface contiguous with the terrain.
+
  aabb(-16.15,1.6,25,1.9,3.2,20);aabb(16.15,1.6,25,1.9,3.2,20);aabb(0,2.1,33.2,12.0,4.2,2.2);
  // Airlock, deliberately narrow and visibly separated from the living area.
  wz(-1.31,10,14);wz(1.31,10,10.68);wz(1.31,13.32,14);wz(3.07,10.68,13.32);wx(10.68,1.31,3.07);wx(13.32,1.31,3.07);
@@ -90,6 +100,9 @@ export function buildMarsHabitat(engine,world,k,notice,objects,makeModel){
  for(let i=0;i<12;i++)b(ramp,2.47,.020,.045,mat.gasket,0,-Y/2+Y*i/11+.065,-(LOCK.outer-LOCK.ramp)/2+i*(LOCK.outer-LOCK.ramp)/11);
  for(const side of [-1,1]){rod(root,V(side*1.36,.88,LOCK.ramp),V(side*1.36,1.12,LOCK.outer),.034,mat.steel);for(const zz of [7.2,8.6,10])rod(root,V(side*1.36,world.height(side*1.36,zz),zz),V(side*1.36,.90+(zz-7.2)*.08,zz),.032,mat.steel);}
  const outer=group(root,0,Y,LOCK.outer),round=buildRoundPressureDoor(outer,{steel:mat.steel,dark:mat.gasket,foam:mat.shell});
+ // The round hatch frame is 2.45 m high; seal the entire remaining lintel.
+ b(outer,2.62,H-2.45+.03,.34,mat.shell,0,(H+2.45)/2,0);
+ b(outer,2.62,.10,.38,mat.edge,0,H-.05,0);
  // Round aperture reaches the same floor height; fixed side blocking and sill.
  const inner=group(root,0,Y,LOCK.inner);for(const side of [-1,1])b(inner,.22,H,.31,mat.edge,side*1.20,H/2,0);b(inner,2.62,.52,.34,mat.shell,0,2.76,0);
  const leaves=[-1,1].map(side=>{const g=group(inner,side*.605,0,0);b(g,1.21,2.45,.16,mat.steel,0,1.225,0);for(const s of [-1,1])b(g,1.06,2.18,.035,mat.shell,0,1.225,s*.09);return g;});

@@ -6,7 +6,7 @@ export function createFootstepTracker(emit){
  let last=null,remaining=.20,side=-1,heading={x:0,z:-1};
  const reset=()=>{remaining=.20;last=null;};
  function stamp(x,z,dx,dz,s){
-  // Slight toe-out and mirrored soles. The sides are always relative to travel.
+  // Slight toe-out and mirrored soles. The sides are relative to the astronaut’s facing direction.
   const angle=s*.085,c=Math.cos(angle),sn=Math.sin(angle);
   emit({x:x-dz*FOOT_LATERAL*s,z:z+dx*FOOT_LATERAL*s,dx:dx*c-dz*sn,dz:dx*sn+dz*c,side:s});
  }
@@ -15,8 +15,9 @@ export function createFootstepTracker(emit){
   if(!Number.isFinite(d)||d>.45){reset();return;}
   if(last&&Math.hypot(from.x-last.x,from.z-last.z)>.25)reset();
   last={x:to.x,z:to.z};
-  if(d>1e-5)heading={x:dx/d,z:dz/d};
-  else if(fallbackHeading&&landing)heading=fallbackHeading;
+  const f=fallbackHeading&&Math.hypot(fallbackHeading.x,fallbackHeading.z);
+  if(f>1e-6)heading={x:fallbackHeading.x/f,z:fallbackHeading.z/f};
+  else if(d>1e-5)heading={x:dx/d,z:dz/d};
   if(!toContact){remaining=.20;return;}
   if(!fromContact){
    remaining=.20;

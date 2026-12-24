@@ -36,6 +36,7 @@ export const DOME_CROPS=[['potato','corn','corn','tomato'],['potato','tomato','t
 export const MARS_PALETTE=Object.freeze({sand:[156,131,105],rocks:[0xaf8a68,0xb9926d,0x9f7e5e,0xc59f77,0x9a7d63],rockGlow:0x9e7d60,normalScale:.45,emissiveIntensity:.20});
 export const DOMES=[{x:26,z:19,r:5.2},{x:39,z:26,r:4.6}];
 export const LAUNCH={x:49,z:-48,r:12,height:70,gateX:49,gateZ:-37};
+export const SOJOURNER_RETURN=Object.freeze({x:7.5,z:5.5,r:1.6});
 export const LANDER={x:-47,z:-29,r:10};
 export const ROCKS=[
  {name:'Blockiger Sandstein',file:'./assets/samples/block_sand_rock.glb',x:-12,z:-16,size:.72,rotateX:Math.PI/2,info:'Vergleichsmodell: Die kantige Form und Schichtung können Hinweise auf die Entstehung eines Gesteins geben.'},
