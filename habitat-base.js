@@ -5,7 +5,7 @@ import {THREE,box,EYE,WALK_SPEED} from './engine.js?v=5.25';
 import {panel} from './astro-room.js?v=1.29';
 import {roundWindowWall} from './moon-base.js?v=1.23';
 import {lunarAirlockState} from './moon-airlock.js?v=1.23';
-import {buildRoundPressureDoor,buildDoorButton,buildPressureLever} from './moon-airlock-hardware.js?v=1.23';
+import {buildRoundPressureDoor,buildDoorButton,buildPressureLever} from './moon-airlock-hardware.js?v=1.39';
 import {createMoonPCScreen} from './moon-pc-screen.js?v=1.33';
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),PI=Math.PI;
 export const BASE=Object.freeze({front:20,back:34,airlock:16,floor:.36,half:9.45,mid:3.15,exit:35.7});

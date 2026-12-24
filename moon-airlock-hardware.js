@@ -54,23 +54,51 @@ export function buildDoorButton(engine,root,{x,y,z,yaw,label,action,door,allowed
 }
 export function buildPressureLever(engine,root,{floor,air,action}){
  const g=new THREE.Group();g.name='Druckhebel · Be- und Entlüftung';g.position.set(-1.19,floor+1.31,18.83);g.rotation.y=PI/2;root.add(g);
- const dark=mat(0x243239),steel=mat(0x909fa5,{metalness:.7}),red=mat(0x9b2422,{metalness:.12,roughness:.36});
- g.add(box(.40,.70,.095,dark,0,0,0),box(.30,.53,.045,steel,0,.005,.055));
- const guide=box(.07,.42,.04,dark,0,.015,.09);g.add(guide);
- const lever=new THREE.Group();lever.position.set(0,-.025,.125);g.add(lever);
- // Lever turns around horizontal axis. Large transverse red handle.
- const rod=box(.06,.30,.065,steel,0,.15,0);lever.add(rod);const grip=new THREE.Mesh(new THREE.CapsuleGeometry(.063,.20,8,20),red);grip.rotation.z=PI/2;grip.position.y=.305;lever.add(grip);
- plaque(g,.36,.10,'BELÜFTEN',0,.39,.065);plaque(g,.36,.10,'ENTLÜFTEN',0,-.39,.065);
- const status=plaque(g,.48,.16,['DRUCK','100 %'],0,-.55,.06);let old='';
+ const dark=mat(0x243239,{metalness:.34}),steel=mat(0x909fa5,{metalness:.78,roughness:.32}),polished=mat(0xc3ccd1,{metalness:.87,roughness:.25}),red=mat(0xb51d20,{metalness:.12,roughness:.36}),black=mat(0x161b1d,{roughness:.86});
+ // Recessed, bevelled steel faceplate with mounting screws and a
+ // transverse, mechanically supported spindle. Motion is in the vertical
+ // plane, directly out from the wall, not a sideways clock-hand rotation.
+ const plateShape=new THREE.Shape(),w=.205,h=.415,r=.035;
+ plateShape.moveTo(-w+r,-h);plateShape.lineTo(w-r,-h);plateShape.quadraticCurveTo(w,-h,w,-h+r);plateShape.lineTo(w,h-r);plateShape.quadraticCurveTo(w,h,w-r,h);plateShape.lineTo(-w+r,h);plateShape.quadraticCurveTo(-w,h,-w,h-r);plateShape.lineTo(-w,-h+r);plateShape.quadraticCurveTo(-w,-h,-w+r,-h);
+ const bodyGeo=new THREE.ExtrudeGeometry(plateShape,{depth:.065,bevelEnabled:true,bevelSegments:3,bevelSize:.012,bevelThickness:.010,curveSegments:12});
+ const body=new THREE.Mesh(bodyGeo,dark);body.position.z=-.015;body.castShadow=body.receiveShadow=true;g.add(body);
+ const faceGeo=bodyGeo.clone();faceGeo.scale(.91,.94,.24);const face=new THREE.Mesh(faceGeo,steel);face.position.z=.062;face.castShadow=face.receiveShadow=true;g.add(face);
+ for(const x of [-.16,.16])for(const y of [-.36,.36]){const bolt=cylinder(.014,.014,polished);bolt.position.set(x,y,.09);g.add(bolt);const slot=box(.018,.0025,.002,black,x,y,.098);slot.rotation.z=.55;g.add(slot);}
+ const guide=box(.125,.58,.022,black,0,0,.09);g.add(guide);
+ const axisZ=.183,axisY=0;
+ // Fixed bearings at both ends of the horizontal shaft with round caps.
+ for(const x of [-.089,.089]){
+  const cheek=box(.047,.158,.130,steel,x,axisY,.128);g.add(cheek);
+  const bearing=new THREE.Mesh(new THREE.CylinderGeometry(.060,.060,.048,32),polished);bearing.rotation.z=PI/2;bearing.position.set(x,axisY,axisZ);g.add(bearing);
+  const cap=new THREE.Mesh(new THREE.CylinderGeometry(.027,.027,.012,24),black);cap.rotation.z=PI/2;cap.position.set(x+Math.sign(x)*.030,axisY,axisZ);g.add(cap);
+ }
+ const lever=new THREE.Group();lever.name='Vertikaler Druckhebel';lever.position.set(0,axisY,axisZ);g.add(lever);
+ const spindle=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.142,32),polished);spindle.rotation.z=PI/2;lever.add(spindle);
+ // Forked metal arm plus large textured red cross grip. All parts rotate
+ // together about local X; handle is at the top or bottom in both detents.
+ for(const x of [-.042,.042]){
+  const rod=new THREE.Mesh(new THREE.CylinderGeometry(.015,.019,.270,16),polished);rod.position.set(x,.14,0);rod.castShadow=true;lever.add(rod);
+ }
+ const bridge=new THREE.Mesh(new THREE.CylinderGeometry(.019,.019,.21,24),polished);bridge.rotation.z=PI/2;bridge.position.y=.282;lever.add(bridge);
+ const grip=new THREE.Mesh(new THREE.CapsuleGeometry(.041,.176,10,28),red);grip.name='Roter Handgriff';grip.rotation.z=PI/2;grip.position.y=.285;grip.castShadow=true;lever.add(grip);
+ for(let j=0;j<7;j++){const o=new THREE.Mesh(new THREE.TorusGeometry(.040,.0017,8,28),mat(0x8c181b,{roughness:.76}));o.rotation.y=PI/2;o.position.set((j-3)*.021,.285,0);lever.add(o);}
+ for(const y of [-.285,.285]){const stop=box(.105,.030,.073,black,0,y,.12);g.add(stop);}
+ plaque(g,.36,.074,'BELÜFTEN',0,.383,.096);plaque(g,.36,.074,'ENTLÜFTEN',0,-.383,.096);
+ const status=plaque(g,.42,.16,['DRUCK','100 %'],0,-.55,.077);let old='';
  const beacon=new THREE.Group();beacon.name='Oranges Drehwarnlicht';beacon.position.set(-.95,floor+2.24,18.83);root.add(beacon);
  const base=new THREE.Mesh(new THREE.CylinderGeometry(.15,.17,.08,24),dark);beacon.add(base);
  const lens=new THREE.Mesh(new THREE.CylinderGeometry(.13,.13,.21,40),mat(0xd68022,{transparent:true,opacity:.52,metalness:.1,roughness:.19}));lens.position.y=.14;beacon.add(lens);
  const rotor=new THREE.Group();rotor.position.y=.14;beacon.add(rotor);const lamp=mat(0xffb42b,{emissive:0xff8b1f,emissiveIntensity:0});rotor.add(box(.15,.12,.055,lamp,0,0,.045));const reflector=box(.19,.14,.04,steel,0,0,-.025);rotor.add(reflector);
  const light=new THREE.SpotLight(0xff980f,0,3,.58,.48,1.7);light.position.copy(V(0,0,.05));const target=new THREE.Object3D();target.position.set(0,-.19,1);rotor.add(light,target);light.target=target;
  engine.register(g,{solid:false,interactive:true,hoverHint:'Roter Hebel · Druckausgleich',onClick:action});
- let angle=-.65;
- return {root:g,beacon,update(dt){
-  const cycle=air.cycle,venting=cycle?cycle.to===0:air.pressure<.5;angle=THREE.MathUtils.lerp(angle,venting?-2.35:-.65,1-Math.exp(-9*dt));lever.rotation.z=angle;
+ // Targets follow only an accepted pressure cycle; an invalid click cannot
+ // move the handle or bypass either door interlock.
+ let angle=air.pressure<.5?PI:0,from=angle,to=angle,motion=1;
+ lever.rotation.x=angle;
+ return {root:g,beacon,lever,grip,update(dt){
+  const cycle=air.cycle,venting=cycle?cycle.to===0:air.pressure<.5,targetAngle=venting?PI:0;
+  if(targetAngle!==to){from=angle;to=targetAngle;motion=0;}
+  motion=Math.min(1,motion+Math.max(0,dt)/.65);angle=THREE.MathUtils.lerp(from,to,smooth(motion));lever.rotation.x=angle;
   if(cycle){rotor.rotation.y+=dt*5.2;lamp.emissiveIntensity=3.2;light.intensity=19;lens.material.emissive.setHex(0xf78a12);lens.material.emissiveIntensity=.55;}else{lamp.emissiveIntensity=0;light.intensity=0;lens.material.emissive.setHex(0x000000);lens.material.emissiveIntensity=0;}
   const text=cycle?(cycle.to===0?'ENTLÜFTEN …':'BELÜFTEN …'):air.pressure<.001?'VAKUUM':'KABINENDRUCK';const value=Math.round(air.pressure*100)+' %';const key=text+value;if(key!==old){old=key;status.refresh([text,value]);}
  }};

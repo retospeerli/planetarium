@@ -63,3 +63,5 @@ import "./check-v136.mjs";
 import "./check-v137.mjs";
 
 import "./check-v138.mjs";
+
+import "./check-v139.mjs";

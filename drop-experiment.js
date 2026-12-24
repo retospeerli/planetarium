@@ -5,7 +5,7 @@ import {pairTrial,FALL_HEIGHT,EARTH_G} from './fall-physics.js?v=1.22';
 import {startModelLoading} from './model-loader.js?v=1.15';
 import {showLocalVideo,DROP_VIDEO} from './local-video.js?v=1.33';
 import {createMoonPCScreen} from './moon-pc-screen.js?v=1.33';
-import {createImpactDust} from './lunar-dust.js?v=1.33';
+import {createImpactDust} from './lunar-dust.js?v=1.39';
 import {vacuumImpacts,HAMMER_SETTLE_TIME} from './lunar-motion.js?v=1.33';
 const v=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
 const mat=(color,more={})=>new THREE.MeshStandardMaterial({color,roughness:.62,...more});

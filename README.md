@@ -1,4 +1,11 @@
-# Astronomie-Escape-Room V1.38
+# Astronomie-Escape-Room V1.39
+
+## V1.39 – Level 4: Gesteinskontakt, feiner Staub, Schleusenhebel und Quiz
+
+- Säuretropfen fallen von der Pipette auf die per Strahltest ermittelte echte GLB-Gesteinsoberfläche. Der Flüssigkeitsfilm folgt der Oberflächengeometrie; die kleinen Reaktionsbläschen wachsen und platzen unmittelbar am Gestein statt darüber zu schweben. Die Reaktion bleibt eine qualitative Simulation.
+- Feiner, weich auslaufender Mondstaub statt grosser Partikel: bei beiden Fallkörpern und beim Umkippen des Hammers sowie beim Bohrversuch. Die Kontaktzeiten und ballistische Bewegung im Vakuum bleiben unverändert.
+- Roter Druckhebel mit gefräster Montageplatte, Lagerböcken, Schrauben, Griff und Anschlägen. Die horizontale Achse erlaubt eine vertikale Bewegung aus der oberen in die untere Raststellung und zurück. Drucklogik, Warnlicht, Zischen und Sicherheitsverriegelungen wie bisher.
+- Alle 14 Fragen und richtigen Antworten in den drei Quiz des Raketengangs sind unverändert. Die falschen Antworten sind fachlich naheliegendere Verwechslungen und in Länge und Form an die richtige Antwort angeglichen. Keine neuen Assets.
 
 ## V1.38 – Level 3: roter Richtungsstrahl am Schweizer Pin
 

@@ -1,7 +1,7 @@
 import {THREE,box} from './engine.js?v=5.25';
-import {LUNAR_QUIZZES,createDepartureQuiz} from './lunar-quiz.js?v=1.30';
+import {LUNAR_QUIZZES,createDepartureQuiz} from './lunar-quiz.js?v=1.39';
 import {shuffledOptions} from './solar-mission.js?v=1.29';
-import {buildDoorButton} from './moon-airlock-hardware.js?v=1.23';
+import {buildDoorButton} from './moon-airlock-hardware.js?v=1.39';
 import {LAUNCH as L,departureContains,departureFloor,upperFloor,transferLock} from './lunar-expedition.js?v=1.26';
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),PI=Math.PI;
 const M=(color,extra={})=>new THREE.MeshStandardMaterial({color,roughness:.68,...extra});

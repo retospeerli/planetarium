@@ -4,20 +4,20 @@ import {tableFrame,roundedSlab} from './lab-furniture.js?v=1.27';
 // No outdoor placards, platforms or switches: click the actual exhibit.
 import {THREE,EYE,box} from './engine.js?v=5.25';
 import {surfaceRoom,random} from './surface-world.js?v=1.30';
-import {BASE,buildHabitat,installPlanetPhysics} from './habitat-base.js?v=1.33';
+import {BASE,buildHabitat,installPlanetPhysics} from './habitat-base.js?v=1.39';
 import {startModelLoading} from './model-loader.js?v=1.15';
 import {addExhibit} from './museum.js?v=1.29';
 import {panel} from './astro-room.js?v=1.29';
 import {buildSuitNiche,buildSampleHatch,createPressureSound,createVentSound,createVisor,createSamplePickup} from './moon-base.js?v=1.23';
 import {createLunarMission,LUNAR_HATCH_CAPACITIES} from './moon-mission.js?v=1.29';
-import {buildLunarDrop} from './drop-experiment.js?v=1.33';
+import {buildLunarDrop} from './drop-experiment.js?v=1.39';
 import {createLunarSound} from './lunar-sound.js?v=1.28';
 import {createLemAccess} from './lem-access.js?v=1.22';
-import {buildGloveStation,createSampleMap,createMoonComputers} from './moon-lab.js?v=1.33';
+import {buildGloveStation,createSampleMap,createMoonComputers} from './moon-lab.js?v=1.39';
 
 import {samplePositions,LAUNCH,LAUNCH_ZONES} from './lunar-expedition.js?v=1.26';
 import {buildBonusCase,buildSolarMission,detailMoonHabitat} from './lunar-expedition-world.js?v=1.33';
-import {buildLunarDeparture,buildLaunchPad} from './lunar-departure.js?v=1.30';
+import {buildLunarDeparture,buildLaunchPad} from './lunar-departure.js?v=1.39';
 
 export const SAMPLE_MODELS={
  moon:[

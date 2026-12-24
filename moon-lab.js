@@ -5,6 +5,7 @@ import {LUNAR_CRATERS,BONUS_CHEST,SOLAR_SITES,LAUNCH} from './lunar-expedition.j
 import {THREE,box} from './engine.js?v=5.25';
 import {panel} from './astro-room.js?v=1.29';
 import {showLocalVideo} from './local-video.js?v=1.33';
+import {createFineDustMaterial} from './lunar-dust.js?v=1.39';
 import {createSoftGlove} from './soft-glove.js?v=1.30';
 
 export const MOON_VIDEO='./assets/video4a.mp4';
@@ -76,7 +77,7 @@ export function buildGloveStation(engine,root,{id,x,z,floor,progress,notice,fini
  }
  // One anatomically constrained human arm per sealed glove port.
  const gloves=handPorts.map((xx,i)=>createSoftGlove(boxRoot,rubber,new THREE.Vector3(xx,.34,.49),i?1:-1));
- let bit=null;
+ let bit=null,nozzle=null;
  const active=gloves[1].hand;
  const tool=new THREE.Group();tool.position.set(0,-.005,-.08);tool.scale.setScalar(id===0?.65:.72);active.add(tool);
  if(id===0){
@@ -86,14 +87,51 @@ export function buildGloveStation(engine,root,{id,x,z,floor,progress,notice,fini
   bit=new THREE.Group();bit.position.y=-.097;tool.add(bit);bit.add(cyl(.016,.095,shaft,0,-.047,0));const curve=new THREE.CatmullRomCurve3(Array.from({length:29},(_,i)=>new THREE.Vector3(.017*Math.cos(i*.70),-.008-i*.0032,.017*Math.sin(i*.70))));bit.add(new THREE.Mesh(new THREE.TubeGeometry(curve,28,.003,6,false),dark));
  }else if(id===1){
   const fluid=mat(0x84c2de,{transparent:true,opacity:.72});tool.add(cyl(.031,.145,white,0,.016,0),cyl(.038,.045,dark,0,.106,0),cyl(.020,.09,fluid,0,-.079,0),cyl(.005,.043,white,0,-.144,0,.013));
+  nozzle=new THREE.Object3D();nozzle.position.set(0,-.1655,0);tool.add(nozzle);
  }
- const drops=new THREE.Group();boxRoot.add(drops);
- const drop=ellipsoid(mat(0x7fcce7,{transparent:true,opacity:.8,roughness:.14}),0,0,0,.011,.017,.011);drop.visible=false;drops.add(drop);
- const wet=ellipsoid(mat(0x53616a,{transparent:true,opacity:.50,roughness:.18}),0,0,0,.034,.004,.027);wet.visible=false;drops.add(wet);
- // Dust particles originate at the contacting drill bit and fall in lunar gravity.
- const dustCount=100,positions=new Float32Array(dustCount*3),speeds=new Float32Array(dustCount*3),life=new Float32Array(dustCount);
- positions.fill(-5);const dustGeo=new THREE.BufferGeometry();dustGeo.setAttribute('position',new THREE.BufferAttribute(positions,3));
- const dust=new THREE.Points(dustGeo,new THREE.PointsMaterial({color:0xc5c0ae,size:.017,transparent:true,opacity:.83,depthWrite:false}));dust.frustumCulled=false;dust.visible=false;boxRoot.add(dust);
+ const drops=new THREE.Group();drops.name='Säure · Oberflächenkontakt';boxRoot.add(drops);
+ const drop=ellipsoid(mat(0xa0def3,{transparent:true,opacity:.85,roughness:.14,depthWrite:false}),0,0,0,.006,.009,.006);drop.name='Säuretropfen';drop.visible=false;drops.add(drop);
+ // The wet film is a small projected mesh, not an ellipsoid at the bounding-box height.
+ const wet=new THREE.Mesh(new THREE.BufferGeometry(),mat(0x46525b,{transparent:true,opacity:.46,roughness:.24,depthWrite:false,side:THREE.DoubleSide}));wet.name='Benetzte Gesteinsoberfläche';wet.visible=false;drops.add(wet);
+ const raycaster=new THREE.Raycaster(),dustCount=1700,positions=new Float32Array(dustCount*3),speeds=new Float32Array(dustCount*3),life=new Float32Array(dustCount),sizes=new Float32Array(dustCount),alphas=new Float32Array(dustCount),shades=new Float32Array(dustCount),viewport=new THREE.Vector2();
+ positions.fill(-5);const dustGeo=new THREE.BufferGeometry();dustGeo.setAttribute('position',new THREE.BufferAttribute(positions,3));dustGeo.setAttribute('grainSize',new THREE.BufferAttribute(sizes,1));dustGeo.setAttribute('grainAlpha',new THREE.BufferAttribute(alphas,1));dustGeo.setAttribute('grainShade',new THREE.BufferAttribute(shades,1));
+ const dust=new THREE.Points(dustGeo,createFineDustMaterial());dust.name='Feiner Bohrstaub';dust.frustumCulled=false;dust.visible=false;boxRoot.add(dust);
+ let contactPoint=null,dropOrigin=null,bubbleContacts=[],dustFraction=0,contactAttempted=false;
+ // The generic GLB loader disables normal raycasting to use click proxies.
+ // For the laboratory only, intersect the original visible triangles directly.
+ function rockSurface(x,z){
+  if(!sample?.modelHolder)return null;
+  boxRoot.updateWorldMatrix(true,true);
+  const origin=boxRoot.localToWorld(new THREE.Vector3(x,.78,z)),direction=boxRoot.localToWorld(new THREE.Vector3(x,.10,z)).sub(origin).normalize(),hits=[];
+  raycaster.set(origin,direction);raycaster.near=0;raycaster.far=.70;
+  sample.modelHolder.traverseVisible(mesh=>{if(mesh.isMesh)THREE.Mesh.prototype.raycast.call(mesh,raycaster,hits);});
+  if(!hits.length)return null;
+  let hit=hits[0];for(const h of hits)if(h.distance<hit.distance)hit=h;
+  return boxRoot.worldToLocal(hit.point.clone());
+ }
+ function findRockSurface(x,z){
+  const direct=rockSurface(x,z);if(direct)return direct;
+  for(const r of [.012,.025,.045,.070])for(let j=0;j<8;j++){const a=j*Math.PI/4,p=rockSurface(x+r*Math.cos(a),z+r*Math.sin(a));if(p)return p;}
+  return rockSurface(tray.position.x,tray.position.z);
+ }
+ function prepareAcidContact(){
+  const p=boxRoot.worldToLocal(nozzle.getWorldPosition(new THREE.Vector3()));
+  contactPoint=findRockSurface(p.x,p.z)||findRockSurface(tray.position.x,tray.position.z);
+  if(!contactPoint)return;
+  dropOrigin=p.clone();dropOrigin.y=Math.max(dropOrigin.y,contactPoint.y+.018);
+  // Project a compact, triangulated film onto the real irregular surface.
+  // Reject long vertical edges instead of bridging pits or overhanging edges.
+  const N=12,pts=[contactPoint.clone()],verts=[];
+  for(let ringIndex=1;ringIndex<=3;ringIndex++)for(let j=0;j<N;j++){
+   const a=2*Math.PI*j/N,r=.0075*ringIndex;pts.push(rockSurface(contactPoint.x+r*Math.cos(a),contactPoint.z+r*Math.sin(a)));
+  }
+  const triangle=(a,b,c)=>{const ps=[pts[a],pts[b],pts[c]];if(ps.some(v=>!v)||Math.max(...ps.map(v=>v.y))-Math.min(...ps.map(v=>v.y))>.008)return;for(const v of ps)verts.push(v.x,v.y+.00065,v.z);};
+  for(let j=0;j<N;j++){const k=(j+1)%N;triangle(0,1+j,1+k);for(let r=1;r<3;r++){const a=1+(r-1)*N,b=a+N;triangle(a+j,b+j,b+k);triangle(a+j,b+k,a+k);}}
+  wet.geometry.dispose();wet.geometry=new THREE.BufferGeometry();wet.geometry.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));wet.geometry.computeVertexNormals();
+  // Each bubble has its own contact with the topmost rock triangle. It grows
+  // and pops in the liquid film, rather than rising through the empty air.
+  bubbleContacts=Array.from({length:32},(_,i)=>{const a=i*2.399963,r=.020*Math.sqrt((i+.5)/32),v=rockSurface(contactPoint.x+r*Math.cos(a),contactPoint.z+r*Math.sin(a));return v&&Math.abs(v.y-contactPoint.y)<.018?v:null;});
+ }
  // Wired measuring head, instrument and live, explicitly simulated readout.
  const sensorMat=mat(0x7a979f,{metalness:.7,roughness:.3}),cableMat=mat(0x20272c),sensorLed=mat(0x65d8a4,{emissive:0x2e8d59,emissiveIntensity:1.2});
  const sensorX=id===2?.70:.44;
@@ -108,7 +146,7 @@ export function buildGloveStation(engine,root,{id,x,z,floor,progress,notice,fini
   boxRoot.add(new THREE.Mesh(new THREE.TubeGeometry(wire,30,.008,8,false),mat(color,{roughness:.85})));
  }
  const bubbles=Array.from({length:32},(_,i)=>{
-  const o=ellipsoid(mat(0xa7dfec,{transparent:true,opacity:.72,roughness:.14,metalness:.12,depthWrite:false}),0,0,0,1,1,1);o.visible=false;drops.add(o);return o;
+  const o=ellipsoid(mat(0xc2ebf5,{transparent:true,opacity:.68,roughness:.14,metalness:.05,depthWrite:false}),0,0,0,1,1,1);o.name='Reaktionsbläschen';o.visible=false;drops.add(o);return o;
  });
  let measurement=0,displayClock=0;
  function drawMeasurement(value){
@@ -177,7 +215,7 @@ export function buildGloveStation(engine,root,{id,x,z,floor,progress,notice,fini
  }
  function near(x,z,r=.15){return Math.hypot(target.x-x,target.y-z)<r;}
  function start(){
-  phase='run';t=0;measurement=0;drawMeasurement(0);status(['VERSUCH LÄUFT'],0x70b0e5);sound();sound=noiseSound(engine.audio.ctx,id===0?'drill':id===1?'pipette':'uv');
+  phase='run';t=0;contactPoint=null;dropOrigin=null;contactAttempted=false;dustFraction=0;if(id===0)contactPoint=findRockSurface(tray.position.x,tray.position.z);measurement=0;drawMeasurement(0);status(['VERSUCH LÄUFT'],0x70b0e5);sound();sound=noiseSound(engine.audio.ctx,id===0?'drill':id===1?'pipette':'uv');
  }
  function click(button){
   if(button!==2||phase!=='ready')return;
@@ -189,8 +227,9 @@ export function buildGloveStation(engine,root,{id,x,z,floor,progress,notice,fini
   if(near(tray.position.x,tray.position.z,.17)){target.set(tray.position.x,tray.position.z);placeGloves();start();}else engine.audio.play('error');
  }
  function spawnDust(){
-  const j=(dustIndex++%dustCount)*3;positions[j]=tray.position.x+(Math.random()-.5)*.025;positions[j+1]=top-.015;positions[j+2]=tray.position.z+(Math.random()-.5)*.025;
-  speeds[j]=(Math.random()-.5)*.24;speeds[j+1]=.10+Math.random()*.18;speeds[j+2]=(Math.random()-.5)*.24;life[j/3]=1.1;
+  if(!contactPoint)return;
+  const i=dustIndex++%dustCount,j=i*3;positions[j]=contactPoint.x+(Math.random()-.5)*.012;positions[j+1]=contactPoint.y+.003;positions[j+2]=contactPoint.z+(Math.random()-.5)*.012;
+  speeds[j]=(Math.random()-.5)*.18;speeds[j+1]=.10+Math.random()*.21;speeds[j+2]=(Math.random()-.5)*.18;life[i]=.45+Math.random()*.4;sizes[i]=.00065+Math.random()*.0021;alphas[i]=.50+Math.random()*.35;shades[i]=.75+Math.random()*.4;
  }
  function update(dt){
   if(phase==='receiving'){receipt+=dt;const q=THREE.MathUtils.smoothstep(receipt,0,.45);receiveDoor.position.y=.29+.40*q;if(receipt>.45){sample.pivot.visible=true;tray.position.z=THREE.MathUtils.lerp(-.34,-.03,THREE.MathUtils.smoothstep(receipt,.45,1.25));}if(receipt>1.25)receiveDoor.position.y=.69-.40*THREE.MathUtils.smoothstep(receipt,1.25,1.65);if(receipt>=1.65){receiveDoor.position.y=.29;tray.position.z=-.03;finishReceipt();}}
@@ -202,17 +241,20 @@ export function buildGloveStation(engine,root,{id,x,z,floor,progress,notice,fini
    if(id===0){
     const contact=Math.min(1,t/.45)*Math.min(1,Math.max(0,(2.8-t)/.42));
     placeGloves(dt,.025*contact);bit.rotation.y+=dt*45;dust.visible=true;
-    if(t>.4&&t<2.42)for(let j=0;j<3;j++)spawnDust();
+    if(t>.4&&t<2.42){dustFraction+=dt*1100;while(dustFraction>=1){spawnDust();dustFraction--;}}
    }else if(id===1){
     placeGloves(dt,.037*Math.sin(Math.PI*Math.min(1,t/1.1)));
-    if(t>.45&&t<.95){drop.visible=true;drop.position.set(tray.position.x,top+.10*(1-(t-.45)/.50)**2,tray.position.z);}
-    if(t>=.95){drop.visible=false;wet.visible=true;wet.position.set(tray.position.x,top+.003,tray.position.z);}
-    // Successive bubbles nucleate at the wet contact, rise, swell and pop.
-    for(const [i,o] of bubbles.entries()){
-     const age=t-.95-i*.038,cycle=.62+(i%5)*.11,f=age%cycle/cycle,rad=.004+.012*Math.sin(Math.PI*f);
-     o.visible=age>=0&&f<.94;
-     if(o.visible){const a=i*2.39996,r=.026*Math.sqrt((i%13)/13);o.position.set(tray.position.x+r*Math.cos(a)+.009*f*Math.sin(i),top+.006+.061*f,tray.position.z+r*Math.sin(a));o.scale.setScalar(rad);o.material.opacity=.72*(1-f*f);}
+    if(t>=.45&&!contactAttempted){contactAttempted=true;prepareAcidContact();}
+    if(dropOrigin&&contactPoint){
+     if(t<.95){const f=clamp((t-.45)/.50,0,1);drop.visible=true;drop.position.copy(dropOrigin).lerp(contactPoint.clone().add(new THREE.Vector3(0,.009,0)),f*f);}
+     else{drop.visible=false;wet.visible=wet.geometry.attributes.position?.count>0;}
+     for(const [i,o] of bubbles.entries()){
+      const p=bubbleContacts[i],age=t-.95-i*.032,cycle=.42+(i%5)*.08,f=age%cycle/cycle,rad=.0008+.0030*Math.sin(Math.PI*f);
+      o.visible=!!p&&age>=0&&f<.93&&t<2.8;
+      if(o.visible){o.position.set(p.x,p.y+rad*.65,p.z);o.scale.set(rad,rad*.85,rad);o.material.opacity=.75*(1-f*f);}
+     }
     }
+
    }
    if(id===2)placeGloves(dt);
    if(t>=2.8){bubbles.forEach(o=>o.visible=false);measurement=[8.4,76.2,100][id];drawMeasurement(measurement);phase='analysis';t=0;sound();sound=noiseSound(engine.audio.ctx,'analysis');status(['ANALYSE LÄUFT'],0x70b0e5);placeGloves();}
@@ -220,11 +262,16 @@ export function buildGloveStation(engine,root,{id,x,z,floor,progress,notice,fini
    t+=dt;if(t>=2.3){phase='done';done=true;sound();ping(engine.audio.ctx);status(['ANALYSE ABGESCHLOSSEN'],0x76cf9e);if(progress.analyze(id)){notice(spec.title,spec.result);finished();}}
   }
   displayClock+=dt;if(phase==='run'&&displayClock>.065){displayClock=0;drawMeasurement(measurement);}
-  if(dust.visible){for(let i=0;i<dustCount;i++){if(life[i]<=0)continue;const j=i*3;life[i]-=dt;speeds[j+1]-=1.62*dt;for(let k=0;k<3;k++)positions[j+k]+=speeds[j+k]*dt;if(positions[j+1]<.12)life[i]=0;if(life[i]<=0)positions[j+1]=-5;}dustGeo.attributes.position.needsUpdate=true;}
+  if(dust.visible){dust.material.uniforms.viewport.value=engine.renderer.getDrawingBufferSize(viewport).y;for(let i=0;i<dustCount;i++){if(life[i]<=0)continue;const j=i*3;life[i]-=dt;
+   // Fine powder in the sealed chamber is damped slightly by the air.
+   speeds[j+1]-=1.62*dt;for(let k=0;k<3;k++){speeds[j+k]*=Math.exp(-1.8*dt);positions[j+k]+=speeds[j+k]*dt;}
+   if(positions[j+1]<.12)life[i]=0;if(life[i]<=0){positions[j+1]=-5;alphas[i]=0;}else alphas[i]=Math.min(alphas[i],life[i]*1.8);
+  }for(const k of ['position','grainAlpha','grainSize','grainShade'])dustGeo.attributes[k].needsUpdate=true;}
+
  }
  placeGloves();g.updateWorldMatrix(true,true);
  engine.register(g,{solid:false,interactive:true,hoverHint:spec.title+' · Hinsetzen',onClick:enter});
- return {root:g,mount,update,enter,leave,move,click,get phase(){return phase;},get target(){return target.clone();},get sample(){return sample;},get fingertip(){return gloves[1].tipWorld;},dispose(){leave();sound();}};
+ return {root:g,mount,update,enter,leave,move,click,get phase(){return phase;},get target(){return target.clone();},get sample(){return sample;},get fingertip(){return gloves[1].tipWorld;},get acidContact(){return contactPoint?.clone()??null;},dispose(){leave();sound();}};
 }
 
 // A small terrestrial-style map in the helmet, not a physical sign outside.

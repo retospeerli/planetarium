@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {LUNAR_QUIZZES,createDepartureQuiz} from '../lunar-quiz.js';
+const baseline=[["Wie entstand der Mond nach der heute führenden Erklärung?", "Theia stiess mit der jungen Erde zusammen. Aus Trümmern entstand der Mond."], ["Was verraten die Mondgesteine über seine Geschichte?", "Viele Bestandteile ähneln denen der Erde; erstarrtes Gestein und Einschläge erzählen seine Geschichte."], ["Wozu dienen die Solarpanele der Mondbasis?", "Sie wandeln Sonnenlicht in elektrische Energie um."], ["Weshalb werden die Solarpanele zur Sonne ausgerichtet?", "So können sie möglichst viel Sonnenlicht aufnehmen."], ["Was bewirkt die Gravitation?", "Massen ziehen sich gegenseitig an."], ["Wie stark ist die Schwerkraft an der Mondoberfläche im Vergleich zur Erde?", "Etwa ein Sechstel."], ["Warum schwebt die Feder im Labor länger als der Hammer?", "Die Luft bremst die Feder im Verhältnis zu ihrer Masse stärker."], ["Was geschieht, wenn Hammer und Feder draussen gleichzeitig aus gleicher Höhe losgelassen werden?", "Beide erreichen gleichzeitig den Boden."], ["Warum kannst du auf dem Mond bei gleicher Absprunggeschwindigkeit höher springen?", "Die geringere Gravitation bremst dich beim Aufsteigen weniger stark."], ["Welcher US-Präsident machte die bemannte Mondlandung zum grossen nationalen Ziel?", "John F. Kennedy"], ["Welche Mission brachte 1969 erstmals Menschen auf die Mondoberfläche?", "Apollo 11"], ["Welche Astronauten betraten dabei den Mond?", "Neil Armstrong und Buzz Aldrin"], ["Welche Trägerrakete startete Apollo 11 von der Erde?", "Saturn V"], ["Wie viele erfolgreiche bemannte Mondlandungen gab es im Apollo-Programm?", "Sechs"]];
+const items=LUNAR_QUIZZES.flatMap(q=>q.items);
+assert.deepEqual(items.map(q=>[q.prompt,q.options.find(o=>o.id===q.correct).label]),baseline);
+assert.equal(items.length,14);
+for(const item of items){assert.equal(item.options.length,3);assert.equal(new Set(item.options.map(x=>x.label)).size,3);const correct=item.options.find(x=>x.id===item.correct).label;for(const option of item.options){const ratio=option.label.length/correct.length;assert(ratio>.48&&ratio<2.4,option.label);}}
+const read=f=>readFileSync(new URL('../'+f,import.meta.url),'utf8');
+const lab=read('moon-lab.js'),lever=read('moon-airlock-hardware.js'),dust=read('lunar-dust.js');
+assert(lab.includes('THREE.Mesh.prototype.raycast.call')&&lab.includes('bubbleContacts')&&lab.includes('wet.geometry.setAttribute')&&!lab.includes('top+.006+.061*f'));
+assert(lab.includes('sizes[i]=.00065+Math.random()*.0021')&&lab.includes('dt*1100'));
+assert(dust.includes('s[i]=.0013+Math.random()*.0032')&&dust.includes('createFineDustMaterial')&&dust.includes('ballisticHeight(age,g.vy)'));
+assert(lever.includes('lever.rotation.x=angle')&&lever.includes('targetAngle=venting?PI:0')&&!lever.includes('lever.rotation.z=angle'));
+console.log('PASS V1.39: unveränderte Fragen und korrekte Antworten, gleichwertige Distraktoren, echte Oberflächenkontakte, feine Staubpartikel und vertikaler Hebel.');
