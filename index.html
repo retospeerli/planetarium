@@ -236,7 +236,7 @@
       ]);
       const levelResults = await Promise.allSettled([
         import('./level0.js?v=1.33'), import('./level1.js?v=1.33'), import('./level2.js?v=1.33'),
-        import('./level3.js?v=1.37'), import('./level4.js?v=1.33'), import('./level5.js?v=1.33'), import('./level6.js?v=1.33'), import('./level7.js?v=1.33')
+        import('./level3.js?v=1.38'), import('./level4.js?v=1.33'), import('./level5.js?v=1.33'), import('./level6.js?v=1.33'), import('./level7.js?v=1.33')
       ]);
       const levelModules = levelResults.map(result=>result.status==='fulfilled'?result.value:null);
       const LEVEL_BUILDERS = Object.freeze(levelModules.map((module, number) => {

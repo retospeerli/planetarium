@@ -1,4 +1,10 @@
-# Astronomie-Escape-Room V1.37
+# Astronomie-Escape-Room V1.38
+
+## V1.38 – Level 3: roter Richtungsstrahl am Schweizer Pin
+
+- Ein roter, 1 m langer Strahl beginnt am Kopf des Schweizer Pins. Zu Beginn zeigt er in Richtung Sonne, parallel zu den einfallenden gelben Strahlen (entgegengesetzte Pfeilrichtung).
+- Der rote Strahl ist fest an die drehende Erde gekoppelt und bleibt bei 11:56 WOZ nach einer Eigendrehung in seiner ursprünglichen Raumrichtung. Die gelben Strahlen sind wegen der Bahnbewegung um rund 0,98° gedreht. Der mittlere gelbe Pfeil ist ebenfalls einen Meter lang, die übrigen gelben Pfeile bleiben unverändert. Nur die aktive Erde trägt den roten Strahl, damit die Stundenbilder übersichtlich bleiben.
+- Audiozeitpunkte, Bahn, Stundenbilder und übrige Modelle bleiben unverändert. Keine neuen Assets.
 
 ## V1.37 – Level 3: Grössenverhältnisse der Tischplaneten und Sonne
 

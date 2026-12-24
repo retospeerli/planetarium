@@ -19,6 +19,25 @@ export function buildEarthDayModel(root,images){
  const pinMat=new THREE.MeshBasicMaterial({color:0xff4e37,toneMapped:false});
  const shaft=new THREE.Mesh(new THREE.CylinderGeometry(.0015,.0015,.012,12),pinMat);shaft.position.y=.006;
  const tip=new THREE.Mesh(new THREE.SphereGeometry(.0045,20,12),new THREE.MeshBasicMaterial({color:0xff6d45,toneMapped:false}));tip.position.y=.014;pin.add(shaft,tip);
+ // Red reference ray: at the initial noon it points towards the Sun (+X),
+ // opposite the incoming yellow arrows. Store that direction in the pin's
+ // local frame ONCE; it must subsequently turn rigidly with Earth's spin.
+ const referenceRay=new THREE.Group();referenceRay.name='Roter Sonnenrichtungsstrahl';
+ referenceRay.position.copy(tip.position);
+ const initialOrientation=tilt.quaternion.clone()
+  .multiply(new THREE.Quaternion().setFromAxisAngle(V(0,1,0),earthPose(0).spinAngle))
+  .multiply(pin.quaternion);
+ const initialDirection=V(1,0,0).applyQuaternion(initialOrientation.invert());
+ referenceRay.quaternion.setFromUnitVectors(V(0,1,0),initialDirection);
+ pin.add(referenceRay);
+ const redMaterial=new THREE.MeshBasicMaterial({color:0xff2525,toneMapped:false});
+ const rayLength=1.0,headLength=.018;
+ const redShaft=new THREE.Mesh(new THREE.CylinderGeometry(.0013,.0013,rayLength-headLength,10),redMaterial);
+ redShaft.position.y=(rayLength-headLength)/2;
+ const redHead=new THREE.Mesh(new THREE.ConeGeometry(.0045,headLength,12),redMaterial);
+ redHead.position.y=rayLength-headLength/2;
+ referenceRay.add(redShaft,redHead);referenceRay.traverse(o=>{o.raycast=()=>{};});
+
  // Thin continuous true arc directly below the moving Earth, with discreet
  // wall-mounted supports. No false shortened track and no inset.
  const pts=Array.from({length:257},(_,i)=>{const p=earthTrack(EARTH_ORBIT_STEP*i/256);return V(p.x,-.058,p.z);});
@@ -54,6 +73,9 @@ export function buildEarthDayModel(root,images){
   // Its clock is still recorded. All earlier positions are translucent.
   if(mark.kind!=='solar'){
    ghost=earth.clone(true);ghost.position.set(0,0,0);ghost.name='Erdgeist';
+   // Keep only the moving Earth's reference beam: the hourly ghosts must
+   // not leave a fan of red rays obscuring the angular comparison.
+   ghost.getObjectByName(referenceRay.name)?.removeFromParent();
    const ghostTilt=ghost.children[0],ghostSpin=ghostTilt.children[0];ghostSpin.rotation.y=pose.spinAngle;
    ghost.traverse(o=>{o.raycast=()=>{};if(!o.isMesh)return;
     if(o.geometry===globe.geometry){o.material=litMaterial(images.day,{night:images.night});o.material.transparent=true;o.material.depthWrite=false;o.material.uniforms.alpha.value=.53;o.material.uniforms.sunDir.value.copy(sun);}
@@ -86,14 +108,16 @@ export function buildEarthDayModel(root,images){
   const put=v=>{arr[i++]=v.x;arr[i++]=v.y;arr[i++]=v.z;};
   for(const h of offsets)for(const w of offsets){
    const hit=Math.sqrt(Math.max(0,r*r-w*w-h*h)),offset=up.clone().multiplyScalar(h).addScaledVector(side,w);
-   const end=a.clone().add(offset).addScaledVector(sunDirection,hit+.009),start=a.clone().add(offset).addScaledVector(sunDirection,.45);
+   // Extend only the central yellow ray to the reference length, so
+   // the small directional mismatch can be compared over a full metre.
+   const end=a.clone().add(offset).addScaledVector(sunDirection,hit+.009),start=a.clone().add(offset).addScaledVector(sunDirection,h===0&&w===0?hit+.009+rayLength:.45);
    const head=end.clone().addScaledVector(sunDirection,.018);put(start);put(end);
    put(end);put(head.clone().addScaledVector(side,.006));put(end);put(head.clone().addScaledVector(side,-.006));
   }
   rayGeo.attributes.position.needsUpdate=true;rayGeo.computeBoundingSphere();
  }
  function record(){const seconds=earthDayState(elapsed).seconds;while(nextMark<EARTH_DAY_MARKS.length&&EARTH_DAY_MARKS[nextMark].seconds<=seconds+1e-7)addSnapshot(EARTH_DAY_MARKS[nextMark++]);}
- sync();return {group,earth,globe,pin,rays,track,ghosts,snapshots,
+ sync();return {group,earth,globe,pin,rays,referenceRay,track,ghosts,snapshots,
   start(){resetSnapshots();elapsed=0;started=true;phase='waiting';initialClock.visible=true;lastAudioTime=0;sync();},
   update(audioSeconds,dt=0,audioEnded=false){
    if(!started||audioSeconds===null||phase==='solar')return;
