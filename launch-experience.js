@@ -6,6 +6,8 @@ import {startModelLoading} from './model-loader.js?v=1.15';
 import {installPlanetPhysics} from './habitat-base.js?v=1.48';
 import {createKennedyNarration} from './moon-audio.js?v=1.50';
 import {createMarsKit,V,PI} from './mars-render.js?v=1.42';
+import {createKennedyMaterials,buildKennedyLandscape} from './kennedy-landscape.js?v=1.52';
+import {detailKennedyStructures,batchKennedyStatics} from './kennedy-structures.js?v=1.52';
 export const RIDE_SECONDS=30, SATURN_HEIGHT=110.6, ROCKET_FILE='./assets/models/apollo/saturn_v_-_nasa.glb';
 export const SLS_HEIGHT=98.2,SLS_FILE="./assets/models/orbit/nasa_artemis_ii_space_launch_system_sls.glb";
 const START=.20,PLATFORM=2.5;
@@ -19,20 +21,26 @@ export function buildSaturnTransfer(engine,onBoard,{loadModels=startModelLoading
  engine.setPlanetariumMode(true);engine.setMainTableVisible(false);engine.portalParts.forEach(({object})=>object.visible=false);engine.interactionReach=2.4;
  const scene=engine.scene,old={bg:scene.background,fog:scene.fog,far:engine.camera.far,a:engine.ambientLight.intensity,m:engine.mainLight.intensity,f:engine.fillLight.intensity};
  engine.camera.far=1800;engine.camera.updateProjectionMatrix();engine.ambientLight.intensity=engine.mainLight.intensity=engine.fillLight.intensity=0;
- scene.background=new THREE.Color(0x8eb6d5);scene.fog=new THREE.FogExp2(0xb8cddd,.00078);
+ scene.background=new THREE.Color(modern?0x8eb6d5:0xa4becf);scene.fog=new THREE.FogExp2(modern?0xb8cddd:0xa4becf,.00078);
  const root=new THREE.Group();root.name='Kennedy Space Center · '+rocketName;engine.add(root,{solid:false});
  const k=createMarsKit(engine,{root}),{M,mat,b,slab,cyl,rod,group,mesh,bolt,screen,light}=k;
- const red=M(modern?0x939ea5:0xa63d30,{metalness:.53,roughness:.40}),redDark=M(modern?0x49565e:0x6d2720,{metalness:.6,roughness:.44}),galv=M(0xa4acb1,{metalness:.75,roughness:.38}),dark=M(0x313c43,{metalness:.55,roughness:.55});
+ const historical=modern?null:createKennedyMaterials(engine);
+ const red=historical?.red??M(0x939ea5,{metalness:.53,roughness:.40}),redDark=historical?.redDark??M(0x49565e,{metalness:.6,roughness:.44}),galv=historical?.galv??M(0xa4acb1,{metalness:.75,roughness:.38}),dark=historical?.dark??M(0x313c43,{metalness:.55,roughness:.55});
  const concrete=M(0xa8a39b,{roughness:.94}),road=M(0x565c5e,{roughness:.89}),grass=M(0x788759,{roughness:1}),w=M(0xf2e9d5,{roughness:.69});
- const hemi=new THREE.HemisphereLight(0xdceeff,0x8e8870,2.1),sun=new THREE.DirectionalLight(0xfff4da,3.3);sun.position.set(-135,170,75);sun.target.position.set(0,40,0);root.add(hemi,sun,sun.target);
+ const hemi=new THREE.HemisphereLight(0xdceeff,0x8e8870,modern?2.1:1.12),sun=new THREE.DirectionalLight(0xfff4da,modern?3.3:2.70);sun.position.set(-135,170,75);sun.target.position.set(0,40,0);root.add(hemi,sun,sun.target);
  sun.castShadow=true;Object.assign(sun.shadow.camera,{left:-85,right:85,top:105,bottom:-85,near:1,far:430});sun.shadow.camera.updateProjectionMatrix();sun.shadow.mapSize.set(4096,4096);sun.shadow.normalBias=.06;
- // Coastal site: layered sky, grass patches, concrete hardstand and crawlerway.
- const earth=mesh(root,new THREE.PlaneGeometry(1600,1600),grass,0,-.065,0);earth.rotation.x=-PI/2;
- const ground=mesh(root,new THREE.PlaneGeometry(86,92),concrete,0,-.014,0);ground.rotation.x=-PI/2;ground.receiveShadow=true;
- const start=ridePosition(0),end=ridePosition(30),roadVec=end.clone().sub(start),mid=start.clone().lerp(end,.5);
- const access=b(root,11,.025,roadVec.length()+9,road,mid.x,-.019,mid.z);access.rotation.y=Math.atan2(roadVec.x,roadVec.z);
- for(let t=0;t<=1;t+=.05){const p=start.clone().lerp(end,t),seg=b(root,.12,.009,3.4,w,p.x,.007,p.z);seg.rotation.y=access.rotation.y;}
- for(let i=-42;i<=42;i+=6){b(root,.033,.008,92,dark,i,.005,0);b(root,86,.008,.033,dark,0,.005,i);}
+ const start=ridePosition(0),end=ridePosition(30);
+ // Apollo: shaped coastal relief, photo materials, real leaf silhouettes,
+ // reflective water, and a continuous carriageway. SLS is left unchanged.
+ const landscape=modern?null:buildKennedyLandscape(engine,root,sun,historical);
+ if(modern){
+  const earth=mesh(root,new THREE.PlaneGeometry(1600,1600),grass,0,-.065,0);earth.rotation.x=-PI/2;
+  const ground=mesh(root,new THREE.PlaneGeometry(86,92),concrete,0,-.014,0);ground.rotation.x=-PI/2;ground.receiveShadow=true;
+  const roadVec=end.clone().sub(start),mid=start.clone().lerp(end,.5);
+  const access=b(root,11,.025,roadVec.length()+9,road,mid.x,-.019,mid.z);access.rotation.y=Math.atan2(roadVec.x,roadVec.z);
+  for(let t=0;t<=1;t+=.05){const p=start.clone().lerp(end,t),seg=b(root,.12,.009,3.4,w,p.x,.007,p.z);seg.rotation.y=access.rotation.y;}
+  for(let i=-42;i<=42;i+=6){b(root,.033,.008,92,dark,i,.005,0);b(root,86,.008,.033,dark,0,.005,i);}
+ }
  // Mobile launcher: heavy steel deck, exhaust opening and supports.
  for(const x of [-9,9]){b(root,4.7,PLATFORM,18.6,dark,x,PLATFORM/2,0);b(root,5.1,.22,19.4,galv,x,PLATFORM+.09,0);}
  for(const z of [-9.2,9.2]){b(root,17.6,PLATFORM,3.5,dark,0,PLATFORM/2,z);b(root,18,.22,3.7,galv,0,PLATFORM+.09,z);}
@@ -113,9 +121,14 @@ export function buildSaturnTransfer(engine,onBoard,{loadModels=startModelLoading
  const direction=end.clone().sub(start);const facing=Math.atan2(-direction.x,-direction.z);
  cart.position.copy(start);cart.rotation.y=facing;
  engine.camera.position.copy(start).add(V(.28,1.82,.1));engine.yaw=facing;engine.pitch=.08;engine.applyView();
- // Site background silhouettes: distant low utility buildings, lagoon and roads.
- const lake=mesh(root,new THREE.PlaneGeometry(420,240),M(0x7399a5,{roughness:.38,metalness:.18}),-285,-.03,-270);lake.rotation.x=-PI/2;
- for(let i=0;i<15;i++){const x=-100+i*16,z=-125-Math.sin(i*2)*22;b(root,12+i%3*3,4+i%4,8,w,x,2,z);b(root,13+i%3*3,.18,9,galv,x,4+i%4,z);}
+ if(modern){
+  // Preserve the modern transfer's previous surroundings.
+  const lake=mesh(root,new THREE.PlaneGeometry(420,240),M(0x7399a5,{roughness:.38,metalness:.18}),-285,-.03,-270);lake.rotation.x=-PI/2;
+  for(let i=0;i<15;i++){const x=-100+i*16,z=-125-Math.sin(i*2)*22;b(root,12+i%3*3,4+i%4,8,w,x,2,z);b(root,13+i%3*3,.18,9,galv,x,4+i%4,z);}
+ }else{
+  detailKennedyStructures(root,tower,k,historical,{tw,td,th,TOP});
+  batchKennedyStatics(root,new Set([rocket,car,cart,entry]));
+ }
  const padFloor=(x,z)=>{
   if(inCar(x,z))return liftHeight;
   if(phase==='top'&&x>=bridgeMin-.12&&x<=bridgeMax+.18&&Math.abs(z)<bridgeHalf)return TOP;
@@ -146,6 +159,7 @@ export function buildSaturnTransfer(engine,onBoard,{loadModels=startModelLoading
  }
  engine.surfaceFrame=dt=>{
   if(engine.state!=='playing'){narration?.update(false,false);return;}
+  landscape?.update(dt);
   if(phase==='ride'){
    // Give the local 27-second speech a chance to decode before departing.
    // A missing or slow audio file must never block the 30-second ride.
@@ -174,7 +188,7 @@ export function buildSaturnTransfer(engine,onBoard,{loadModels=startModelLoading
   }
   if(phase==='launch'){launchT+=dt;rocket.position.y=PLATFORM+.18+1.4*launchT*launchT;exhaust.scale.y=1+.09*Math.sin(launchT*43);engine.camera.lookAt(0,rocket.position.y+rocketHeight*.45,0);if(launchT>=15){phase='boarded';engine.surfaceMovement=null;onBoard();}}
  };
- engine.setCleanup(()=>{narration?.dispose();loading.stop();scene.background=old.bg;scene.fog=old.fog;engine.camera.far=old.far;engine.camera.updateProjectionMatrix();engine.ambientLight.intensity=old.a;engine.mainLight.intensity=old.m;engine.fillLight.intensity=old.f;engine.portalParts.forEach(({object})=>object.visible=true);});
+ engine.setCleanup(()=>{narration?.dispose();landscape?.dispose();loading.stop();scene.background=old.bg;scene.fog=old.fog;engine.camera.far=old.far;engine.camera.updateProjectionMatrix();engine.ambientLight.intensity=old.a;engine.mainLight.intensity=old.m;engine.fillLight.intensity=old.f;engine.portalParts.forEach(({object})=>object.visible=true);});
  return {get phase(){return phase;},get elapsed(){return elapsed;},get liftHeight(){return liftHeight;}};
 }
 

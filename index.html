@@ -236,7 +236,7 @@
       ]);
       const levelResults = await Promise.allSettled([
         import('./level0.js?v=1.33'), import('./level1.js?v=1.33'), import('./level2.js?v=1.33'),
-        import('./level3.js?v=1.48'), import('./level4.js?v=1.50'), import('./level5.js?v=1.48'), import('./level6.js?v=1.49'), import('./level7.js?v=1.33')
+        import('./level3.js?v=1.51'), import('./level4.js?v=1.50'), import('./level5.js?v=1.48'), import('./level6.js?v=1.49'), import('./level7.js?v=1.33')
       ]);
       const levelModules = levelResults.map(result=>result.status==='fulfilled'?result.value:null);
       const LEVEL_BUILDERS = Object.freeze(levelModules.map((module, number) => {
@@ -415,7 +415,7 @@
         const revision=++fadeRevision;transferActive=true;blackout.classList.add('black');
         engine.stop();engine.clearLevel();engine.resetRoom();
         try{
-          const {buildSaturnTransfer,buildSlsTransfer}=await import('./launch-experience.js?v=1.50');
+          const {buildSaturnTransfer,buildSlsTransfer}=await import('./launch-experience.js?v=1.52');
           if(revision!==fadeRevision||!transferActive)return;
           engine.setLevelNumber(level);if(level===5)buildSlsTransfer(engine,finishTransfer);else buildSaturnTransfer(engine,finishTransfer);
           show(null);engine.start();engine.canvas.focus({preventScroll:true});

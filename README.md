@@ -1,4 +1,22 @@
-# Astronomie-Escape-Room V1.50
+# Astronomie-Escape-Room V1.52
+
+## V1.52 – Kennedy Space Center / Apollo-Zwischenlevel
+
+- Ausschliesslich die Umgebung des Zwischenlevels **3 → 4** wurde neu aufgebaut. Die 110,6 m hohe Original-Saturn-V, die 30-Sekunden-Fahrt im offenen Fahrzeug, Kennedys Rede, der begehbare Startbereich, die Aufzugfahrt, der Einstieg und das Vollbildvideo video3d.mp4 bleiben unverändert. SLS-Transfer und alle übrigen Levels bleiben unverändert.
+- Neu modellierte flache Küstenebene mit sanftem, unregelmässigem Relief ausserhalb von Startfeld und Zufahrten, Entwässerungsbecken, Atlantik, Sandstreifen, Zufahrts- und Perimeterstrassen, kleinem Betriebsgebäude, Tanks und Wasserbehälter. Die Topografie ist eine räumlich verdichtete, frei modellierte Annäherung, keine georeferenzierte Vermessung und keine exakte Rekonstruktion von 1969.
+- Sechs lokal gespeicherte, eigens generierte fotorealistische Materialbilder in `assets/kennedy/`: Gras, Asphalt, Beton, roter verwitterter Stahl, verzinkter Stahl und freigestellte Florida-Küstenvegetation. Überblendete, zufällig gedrehte Weltkoordinatentexturen mit Mikrorelief und Makrovariation vermeiden das alte regelmässige Kachelmuster. Vegetation in 3D-Grashalmen und variierenden, gekreuzten Fotoimpostoren; Verdichtung am Rand der gerodeten Anlage.
+- Wasser mit zeitabhängigen und frequenzgefilterten Wellen-Normalen, Fresnel-Himmelsreflexion und Sonnenglanz; keine teure Spiegelung der gesamten 3D-Szene. Himmel mit Wolken und Dunst; lokales PBR-Reflexionsumfeld.
+- Roter historischer Startturm mit Stahlflanschen, Knotenblechen, Schrauben, Leitungen, Steifen und verzinkten Laufstegen. Statische Details werden nach Material und Raumregion zusammengefasst; Fahr- und Aufzugskabine, Einstiegstür, Original-GLB und Spielinteraktionen werden nicht zusammengefasst.
+- Geografische Bildreferenzen: bereitgestellter Google-Maps-Link zum Kennedy Space Center; NASA LC39A Site Layout (Lagebericht von August 2024, https://ntrs.nasa.gov/api/citations/20240011049/downloads/LC39A_LTMR_Rev0_202408.pdf); Luftaufnahme NASA Kennedy Space Center, https://commons.wikimedia.org/wiki/File:Launch_Complex_39-A_From_Above.jpg ; Satellitenansicht vom 04.01.2025, https://spacefromspace.com/satellite-images/launch-complex-39a-20250104 . Es werden **keine** Google-/Satellitenbilddaten als Spieltexturen übernommen.
+- Installation: ZIP auf V1.51 ins Projektverzeichnis entpacken, bestehende Dateien überschreiben und den neuen Ordner `assets/kennedy/` mitsamt sechs WebP-Dateien mit GitHub hochladen. Keine neuen GLBs, Audio- oder Videodateien. Lokal installierte Browser-/Testpakete sind nicht Teil des Updates.
+- Prüfung: `node tests/check-v152.mjs`, `node tests/check-v148-geometry.mjs`, isolierter SLS-Fahrt-/Aufzug-/Starttest und `node tests/check-v151.mjs`; WebGL-Sichtprüfung mit echtem Saturn-V-GLB in Chromium und Three.js r170. Der vollständige historische Testlauf `node tests/check.mjs` konnte wegen im Arbeitsstand fehlender älterer Testmodule (unter anderem check-v120.mjs) nicht ausgeführt werden.
+
+## V1.51 – Zusätzlicher Lern-PC in Level 3
+
+- Solar System Scope als eigener, optionaler 3D-Lern-PC links neben dem bestehenden Beamer an der Vorderwand. Bildschirm anklicken: offizieller Anbieter-iframe in bildschirmfüllendem Dialog mit echtem Browser-Vollbild, sofern erlaubt.
+- «Zurück ins Labor» beendet das externe Fenster und stellt die Spielsteuerung wieder her. Auch bei Neustart und Levelwechsel wird das iframe entfernt. Der PC ist keine Pflichtaufgabe; alle bestehenden Quizze, Planetendarstellungen, Animationen und Zugangscodes bleiben unverändert.
+- Internetverbindung erforderlich; die Verfügbarkeit des externen Dienstes liegt beim Anbieter. Falls der Browser eine Einbettung blockiert, steht «In neuem Tab öffnen» zur Verfügung.
+- Update über V1.50 kopieren, Ordnerstruktur beibehalten. Keine neuen Medien oder Modelle erforderlich. Prüfung: `node tests/check-v151.mjs` (Dialog-Lifecycle, Vollbild-Fallback, Levelintegration).
 
 ## V1.50 – Apollo-Fahrt, Vollbildstartvideo und Mondabschied
 
