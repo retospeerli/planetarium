@@ -453,11 +453,15 @@ export class LabEngine {
   }
 
   // Lernterminals: gleiche Interaktionsdistanz und Pointer-Lock-Logik wie Türterminal.
-  requestQuiz({title,description='',items,source,check,completed=null}) {
+  requestQuiz({title,description='',items,source,check,checkQuestion=null,completed=null}) {
     if(this.state!=='playing'||this.dialogOpen||this.held||!source||!this.withinReach(source))return;
     this.dialogOpen=true;this.releaseMouse();this.syncHUD();
     let open=true;
-    this.onQuiz({title,description,items,completed,submit:answers=>{
+    this.onQuiz({title,description,items,completed,submitQuestion:checkQuestion?((index,answer)=>{
+      if(!open||!this.dialogOpen||this.state!=='playing'||!this.withinReach(source))return {ok:false,message:'Gehe wieder zum Lernterminal.'};
+      const ok=checkQuestion(index,answer);this.audio.play(ok?'confirm':'error');
+      return {ok,message:ok?'Richtig!':'Noch nicht richtig. Versuche es erneut.'};
+    }):null,submit:answers=>{
       if(!open||!this.dialogOpen||this.state!=='playing'||!this.withinReach(source))return {ok:false,message:'Gehe wieder zum Lernterminal.'};
       const result=check(answers);this.audio.play(result.ok?'confirm':'error');return result;
     },cancel:()=>{if(!open)return;open=false;this.dialogOpen=false;this.syncHUD();this.captureMouse();}});

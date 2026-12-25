@@ -211,7 +211,7 @@
   <noscript>Bitte aktiviere JavaScript, um das Labor zu spielen.</noscript>
 
   <script type="module">
-    import {showLocalVideo,APOLLO_LAUNCH_VIDEO} from "./local-video.js?v=1.22";
+    import {showLocalVideo,APOLLO_LAUNCH_VIDEO} from "./local-video.js?v=1.50";
     // Die HTML-Datei enthält nur die UI und die Ablaufsteuerung.
     let masterActive=false; // Nur für die laufende Sitzung, kein localStorage.
     const $ = id => document.getElementById(id);
@@ -232,11 +232,11 @@
       // eine defekte Level-Abhängigkeit darf die anderen Räume nicht blockieren.
       const [{normalizeName, validateName, codeForLevel, levelFromCode, LEVEL_COUNT},
              {LabEngine}] = await Promise.all([
-        import('./crypto.js?v=1.03'), import('./engine.js?v=5.25.49')
+        import('./crypto.js?v=1.03'), import('./engine.js?v=5.25.50')
       ]);
       const levelResults = await Promise.allSettled([
         import('./level0.js?v=1.33'), import('./level1.js?v=1.33'), import('./level2.js?v=1.33'),
-        import('./level3.js?v=1.48'), import('./level4.js?v=1.48'), import('./level5.js?v=1.48'), import('./level6.js?v=1.49'), import('./level7.js?v=1.33')
+        import('./level3.js?v=1.48'), import('./level4.js?v=1.50'), import('./level5.js?v=1.48'), import('./level6.js?v=1.49'), import('./level7.js?v=1.33')
       ]);
       const levelModules = levelResults.map(result=>result.status==='fulfilled'?result.value:null);
       const LEVEL_BUILDERS = Object.freeze(levelModules.map((module, number) => {
@@ -307,7 +307,7 @@
       $('eclipseInfoClose').addEventListener('click',closeEclipseInfo);
       document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('eclipseInfo').hidden){e.preventDefault();closeEclipseInfo();}});
       // Generische Quiz-Oberfläche. Antwortreihenfolge bleibt in der Level-Datei.
-      let quizAnswers=[];
+      let quizAnswers=[],quizQuestionIndex=0;
       function phaseIcon(fraction,waxing) {
         const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 100 100');svg.setAttribute('aria-hidden','true');
         const circle=document.createElementNS(ns,'circle');circle.setAttribute('cx','50');circle.setAttribute('cy','50');circle.setAttribute('r','44');circle.setAttribute('fill','#18232d');circle.setAttribute('stroke','#aab8be');svg.append(circle);
@@ -316,10 +316,22 @@
         return svg;
       }
       function openQuiz(request){
-        activeQuiz=request;quizAnswers=request.items.map(item=>item.type==='order'?[]:null);
+        activeQuiz=request;quizQuestionIndex=0;quizAnswers=request.items.map(item=>item.type==='order'?[]:null);
         $('quizTitle').textContent=request.title;$('quizDescription').textContent=request.description;
         $('quizItems').replaceChildren();$('quizFeedback').textContent='';$('quizReward').hidden=true;$('quizCheck').hidden=false;
+        $('quizCheck').textContent=request.submitQuestion?'Antwort überprüfen':'Antworten überprüfen';
+        if(!request.submitQuestion||!request.completed)renderQuizQuestions();
+        if(request.completed)showQuizReward(request.completed);
+        show('quizDialog');$('quizClose').focus();
+      }
+      // The lunar departure opts into a single question at a time.
+      // All other research stations retain their existing full quiz.
+      function renderQuizQuestions(){
+        const request=activeQuiz;
+        $('quizItems').replaceChildren();
+        if(request.submitQuestion)$('quizDescription').textContent=`Frage ${quizQuestionIndex+1} von ${request.items.length}`;
         request.items.forEach((item,i)=>{
+          if(request.submitQuestion&&i!==quizQuestionIndex)return;
           const field=document.createElement('fieldset');field.className='quizQuestion';const legend=document.createElement('legend');legend.textContent=item.prompt;field.append(legend);
           if(item.type==='order'){
             const pool=document.createElement('div'),ordered=document.createElement('div'),p=document.createElement('p');pool.className='quizPhasePool';ordered.className='quizPhaseOrder';
@@ -334,12 +346,22 @@
           }
           $('quizItems').append(field);
         });
-        if(request.completed)showQuizReward(request.completed);
-        show('quizDialog');$('quizClose').focus();
       }
       function showQuizReward(result){$('quizFeedback').textContent=result.message||'Richtig!';$('quizReward').textContent=level===2?String(result.digit):`Ziffer ${result.station}: ${result.digit}`;$('quizReward').hidden=result.digit==null;$('quizCheck').hidden=true;$('quizItems').querySelectorAll('button,input').forEach(el=>el.disabled=true);}
       $('quizCheck').addEventListener('click',()=>{
         if(!activeQuiz)return;
+        if(activeQuiz.submitQuestion){
+          const i=quizQuestionIndex,a=quizAnswers[i],item=activeQuiz.items[i];
+          if(a===null||(Array.isArray(a)&&a.length!==item.options.length)){$('quizFeedback').textContent='Wähle zuerst eine Antwort.';return;}
+          if(i<activeQuiz.items.length-1){
+            const result=activeQuiz.submitQuestion(i,a);
+            if(result.ok){quizQuestionIndex++;renderQuizQuestions();}
+            $('quizFeedback').textContent=result.message;return;
+          }
+          const result=activeQuiz.submit(quizAnswers);
+          if(result.ok)showQuizReward(result);else $('quizFeedback').textContent=result.message;
+          return;
+        }
         if(quizAnswers.some((a,i)=>a===null||(Array.isArray(a)&&a.length!==activeQuiz.items[i].options.length))){$('quizFeedback').textContent='Beantworte zuerst alle Aufgaben.';return;}
         const result=activeQuiz.submit(quizAnswers);if(result.ok)showQuizReward(result);else $('quizFeedback').textContent=result.message;
       });
@@ -393,7 +415,7 @@
         const revision=++fadeRevision;transferActive=true;blackout.classList.add('black');
         engine.stop();engine.clearLevel();engine.resetRoom();
         try{
-          const {buildSaturnTransfer,buildSlsTransfer}=await import('./launch-experience.js?v=1.49');
+          const {buildSaturnTransfer,buildSlsTransfer}=await import('./launch-experience.js?v=1.50');
           if(revision!==fadeRevision||!transferActive)return;
           engine.setLevelNumber(level);if(level===5)buildSlsTransfer(engine,finishTransfer);else buildSaturnTransfer(engine,finishTransfer);
           show(null);engine.start();engine.canvas.focus({preventScroll:true});
@@ -404,7 +426,7 @@
         if(!transferActive||launchClip)return;
         engine.stop();engine.state='won';blackout.classList.add('black');
         if(level===5){transferActive=false;finishSuccess();return;}
-        launchClip=showLocalVideo({src:APOLLO_LAUNCH_VIDEO,title:'Apollo 11 · Raketenstart',transition:true,admin:masterActive,onClose(){launchClip=null;transferActive=false;finishSuccess();}});
+        launchClip=showLocalVideo({src:APOLLO_LAUNCH_VIDEO,title:'Apollo 11 · Raketenstart',fullscreen:true,transition:true,admin:masterActive,onClose(){launchClip=null;transferActive=false;finishSuccess();}});
       }
       function showSuccess() {
         if(level>LEVEL_COUNT)return;

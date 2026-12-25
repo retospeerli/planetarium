@@ -4,14 +4,17 @@
 import {THREE,EYE} from './engine.js?v=5.25';
 import {startModelLoading} from './model-loader.js?v=1.15';
 import {installPlanetPhysics} from './habitat-base.js?v=1.48';
+import {createKennedyNarration} from './moon-audio.js?v=1.50';
 import {createMarsKit,V,PI} from './mars-render.js?v=1.42';
 export const RIDE_SECONDS=30, SATURN_HEIGHT=110.6, ROCKET_FILE='./assets/models/apollo/saturn_v_-_nasa.glb';
 export const SLS_HEIGHT=98.2,SLS_FILE="./assets/models/orbit/nasa_artemis_ii_space_launch_system_sls.glb";
 const START=.20,PLATFORM=2.5;
 const clamp=THREE.MathUtils.clamp;
 export function ridePosition(t){const f=clamp(t/RIDE_SECONDS,0,1),u=f*f*(3-2*f);return V(82*(1-u)+10*u,0,188*(1-u)+23*u);}
-export function buildSaturnTransfer(engine,onBoard,{loadModels=startModelLoading,variant="saturn"}={}){
+export function buildSaturnTransfer(engine,onBoard,{loadModels=startModelLoading,variant="saturn",createNarration=createKennedyNarration}={}){
  const modern=variant==="sls",rocketName=modern?"SLS / Artemis II":"Saturn V",rocketFile=modern?SLS_FILE:ROCKET_FILE,rocketHeight=modern?SLS_HEIGHT:SATURN_HEIGHT;
+ const narration=modern?null:createNarration(engine.audio?.ctx);
+ let audioWait=0;
  const LIFT_X=modern?17:14,LIFT_Z=0,TOP=modern?89.5:103.0;
  engine.setPlanetariumMode(true);engine.setMainTableVisible(false);engine.portalParts.forEach(({object})=>object.visible=false);engine.interactionReach=2.4;
  const scene=engine.scene,old={bg:scene.background,fog:scene.fog,far:engine.camera.far,a:engine.ambientLight.intensity,m:engine.mainLight.intensity,f:engine.fillLight.intensity};
@@ -142,12 +145,16 @@ export function buildSaturnTransfer(engine,onBoard,{loadModels=startModelLoading
   for(const x of [-6.1,0,6.1]){const len=x===0?13:18;const flame=mesh(exhaust,new THREE.ConeGeometry(x===0?1.8:1.45,len,24,1,true),hot,x,-len/2,0);flame.rotation.z=PI;const halo=mesh(exhaust,new THREE.ConeGeometry(x===0?2.8:2.1,len*1.6,24,1,true),outer,x,-len*.8,0);halo.rotation.z=PI;}
  }
  engine.surfaceFrame=dt=>{
-  if(engine.state!=='playing')return;
+  if(engine.state!=='playing'){narration?.update(false,false);return;}
   if(phase==='ride'){
+   // Give the local 27-second speech a chance to decode before departing.
+   // A missing or slow audio file must never block the 30-second ride.
+   if(elapsed===0&&narration&&!narration.ready&&audioWait<4){audioWait+=dt;return;}
+   narration?.update(true,true);
    const old=cart.position.clone();elapsed=Math.min(RIDE_SECONDS,elapsed+dt);cart.position.copy(ridePosition(elapsed));
    const d=cart.position.distanceTo(old);for(const w of wheels)w.rotation.x-=d/.43;
    const seat=V(.28,1.82+.017*Math.sin(elapsed*10),.12).applyAxisAngle(V(0,1,0),facing);engine.camera.position.copy(cart.position).add(seat);engine.applyView();
-   if(elapsed===RIDE_SECONDS){phase='disembark';disembarkFrom=engine.camera.position.clone();disembarkT=0;gates[1].visible=false;gates[0].visible=true;}
+   if(elapsed===RIDE_SECONDS){narration?.update(false,false);phase='disembark';disembarkFrom=engine.camera.position.clone();disembarkT=0;gates[1].visible=false;gates[0].visible=true;}
   }
   if(phase==='disembark'){
    disembarkT=Math.min(1,disembarkT+dt/1.15);const u=disembarkT*disembarkT*(3-2*disembarkT);
@@ -167,7 +174,7 @@ export function buildSaturnTransfer(engine,onBoard,{loadModels=startModelLoading
   }
   if(phase==='launch'){launchT+=dt;rocket.position.y=PLATFORM+.18+1.4*launchT*launchT;exhaust.scale.y=1+.09*Math.sin(launchT*43);engine.camera.lookAt(0,rocket.position.y+rocketHeight*.45,0);if(launchT>=15){phase='boarded';engine.surfaceMovement=null;onBoard();}}
  };
- engine.setCleanup(()=>{loading.stop();scene.background=old.bg;scene.fog=old.fog;engine.camera.far=old.far;engine.camera.updateProjectionMatrix();engine.ambientLight.intensity=old.a;engine.mainLight.intensity=old.m;engine.fillLight.intensity=old.f;engine.portalParts.forEach(({object})=>object.visible=true);});
+ engine.setCleanup(()=>{narration?.dispose();loading.stop();scene.background=old.bg;scene.fog=old.fog;engine.camera.far=old.far;engine.camera.updateProjectionMatrix();engine.ambientLight.intensity=old.a;engine.mainLight.intensity=old.m;engine.fillLight.intensity=old.f;engine.portalParts.forEach(({object})=>object.visible=true);});
  return {get phase(){return phase;},get elapsed(){return elapsed;},get liftHeight(){return liftHeight;}};
 }
 

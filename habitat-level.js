@@ -17,7 +17,9 @@ import {buildGloveStation,createSampleMap,createMoonComputers} from './moon-lab.
 
 import {samplePositions,LAUNCH,LAUNCH_ZONES} from './lunar-expedition.js?v=1.26';
 import {buildBonusCase,buildSolarMission,detailMoonHabitat} from './lunar-expedition-world.js?v=1.33';
-import {buildLunarDeparture,buildLaunchPad} from './lunar-departure.js?v=1.39';
+import {buildLunarDeparture,buildLaunchPad} from './lunar-departure.js?v=1.50';
+
+import {buildLunarFarewell,FAREWELL_SITE} from './lunar-farewell.js?v=1.50';
 
 export const SAMPLE_MODELS={
  moon:[
@@ -80,11 +82,11 @@ export function buildHabitatLevel(engine,{kind,half,ground,secondary,exitTask,de
  const normalBag=()=>[...bag].filter(ex=>!ex.meta.bonus);
  engine.setTask(null,'');
  if(!mars)engine.exitInstruction="Betätige die Drucktür-Taster und gehe zur Transferkabine an der Startrampe.";
- const zones=[{x:0,z:26.0,r:17.5},...(!mars?LAUNCH_ZONES:[]),...ground.map(m=>({x:m.x,z:m.z,r:m.clearRadius??3})),...samples.filter(m=>!m.preserveRelief).map(m=>({x:m.x,z:m.z,r:m.fixed?1.1:.45}))];
+ const zones=[{x:0,z:26.0,r:17.5},...(!mars?[...LAUNCH_ZONES,FAREWELL_SITE]:[]),...ground.map(m=>({x:m.x,z:m.z,r:m.clearRadius??3})),...samples.filter(m=>!m.preserveRelief).map(m=>({x:m.x,z:m.z,r:m.fixed?1.1:.45}))];
  const world=surfaceRoom(engine,{kind,half,zones,habitat:true,excluded:(x,z)=> (z>12.5&&z<37.5&&Math.abs(x)<11.5)||samples.some(m=>m.preserveRelief&&Math.hypot(x-m.x,z-m.z)<1.4)||excluded?.(x,z)});
  // Old standard exit is invisible here; the in-base hatch is the only exit.
  engine.portalParts.forEach(({object})=>object.visible=false);engine.interactionReach=2.40;
- let base,transfers=[],suit=null,niche=null,wearingSuit=false,stations=[],map=null,computer=null,fall=null,lem=null,sound=null,departure=null,solar=null,bonusCase=null,launchPad=null;
+ let base,transfers=[],suit=null,niche=null,wearingSuit=false,stations=[],map=null,computer=null,fall=null,lem=null,sound=null,departure=null,solar=null,bonusCase=null,launchPad=null,farewell=null;
  const moonProgress=mars?null:createLunarMission(3);
  const visor=mars?null:createVisor(),pressure=mars?null:createPressureSound(()=>engine.audio.ctx),vent=mars?null:createVentSound(()=>engine.audio.ctx);
  const pickup=mars?null:createSamplePickup(engine);
@@ -265,14 +267,15 @@ export function buildHabitatLevel(engine,{kind,half,ground,secondary,exitTask,de
   if(!moonProgress.complete||!solar?.complete||!fall?.complete)tasks.push({x:0,z:BASE.front,text:'Gehe zur Luftschleuse, ziehe den Raumanzug an und erledige die noch offenen Aussenaufgaben.'});
   return nearestTask(p,tasks,'Gehe zum Treppenhaus und löse die drei Quiz im Druckgang.');
  });
+ if(!mars){farewell=buildLunarFarewell(world,missionReady);objects.push(farewell.entry);}
  const loading=startModelLoading(objects);
  engine.setUpdate(dt=>{for(const ex of objects){if(ex.loaded&&ex.rotating)ex.pivot.rotation.y+=dt*.55;ex.animation?.update(dt);}});
  engine.surfaceFrame=dt=>{base.update(dt);departure?.update(dt);for(const hatch of transfers)hatch.update(dt);notice.update(dt);updateDust?.(dt);if(!mars){
   const active=engine.state==='playing'||engine.state==='escaping';
   if(active){pickup.update(dt);bonusCase?.update(dt);for(const station of stations)station.update(dt);}
-  solar?.update(dt,active);fall?.update(dt,active);sound?.update(active,lem?.mode!=='ground',dt);if(active)maybeComplete();
+  solar?.update(dt,active);fall?.update(dt,active);sound?.update(active,lem?.mode!=='ground',dt);if(active)maybeComplete();farewell?.update(dt,active);
   computer?.update();visor.show(wearingSuit&&active);map?.update(active&&!engine.labWork&&!engine.dialogOpen);
  }};
- engine.setCleanup(()=>{solar?.dispose();fall?.dispose();lem?.dispose();sound?.dispose();pressure?.dispose();vent?.dispose();pickup?.dispose();visor?.dispose();map?.dispose();computer?.dispose();stations.forEach(s=>s.dispose());loading.stop();notice.dispose();for(const ex of objects)ex.animation?.dispose();world.restore();engine.portalParts.forEach(({object})=>object.visible=true);});
+ engine.setCleanup(()=>{farewell?.dispose();solar?.dispose();fall?.dispose();lem?.dispose();sound?.dispose();pressure?.dispose();vent?.dispose();pickup?.dispose();visor?.dispose();map?.dispose();computer?.dispose();stations.forEach(s=>s.dispose());loading.stop();notice.dispose();for(const ex of objects)ex.animation?.dispose();world.restore();engine.portalParts.forEach(({object})=>object.visible=true);});
  return {world,base,objects,physics,loading,bag,transfers,suit,niche,delivered,stations,computer,moonProgress,fall,lem,pickup,departure,solar,bonusCase,launchPad,science,get wearingSuit(){return wearingSuit;}};
 }

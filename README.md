@@ -1,4 +1,12 @@
-# Astronomie-Escape-Room V1.49
+# Astronomie-Escape-Room V1.50
+
+## V1.50 – Apollo-Fahrt, Vollbildstartvideo und Mondabschied
+
+- Kennedy erklingt ausschliesslich während der 30-sekündigen Fahrt zur Saturn V im Zwischenlevel 3→4. Die bestehende MP3 wird früh geladen; beim Aussteigen endet die Wiedergabe spätestens. Armstrong bleibt ausschliesslich beim ersten Bodenkontakt auf dem Mond. Keine neuen Audiodateien.
+- Nach dem Raketeneinstieg wird video3d.mp4 bildschirmfüllend abgespielt; nach dem Ende folgt unverändert die Level-4-Freigabe. Falls die Browser-Vollbildberechtigung fehlt, füllt das Video dennoch den ganzen Browser-Inhaltsbereich.
+- Die drei Abschlussquizze in Level 4 zeigen jeweils eine Frage. Falsche Antworten werden erneut versucht, richtige führen zur nächsten Frage. Alle bisherigen Fragen, Antworten, Fragezeichen und separaten Türschalter bleiben erhalten; alle anderen Quizze bleiben unverändert.
+- Sobald alle Pflichtmissionen abgeschlossen sind und die Abschlussquizze freigegeben werden, erscheint ein 1,85 m grosser Astronaut auf dem Mondboden neben dem grossen Solarpanel. Das zusätzliche Original-GLB ist im Update enthalten. Nur die vorhandene Winksequenz (8,4–12,65 s) wird wiederholt; der Astronaut ist zum erhöhten Gang ausgerichtet.
+- Tests: node tests/check.mjs, node tests/check-v148-geometry.mjs, node tests/check-v149-geometry.mjs und node tests/check-v150-geometry.mjs. Die Original-Skelettanimation wurde anhand der GLB-Tracks in Three.js überprüft. Kein vollständiger WebGL-Sichttest oder Browser-Autoplaytest in dieser Umgebung.
 
 ## V1.49 – Level 6: Orbitalmission mit ISS, Dragon, Hubble, Webb und Satellit
 

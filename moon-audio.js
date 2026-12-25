@@ -17,50 +17,50 @@ async function loadClip(ctx,path,signal){
  return ctx.decodeAudioData(await response.arrayBuffer());
 }
 
-export function createMoonNarration(ctx,{load=loadClip}={}){
- if(!ctx)return {update(){},dispose(){}};
- const aborter=new AbortController(),buffers=new Map(),failed=new Set();
- let disposed=false,introRequested=false,stepRequested=false,pending=null,current=null;
+// Each recording has its own lifetime. Kennedy belongs to the Saturn V
+// ride; Armstrong belongs only to the first contact with lunar soil.
+function createNarration(ctx,path,load){
+ if(!ctx)return {get ready(){return true;},update(){},dispose(){}};
+ const aborter=new AbortController();
+ let disposed=false,failed=false,buffer=null,requested=false,pending=false,current=null;
  const stopCurrent=()=>{
   if(!current)return;
-  const source=current;current=null;
-  source.onended=null;
+  const source=current;current=null;source.onended=null;
   try{source.stop();}catch{/* Already ended. */}
   source.disconnect();
  };
- function request(name){stopCurrent();pending=name;}
- // Decode both recordings concurrently as soon as Level 4 is being built.
- for(const [name,path] of Object.entries(MOON_AUDIO)){
-  Promise.resolve().then(()=>load(ctx,path,aborter.signal)).then(buffer=>{
-   if(!disposed)buffers.set(name,buffer);
-  }).catch(error=>{
-   if(!disposed){failed.add(name);console.error('Mond-Aufnahme konnte nicht geladen werden:',path,error);}
-  });
- }
+ Promise.resolve().then(()=>load(ctx,path,aborter.signal)).then(value=>{
+  if(!disposed)buffer=value;
+ }).catch(error=>{
+  if(!disposed){failed=true;console.error('Apollo-Aufnahme konnte nicht geladen werden:',path,error);}
+ });
  return {
-  update(active,onSoil){
+  get ready(){return !!buffer||failed||disposed;},
+  update(active,trigger){
    if(disposed)return;
-   if(!active){pending=null;stopCurrent();return;}
-   if(!introRequested){introRequested=true;request('kennedy');}
-   // The first actual moon step has priority over the introductory speech.
-   // The recording never repeats during the same visit to the moon level.
-   if(onSoil&&!stepRequested){stepRequested=true;request('armstrong');}
+   if(!active){pending=false;stopCurrent();return;}
+   if(trigger&&!requested){requested=true;pending=true;}
    if(!pending)return;
-   if(failed.has(pending)){pending=null;return;}
-   // In browsers that suspend audio, retry on the next frame after the
-   // engine's existing input handler has resumed the context.
-   if(ctx.state!=='running'||!buffers.has(pending))return;
-   const name=pending;pending=null;
+   if(failed){pending=false;return;}
+   // Retry a suspended context, using the engine's existing audio unlock.
+   if(ctx.state!=='running'||!buffer)return;
+   pending=false;
    try{
-    const source=ctx.createBufferSource();source.buffer=buffers.get(name);
+    const source=ctx.createBufferSource();source.buffer=buffer;
     source.connect(ctx.destination);current=source;
     source.onended=()=>{if(current===source)current=null;source.disconnect();};
     source.start();
-   }catch(error){stopCurrent();console.error('Mond-Aufnahme konnte nicht abgespielt werden:',MOON_AUDIO[name],error);}
+   }catch(error){stopCurrent();console.error('Apollo-Aufnahme konnte nicht abgespielt werden:',path,error);}
   },
   dispose(){
-   if(disposed)return;disposed=true;pending=null;
-   aborter.abort();stopCurrent();buffers.clear();
+   if(disposed)return;disposed=true;pending=false;aborter.abort();stopCurrent();buffer=null;
   }
  };
+}
+
+export function createMoonNarration(ctx,{load=loadClip}={}){
+ return createNarration(ctx,MOON_AUDIO.armstrong,load);
+}
+export function createKennedyNarration(ctx,{load=loadClip}={}){
+ return createNarration(ctx,MOON_AUDIO.kennedy,load);
 }

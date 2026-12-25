@@ -99,7 +99,7 @@ export function buildLunarDeparture(engine,world,base,{wearingSuit,notice,missio
   engine.register(mark,{solid:false,interactive:false,hoverHint:'Lernquiz öffnen',onClick(){
    if(wearingSuit()||!quiz.available(i,missionReady(),passed))return;
    const data=LUNAR_QUIZZES[i];
-   engine.requestQuiz({title:data.title,items:shuffledOptions(data.items),source:mark,completed:quiz.solved[i]?{ok:true,message:'Quiz bestanden.'}:null,check:answers=>{
+   engine.requestQuiz({title:data.title,items:shuffledOptions(data.items),source:mark,checkQuestion:(j,answer)=>quiz.available(i,missionReady(),passed)&&data.items[j]?.correct===answer,completed:quiz.solved[i]?{ok:true,message:'Quiz bestanden.'}:null,check:answers=>{
     if(!quiz.submit(i,answers,missionReady(),passed))return {ok:false,message:'Noch nicht ganz richtig. Überprüfe deine Antworten.'};
     return {ok:true,message:'Quiz bestanden. Betätige den Türschalter.'};
    }});
