@@ -277,11 +277,13 @@ export function buildGloveStation(engine,root,{id,x,z,floor,progress,notice,fini
 // A small terrestrial-style map in the helmet, not a physical sign outside.
 export function createSampleMap(engine,science,progress,bag,{bonusCase,solar}={}){
  const wrap=document.createElement('aside');wrap.setAttribute('aria-label','Mondkarte und Probenstatus');wrap.style.cssText='position:fixed;z-index:12;right:17px;top:147px;width:196px;max-width:26vw;pointer-events:none;background:rgba(10,18,26,.85);border:1px solid #8194a3;border-radius:8px;padding:8px;color:#ecf5ff;font:12px/1.4 system-ui;display:none';
- const heading=document.createElement('div');heading.style.cssText='font-weight:700;margin-bottom:4px';heading.textContent='MONDKARTE';
+ const heading=document.createElement('div');heading.style.cssText='font-weight:700;margin-bottom:4px';heading.textContent='MONDKARTE · M';
  const c=document.createElement('canvas');c.width=c.height=300;c.style.cssText='width:100%;display:block';const label=document.createElement('div');label.style.cssText='margin-top:5px;white-space:pre-line';wrap.append(heading,c,label);document.body.append(wrap);
- const ctx=c.getContext('2d'),s=2.35,X=x=>150+x*s,Z=z=>150-z*s;let last='';
+ const ctx=c.getContext('2d'),s=2.35,X=x=>150+x*s,Z=z=>150-z*s;let last='',visible=true,active=false;
+ function toggle(e){if(e.code==='KeyM'&&!e.repeat&&active&&!engine.airborne){visible=!visible;wrap.style.display=visible?'block':'none';}}
+ window.addEventListener('keydown',toggle);
  function update(show){
-  wrap.style.display=show?'block':'none';if(!show)return;
+  active=show;wrap.style.display=show&&visible?'block':'none';if(!show||!visible)return;
   const p=engine.camera.position,key=[p.x.toFixed(1),p.z.toFixed(1),engine.yaw.toFixed(2),...science.map(ex=>ex.state),solar?.repaired,bonusCase?.complete].join();if(key===last)return;last=key;
   ctx.fillStyle='#111e2a';ctx.fillRect(0,0,300,300);ctx.strokeStyle='#314252';ctx.lineWidth=1;
   for(let i=-50;i<=50;i+=10){ctx.beginPath();ctx.moveTo(X(i),Z(-55));ctx.lineTo(X(i),Z(55));ctx.moveTo(X(-55),Z(i));ctx.lineTo(X(55),Z(i));ctx.stroke();}
@@ -303,7 +305,7 @@ export function createSampleMap(engine,science,progress,bag,{bonusCase,solar}={}
   const collected=[...bag].filter(ex=>!ex.meta.bonus).length+progress.reserved;
   label.textContent='Gesammelt: '+collected+'/3\nAbgegeben: '+progress.delivered+'/3\nSolarpanele: '+(solar?.repaired??0)+'/3\nBonus: '+(bonusCase?.complete?'verstaut':science.find(e=>e.meta.bonus)?.state==='bag'?'in Tasche':'D → LEM-Kiste');
  }
- return {update,dispose(){wrap.remove();}};
+ return {update,dispose(){window.removeEventListener('keydown',toggle);wrap.remove();}};
 }
 
 // PC information and optional local video. Missing media never blocks progress.

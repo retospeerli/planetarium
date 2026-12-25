@@ -1,4 +1,22 @@
-# Astronomie-Escape-Room V1.46
+# Astronomie-Escape-Room V1.48
+
+## V1.48 – Ballistische Sprünge, Schleusen, Marswerkstatt und Apollo-Zwischenlevel
+
+- Alle Sprünge übernehmen beim Absprung die aktuelle Bewegungsrichtung und -geschwindigkeit. Bis zum Bodenkontakt keine Lenkung, kein Abbruch (auch bei Verlust des Maus-Locks), kein erneuter Sprung. Mond 1,62 m/s², Mars 3,72 m/s², übrige Level 9,81 m/s².
+- Mond- und Mars-Drucktüren: Wiederholtes Drücken schliesst sie nicht; erst ein Durchgang mit kompletter Körperfreiheit löst die automatische Schliessung aus. Die Druckverriegelung bleibt erhalten.
+- Mond: M blendet die Karte ein/aus. Hammer und Feder lassen sich paarweise in der Luftschleuse und an freien Boden-/Ablagestellen ablegen, manuell wieder aufnehmen und nach dem Anziehen des Raumanzugs selbst mitnehmen. Ebene Versuchsfläche, horizontal gehaltene Feder, gleicher absoluter Startpunkt in der Höhe. Unebenheiten der Oberfläche werden bei der Fallzeit berücksichtigt.
+- Level 3: Fallröhre mit Erdgravitation, flatternde horizontale Feder im Luftversuch, Hammer kippt nach Bodenkontakt um, Aufprall über die Röhre auch im evakuierten Versuch hörbar.
+- Mars: ein einziger Stahlstartturm mit verglastem Aufzug, Einstiegssteg und Solar-gekoppelter Beleuchtung; fest an Wänden montierte Gewächshaus-Taster und Druckhebel. Werkzeugwand mit neuer eigens gerenderter WebP-Textur, Ersatzteile im Regal, nur noch ein Marsglobus beim Missions-PC.
+- Apollo: nach dem tatsächlichen Ausgang aus Level 3 automatisches Zwischenlevel. Bestehendes Original-Saturn-V-GLB, 110,6 m Höhe; rot lackierter Stahlstartturm als szenische historische Annäherung an Kennedy Space Center. 30-s-Fahrt im offenen Fahrzeug, animiertes Aussteigen, begehbarer Weg um die Triebwerke, rund 103-m-Einstiegsebene per Lift und selbstbestimmter Einstieg. Erst danach `assets/video3d.mp4` und Level-4-Zugangscode. Das Zwischenlevel hat keinen eigenen Code; F8 funktioniert im Adminmodus.
+- Test: `node tests/check.mjs`. Optionale Geometrieprüfung mit lokalem Three.js 0.170.0: `node tests/check-v148-geometry.mjs`, `node tests/check-v145-geometry.mjs` und `node tests/check-v147-cobot.mjs`.
+- Upload: Inhalt des Update-ZIP unter Beibehaltung der Ordnerstruktur über die Dateien ab Version 1.46/1.47 kopieren. Bestehende GLBs, MP3/MP4 und sonstige Assets bleiben erhalten. Neu benötigt wird nur die im ZIP enthaltene Werkzeug-Textur.
+
+## V1.47 – Level 5: Cobot nach orange-schwarzer Referenz
+
+- Geometrie nach der Bildvorlage neu modelliert: orange beschichtete, abgerundete Gelenkgehäuse und Armsegmente, schwarze Motorkappen, metallische Dichtungsringe, Schrauben, verschraubter Fuss und Sensor-/Greifer-Werkzeug.
+- Sechs getrennte Drehgelenke: vertikale Basis, Schulter, Ellbogen, zwei quer zueinander angeordnete Handgelenkachsen und Werkzeugdrehung. Alle sechs werden während der Mission bewegt. Kontinuierliche analytische inverse Kinematik hält die tatsächliche Werkzeugspitze (TCP) auf der Bahn, auch bei Sensorkippung; exakte 90°-Basisdrehung. 
+- Das GLB des Sojourner bestimmt weiterhin die Inspektionspunkte. Konservative Kollisionshüllen, vollständige Vorprüfung der Fahrwege und Sicherheitsabstand schützen die Geometrie; die physische Reparatur bleibt eine Simulation. Keine zusätzlichen Modell- oder Texturdateien notwendig. Die Abmessungen des Roboters sind für die Werkbank ausgelegt, nicht aus dem Foto vermessen.
+- Prüfung: `node tests/check.mjs`, `node tests/check-v145-geometry.mjs` und `node tests/check-v147-cobot.mjs` (die letzten beiden mit lokalem Three.js 0.170.0). Letzterer prüft die realen GLB-Abmessungen, alle sechs Gelenke, den TCP per Vorwärtskinematik, die 90°-Drehung, alle Arm-Mesh-Bounds während der gesamten Mission und die Ablehnung eines unsicheren Fahrwegs. Die Programmier- und Missionslogik sowie alle übrigen Levels wurden unverändert übernommen.
 
 ## V1.46 – Level 4/5: Mars-Schleusen, Cobot, Rücktransport und Einstieg
 

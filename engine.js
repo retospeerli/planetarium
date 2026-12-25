@@ -353,7 +353,7 @@ export class LabEngine {
     if(!w||!h)return; this.camera.aspect=w/h;this.camera.updateProjectionMatrix();this.renderer.setSize(w,h,false);
   }
   resetView() {
-    this.jumpTime=null;
+    this.jumpTime=null;this.pendingAirExit=false;
     this.camera.position.set(0,EYE,2.65);
     this.yaw=0; this.pitch=-.25; this.applyView();
   }
@@ -483,7 +483,7 @@ export class LabEngine {
   setPlanetariumMode(enabled=false) {
     this.roomHalf=enabled?5.5:ROOM;this.roomHalfX=null;
     this.circularWalk=false;this.groundHeight=null;this.walkBlocker=null;this.jumpTime=null;
-    this.surfaceMovement=null;this.surfaceJump=null;this.surfaceFrame=null;this.levelInput=null;
+    this.surfaceMovement=null;this.surfaceJump=null;this.surfaceAirborne=null;this.surfaceFrame=null;this.levelInput=null;
     this.doorShiftZ=ROOM-this.roomHalf;
     for(const part of this.roomShell)part.visible=!enabled;
     for(const {object,z} of this.portalParts)object.position.z=z+this.doorShiftZ;
@@ -701,28 +701,36 @@ export class LabEngine {
   }
   // Analytischer Sprung im erdähnlichen Labor (Meter und Sekunden).
   // Mond/Mars behalten die bestehende Gelände- und Kollisionsphysik.
+  get airborne() {return this.jumpTime!==null||!!this.surfaceAirborne?.();}
   beginJump() {
     if(!this.canMove||this.jumpTime!==null||this.ride||this.labWork)return;
     this.jumpBaseY=this.camera.position.y;this.jumpTime=0;
+    const down=(...codes)=>codes.some(c=>this.keys.has(c));
+    this.jumpForward=Number(down('KeyW','ArrowUp'))-Number(down('KeyS','ArrowDown'));
+    this.jumpStrafe=Number(down('KeyD','ArrowRight'))-Number(down('KeyA','ArrowLeft'));
+    this.jumpYaw=this.yaw;this.jumpSpeed=this.walkSpeed??WALK_SPEED;this.jumpBlocked=false;
   }
   advanceJump(dt) {
     if(this.jumpTime===null)return false;
     const t=this.jumpTime+=dt;
     const height=JUMP_SPEED*t-.5*EARTH_G*t*t;
     const p=this.camera.position;
-    p.y=(this.groundHeight?EYE+this.groundHeight(p.x,p.z):this.jumpBaseY)+Math.max(0,height);
-    if(t>=2*JUMP_SPEED/EARTH_G)this.jumpTime=null;
+    const ground=this.groundHeight?EYE+this.groundHeight(p.x,p.z):this.jumpBaseY;
+    p.y=this.jumpBaseY+height;
+    if(t>=JUMP_SPEED/EARTH_G&&p.y<=ground){p.y=ground;this.jumpTime=null;}
     return true;
   }
   movePlayer(dt) {
     if(this.surfaceMovement){this.surfaceMovement(dt);return;}
     const down=(...codes)=>codes.some(code=>this.keys.has(code));
-    const forward=Number(down('ArrowUp','KeyW'))-Number(down('ArrowDown','KeyS'));
-    const strafe=Number(down('ArrowRight','KeyD'))-Number(down('ArrowLeft','KeyA'));
+    const jumping=this.jumpTime!==null;
+    const forward=jumping?this.jumpForward:Number(down('ArrowUp','KeyW'))-Number(down('ArrowDown','KeyS'));
+    const strafe=jumping?this.jumpStrafe:Number(down('ArrowRight','KeyD'))-Number(down('ArrowLeft','KeyA'));
     if(!forward&&!strafe){if(this.advanceJump(dt))this.applyView();return;}
-    const f=v(-Math.sin(this.yaw),0,-Math.cos(this.yaw));
-    const r=v(Math.cos(this.yaw),0,-Math.sin(this.yaw));
-    const step=f.clone().multiplyScalar(forward).addScaledVector(r,strafe).normalize().multiplyScalar((this.walkSpeed??WALK_SPEED)*dt);
+    const yaw=jumping?this.jumpYaw:this.yaw;
+    const f=v(-Math.sin(yaw),0,-Math.cos(yaw));
+    const r=v(Math.cos(yaw),0,-Math.sin(yaw));
+    const step=f.clone().multiplyScalar(forward).addScaledVector(r,strafe).normalize().multiplyScalar((jumping?(this.jumpBlocked?0:this.jumpSpeed):(this.walkSpeed??WALK_SPEED))*dt);
     const pos=this.camera.position, before=pos.clone(), edge=this.roomHalf-.14-PLAYER_RADIUS,edgeX=(this.roomHalfX??this.roomHalf)-.14-PLAYER_RADIUS;
     // Ausschliesslich Raum und Tisch blockieren den Spieler, niemals Level-Gegenstände.
     const blocked=(x,z)=>{
@@ -746,11 +754,11 @@ export class LabEngine {
     const sub=this.walkBlocker?Math.max(1,Math.ceil(step.length()/.08)):1;
     for(let j=0;j<sub;j++){
       const x=clamp(pos.x+step.x/sub,-edgeX,edgeX);
-      if(!blocked(x,pos.z))pos.x=x;
       const z=clamp(pos.z+step.z/sub,this.doorOpen?EXIT_Z+this.doorShiftZ-.30:-edge,edge);
-      if(!blocked(pos.x,z))pos.z=z;
+      if(jumping){if(blocked(x,z)||Math.abs(x-pos.x-step.x/sub)>1e-7||Math.abs(z-pos.z-step.z/sub)>1e-7){this.jumpBlocked=true;break;}pos.x=x;pos.z=z;}
+      else {if(!blocked(x,pos.z))pos.x=x;if(!blocked(pos.x,z))pos.z=z;}
     }
-    if(this.groundHeight)pos.y=EYE+this.groundHeight(pos.x,pos.z);
+    if(this.groundHeight&&!jumping)pos.y=EYE+this.groundHeight(pos.x,pos.z);
     this.advanceJump(dt);
     const delta=pos.clone().sub(before), df=delta.dot(f), ds=delta.dot(r);
     if(forward>0)this.motion.forward+=Math.max(0,df);
@@ -795,6 +803,7 @@ export class LabEngine {
       if(!this.canMove)return;
       e.preventDefault();this.audio.unlock();
       if(!this.locked){if(e.button===0)this.captureMouse();return;}
+      if(this.airborne)return;
       if(this.labWork){this.labWork.click(e.button);return;}
       if(this.levelInput?.(e))return;
       if(this.state==='escaping'){const o=this.objects.get(this.pick());if(o?.allowAfterComplete&&e.button===0){if(!o.silentClick)this.audio.play('click');o.onClick?.();}return;}
@@ -820,7 +829,7 @@ export class LabEngine {
       this.updateCrosshair();
     });
     document.addEventListener('mousemove',e=>{
-      if(!this.canMove||!this.locked)return;
+      if(!this.canMove||!this.locked||this.airborne)return;
       if(this.labWork){this.labWork.move(e.movementX,e.movementY);return;}
       const oldPitch=this.pitch; this.yaw-=e.movementX*.0022;
       this.pitch=clamp(this.pitch-e.movementY*.0022,-Math.PI/2+.025,Math.PI/2-.025);
@@ -835,7 +844,7 @@ export class LabEngine {
     });
     document.addEventListener('pointerlockerror',()=>this.captureFailed());
     c.addEventListener('wheel',e=>{
-      if(this.state!=='playing'||this.dialogOpen||!this.locked||!this.held)return;
+      if(this.state!=='playing'||this.dialogOpen||!this.locked||!this.held||this.airborne)return;
       e.preventDefault();this.carryDistance=clamp(this.carryDistance+Math.sign(e.deltaY)*.15,.65,this.interactionReach-.15);
     },{passive:false});
     window.addEventListener('keydown',e=>{
@@ -847,6 +856,7 @@ export class LabEngine {
       if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyA','KeyS','KeyD'].includes(e.code)){
         e.preventDefault();this.keys.add(e.code);return;
       }
+      if(this.airborne){e.preventDefault();return;}
       if(e.code==='Space'){e.preventDefault();if(!e.repeat){if(this.surfaceJump)this.surfaceJump();else this.beginJump();}return;}
       if(this.state!=='playing'||this.ride)return;
       const rotations={KeyQ:'Q',KeyE:'E',KeyR:'R',KeyF:'F',KeyT:'T',KeyG:'G',ControlLeft:'F',ControlRight:'F'};
@@ -1157,6 +1167,7 @@ export class LabEngine {
   }
   beginExit() {
     if(this.state!=='escaping'||!this.doorOpen)return;
+    if(this.airborne){this.pendingAirExit=true;return;}this.pendingAirExit=false;
     this.wallMedia?.powerOff();
     this.state='transitioning';this.transitionAt=performance.now();this.cancelPointer();this.releaseMouse();
     this.setTask(null,'');this.onExit();
@@ -1164,7 +1175,8 @@ export class LabEngine {
   frame(now) {
     const elapsed=Math.max(0,(now-this.lastFrame)/1000);
     const dt=clamp(elapsed,0,.05);this.lastFrame=now;
-    if(this.canMove&&this.locked&&!this.labWork){if(this.ride)this.moveRide(dt);else this.movePlayer(dt);}
+    if(!this.labWork&&((this.canMove&&this.locked)||((this.state==='playing'||this.state==='escaping')&&this.airborne))){if(this.ride)this.moveRide(dt);else this.movePlayer(dt);}
+    if(this.pendingAirExit&&!this.airborne)this.beginExit();
     if(this.state==='playing'||this.state==='escaping')this.updateRotations(elapsed);
     if(this.state==='playing'){
       if(this.locked&&!this.dialogOpen){this.moveHeld();this.updateCrosshair();}

@@ -4,16 +4,16 @@ import {tableFrame,roundedSlab} from './lab-furniture.js?v=1.27';
 // No outdoor placards, platforms or switches: click the actual exhibit.
 import {THREE,EYE,box} from './engine.js?v=5.25';
 import {surfaceRoom,random} from './surface-world.js?v=1.40';
-import {BASE,buildHabitat,installPlanetPhysics} from './habitat-base.js?v=1.39';
+import {BASE,buildHabitat,installPlanetPhysics} from './habitat-base.js?v=1.48';
 import {startModelLoading} from './model-loader.js?v=1.15';
 import {addExhibit} from './museum.js?v=1.29';
 import {panel} from './astro-room.js?v=1.29';
 import {buildSuitNiche,buildSampleHatch,createPressureSound,createVentSound,createVisor,createSamplePickup} from './moon-base.js?v=1.23';
 import {createLunarMission,LUNAR_HATCH_CAPACITIES} from './moon-mission.js?v=1.29';
-import {buildLunarDrop} from './drop-experiment.js?v=1.39';
+import {buildLunarDrop} from './drop-experiment.js?v=1.48';
 import {createLunarSound} from './lunar-sound.js?v=1.28';
 import {createLemAccess} from './lem-access.js?v=1.22';
-import {buildGloveStation,createSampleMap,createMoonComputers} from './moon-lab.js?v=1.39';
+import {buildGloveStation,createSampleMap,createMoonComputers} from './moon-lab.js?v=1.48';
 
 import {samplePositions,LAUNCH,LAUNCH_ZONES} from './lunar-expedition.js?v=1.26';
 import {buildBonusCase,buildSolarMission,detailMoonHabitat} from './lunar-expedition-world.js?v=1.33';
@@ -216,6 +216,7 @@ export function buildHabitatLevel(engine,{kind,half,ground,secondary,exitTask,de
  if(!mars){
   sound=createLunarSound(engine,{isVacuum,isGrounded:()=>Math.abs(physics.feet-base.floorAt(engine.camera.position.x,engine.camera.position.z))<.045&&Math.abs(physics.velocity)<.15});
   fall=buildLunarDrop(engine,world,base,{inCabin,inAirlock,isVacuum:()=>outsideAt(engine.camera.position),wearingSuit:()=>wearingSuit,notice:notify,onComplete:maybeComplete,impact:()=>sound.contact('hammer',false),
+   canSetDown(p){const y=base.floorAt(p.x,p.z);return !physics.blocked(p.x,p.z,y);},
    canPlace(p,air){const y=base.floorAt(p.x,p.z);return lem?.mode!=='ascending'&&lem?.mode!=='descending'&&lem?.mode!=='porch'&&(air?p.z>BASE.front+.30&&p.z<BASE.back-.30&&Math.abs(p.x)<BASE.half-.30:outsideAt(p)&&!(Math.abs(p.x)<1.31&&p.z>13.25&&p.z<16))&&!physics.blocked(p.x,p.z,y);}
   });
   lem=createLemAccess(engine,world,{wearingSuit:()=>wearingSuit,canClimb:()=>fall.stage!=='held'&&fall.stage!=='falling',notice:notify,contact:(k,m)=>sound.contact(k,m)});
@@ -238,7 +239,7 @@ export function buildHabitatLevel(engine,{kind,half,ground,secondary,exitTask,de
   previousZone=zone;
   if(inAirlock()){
    if(lock.cycle)return 'Warte auf den Druckausgleich.';
-   if(fall?.stage==='held'&&((wearingSuit&&lockIntent==='in')||(!wearingSuit&&lockIntent==='out')))return 'Lege Hammer und Feder auf die pulsierende Ablage.';
+   if(fall?.stage==='held'&&((wearingSuit&&lockIntent==='in')||(!wearingSuit&&lockIntent==='out')))return 'Lege Hammer und Feder ab. Nimm sie nach dem An- oder Ausziehen des Raumanzugs selbst wieder auf.';
    if(lockIntent==='in'){
     if(lock.pressure<.999)return 'Schliesse das Aussentor und belüfte die Schleuse mit dem roten Hebel.';
     if(wearingSuit)return 'Klicke die leere Raumanzug-Nische an, um den Anzug abzulegen.';
@@ -254,12 +255,13 @@ export function buildHabitatLevel(engine,{kind,half,ground,secondary,exitTask,de
    if(normalBag().length)transfers.forEach((h,i)=>tasks.push({x:-8.60+i*1.90,z:BASE.back+.30,done:()=>moonProgress.count(i)>0,text:'Lege eine Gesteinsprobe in die freie Probenluke.'}));
    if(normalBag().length+moonProgress.reserved<3)science.filter(ex=>!ex.meta.bonus&&ex.state==='ground').forEach(ex=>tasks.push({x:ex.meta.x,z:ex.meta.z,text:'Sammle die Gesteinsprobe (siehe Karte).'}));
    solar?.units.forEach((u,i)=>tasks.push({x:u.ex?.meta?.x??u.x??solar.entries[i]?.meta.x??0,z:u.ex?.meta?.z??u.z??solar.entries[i]?.meta.z??0,done:()=>u.phase==='done',text:'Repariere das Solarpanel.'}));
-   if(fall?.stage==='held'&&fall.insideDone)tasks.push({x:p.x,z:p.z,text:'Lass Hammer und Feder draussen gleichzeitig fallen (Rechtsklick).'});
+   if(fall?.stage==='held'&&fall.insideDone&&!fall.complete)tasks.push({x:p.x,z:p.z,text:'Lass Hammer und Feder draussen gleichzeitig fallen (Rechtsklick).'});
+   if(fall?.insideDone&&!fall.complete&&['floor','staged'].includes(fall.stage)&&outsideAt(fall.position))tasks.push({x:fall.position.x,z:fall.position.z,text:'Nimm Hammer und Feder an ihrem Ablageort wieder auf.'});
    if([...bag].some(ex=>ex.meta.bonus))tasks.push({x:0,z:0,text:'Bringe die Bonusprobe zur Transportkiste beim LEM.'});
    return nearestTask(p,tasks,'Kehre über die Luftschleuse in die Mondbasis zurück.');
   }
   stations.forEach((st,i)=>tasks.push({x:-8.60+i*1.90,z:BASE.back-.65,available:()=>!!st.sample&&st.phase!=='receiving',done:()=>moonProgress.isAnalyzed(i),text:['Setze dich an den Handschuhkasten und bohre die Probe.','Setze dich an den Handschuhkasten und gib Säure auf die Probe.','Setze dich an den Handschuhkasten, platziere die Probe und schalte UV ein.'][i]}));
-  if(!fall?.complete)tasks.push({x:-8.45,z:28.65,available:()=>!fall?.insideDone||fall?.stage==='floor'||fall?.stage==='held',text:!fall?.watched?'Starte das Fallversuch-Video am PC.':fall?.stage==='held'?(fall.insideDone?'Lege Hammer und Feder in der Luftschleuse ab.':'Lass Hammer und Feder im Labor fallen (Rechtsklick).'):fall?.insideDone?'Hebe Hammer und Feder für den Aussenversuch auf.':'Nimm Hammer und Feder auf.'});
+  if(!fall?.complete)tasks.push({x:fall?.watched&&['floor','staged'].includes(fall.stage)?fall.position.x:-8.45,z:fall?.watched&&['floor','staged'].includes(fall.stage)?fall.position.z:28.65,available:()=>!fall?.insideDone||fall?.stage==='floor'||fall?.stage==='held',text:!fall?.watched?'Starte das Fallversuch-Video am PC.':fall?.stage==='held'?(fall.insideDone?'Lege Hammer und Feder vor dem Anziehen des Raumanzugs ab und nimm sie danach wieder auf.':'Lass Hammer und Feder im Labor fallen (Rechtsklick).'):fall?.insideDone?'Hebe Hammer und Feder für den Aussenversuch auf.':'Nimm Hammer und Feder auf.'});
   if(!moonProgress.complete||!solar?.complete||!fall?.complete)tasks.push({x:0,z:BASE.front,text:'Gehe zur Luftschleuse, ziehe den Raumanzug an und erledige die noch offenen Aussenaufgaben.'});
   return nearestTask(p,tasks,'Gehe zum Treppenhaus und löse die drei Quiz im Druckgang.');
  });
@@ -269,7 +271,7 @@ export function buildHabitatLevel(engine,{kind,half,ground,secondary,exitTask,de
   const active=engine.state==='playing'||engine.state==='escaping';
   if(active){pickup.update(dt);bonusCase?.update(dt);for(const station of stations)station.update(dt);}
   solar?.update(dt,active);fall?.update(dt,active);sound?.update(active,lem?.mode!=='ground',dt);if(active)maybeComplete();
-  computer?.update();visor.show(wearingSuit&&active);map?.update(wearingSuit&&active&&!engine.labWork&&!engine.dialogOpen);
+  computer?.update();visor.show(wearingSuit&&active);map?.update(active&&!engine.labWork&&!engine.dialogOpen);
  }};
  engine.setCleanup(()=>{solar?.dispose();fall?.dispose();lem?.dispose();sound?.dispose();pressure?.dispose();vent?.dispose();pickup?.dispose();visor?.dispose();map?.dispose();computer?.dispose();stations.forEach(s=>s.dispose());loading.stop();notice.dispose();for(const ex of objects)ex.animation?.dispose();world.restore();engine.portalParts.forEach(({object})=>object.visible=true);});
  return {world,base,objects,physics,loading,bag,transfers,suit,niche,delivered,stations,computer,moonProgress,fall,lem,pickup,departure,solar,bonusCase,launchPad,science,get wearingSuit(){return wearingSuit;}};

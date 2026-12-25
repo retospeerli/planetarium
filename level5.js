@@ -1,20 +1,20 @@
 import {CABIN,atmosphereRows,createMarsAtmosphere} from './mars-atmosphere.js?v=1.46';
-import {buildCobot,openProgram} from './mars-cobot.js?v=1.46';
+import {buildCobot,openProgram} from './mars-cobot.js?v=1.47';
 import {THREE,EYE} from './engine.js?v=5.25';
 import {createMastAnimation,MAST_END} from './perseverance-mast.js?v=1.43';
 import {MARS_EXHIBITS} from './exhibits.js?v=1.09';
 import {surfaceRoom,wheelTracks} from './surface-world.js?v=1.42';
-import {installPlanetPhysics} from './habitat-base.js?v=1.39';
+import {installPlanetPhysics} from './habitat-base.js?v=1.48';
 import {startModelLoading} from './model-loader.js?v=1.15';
 import {nearestTask} from './task-guidance.js?v=1.29';
 import {shuffledOptions} from './solar-mission.js?v=1.33';
 import {MARS_HALF,FLOOR,ROVER_LAYOUT,ROCKS,FACTS,SOLAR_SITES,DOMES,LAUNCH,LANDER,ROOMS,LOCK,indoors,inLock,inRamp,marsRelief,solarHillHeight,RADIO_SITE,MARS_PALETTE,ENERGY_ITEMS,SOJOURNER_RETURN} from './mars-layout.js?v=1.46';
 import {createMarsKit,V,PI} from './mars-render.js?v=1.42';
-import {buildMarsHabitat} from './mars-habitat.js?v=1.46';
-import {buildGreenhouses,buildMarsSolar,buildMarsLaunch} from './mars-field.js?v=1.46';
+import {buildMarsHabitat} from './mars-habitat.js?v=1.48';
+import {buildGreenhouses,buildMarsSolar,buildMarsLaunch} from './mars-field.js?v=1.48';
 import {createMarsExpedition,STAGE} from './mars-mission.js?v=1.46';
 import {createMarsWeather} from './mars-weather.js?v=1.46';
-import {cartography} from './mars-map.js?v=1.46';
+import {cartography} from './mars-map.js?v=1.48';
 import {buildRadioStation} from './mars-radio.js?v=1.46';
 export {MARS_HALF,ROVER_LAYOUT};
 export const INSTRUCTIONS='Ziehe den Raumanzug in der Schleuse an und gehe zu den Treibhäusern. M öffnet die Geländekarte. Beachte die Funkmeldungen und erledige die Aussenmissionen. Leertaste: Mars-Sprung.';
@@ -74,7 +74,7 @@ export function buildLevel(engine){
  }
  const base=buildMarsHabitat(engine,world,kit,notice,objects,makeModel);
  const solar=buildMarsSolar(engine,world,kit,mission,notice,()=>base.worn,()=>mission.field);
- const launch=buildMarsLaunch(engine,world,kit,notice,()=>base.worn,()=>mission.complete);
+ const launch=buildMarsLaunch(engine,world,kit,notice,()=>base.worn,()=>mission.complete,()=>mission.solar.every(Boolean));
  const greenhouses=buildGreenhouses(engine,world,kit,mission,notice,()=>base.worn);
  const plants=[...base.plantSites,...greenhouses.plantSites];
  // Load every uploaded plant GLB exactly once. Scene-instance clones share
@@ -179,8 +179,6 @@ export function buildLevel(engine){
  }
  // Preserve the Mars globe. The nonmission asteroid and moon exhibits
  // are intentionally no longer loaded in this level.
- const marsGlobe=MARS_EXHIBITS.find(m=>m.name==='Mars');
- if(marsGlobe)objects.push(makeModel({...marsGlobe,x:-5.05,z:30.9,lifeSize:true,fit:'horizontal',size:1.1,yaw:0},{position:V(-5.05,FLOOR+.91,30.9),onClick(){notice(marsGlobe.name,marsGlobe.kind);}}));
  for(const rock of ROCKS){
   const ex=makeModel({...rock,lifeSize:true,fit:'horizontal',embedGround:rock.terrainScan?0:.032},{solid:true,onClick(ex){
    if(rock.fixed||ex.state==='lab'){notice(rock.name,rock.info);return;}

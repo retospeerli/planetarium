@@ -2,15 +2,15 @@ import {deskPlanetRadius,SATURN_DESK,ROW_SUN_DEFAULT_RADIUS,ROW_SUN_TRUE_RADIUS,
 import {nearestTask} from './task-guidance.js?v=1.29';
 import {buildPlanetPodium} from './planet-podium.js?v=1.31';
 import {createPlanetAudio} from './planet-audio.js?v=1.36';
-import {buildEarthDayModel} from './earth-day-model.js?v=1.38';
+import {buildEarthDayModel} from './earth-day-model.js?v=1.44';
 import {tableFrame,roundedSlab} from './lab-furniture.js?v=1.27';
 import {installWallVideo} from './wall-video.js?v=1.32';
-import {EARTH_TRACK_X,EARTH_TRACK_Y,EARTH_TRACK_Z,EARTH_DESK,QUIZ_DESKS,VIDEO_SCREEN,FALL_STATION} from './level3-layout.js?v=1.34';
-import {MODEL_ORBIT_LENGTH} from './earth-day-physics.js?v=1.34';
+import {EARTH_TRACK_X,EARTH_TRACK_Y,EARTH_TRACK_Z,EARTH_DESK,QUIZ_DESKS,VIDEO_SCREEN,FALL_STATION} from './level3-layout.js?v=1.44';
+import {MODEL_ORBIT_LENGTH} from './earth-day-physics.js?v=1.44';
 import {THREE,box} from './engine.js?v=5.25';
 import {PLANET_INFO} from './astro.js';
 import {V,TAU,texture,mat,room,panel,display,button,solarVisual,litMaterial,orientBody} from './astro-room.js?v=1.29';
-import {buildDropChambers} from './drop-experiment.js?v=1.27';
+import {buildDropChambers} from './drop-experiment.js?v=1.48';
 import {PLANETS,DAY,SOLAR_MAX,historicalDate,historicalFields,historicalText,validSolarDate,advanceSolar,longPlanetPosition} from './solar-long-ephemeris.js?v=1.24';
 import {RADII,AXES,HALF,HALF_DEPTH,ROW_Z,ROW_Y,SIZE_SCALE,shapeFactors,LINE_X,ORBIT_RADII,ORBIT_MODEL_RADII,ORBIT_CENTER,LABEL_START_Z,LABEL_SLOT_Z,labelOrder,createSolarMission,QUIZZES,shuffledOptions,STATION_KEYS,REAL_SPEED,spinSpeed} from './solar-mission.js?v=1.32';
 export {RADII,AXES} from './solar-mission.js?v=1.32';
@@ -216,7 +216,7 @@ export function buildLevel(engine){
  const audio=createPlanetAudio();let pulse=0;
  const earthDemo=buildEarthDayModel(root,images.Earth);
  function earthStart(){earthDemo.start();audio.startEarthDay();}
- engine.register(earthDemo.earth,{interactive:true,solid:false,hoverHint:'Erdtag-Animation neu starten',onClick:earthStart});
+ engine.register(earthDemo.earth,{interactive:true,solid:false,hoverHint:'Erdtag · Start am 21. März (Tagundnachtgleiche)',onClick:earthStart});
  function wallName(key,x,z,yaw,y=2.10){
   const label=panel(1.36,.35,QUIZZES[key].name);label.refresh(QUIZZES[key].name,'#26343e','#e9f3f7');label.mesh.position.set(x,y,z);label.mesh.rotation.y=yaw;root.add(label.mesh);return label.mesh;
  }
@@ -269,7 +269,7 @@ export function buildLevel(engine){
   let animationButton=null;
   if(key==='Earth'){
    const control=new THREE.Group();control.position.set(.46,.737,-.26);control.rotation.x=-Math.PI/2;desk.add(control);
-   animationButton=button(engine,control,0,0,'Start · Erdtag',earthStart,{w:.90,h:.28}).mesh.parent;
+   animationButton=button(engine,control,0,0,'Erdtag · 21. März',earthStart,{w:.90,h:.28}).mesh.parent;
   }
   return {key,desk,globe,globeRoot,animationButton,...questionButton(desk,key,i,saturn?{x:SATURN_DESK.quizX}:undefined)};
  });

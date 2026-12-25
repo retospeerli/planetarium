@@ -1,6 +1,6 @@
 import {LAUNCH_QUIZ} from './mars-launch-quiz.js?v=1.46';
 import {shuffledOptions} from './solar-mission.js?v=1.33';
-import {greenhouseAccess} from './mars-greenhouse.js?v=1.46';
+import {greenhouseAccess} from './mars-greenhouse.js?v=1.48';
 import {THREE} from './engine.js?v=5.25';
 import {buildRoundPressureDoor} from './moon-airlock-hardware.js?v=1.39';
 import {V,PI,ease} from './mars-render.js?v=1.42';
@@ -133,26 +133,15 @@ export function buildMarsSolar(engine,world,k,mission,notice,wearing,canService=
 }
 // Fictional launch infrastructure: an equipped ascent tower, ground-level
 // pressurised transfer capsule, fuel/umbilical hardware and landing area.
-export function buildMarsLaunch(engine,world,k,notice,wearing,ready){
+export function buildMarsLaunch(engine,world,k,notice,wearing,ready,solarReady=ready){
  const {mat,M,mesh,b,slab,cyl,ring,rod,tube,group,collider,aabb,bolt,light}=k;
  const g=group(world.root,LAUNCH.x,world.height(LAUNCH.x,LAUNCH.z),LAUNCH.z);g.name='Mars · Startrampe';
  const concrete=world.terrain.material.clone();concrete.vertexColors=false;
  cyl(g,LAUNCH.r,.24,concrete,0,.12,0);cyl(g,6.1,.75,mat.dark,0,.54,0);cyl(g,5.8,.12,mat.edge,0,.98,0);
  // Engine exhaust channels, steel gantry and open lattice tower.
  for(const side of [-1,1]){b(g,2.2,.68,8,mat.gasket,side*4.0,.40,0);b(g,2.4,.14,8,mat.edge,side*4.0,.82,0);}
- const tower=group(g,-8.5,0,0),tw=2.9,th=60;
- for(const x of [-tw/2,tw/2])for(const z of [-tw/2,tw/2])rod(tower,V(x,.27,z),V(x,th,z),.105,mat.steel);
- for(let y=.45;y<th;y+=3.3){
-  for(const s of [-1,1]){
-   rod(tower,V(-tw/2,y,s*tw/2),V(tw/2,y,s*tw/2),.060,mat.edge);
-   rod(tower,V(s*tw/2,y,-tw/2),V(s*tw/2,y,tw/2),.060,mat.edge);
-   if(y+3.3<th){rod(tower,V(-tw/2,y,s*tw/2),V(tw/2,y+3.3,s*tw/2),.035);rod(tower,V(tw/2,y,s*tw/2),V(-tw/2,y+3.3,s*tw/2),.035);}
-  }
-  if(Math.round(y/3.3)%3===0){b(tower,tw+.32,.12,tw+.32,mat.dark,0,y,0);for(const s of [-1,1])rod(tower,V(s*1.63,y+.90,-1.63),V(s*1.63,y+.90,1.63),.028);}
- }
- for(const y of [14,29,46,60]){rod(g,V(-8.5,y,0),V(-3.9,y,.1),.17,mat.steel);rod(g,V(-8.5,y-2.2,0),V(-3.9,y,.1),.105,mat.edge);}
- const lamps=[];for(let y=3;y<th;y+=6){const m=M(0x48413a,{emissive:0x000000,emissiveIntensity:0});cyl(tower,.11,.16,m,1.50,y,-1.50);lamps.push(m);}
- aabb(LAUNCH.x-8.5,30,LAUNCH.z,3.2,60,3.2);aabb(LAUNCH.x,.6,LAUNCH.z,12.0,1.2,12.0);
+ // A single integrated steel launch tower around the lift, not a second tower.
+ const lamps=[];aabb(LAUNCH.x,.6,LAUNCH.z,12.0,1.2,12.0);
  // Horizontal tanks plus trunk line to pad.
  for(const x of [8.1,10.0]){const tank=cyl(g,.75,3.1,mat.shell,x,.94,-3.8,'z');for(const z of [-5.35,-2.25]){const sphere=mesh(g,new THREE.SphereGeometry(.75,24,16),mat.shell,x,.94,z);sphere.scale.z=.45;}for(const z of [-4.6,-3.1])b(g,1.42,.24,.18,mat.dark,x,.24,z);collider(tank);}
  tube(g,[V(9,.30,-1.8),V(7,.26,-1.0),V(6.9,.4,1.1),V(5.6,.50,1.1)],.065,mat.steel);
@@ -164,6 +153,32 @@ export function buildMarsLaunch(engine,world,k,notice,wearing,ready){
  // Open portal, roof with aperture over lift, structural corners.
  for(const s of [-1,1]){b(cabin,1.7,h,.18,mat.shell,s*2.05,h/2,D/2-.09);collider(cabin.children.at(-1));b(cabin,1.65,.16,D,mat.shell,s*2.08,h,0);}
  b(cabin,2.5,.16,1.3,mat.shell,0,h,-2.05);b(cabin,2.5,.16,1.1,mat.shell,0,h,2.15);
+ // Welded steel lattice around the lift shaft. Clear openings at ground
+ // and boarding levels; cross-braces are on the outside, never in the car.
+ const steelRed=M(0x58656b,{metalness:.8,roughness:.35}),paint=M(0x8b4e34,{metalness:.35,roughness:.44}),tw=4.7,td=4.5,th=top+3.0;
+ for(const x of [-tw/2,tw/2])for(const z of [-td/2,td/2]){
+  b(cabin,.28,th,.28,steelRed,x,th/2,z);b(cabin,.64,.18,.64,mat.edge,x,.18,z);
+  for(const dx of [-.22,.22])for(const dz of [-.22,.22])bolt(cabin,x+dx,.29,z+dz,'y',.052);
+ }
+ for(let y=3.4;y<th;y+=3.4){
+  for(const side of [-1,1]){
+   b(cabin,tw+.28,.22,.20,paint,0,y,side*td/2);b(cabin,.20,.22,td+.28,paint,side*tw/2,y,0);
+   if(y+3.4<=th){for(const face of [-1,1])rod(cabin,V(side*tw/2,y,face*td/2),V(side*tw/2,y+3.4,-face*td/2),.06,steelRed);
+    if(y<top-3.4)for(const face of [-1,1])rod(cabin,V(face*tw/2,y,side*td/2),V(-face*tw/2,y+3.4,side*td/2),.055,steelRed);}
+   b(cabin,.44,.30,.44,mat.edge,side*tw/2,y,td/2);
+  }
+  if(Math.round(y/3.4)%3===0){
+   const m=M(0x7e776a,{emissive:0x000000,emissiveIntensity:0});
+   b(cabin,.25,.19,.19,mat.dark,tw/2,y-.18,-td/2);
+   b(cabin,.20,.12,.075,m,tw/2,y-.18,-td/2-.11);lamps.push({m,l:light(cabin,tw/2,y-.15,-td/2-.25,0,0xffc28c,12)});
+  }
+ }
+ for(const x of [-2.3,2.3]){rod(cabin,V(x,0,2.1),V(x,3.4,2.1),.13,steelRed);}
+ // Service bridge cantilever and truss connect directly to the lift structure.
+ for(const x of [-1.08,1.08]){
+  rod(cabin,V(x,top-.38,-2.0),V(x,top-.38,-10.16),.095,steelRed);
+  rod(cabin,V(x,top-2.4,-2.0),V(x,top-.38,-10.16),.075,paint);
+ }
  const lx=0,lz=-.15,L=2.18,lift=group(cabin,lx,.24,lz);
  slab(lift,L,.16,L,mat.edge,0,-.08,0,.04);
  // Unpressurised windowed lift cage, in which the astronaut remains suited.
@@ -225,7 +240,7 @@ export function buildMarsLaunch(engine,world,k,notice,wearing,ready){
    if(feet>baseY+top-.45&&Math.abs(p.z-doorZ)<.25&&Math.abs(p.x)<1.1&&doorOpen<.95)return true;
    return false;},
   update(dt){const unlocked=available();qscreen.set('STARTKONTROLLE',[unlocked?'AUFZUG FREI':'MISSION AUSSTEHEND','MARSDRUCK · ANZUG']);liftLamp.emissive.setHex(unlocked?0x44c68b:0xaa5c1e);
-   if(unlocked)for(const m of lamps){m.emissive.setHex(0xffae68);m.emissiveIntensity=2.0;}
+   for(const {m,l} of lamps){const powered=solarReady();m.emissive.setHex(powered?0xffae68:0x000000);m.emissiveIntensity=powered?2.0:0;l.intensity=powered?30:0;}
    if(moving){const p=engine.camera.position,old=height,target=atTop?top:.24;height+=Math.sign(target-height)*Math.min(Math.abs(target-height),dt*5.2);lift.position.y=height;if(onLift(p.x,p.z))p.y+=height-old;
     if(height===target){moving=false;barrier.visible=atTop;arrived=atTop;rear.visible=!arrived;}}
    const p=engine.camera.position,loc=local(p.x,p.z);

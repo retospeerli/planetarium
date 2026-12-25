@@ -1,6 +1,6 @@
 import {THREE} from './engine.js?v=5.25';
 import {V,PI} from './mars-render.js?v=1.42';
-import {lunarAirlockState} from './moon-airlock.js?v=1.45';
+import {lunarAirlockState} from './moon-airlock.js?v=1.48';
 import {buildDoorButton,buildPressureLever} from './moon-airlock-hardware.js?v=1.45';
 import {pressureAt} from './mars-atmosphere.js?v=1.46';
 // A vestibule through the glass shell. Doors interlock at cabin/Mars pressure;
@@ -13,8 +13,8 @@ export function greenhouseAccess(engine,world,k,g,r,di,mission,notice,wearing){
  const inDome=(x,z)=>{const p=local(x,z);return Math.hypot(p.x,p.z)<r-.10&&p.z>inner;};
  const vestibule=group(g,0,0,(outer+inner)/2),depth=inner-outer;
  b(vestibule,1.96,.19,depth,mat.edge,0,.265,0);
- b(vestibule,1.96,.15,depth,mat.shell,0,2.66,0);
- for(const s of [-1,1]){b(vestibule,.15,2.4,depth,mat.shell,s*.93,1.49,0);rod(vestibule,V(s*.97,.42,-depth/2),V(s*.97,.42,depth/2),.038,mat.steel);}
+ b(vestibule,1.96,.15,depth+1.80,mat.shell,0,2.66,0);
+ for(const s of [-1,1]){b(vestibule,.15,2.4,depth+1.80,mat.shell,s*.93,1.49,0);rod(vestibule,V(s*.97,.42,-depth/2),V(s*.97,.42,depth/2),.038,mat.steel);}
  const ramp=b(g,1.72,.10,1.10,mat.edge,0,.15,outer-.55);ramp.rotation.x=-Math.atan2(.36,1.1);
  const doors=[],controls=[],display=screen(vestibule,.59,.36,-.80,1.9,0,'DRUCK',['101.33 kPa']);display.root.rotation.y=PI/2;
  for(const [i,z] of [outer,inner].entries()){
@@ -23,13 +23,13 @@ export function greenhouseAccess(engine,world,k,g,r,di,mission,notice,wearing){
   const leaves=[-1,1].map(s=>{const q=group(frame,s*.43,0,0);slab(q,.86,2.10,.13,mat.steel,0,1.05,0,.05);slab(q,.69,1.81,.035,mat.shell,0,1.05,.09,.04);return q;});doors.push(leaves);
   // Controls stand clear of the shell and the moving door leaves on BOTH sides.
   for(const side of [-1,1]){
-   const zz=z+side*.58,xx=.69;
-   b(g,.105,1.50,.105,mat.edge,xx,.36+.75,zz);
-   const button=buildDoorButton(engine,g,{x:xx,y:1.66,z:zz+side*.08,yaw:side===1?0:PI,label:'Gewächshaus · Türtaster',door:air.doors[i],allowed:()=>!air.cycle&&(i?air.pressure>.999:air.pressure<.001)&&air.doors[1-i].open<.001,action(){if(!wearing()){notice('Gewächshaus','Zutritt im Raumanzug.');return;}const q=air.request(i);if(!q.ok)notice('Gewächshaus-Schleuse',q.reason);}});
+   const zz=z+side*.58,xx=.82;
+   // Flush, wall-mounted enclosure on the extended pressure wall.
+   const button=buildDoorButton(engine,g,{x:xx,y:1.66,z:zz,yaw:-PI/2,label:'Gewächshaus · Türtaster',door:air.doors[i],allowed:()=>!air.cycle&&(i?air.pressure>.999:air.pressure<.001)&&air.doors[1-i].open<.001,action(){if(!wearing()){notice('Gewächshaus','Zutritt im Raumanzug.');return;}const q=air.request(i);if(!q.ok)notice('Gewächshaus-Schleuse',q.reason);}});
    engine.objects.get(button.root).allowAfterComplete=true;controls.push(button);
   }
  }
- const leverParent=group(g,.43,0,(outer+inner)/2-18.83);
+ const leverParent=group(g,.36,0,(outer+inner)/2-18.83);
  const lever=buildPressureLever(engine,leverParent,{floor:.36,air,environment:f=>pressureAt(f).toFixed(2)+' kPa',action(){const p=engine.camera.position,q=air.togglePressure({inside:inLock(p.x,p.z),worn:wearing()});if(!q.ok)notice('Gewächshaus-Schleuse',q.reason);}});
  engine.objects.get(lever.root).allowAfterComplete=true;
  light(vestibule,0,2.45,0,5,0xdef2ff,3);
@@ -45,9 +45,9 @@ export function greenhouseAccess(engine,world,k,g,r,di,mission,notice,wearing){
  }});
  function floorAt(x,z,h){const p=local(x,z);if(inDome(x,z)||inLock(x,z))return y+.36;if(Math.abs(p.x)<half&&p.z>=outer-1.1&&p.z<outer)return Math.max(h,y+.36*(p.z-outer+1.1)/1.1);return h;}
  function blocked(x,z,feet){
-  const p=local(x,z),d=Math.hypot(p.x,p.z),corridor=Math.abs(p.x)<half-.10&&p.z>=outer-.4&&p.z<=inner+.3;
+  const p=local(x,z),d=Math.hypot(p.x,p.z),corridor=Math.abs(p.x)<half-.10&&p.z>=outer-.95&&p.z<=inner+.95;
   if(feet>y+2.95)return false;
-  if(p.z>outer-.10&&p.z<inner+.12&&Math.abs(p.x)>=half-.10&&Math.abs(p.x)<1.19)return true;
+  if(p.z>outer-.90&&p.z<inner+.90&&Math.abs(p.x)>=half-.10&&Math.abs(p.x)<1.19)return true;
   if(Math.abs(d-r)<.24&&!corridor)return true;
   if(corridor)for(const [i,z] of [outer,inner].entries())if(Math.abs(p.z-z)<.28&&(air.doors[i].open<.94||!wearing()))return true;
   return false;

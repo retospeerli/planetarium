@@ -232,11 +232,11 @@
       // eine defekte Level-Abhängigkeit darf die anderen Räume nicht blockieren.
       const [{normalizeName, validateName, codeForLevel, levelFromCode, LEVEL_COUNT},
              {LabEngine}] = await Promise.all([
-        import('./crypto.js?v=1.03'), import('./engine.js?v=5.25.8')
+        import('./crypto.js?v=1.03'), import('./engine.js?v=5.25.48')
       ]);
       const levelResults = await Promise.allSettled([
         import('./level0.js?v=1.33'), import('./level1.js?v=1.33'), import('./level2.js?v=1.33'),
-        import('./level3.js?v=1.44'), import('./level4.js?v=1.46'), import('./level5.js?v=1.46'), import('./level6.js?v=1.33'), import('./level7.js?v=1.33')
+        import('./level3.js?v=1.48'), import('./level4.js?v=1.48'), import('./level5.js?v=1.48'), import('./level6.js?v=1.33'), import('./level7.js?v=1.33')
       ]);
       const levelModules = levelResults.map(result=>result.status==='fulfilled'?result.value:null);
       const LEVEL_BUILDERS = Object.freeze(levelModules.map((module, number) => {
@@ -260,7 +260,7 @@
         LEVEL_BUILDERS[levelNumber](engine);
       }
       let player = '', level = 0, activeCode = null, activeQuiz = null, fadeRevision = 0, pendingBlack=false;
-      let progress=createRewardProgress(LEVEL_COUNT), successor=0, launchClip=null;
+      let progress=createRewardProgress(LEVEL_COUNT), successor=0, launchClip=null, transferActive=false;
       const progressKey=name=>'planetarium.completed.v2:'+name;
       const oldProgressKey=name=>'planetarium.completed.v1:'+name;
       function restoreProgress(name,fresh=false){
@@ -279,7 +279,8 @@
       }
       function saveProgress(){try{localStorage.setItem(progressKey(player),JSON.stringify(progress.snapshot()));}catch{/* Spielstand bleibt im Arbeitsspeicher. */}}
       function skipCurrent(){
-        if(!masterActive||level>LEVEL_COUNT||engine.state!=='playing'||engine.dialogOpen)return false;
+        if(!masterActive||level>LEVEL_COUNT||engine.state!=='playing'||engine.dialogOpen||engine.airborne)return false;
+        if(transferActive){finishTransfer();return false;}
         if(engine.ride)engine.leaveRide();
         return engine.completeLevel();
       }
@@ -346,7 +347,7 @@
       document.addEventListener('keydown',e=>{if(e.key==='Escape'&&activeQuiz){e.preventDefault();closeQuiz();}});
       // Zurück zur Startseite und zum leeren Labor.
       function home() {
-        clearFade(); pendingBlack=false; activeCode=null; activeQuiz=null; engine.stop(); engine.clearLevel(); engine.resetRoom();
+        clearFade(); transferActive=false; pendingBlack=false; activeCode=null; activeQuiz=null; engine.stop(); engine.clearLevel(); engine.resetRoom();
         $('newName').value = player;
         $('loginName').value = player;
         $('newError').textContent = $('loginError').textContent = '';
@@ -366,6 +367,7 @@
         show('instructions'); $('go').focus();
       }
       function startLevel(fromBlack=false) {
+        transferActive=false;
         try {
           if(level===FINAL_REWARD&&!canEnterReward(progress,masterActive))throw new Error('Das Finale wird erst nach Abschluss aller Level freigeschaltet.');
           const revision=++fadeRevision;
@@ -383,16 +385,27 @@
           }
         } catch (err) { clearFade(); engine.stop(); show('fatal'); $('fatalText').textContent = err.message; $('fatalHome').hidden=false; console.error(err); }
       }
+      // Zwischenlevel ohne eigenen Levelcode und ohne Fortschrittseintrag.
+      // Die normale Abschlussroutine läuft erst NACH Einstieg und Startvideo.
+      async function startTransfer(){
+        const revision=++fadeRevision;transferActive=true;blackout.classList.add('black');
+        engine.stop();engine.clearLevel();engine.resetRoom();
+        try{
+          const {buildSaturnTransfer}=await import('./launch-experience.js?v=1.48');
+          if(revision!==fadeRevision||!transferActive)return;
+          engine.setLevelNumber(3);buildSaturnTransfer(engine,finishTransfer);
+          show(null);engine.start();engine.canvas.focus({preventScroll:true});
+          requestAnimationFrame(()=>requestAnimationFrame(()=>{if(revision===fadeRevision)blackout.classList.remove('black');}));
+        }catch(err){transferActive=false;clearFade();engine.stop();show('fatal');$('fatalText').textContent=err.message;$('fatalHome').hidden=false;console.error(err);}
+      }
+      function finishTransfer(){
+        if(!transferActive||launchClip)return;
+        engine.stop();engine.state='won';blackout.classList.add('black');
+        launchClip=showLocalVideo({src:APOLLO_LAUNCH_VIDEO,title:'Apollo 11 · Raketenstart',transition:true,admin:masterActive,onClose(){launchClip=null;transferActive=false;finishSuccess();}});
+      }
       function showSuccess() {
-        // onWin wird von der Engine erst nach dem tatsächlichen Türdurchgang ausgelöst.
         if(level>LEVEL_COUNT)return;
-        if(level===3){
-          // After the actual door crossing, play Apollo launch; only then show
-          // the existing success/code popup (or continue in master mode).
-          if(launchClip)return;
-          launchClip=showLocalVideo({src:APOLLO_LAUNCH_VIDEO,title:'Apollo 11 · Raketenstart',transition:true,admin:masterActive,onClose(){launchClip=null;finishSuccess();}});
-          return;
-        }
+        if(level===3){if(!transferActive)startTransfer();return;}
         finishSuccess();
       }
       function finishSuccess(){
@@ -471,7 +484,7 @@
       $('doorCancel').addEventListener('click',closeCode);
       document.addEventListener('keydown',e=>{if(e.key==='Escape'&&activeCode){e.preventDefault();closeCode();}});
       $('go').addEventListener('click',()=>{const fromBlack=pendingBlack;pendingBlack=false;startLevel(fromBlack);});
-      const restart=()=>{engine.stop();if(level===1)prepare(player,level);else startLevel();};
+      const restart=()=>{if(transferActive){clearFade();startTransfer();return;}engine.stop();if(level===1)prepare(player,level);else startLevel();};
       $('reset').addEventListener('click',restart);
       $('next').addEventListener('click', () => { if(engine.state!=='won')return; if(successor===FINAL_REWARD){if(canEnterReward(progress,masterActive)){level=FINAL_REWARD;startLevel(true);}}else prepare(player,successor,true); });
       document.querySelectorAll('.home').forEach(b => b.addEventListener('click', home));

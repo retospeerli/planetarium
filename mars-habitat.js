@@ -2,7 +2,7 @@ import {CABIN,pressureAt,atmosphereRows} from './mars-atmosphere.js?v=1.46';
 import {THREE,EYE} from './engine.js?v=5.25';
 import {FLOOR,CEILING,LOCK,ROOMS,indoors,inLock,inRamp,roomAt,floorAt} from './mars-layout.js?v=1.46';
 import {V,PI,ease} from './mars-render.js?v=1.42';
-import {lunarAirlockState} from './moon-airlock.js?v=1.45';
+import {lunarAirlockState} from './moon-airlock.js?v=1.48';
 import {buildRoundPressureDoor,buildDoorButton,buildPressureLever} from './moon-airlock-hardware.js?v=1.45';
 import {buildSuitNiche,createVisor,createPressureSound,createVentSound} from './moon-base.js?v=1.23';
 const Y=FLOOR,H=CEILING;
@@ -114,7 +114,7 @@ export function buildMarsHabitat(engine,world,k,notice,objects,makeModel){
   const res=air.request(i);if(!res.ok)notice('Luftschleuse',res.reason);
  }
  for(let i=0;i<2;i++)for(const s of [-1,1]){
-  const g=buildDoorButton(engine,root,{x:1.02,y:Y+1.39,z:gateZ[i]+s*.30,yaw:s===1?0:PI,label:'Drucktür-Taster',door:air.doors[i],allowed:()=>!air.cycle&&(i===0?air.pressure<.001&&worn:air.pressure>.999&&!worn)&&air.doors[1-i].open<.001,action:()=>request(i)});buttons.push(g);engine.objects.get(g.root).allowAfterComplete=true;
+  const g=buildDoorButton(engine,root,{x:1.20,y:Y+1.39,z:gateZ[i]+s*.19,yaw:s===1?0:PI,label:'Drucktür-Taster',door:air.doors[i],allowed:()=>!air.cycle&&(i===0?air.pressure<.001&&worn:air.pressure>.999&&!worn)&&air.doors[1-i].open<.001,action:()=>request(i)});buttons.push(g);engine.objects.get(g.root).allowAfterComplete=true;
  }
  const leverParent=group(root,0,0,12.77-18.83);const lever=buildPressureLever(engine,leverParent,{floor:Y,air,environment:f=>pressureAt(f).toFixed(2)+' kPa',action(){const a=air.togglePressure({inside:lockNow(),worn});if(!a.ok)notice('Druckausgleich',a.reason);}});
  engine.objects.get(lever.root).allowAfterComplete=true;
@@ -131,7 +131,7 @@ export function buildMarsHabitat(engine,world,k,notice,objects,makeModel){
  const command=console(-4.1,16.65,2.3,'BASIS · TELEMETRIE',atmosphereRows(CABIN),PI/2);
  const pc=console(4.1,16.65,2.3,'ROVER · MISSION',['FELDDATEN  0 / 6','SOLAR      0 / 3'],-PI/2);
  chair(root,-2.9,Y,16.65,-PI/2);chair(root,2.9,Y,16.65,PI/2);
- const central=table(root,2.7,1.1,0,Y,22.2);const hologram=group(central,0,.95,0);cyl(hologram,.45,.08,mat.dark);ring(hologram,.39,.019,mat.grow,0,.056,0,'y');
+ const central=table(root,1.05,.85,3.95,Y,18.65);const hologram=group(central,0,.95,0);cyl(hologram,.45,.08,mat.dark);ring(hologram,.39,.019,mat.grow,0,.056,0,'y');
  const globe=mesh(hologram,new THREE.SphereGeometry(.40,48,32),new THREE.MeshStandardMaterial({map:new THREE.TextureLoader().load('./assets/mars.webp'),roughness:.88,fog:false}),0,.52,0);
  monitors.push(command.s,pc.s);
  // Crew living: pressure-safe galley, restrained bunks, storage and fold-out table.
@@ -229,8 +229,25 @@ export function buildMarsHabitat(engine,world,k,notice,objects,makeModel){
  // Closed clear cover, with a distinct rim and gas-tight seals.
  mesh(sampleTray,new THREE.BoxGeometry(.97,.34,.024),mat.glass,0,.245,.22);mesh(sampleTray,new THREE.BoxGeometry(.97,.34,.024),mat.glass,0,.245,-.22);for(const x of [-.48,.48])mesh(sampleTray,new THREE.BoxGeometry(.024,.34,.44),mat.glass,x,.245,0);
  mesh(sampleTray,new THREE.BoxGeometry(.97,.024,.44),mat.glass,0,.426,0);
- // Interior equipment bay for former Mars globes and small exhibits.
- const rearTables=[];for(const [x,z,w] of [[-3.8,30.9,3.7],[.0,30.9,3.4],[3.8,30.9,3.7]])rearTables.push(table(root,w,1.10,x,Y,z));
+ // Workshop: original ray-rendered tool texture mounted on the rear wall.
+ const toolMap=new THREE.TextureLoader().load('./assets/surface/mars-workshop-tools.webp');toolMap.colorSpace=THREE.SRGBColorSpace;toolMap.anisotropy=Math.min(8,engine.renderer.capabilities.getMaxAnisotropy());
+ const toolboard=group(root,-3.05,Y+1.65,32.0,PI);
+ slab(toolboard,3.15,1.75,.08,mat.edge,0,0,0,.025);
+ mesh(toolboard,new THREE.PlaneGeometry(3.05,1.69),new THREE.MeshStandardMaterial({map:toolMap,roughness:.65,metalness:.08,fog:false}),0,0,.052);
+ for(const x of [-1.46,1.46])for(const y of [-.78,.78])bolt(toolboard,x,y,.061,'z',.025);
+ const spareRack=group(root,2.95,Y,31.55,PI);const rw=3.75,rd=.65;
+ for(const x of [-rw/2,rw/2])for(const z of [-rd/2,rd/2])b(spareRack,.07,2.50,.07,mat.steel,x,1.25,z);
+ for(const y of [.25,.82,1.39,1.96]){
+  slab(spareRack,rw,.065,rd,mat.edge,0,y,0,.018);
+  for(let i=0;i<4;i++){const x=-1.35+i*.88;
+   if(y===.25){cyl(spareRack,.24,.26,mat.gasket,x,y+.28,0,'z');cyl(spareRack,.14,.29,mat.steel,x,y+.28,0,'z');for(let j=0;j<8;j++){const a=j*PI/4;bolt(spareRack,x+Math.cos(a)*.10,y+.28+Math.sin(a)*.10,.16,'z',.017);}}
+   else if(y===.82){slab(spareRack,.65,.35,.47,mat.dark,x,y+.22,0,.045);b(spareRack,.52,.06,.04,mat.orange,x,y+.21,.26);}
+   else if(y===1.39){slab(spareRack,.57,.27,.41,mat.steel,x,y+.17,0,.035);for(const dx of [-.14,.14])cyl(spareRack,.045,.075,mat.teal,x+dx,y+.335,.09);}
+   else {slab(spareRack,.68,.21,.45,mat.shell,x,y+.14,0,.045);b(spareRack,.18,.055,.025,mat.gasket,x,y+.17,.24);}
+  }
+ }
+ collider(spareRack);
+ const workLight=light(root,-2.9,Y+2.55,29.6,22,0xe4f4ff,5);b(root,2.4,.08,.12,mat.grow,-3.0,Y+2.57,31.58);
  // Gas supply and filters on the back wall of the equipment bay.
  const services=group(root,-5.58,Y,28.5,PI/2);
  for(let i=0;i<3;i++){const xx=(i-1)*.48;cyl(services,.19,1.48,mat.steel,xx,.79,.17);mesh(services,new THREE.SphereGeometry(.19,24,12),mat.steel,xx,1.53,.17).scale.y=.46;cyl(services,.072,.15,mat.edge,xx,1.69,.17);ring(services,.19,.028,mat.dark,xx,.32,.17,'y');ring(services,.19,.028,mat.dark,xx,1.31,.17,'y');tube(services,[V(xx,1.77,.17),V(xx,1.96,.17),V(xx,2.00,.03)],.027,mat.teal);}
@@ -256,7 +273,7 @@ export function buildMarsHabitat(engine,world,k,notice,objects,makeModel){
   pressure.update(active&&(lockNow()||inCabin())?air.doors[1].open-oldInner:0);oldInner=air.doors[1].open;
   vent.update(active&&lockNow()&&!!air.cycle,air.pressure,air.cycle?.to===0);visor.show(worn&&active);globe.rotation.y+=dt*.10;
  }
- return {root,air,pc:pc.s,command:command.s,plantSites,rearTables,sampleTray,task,update,get worn(){return worn;},inCabin,lockNow,
+ return {root,air,pc:pc.s,command:command.s,plantSites,sampleTray,task,update,get worn(){return worn;},inCabin,lockNow,
   floorAt:(x,z)=>floorAt(world.height,x,z),ceilingAt:(x,z)=>indoors(x,z)?Y+H-.06:Infinity,
   blocked(x,z,feet){if(Math.abs(x)<1.45){for(let i=0;i<2;i++){if(Math.abs(z-gateZ[i])<.34&&(air.doors[i].open<.92||(i===0&&!worn)||(i===1&&worn)||i===0&&Math.abs(x)>.73))return true;}}return false;},
   dispose(){visor.dispose();pressure.dispose();vent.dispose();}
