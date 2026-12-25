@@ -1,4 +1,15 @@
-# Astronomie-Escape-Room V1.48
+# Astronomie-Escape-Room V1.49
+
+## V1.49 – Level 6: Orbitalmission mit ISS, Dragon, Hubble, Webb und Satellit
+
+- Start im nachempfundenen Innenraum einer Crew Dragon. Das hochgeladene Dragon-Modell ist ein Aussengehäuse; nach dem vereinfachten EVA-Übergang ist das Originalmodell von aussen sichtbar. ISS ca. 109 m Spannweite, Dragon ca. 8,1 m Gesamthöhe, Hubble ca. 13,2 m Länge, Webb ca. 21,2 m maximale Sonnenschildlänge; der nicht eindeutig identifizierte Satellit ist ein Beispielmodell (12 m).
+- Maus: freies Umsehen ohne vertikale Sperre. W/S exakt in/gegen die Blickrichtung, A/D seitlich, R/F oder Leertaste/C nach oben/unten relativ zum Körper, Q/E rollen um die Sichtachse, Shift schneller. Direkte vereinfachte Schubsteuerung ohne ungebremste Trägheit. Annäherungs-Kollisionsprüfung auf Modellmeshes. Keine Schwerkraftsprünge im Orbit (gemeinsamer freier Fall).
+- Blaues, direkt ins Bild eingeblendetes HUD; keine Aufgaben- oder Informations-Pop-ups. Vier Modellinspektionen durch Annäherung und Klick, anschliessend zurück zur Dragon. 1–4: explizit zeitgeraffter Transfer zwischen getrennten Missionsorten. F8/Admin bleibt möglich.
+- Erde aus nominaler ISS-Höhe 420 km, Inklination 51,6°, ~93 min Umlaufzeit; in massstäblichen lokalen Längen und korrekter scheinbarer Erdkugelgrösse (~139° Durchmesser). Tag/Nacht, Wolken, dünner Atmosphärenrand, Erdrotation und Orbitalbewegung; gerichtetes Sonnenlicht und Erdschatten, Selbstschatten und schwaches Erdreflexionslicht an Raumfahrzeugen. T schaltet 1×/10×/60× Modellzeit. Kreisbahnen, keine Live-ISS-Telemetrie. Hubble in separater erdnaher Referenzbahn (~483 km), Beispielsatellit 700 km; Webb im Umfeld von Sonne–Erde L2 (1,5 Mio. km von der Erde), nicht im Erdorbit. Webb-L2-Position und Hubble/Satellitenbahn sind didaktische Referenzmodelle, keine exakte Ephemeride.
+- Nach Level 5: eigener SLS-Zwischenlevel analog Apollo, 30 Sekunden im offenen Fahrzeug, begehbare Startrampe mit stählernem Startturm, verglaster Aufzug und Einstieg, animierter Start. SLS (ca. 98,2 m, Artemis II/Orion) ist eine getrennte Demonstration am Kennedy Space Center; keine Dragon- oder Mars-Trägerrakete. Der Level-6-Code wird erst nach dem Start vergeben; kein eigener Zwischenlevelcode oder neues Video nötig. Apollo-Zwischenlevel bleibt erhalten.
+- Alle sechs neuen GLBs befinden sich in assets/models/orbit/. Hubble war im älteren KHR_materials_pbrSpecularGlossiness-Format; die Texturen wurden für den r170-Loader nach Metal/Roughness übertragen. Geometrie, Gelenke und Originaldatei im Upload bleiben erhalten. Die restlichen fünf Modelle unverändert.
+- Prüfung: node tests/check.mjs, node tests/check-v148-geometry.mjs, node tests/check-v149-geometry.mjs (letztere beide mit lokalem Three.js 0.170.0, Modell-Dummys ausschliesslich im Test). GLB-Header, Modulpfade, Syntax, Dimensionen/Mathematik, Bewegung, EVA, Inspektionen, SLS-Fahrt/Lift/Start. Vollständiger WebGL-Sichttest mit GLTFLoader/CDN in dieser Umgebung nicht möglich.
+- Nur betroffene/neue Dateien im Update-ZIP. Bestehende Level 0–5, 7 und Audio/Video-Assets bleiben erhalten.
 
 ## V1.48 – Ballistische Sprünge, Schleusen, Marswerkstatt und Apollo-Zwischenlevel
 

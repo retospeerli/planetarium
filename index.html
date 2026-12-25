@@ -232,11 +232,11 @@
       // eine defekte Level-Abhängigkeit darf die anderen Räume nicht blockieren.
       const [{normalizeName, validateName, codeForLevel, levelFromCode, LEVEL_COUNT},
              {LabEngine}] = await Promise.all([
-        import('./crypto.js?v=1.03'), import('./engine.js?v=5.25.48')
+        import('./crypto.js?v=1.03'), import('./engine.js?v=5.25.49')
       ]);
       const levelResults = await Promise.allSettled([
         import('./level0.js?v=1.33'), import('./level1.js?v=1.33'), import('./level2.js?v=1.33'),
-        import('./level3.js?v=1.48'), import('./level4.js?v=1.48'), import('./level5.js?v=1.48'), import('./level6.js?v=1.33'), import('./level7.js?v=1.33')
+        import('./level3.js?v=1.48'), import('./level4.js?v=1.48'), import('./level5.js?v=1.48'), import('./level6.js?v=1.49'), import('./level7.js?v=1.33')
       ]);
       const levelModules = levelResults.map(result=>result.status==='fulfilled'?result.value:null);
       const LEVEL_BUILDERS = Object.freeze(levelModules.map((module, number) => {
@@ -281,6 +281,7 @@
       function skipCurrent(){
         if(!masterActive||level>LEVEL_COUNT||engine.state!=='playing'||engine.dialogOpen||engine.airborne)return false;
         if(transferActive){finishTransfer();return false;}
+        if(level===6&&engine.orbitAdminFinish){engine.orbitAdminFinish();return false;}
         if(engine.ride)engine.leaveRide();
         return engine.completeLevel();
       }
@@ -355,6 +356,7 @@
       }
       function prepare(name, number, fromBlack=false) {
         pendingBlack=fromBlack; player = name; level = number;
+        if(number===6){pendingBlack=false;startLevel(fromBlack);return;}
         $('instructionLevel').textContent = level===0?'Level 0 · Tutorial und Ausstellung':`Labor ${level} von ${LEVEL_COUNT}`;
         $('rideInstruction').hidden=number!==2;
         const surfaceLevel=number===4||number===5;
@@ -391,9 +393,9 @@
         const revision=++fadeRevision;transferActive=true;blackout.classList.add('black');
         engine.stop();engine.clearLevel();engine.resetRoom();
         try{
-          const {buildSaturnTransfer}=await import('./launch-experience.js?v=1.48');
+          const {buildSaturnTransfer,buildSlsTransfer}=await import('./launch-experience.js?v=1.49');
           if(revision!==fadeRevision||!transferActive)return;
-          engine.setLevelNumber(3);buildSaturnTransfer(engine,finishTransfer);
+          engine.setLevelNumber(level);if(level===5)buildSlsTransfer(engine,finishTransfer);else buildSaturnTransfer(engine,finishTransfer);
           show(null);engine.start();engine.canvas.focus({preventScroll:true});
           requestAnimationFrame(()=>requestAnimationFrame(()=>{if(revision===fadeRevision)blackout.classList.remove('black');}));
         }catch(err){transferActive=false;clearFade();engine.stop();show('fatal');$('fatalText').textContent=err.message;$('fatalHome').hidden=false;console.error(err);}
@@ -401,14 +403,17 @@
       function finishTransfer(){
         if(!transferActive||launchClip)return;
         engine.stop();engine.state='won';blackout.classList.add('black');
+        if(level===5){transferActive=false;finishSuccess();return;}
         launchClip=showLocalVideo({src:APOLLO_LAUNCH_VIDEO,title:'Apollo 11 · Raketenstart',transition:true,admin:masterActive,onClose(){launchClip=null;transferActive=false;finishSuccess();}});
       }
       function showSuccess() {
         if(level>LEVEL_COUNT)return;
         if(level===3){if(!transferActive)startTransfer();return;}
+        if(level===5){if(!transferActive)startTransfer();return;}
         finishSuccess();
       }
       function finishSuccess(){
+        if(level===6){engine.clearLevel();}
         if(masterActive){level=nextRoom(level,LEVEL_COUNT,progress,true);startLevel(true);return;}
         progress.record(level);saveProgress();
         successor=nextRoom(level,LEVEL_COUNT,progress);

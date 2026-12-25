@@ -6,17 +6,20 @@ import {startModelLoading} from './model-loader.js?v=1.15';
 import {installPlanetPhysics} from './habitat-base.js?v=1.48';
 import {createMarsKit,V,PI} from './mars-render.js?v=1.42';
 export const RIDE_SECONDS=30, SATURN_HEIGHT=110.6, ROCKET_FILE='./assets/models/apollo/saturn_v_-_nasa.glb';
-const LIFT_X=14,LIFT_Z=0,TOP=103.0,START=.20,PLATFORM=2.5;
+export const SLS_HEIGHT=98.2,SLS_FILE="./assets/models/orbit/nasa_artemis_ii_space_launch_system_sls.glb";
+const START=.20,PLATFORM=2.5;
 const clamp=THREE.MathUtils.clamp;
 export function ridePosition(t){const f=clamp(t/RIDE_SECONDS,0,1),u=f*f*(3-2*f);return V(82*(1-u)+10*u,0,188*(1-u)+23*u);}
-export function buildSaturnTransfer(engine,onBoard,{loadModels=startModelLoading}={}){
+export function buildSaturnTransfer(engine,onBoard,{loadModels=startModelLoading,variant="saturn"}={}){
+ const modern=variant==="sls",rocketName=modern?"SLS / Artemis II":"Saturn V",rocketFile=modern?SLS_FILE:ROCKET_FILE,rocketHeight=modern?SLS_HEIGHT:SATURN_HEIGHT;
+ const LIFT_X=modern?17:14,LIFT_Z=0,TOP=modern?89.5:103.0;
  engine.setPlanetariumMode(true);engine.setMainTableVisible(false);engine.portalParts.forEach(({object})=>object.visible=false);engine.interactionReach=2.4;
  const scene=engine.scene,old={bg:scene.background,fog:scene.fog,far:engine.camera.far,a:engine.ambientLight.intensity,m:engine.mainLight.intensity,f:engine.fillLight.intensity};
  engine.camera.far=1800;engine.camera.updateProjectionMatrix();engine.ambientLight.intensity=engine.mainLight.intensity=engine.fillLight.intensity=0;
  scene.background=new THREE.Color(0x8eb6d5);scene.fog=new THREE.FogExp2(0xb8cddd,.00078);
- const root=new THREE.Group();root.name='Kennedy Space Center · Apollo-Saturn V';engine.add(root,{solid:false});
+ const root=new THREE.Group();root.name='Kennedy Space Center · '+rocketName;engine.add(root,{solid:false});
  const k=createMarsKit(engine,{root}),{M,mat,b,slab,cyl,rod,group,mesh,bolt,screen,light}=k;
- const red=M(0xa63d30,{metalness:.53,roughness:.40}),redDark=M(0x6d2720,{metalness:.6,roughness:.44}),galv=M(0xa4acb1,{metalness:.75,roughness:.38}),dark=M(0x313c43,{metalness:.55,roughness:.55});
+ const red=M(modern?0x939ea5:0xa63d30,{metalness:.53,roughness:.40}),redDark=M(modern?0x49565e:0x6d2720,{metalness:.6,roughness:.44}),galv=M(0xa4acb1,{metalness:.75,roughness:.38}),dark=M(0x313c43,{metalness:.55,roughness:.55});
  const concrete=M(0xa8a39b,{roughness:.94}),road=M(0x565c5e,{roughness:.89}),grass=M(0x788759,{roughness:1}),w=M(0xf2e9d5,{roughness:.69});
  const hemi=new THREE.HemisphereLight(0xdceeff,0x8e8870,2.1),sun=new THREE.DirectionalLight(0xfff4da,3.3);sun.position.set(-135,170,75);sun.target.position.set(0,40,0);root.add(hemi,sun,sun.target);
  sun.castShadow=true;Object.assign(sun.shadow.camera,{left:-85,right:85,top:105,bottom:-85,near:1,far:430});sun.shadow.camera.updateProjectionMatrix();sun.shadow.mapSize.set(4096,4096);sun.shadow.normalBias=.06;
@@ -34,11 +37,11 @@ export function buildSaturnTransfer(engine,onBoard,{loadModels=startModelLoading
  for(let x=-9;x<=9;x+=1.5){b(root,.08,.20,.12,red,x,PLATFORM+.2,10.8);}
  const rocket=group(root,0,PLATFORM+.18,0);
  let phase='loading',error='',elapsed=0,disembarkT=0,disembarkFrom=null,liftHeight=START,liftFrom=START,liftTo=TOP,liftT=0;
- const ex={pivot:rocket,meta:{name:'Saturn V',file:ROCKET_FILE,lifeSize:true,fit:'height',size:SATURN_HEIGHT,groundModel:true},status:{refresh(msg,failed){if(failed){error=msg;phase='error';}}},onModelLoaded(){phase='ride';}};
+ const ex={pivot:rocket,meta:{name:rocketName,file:rocketFile,lifeSize:true,fit:'height',size:rocketHeight,groundModel:true},status:{refresh(msg,failed){if(failed){error=msg;phase='error';}}},onModelLoaded(){phase='ride';}};
  const loading=loadModels([ex]);
  // Single red launch umbilical tower, open steel sections, landings, ladder
  // rails, cable trays and articulated service arms based on the Apollo era.
- const tx=LIFT_X,tw=7.1,td=7.7,th=116;
+ const tx=LIFT_X,tw=7.1,td=7.7,th=modern?113:116;
  const tower=group(root,tx,0,LIFT_Z);
  for(const x of [-tw/2,tw/2])for(const z of [-td/2,td/2]){
   b(tower,.46,th,.46,red,x,th/2,z);b(tower,1.2,.25,1.2,galv,x,.13,z);
@@ -60,8 +63,8 @@ export function buildSaturnTransfer(engine,onBoard,{loadModels=startModelLoading
    const lm=M(0xf7ecd1,{emissive:0xffe5b7,emissiveIntensity:.8});b(tower,.28,.13,.15,lm,-tw/2+.28,y+.18,td/2-.25);
   }
  }
- for(const y of [19,34,49,66,82,94]){
-  const len=y<66?7.8:10.5;const a=group(tower,-tw/2+.05,y,-.24);
+ for(const y of modern?[18,34,52,69,81]:[19,34,49,66,82,94]){
+  const len=modern?(y<52?7.2:12.3):(y<66?7.8:10.5);const a=group(tower,-tw/2+.05,y,-.24);
   b(a,len,.35,1.16,red,-len/2,0,0);
   for(const z of [-.55,.55]){rod(a,V(0,-1.28,z),V(-len,0,z),.075,redDark);rod(a,V(0,.95,z),V(-len,.95,z),.033,galv);for(let x=0;x>-len;x-=.9)rod(a,V(x,0,z),V(x,.95,z),.028,galv);}
  }
@@ -82,7 +85,7 @@ export function buildSaturnTransfer(engine,onBoard,{loadModels=startModelLoading
  const gates=[-1,1].map(s=>{const g=group(car,s*L/2,0,0);for(const yy of [.34,1.08,2.11])rod(g,V(0,yy,-L/2+.05),V(0,yy,L/2-.05),.035,galv);return g;});
  for(const x of [-1.43,1.43])for(const z of [-1.43,1.43])b(tower,.10,TOP+3,.10,galv,x,(TOP+3)/2,z);
  // Ground entrance from the east, bridge extends west to the capsule.
- const bridgeMin=2.25,bridgeMax=tx-L/2+.35,bridgeHalf=1.12;
+ const bridgeMin=modern?2.55:2.25,bridgeMax=tx-L/2+.35,bridgeHalf=1.12;
  b(root,bridgeMax-bridgeMin,.17,2*bridgeHalf,galv,(bridgeMin+bridgeMax)/2,TOP-.085,0);
  for(const z of [-bridgeHalf,bridgeHalf]){rod(root,V(bridgeMin,TOP+1.05,z),V(bridgeMax,TOP+1.05,z),.049,galv);for(let x=bridgeMin;x<bridgeMax;x+=.62)rod(root,V(x,TOP,z),V(x,TOP+1.05,z),.035,galv);rod(root,V(bridgeMin,TOP-.35,z),V(bridgeMax,TOP-.35,z),.10,red);}
  const entry=group(root,bridgeMin+.10,TOP,0,PI/2);
@@ -96,7 +99,7 @@ export function buildSaturnTransfer(engine,onBoard,{loadModels=startModelLoading
  function beginLift(){if(phase!=='walk'||!inCar(engine.camera.position.x,engine.camera.position.z)||engine.airborne)return;phase='lift';liftFrom=liftHeight;liftTo=TOP;liftT=0;gates.forEach(o=>o.visible=true);}
  engine.register(control,{solid:false,interactive:true,hoverHint:'Aufzug starten',onClick:beginLift});
  let hatchOpen=false,doorProgress=0;
- engine.register(entry,{solid:false,interactive:true,hoverHint:'In die Saturn V einsteigen',onClick(){if(phase==='top')hatchOpen=true;}});
+ engine.register(entry,{solid:false,interactive:true,hoverHint:'In die '+rocketName+' einsteigen',onClick(){if(phase==='top')hatchOpen=true;}});
  // Open electric service vehicle, seats, sprung wheels, visible steering.
  const cart=group(root);cart.name='Offenes Besucherfahrzeug';const paint=M(0xe4e6e3,{metalness:.25,roughness:.37}),rubber=M(0x252b2c,{roughness:.84});slab(cart,1.7,.20,3.05,dark,0,.58,0,.09);slab(cart,1.52,.32,.92,paint,0,.83,-.89,.13);slab(cart,1.52,.20,.41,paint,0,.79,1.19,.08);
  const wheels=[];
@@ -122,7 +125,7 @@ export function buildSaturnTransfer(engine,onBoard,{loadModels=startModelLoading
   if(Math.hypot(x,z)>29)return true;
   for(const sx of [-1,1])for(const sz of [-1,1])if(Math.abs(x-(tx+sx*tw/2))<.72&&Math.abs(z-sz*td/2)<.72)return true;
   // Actual rocket hull and raised support deck cannot be walked through.
-  if(Math.hypot(x,z)<7.8||Math.abs(x)<11.6&&Math.abs(z)<10.9)return true;
+  if(Math.hypot(x,z)<(modern?10:7.8)||Math.abs(x)<11.6&&Math.abs(z)<10.9)return true;
   if(Math.abs(x-tx)<1.45&&Math.abs(z)>=L/2-.20&&Math.abs(z)<1.48)return true;
   // Ground entry is only the east side; the shaft remains closed elsewhere.
   if(Math.abs(z)<1.48&&x>tx-1.55&&x<tx-1.0)return true;
@@ -132,7 +135,12 @@ export function buildSaturnTransfer(engine,onBoard,{loadModels=startModelLoading
  engine.surfaceMovement=dt=>{if(phase==='walk'||phase==='top')walk(dt);};
  engine.surfaceJump=()=>{if(phase==='walk'||phase==='top')jump();};
  engine.surfaceAirborne=()=>['walk','top'].includes(phase)&&airborne();
- engine.setTaskProvider(()=>phase==='loading'?'Saturn V wird geladen …':phase==='error'?error:phase==='ride'?'Schau dich während der Fahrt zur Saturn V um.':phase==='disembark'?'Steige aus dem Fahrzeug.':phase==='walk'?'Gehe um die Triebwerke herum zum Aufzug im roten Startturm.':phase==='lift'?'Schau während der Fahrt zur Raketenspitze hinaus.':phase==='top'?(hatchOpen?'Gehe über den Steg in die Rakete.':'Gehe über den Steg. Schau dir die Aussicht an und klicke auf die Einstiegstür.'):'');
+ engine.setTaskProvider(()=>phase==='loading'?rocketName+' wird geladen …':phase==='error'?error:phase==='ride'?'Schau dich während der Fahrt zur '+rocketName+' um.':phase==='disembark'?'Steige aus dem Fahrzeug.':phase==='walk'?'Gehe um die Triebwerke herum zum Aufzug im Startturm.':phase==='lift'?'Schau während der Fahrt zur Raketenspitze hinaus.':phase==='top'?(hatchOpen?'Gehe über den Steg in die Rakete.':'Gehe über den Steg. Schau dir die Aussicht an und klicke auf die Einstiegstür.'):phase==='launch'?'Artemis-Start (Orion) · anschliessend eigenständige Dragon-Mission im Erdorbit.':'');
+ let launchT=0;const exhaust=new THREE.Group();rocket.add(exhaust);exhaust.visible=false;
+ if(modern){
+  const hot=new THREE.MeshBasicMaterial({color:0xfff1bb,transparent:true,opacity:.9,depthWrite:false}),outer=new THREE.MeshBasicMaterial({color:0xff8b42,transparent:true,opacity:.35,depthWrite:false});
+  for(const x of [-6.1,0,6.1]){const len=x===0?13:18;const flame=mesh(exhaust,new THREE.ConeGeometry(x===0?1.8:1.45,len,24,1,true),hot,x,-len/2,0);flame.rotation.z=PI;const halo=mesh(exhaust,new THREE.ConeGeometry(x===0?2.8:2.1,len*1.6,24,1,true),outer,x,-len*.8,0);halo.rotation.z=PI;}
+ }
  engine.surfaceFrame=dt=>{
   if(engine.state!=='playing')return;
   if(phase==='ride'){
@@ -153,8 +161,14 @@ export function buildSaturnTransfer(engine,onBoard,{loadModels=startModelLoading
   }
   display.set('LIFT',[Math.round(liftHeight)+' m']);
   if(hatchOpen){doorProgress=Math.min(1,doorProgress+dt*.9);hatch.rotation.y=-PI/2*doorProgress;}
-  if(phase==='top'&&hatchOpen&&doorProgress>.92&&engine.camera.position.x<bridgeMin+.11&&Math.abs(engine.camera.position.z)<.82){phase='boarded';engine.surfaceMovement=null;onBoard();}
+  if(phase==='top'&&hatchOpen&&doorProgress>.92&&engine.camera.position.x<bridgeMin+(modern?.18:.11)&&Math.abs(engine.camera.position.z)<.82){
+   if(modern){phase='launch';launchT=0;exhaust.visible=true;engine.camera.position.set(96,7,155);engine.camera.lookAt(0,rocketHeight*.55,0);engine.yaw=engine.camera.rotation.y;engine.pitch=engine.camera.rotation.x;}
+   else{phase='boarded';engine.surfaceMovement=null;onBoard();}
+  }
+  if(phase==='launch'){launchT+=dt;rocket.position.y=PLATFORM+.18+1.4*launchT*launchT;exhaust.scale.y=1+.09*Math.sin(launchT*43);engine.camera.lookAt(0,rocket.position.y+rocketHeight*.45,0);if(launchT>=15){phase='boarded';engine.surfaceMovement=null;onBoard();}}
  };
  engine.setCleanup(()=>{loading.stop();scene.background=old.bg;scene.fog=old.fog;engine.camera.far=old.far;engine.camera.updateProjectionMatrix();engine.ambientLight.intensity=old.a;engine.mainLight.intensity=old.m;engine.fillLight.intensity=old.f;engine.portalParts.forEach(({object})=>object.visible=true);});
  return {get phase(){return phase;},get elapsed(){return elapsed;},get liftHeight(){return liftHeight;}};
 }
+
+export function buildSlsTransfer(engine,onBoard,options={}){return buildSaturnTransfer(engine,onBoard,{...options,variant:"sls"});}

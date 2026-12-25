@@ -359,6 +359,7 @@ export class LabEngine {
   }
   applyView() {
     if(this.ride){this.updateRideCamera();return;}
+    if(this.spaceFlight){this.camera.updateMatrixWorld(true);return;}
     this.camera.rotation.set(this.pitch,this.yaw,0,'YXZ');
     this.camera.updateMatrixWorld(true);
   }
@@ -483,7 +484,7 @@ export class LabEngine {
   setPlanetariumMode(enabled=false) {
     this.roomHalf=enabled?5.5:ROOM;this.roomHalfX=null;
     this.circularWalk=false;this.groundHeight=null;this.walkBlocker=null;this.jumpTime=null;
-    this.surfaceMovement=null;this.surfaceJump=null;this.surfaceAirborne=null;this.surfaceFrame=null;this.levelInput=null;
+    this.surfaceMovement=null;this.surfaceJump=null;this.surfaceAirborne=null;this.surfaceFrame=null;this.levelInput=null;this.spaceFlight=null;
     this.doorShiftZ=ROOM-this.roomHalf;
     for(const part of this.roomShell)part.visible=!enabled;
     for(const {object,z} of this.portalParts)object.position.z=z+this.doorShiftZ;
@@ -831,6 +832,7 @@ export class LabEngine {
     document.addEventListener('mousemove',e=>{
       if(!this.canMove||!this.locked||this.airborne)return;
       if(this.labWork){this.labWork.move(e.movementX,e.movementY);return;}
+      if(this.spaceFlight){this.spaceFlight.look(e.movementX,e.movementY);return;}
       const oldPitch=this.pitch; this.yaw-=e.movementX*.0022;
       this.pitch=clamp(this.pitch-e.movementY*.0022,-Math.PI/2+.025,Math.PI/2-.025);
       this.motion.look+=Math.hypot(e.movementX*.0022,this.pitch-oldPitch);
@@ -853,6 +855,7 @@ export class LabEngine {
       }
       if(this.ride&&(e.code==='Space'||e.code==='Escape'||e.key==='Escape')){e.preventDefault();if(!e.repeat)this.leaveRide();return;}
       if(!this.canMove||!this.locked)return;
+      if(this.spaceFlight?.keyDown(e)){e.preventDefault();return;}
       if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyA','KeyS','KeyD'].includes(e.code)){
         e.preventDefault();this.keys.add(e.code);return;
       }
