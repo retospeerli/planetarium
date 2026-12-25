@@ -2,7 +2,8 @@
 // LabAudio context is shared; no separate autoplay permission is needed.
 export const MOON_AUDIO=Object.freeze({
  kennedy:'./assets/audio/586447main_JFKwechoosemoonspeech.mp3',
- armstrong:'./assets/audio/590331main_ringtone_smallStep.mp3'
+ armstrong:'./assets/audio/590331main_ringtone_smallStep.mp3',
+ eagle:'./assets/audio/590333main_ringtone_eagleHasLanded_extended.mp3'
 });
 
 // Trigger on soil contact, not when opening the hatch or standing on the ramp.
@@ -63,4 +64,8 @@ export function createMoonNarration(ctx,{load=loadClip}={}){
 }
 export function createKennedyNarration(ctx,{load=loadClip}={}){
  return createNarration(ctx,MOON_AUDIO.kennedy,load);
+}
+
+export function createArrivalNarration(ctx,{load=loadClip}={}){
+ return createNarration(ctx,MOON_AUDIO.eagle,load);
 }

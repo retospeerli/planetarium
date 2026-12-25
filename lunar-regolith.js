@@ -1,0 +1,307 @@
+// Photo-derived lunar regolith. Three.js r170 / WebGL2.
+// Distances are metres. Height inferred from image contrast, not photogrammetry.
+import * as THREE from 'three';
+
+export const APOLLO_REGOLITH='./assets/lunar-regolith/apollo11-regolith.webp';
+export const ATLAS_SIZE=2048, TILE_COUNT=36, CELL=341, CORE=320, GUTTER=10;
+const TAU=2*Math.PI, clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a));return t*t*(3-2*t);};
+const rng=seed=>()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+const canvas=(w,h=w)=>Object.assign(document.createElement('canvas'),{width:w,height:h});
+const wrap=(n,m)=>((n%m)+m)%m;
+function grain(x,y,s){const v=Math.sin(x*127.1+y*311.7+s*74.79)*43758.5453;return v-Math.floor(v);}
+function noise(x,y,s){const i=Math.floor(x),j=Math.floor(y),a=smooth(0,1,x-i),b=smooth(0,1,y-j);return (grain(i,j,s)*(1-a)+grain(i+1,j,s)*a)*(1-b)+(grain(i,j+1,s)*(1-a)+grain(i+1,j+1,s)*a)*b;}
+function soil(x,y,s){return .45*noise(x*8,y*8,s)+.24*noise(x*23,y*23,s+1)+.17*noise(x*83,y*83,s+2)+.10*grain(x*512,y*512,s+3)+.04*noise(x*170,y*170,s+4);}
+
+// Deterministic rotated/flipped/cropped cells, opposite-edge cross-fade,
+// then periodic Sobel gradients. Packed property channels H/R/AO.
+export function generateAtlas(photo=null,{apolloCrop=false}={}){
+ const atlases={albedo:canvas(ATLAS_SIZE),normal:canvas(ATLAS_SIZE),properties:canvas(ATLAS_SIZE)};
+ const contexts=Object.fromEntries(Object.entries(atlases).map(([k,c])=>[k,c.getContext('2d')]));
+ const sample=canvas(CORE),sc=sample.getContext('2d',{willReadFrequently:true}),rand=rng(19690720);
+ const n=CORE,raw=new Float32Array(n*n),seam=new Float32Array(n*n),h=new Float32Array(n*n),integ=new Float64Array((n+1)*(n+1));
+ const iw=photo?.naturalWidth||photo?.width,ih=photo?.naturalHeight||photo?.height;
+ for(let tile=0;tile<36;tile++){
+  const coarse=tile/35;
+  if(photo){
+   // Apollo 11 source contains one old boot print: crop untouched soil above it.
+   // Other raw photos are accepted without imposing this special crop.
+   let side,x,y;
+   if(apolloCrop){
+    // The uploaded AS11-40-5877 has film reseau crosses on a regular grid.
+    // Use only intervals between those crosses, and avoid the original sole.
+    // Include the sharply focussed foreground soil to either side of the print.
+    const choices=[];
+    const xs=[0,.090,.141,.281,.333,.473,.526,.665,.718,.858,.910,1],
+          ys=[0,.100,.150,.290,.342,.480,.533,.671,.724,.863,.914,1];
+    for(let j=0;j<ys.length-1;j+=2)for(let i=0;i<xs.length-1;i+=2){
+     const l=xs[i],r=xs[i+1],t=ys[j],b=ys[j+1];
+     if(b>.45&&r>.31&&l<.76)continue;
+     if(Math.min((r-l)*iw,(b-t)*ih)<82)continue;
+     choices.push([l,r,t,b]);
+    }
+    const [l,r,t,b]=choices[(tile*7+Math.floor(rand()*choices.length))%choices.length];
+    side=Math.min((r-l)*iw,(b-t)*ih)*(.62+coarse*.35);
+    x=l*iw+rand()*((r-l)*iw-side);y=t*ih+rand()*((b-t)*ih-side);
+   }else{
+    side=Math.min(iw,ih)*(.25+coarse*.62);x=rand()*Math.max(0,iw-side);y=rand()*Math.max(0,ih-side);
+   }
+   sc.save();sc.clearRect(0,0,n,n);sc.translate(n/2,n/2);sc.rotate(Math.floor(rand()*4)*Math.PI/2);sc.scale(rand()<.5?-1:1,rand()<.5?-1:1);sc.drawImage(photo,x,y,side,side,-n/2,-n/2,n,n);sc.restore();
+   const p=sc.getImageData(0,0,n,n).data;for(let i=0;i<raw.length;i++)raw[i]=(.2126*p[4*i]+.7152*p[4*i+1]+.0722*p[4*i+2])/255;
+  }else{
+   for(let y=0;y<n;y++)for(let x=0;x<n;x++)raw[y*n+x]=soil(x/n*(1.8-coarse),y/n*(1.8-coarse),tile+17);
+  }
+  // Remove most large photographic illumination gradients; retain structural contrast.
+  integ.fill(0);for(let y=0;y<n;y++){let row=0;for(let x=0;x<n;x++){row+=raw[y*n+x];integ[(y+1)*(n+1)+x+1]=integ[y*(n+1)+x+1]+row;}}
+  const rad=12+Math.round(coarse*12);
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+   const x0=Math.max(0,x-rad),x1=Math.min(n,x+rad+1),y0=Math.max(0,y-rad),y1=Math.min(n,y+rad+1);
+   const mean=(integ[y1*(n+1)+x1]-integ[y0*(n+1)+x1]-integ[y1*(n+1)+x0]+integ[y0*(n+1)+x0])/((x1-x0)*(y1-y0));
+   seam[y*n+x]=clamp(.5+(raw[y*n+x]-mean)*(1.25+coarse*.7)+(mean-.5)*.13+(grain(x,y,tile)-.5)*.035);
+  }
+  // Four overlapping samples, feathered together at the original edges.
+  // At both ends the shifted sample converges to the same interior location.
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+   const a=1-smooth(0,n*.21,Math.min(x,n-1-x)),b=1-smooth(0,n*.21,Math.min(y,n-1-y));
+   const xx=wrap(x+n/2,n),yy=wrap(y+n/2,n);
+   h[y*n+x]=seam[y*n+x]*(1-a)*(1-b)+seam[y*n+xx]*a*(1-b)+seam[yy*n+x]*(1-a)*b+seam[yy*n+xx]*a*b;
+  }
+  const images=Object.fromEntries(Object.keys(contexts).map(k=>[k,contexts[k].createImageData(CELL,CELL)]));
+  const at=(x,y)=>h[wrap(y,n)*n+wrap(x,n)];
+  for(let y=0;y<CELL;y++)for(let x=0;x<CELL;x++){
+   const u=x-GUTTER,v=y-GUTTER,i=(y*CELL+x)*4,q=at(u,v);
+   const dx=(at(u+1,v-1)+2*at(u+1,v)+at(u+1,v+1)-at(u-1,v-1)-2*at(u-1,v)-at(u-1,v+1))*.55;
+   const dy=(at(u-1,v+1)+2*at(u,v+1)+at(u+1,v+1)-at(u-1,v-1)-2*at(u,v-1)-at(u+1,v-1))*.55;
+   const norm=Math.hypot(dx,dy,1),a=clamp(.095+(q-.5)*.095,.07,.12),r=.85+.13*(1-q),ao=clamp(.65+q*.48,.62,1);
+   // Albedo atlas stored sRGB, so the shader receives linear reflectance.
+   const srgb=t=>Math.round(255*(1.055*t**(1/2.4)-.055));
+   images.albedo.data.set([srgb(a*1.02),srgb(a),srgb(a*.96),255],i);
+   images.normal.data.set([Math.round(127.5*(1-dx/norm)),Math.round(127.5*(1-dy/norm)),Math.round(127.5*(1+1/norm)),255],i);
+   images.properties.data.set([Math.round(q*255),Math.round(r*255),Math.round(ao*255),255],i);
+  }
+  // CanvasTexture flipY=false: atlas origin follows the canvas rows.
+  for(const k of Object.keys(contexts))contexts[k].putImageData(images[k],tile%6*CELL,Math.floor(tile/6)*CELL);
+ }
+ return atlases;
+}
+
+const atlasGLSL=`
+uniform sampler2D lAlbedo,lNormal,lProps,lField;
+uniform vec4 lBounds;
+uniform float lEnabled,lBias,lFieldRes,lTile,lSharp,lNormalStrength,lOpposition,lClip;
+varying vec3 vLunarWorld;
+float lHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float lNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(lHash(i),lHash(i+vec2(1,0)),f.x),mix(lHash(i+vec2(0,1)),lHash(i+vec2(1,1)),f.x),f.y);}
+float lD(vec2 p){return (texture2D(lField,clamp((p-lBounds.xy)/lBounds.zw,0.,1.)).r-lBias)*.24*lEnabled;}
+vec2 lUV(vec2 local,float index){return (vec2(mod(index,6.),floor(index/6.))*341.+10.+fract(local)*320.)/2048.;}
+mat2 lRotate(float k){float a=floor(k*4.)*1.57079632679;float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
+struct LSample{vec3 c;vec3 n;vec3 h;};
+LSample lCell(vec2 p,vec2 id,float freq,float geology){
+ float h=lHash(id+vec2(9.2,31.7)),group=floor(clamp(geology*.82+h*.18,0.,.999)*6.);
+ float index=group*6.+floor(lHash(id+7.71)*6.);
+ mat2 rot=lRotate(lHash(id+11.));vec2 uv=rot*(p*freq)+vec2(lHash(id+6.),lHash(id-4.));
+ vec2 dx=rot*dFdx(p)*freq*(320./2048.),dy=rot*dFdy(p)*freq*(320./2048.);
+ // Clamp gradients to the texture gutter at distant mips; macro sampling
+ // supplies the distant detail rather than bleeding into an unrelated tile.
+ float k=min(1.,(8./2048.)/max(max(length(dx),length(dy)),1e-7));dx*=k;dy*=k;
+ vec2 a=lUV(uv,index);
+ LSample r;r.c=textureGrad(lAlbedo,a,dx,dy).rgb;r.h=textureGrad(lProps,a,dx,dy).rgb;
+ vec3 n=textureGrad(lNormal,a,dx,dy).rgb*2.-1.;r.n=vec3(transpose(rot)*n.xy,n.z);return r;
+}
+LSample lTri(vec2 p,float freq,float geo){
+ vec2 q=p*freq*.53;vec2 s=vec2(q.x-q.y*.57735027,q.y*1.15470054),i=floor(s),f=fract(s);
+ vec2 a=i,b=i+vec2(1,0),c=i+vec2(0,1);vec3 w=vec3(1.-f.x-f.y,f.x,f.y);
+ if(f.x+f.y>1.){a=i+1.;w=vec3(f.x+f.y-1.,1.-f.y,1.-f.x);}
+ LSample x=lCell(p,a,freq,geo),y=lCell(p,b,freq,geo),z=lCell(p,c,freq,geo);
+ vec3 heights=vec3(x.h.r,y.h.r,z.h.r);
+ w*=exp2((heights-max(max(heights.x,heights.y),heights.z))*lSharp);w/=max(dot(w,vec3(1.)),.00001);
+ LSample r;r.c=x.c*w.x+y.c*w.y+z.c*w.z;r.n=normalize(x.n*w.x+y.n*w.y+z.n*w.z);r.h=x.h*w.x+y.h*w.y+z.h*w.z;return r;
+}
+// A short, bounded height ray search (dominant tile) before the triangular
+// blend. It approximates shallow pore occlusion at oblique viewing angles.
+vec2 lParallax(vec2 p,vec3 v,float geo){
+ float freq=1./lTile;vec2 dx=dFdx(p)*freq*320./2048.,dy=dFdy(p)*freq*320./2048.;
+ if(length(cameraPosition-vLunarWorld)>14.||v.y>.92)return p;vec2 id=floor(p*freq*.53),shift=-v.xz/max(.30,v.y)*.010;
+ float ix=floor(clamp(geo,0.,.999)*6.)*6.+floor(lHash(id+7.71)*6.);
+ vec2 uv=p*freq;float prev=0.;
+ for(int j=1;j<=6;j++){float t=float(j)/6.;float h=textureGrad(lProps,lUV(uv+shift*freq*t,ix),dx,dy).r;if(t>=1.-h)return p+shift*(prev+t)*.5;prev=t;}
+ return p+shift;
+}
+float lRoughDiffuse(vec3 n,vec3 v,vec3 l){
+ float nv=max(dot(n,v),.001),nl=max(dot(n,l),.001),s2=.36;
+ vec3 vt=v-n*nv,lt=l-n*nl;float gamma=max(0.,dot(vt,lt)/max(length(vt)*length(lt),.0001));
+ float sa=sqrt(max(0.,1.-min(nv,nl)*min(nv,nl))),tb=sqrt(max(0.,1.-max(nv,nl)*max(nv,nl)))/max(max(nv,nl),.08);
+ float oren=1.-.5*s2/(s2+.33)+.45*s2/(s2+.09)*gamma*sa*tb;
+ float phase=acos(clamp(dot(v,l),-1.,1.));
+ return oren*(1.+lOpposition*exp(-phase/.12));
+}
+`;
+const vertexGLSL=`
+uniform sampler2D lProps,lField;uniform vec4 lBounds;uniform float lEnabled,lBias,lTile,lClip;
+varying vec3 vLunarWorld;
+float lVHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float lVCell(vec2 p,vec2 id,float f,float geo){
+ float index=floor(clamp(geo*.82+lVHash(id+vec2(9.2,31.7))*.18,0.,.999)*6.)*6.+floor(lVHash(id+7.71)*6.);
+ float a=floor(lVHash(id+11.)*4.)*1.57079632679;mat2 rot=mat2(cos(a),-sin(a),sin(a),cos(a));
+ vec2 uv=(vec2(mod(index,6.),floor(index/6.))*341.+10.+fract(rot*(p*f)+vec2(lVHash(id+6.),lVHash(id-4.)))*320.)/2048.;
+ return texture2D(lProps,uv).r;
+}
+float lVertexHeight(vec2 p){
+ vec2 uv=(p-lBounds.xy)/lBounds.zw;float d=(texture2D(lField,clamp(uv,0.,1.)).r-lBias)*.24*lEnabled;
+ float freq=1./max(lTile,.001);vec2 q=p*freq*.53;
+ vec2 s=vec2(q.x-q.y*.57735027,q.y*1.15470054),i=floor(s),f=fract(s);
+ vec2 a=i,b=i+vec2(1,0),c=i+vec2(0,1);vec3 w=vec3(1.-f.x-f.y,f.x,f.y);
+ if(f.x+f.y>1.){a=i+1.;w=vec3(f.x+f.y-1.,1.-f.y,1.-f.x);}
+ vec2 j=floor(p*.115),k=fract(p*.115);k=k*k*(3.-2.*k);float geo=mix(mix(lVHash(j),lVHash(j+vec2(1,0)),k.x),mix(lVHash(j+vec2(0,1)),lVHash(j+1.),k.x),k.y);
+ vec3 h=vec3(lVCell(p,a,freq,geo),lVCell(p,b,freq,geo),lVCell(p,c,freq,geo));
+ w*=exp2((h-max(max(h.x,h.y),h.z))*4.);w/=max(dot(w,vec3(1.)),.00001);
+ return d+(dot(w,h)-.5)*.004;
+
+}`;
+const insertVertex=(shader)=>{shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\n'+vertexGLSL).replace('#include <begin_vertex>',`#include <begin_vertex>
+ vLunarWorld=(modelMatrix*vec4(transformed,1.)).xyz;
+ float lunarDisplacement=lVertexHeight(vLunarWorld.xz);
+ transformed.y+=lunarDisplacement;vLunarWorld.y+=lunarDisplacement;`);};
+const stampFragment=`
+uniform sampler2D previous;uniform float first,bias,depth,kind,rimRatio;
+uniform vec2 center,direction,fieldOrigin,fieldSize,dimensions;
+varying vec2 uvField;
+void main(){
+ vec2 d=fieldOrigin+uvField*fieldSize-center;
+ vec2 q=vec2(dot(d,vec2(direction.y,-direction.x)),dot(d,direction))/dimensions;
+ float width=mix(.78,1.,smoothstep(-.8,.4,q.y));
+ float radius=pow(pow(abs(q.x)/width,4.)+pow(abs(q.y),4.),.25);
+ float inner=1.-smoothstep(.80,1.,radius),rib=.60+.40*smoothstep(.10,.55,abs(sin(q.y*15.708)));
+ if(kind>.5){radius=max(abs(q.x),abs(q.y));inner=1.-smoothstep(.82,1.,radius);rib=.48+.52*smoothstep(.2,.8,abs(sin(q.y*12.+abs(q.x)*2.7)));}
+ float rim=smoothstep(.86,1.10,radius)*(1.-smoothstep(1.12,1.55,radius));
+ float delta=(-inner*rib+rim*rimRatio)*depth;
+ float old=first>.5?0.:(texture2D(previous,uvField).r-bias)*.24;
+ gl_FragColor=vec4(clamp((old+delta)/.24+bias,0.,1.),0.,0.,1.);
+}`;
+// Numerically balance the area of the depression against the displaced berm.
+// This is a visual volume-conserving brush, not a granular mechanics solver.
+export function stampRimRatio(tire=false){
+ let inside=0,rim=0;for(let j=0;j<200;j++)for(let i=0;i<200;i++){
+  const x=(i/199*2-1)*1.5,y=(j/199*2-1)*1.5,w=.78+.22*smooth(-.8,.4,y);
+  const r=tire?Math.max(Math.abs(x),Math.abs(y)):(Math.abs(x/w)**4+Math.abs(y)**4)**.25;
+  inside+=(1-smooth(tire?.82:.80,1,r))*(tire?.48+.52*smooth(.2,.8,Math.abs(Math.sin(y*12+Math.abs(x)*2.7))):.60+.40*smooth(.10,.55,Math.abs(Math.sin(y*15.708))));
+  rim+=smooth(.86,1.10,r)*(1-smooth(1.12,1.55,r));
+ }return inside/rim;
+}
+
+// Sparse overlapping sectors: each touched sector owns a persistent 1024²
+// texture, sharing one scratch render target. No giant 112m/2048 coarse
+// height texture that would lose the centimetre-scale tread. At seams both
+// adjacent sectors receive the same world-space brush.
+export function createRegolith(renderer,{root,height,half=60,sector=12,resolution=1024,initialSegments=32,detailSegments=192,outer=null,photoURL=null,alpha=null,exclude=()=>false}={}){
+ const shared={lAlbedo:{value:null},lNormal:{value:null},lProps:{value:null},lTile:{value:.65},lSharp:{value:5.5},lNormalStrength:{value:.98},lOpposition:{value:.48}};
+ const blank=new THREE.DataTexture(new Uint8Array([128,0,0,255]),1,1);blank.needsUpdate=true;
+ const fullFloat=renderer.extensions.has('EXT_color_buffer_float'),bias=fullFloat?.5:128/255;
+ const targetOptions={type:fullFloat?THREE.HalfFloatType:THREE.UnsignedByteType,format:fullFloat?THREE.RedFormat:THREE.RGBAFormat,minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,depthBuffer:false,stencilBuffer:false,generateMipmaps:false};
+ let scratch=new THREE.WebGLRenderTarget(resolution,resolution,targetOptions),disposed=false,atlas=null,photoRequest=0;
+ const makeTexture=(c,srgb)=>{const t=new THREE.CanvasTexture(c);t.flipY=false;t.colorSpace=srgb?THREE.SRGBColorSpace:THREE.NoColorSpace;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());t.needsUpdate=true;return t;};
+ function installAtlases(next){atlas=next;for(const [key,name,srgb] of [['lAlbedo','albedo',true],['lNormal','normal',false],['lProps','properties',false]]){const old=shared[key].value;shared[key].value=makeTexture(next[name],srgb);old?.dispose();}renderer.shadowMap.needsUpdate=true;}
+ installAtlases(generateAtlas());
+ async function setPhoto(source,apolloCrop=false){
+  const request=++photoRequest;const img=typeof source==='string'?await new Promise((resolve,reject)=>{const i=new Image();i.onload=()=>resolve(i);i.onerror=()=>reject(Error('Mondfoto konnte nicht geladen werden.'));i.src=source;}):source;
+  if(disposed||request!==photoRequest)return false;
+  installAtlases(generateAtlas(img,{apolloCrop}));return true;
+ }
+ if(photoURL)setPhoto(photoURL,true).catch(e=>console.warn('Prozeduraler Mondboden bleibt aktiv:',e));
+ const brushScene=new THREE.Scene(),brushCam=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
+ const ratio=[stampRimRatio(false),stampRimRatio(true)];
+ const brushMat=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,toneMapped:false,uniforms:{previous:{value:blank},first:{value:1},bias:{value:bias},depth:{value:.024},kind:{value:0},rimRatio:{value:ratio[0]},center:{value:new THREE.Vector2()},direction:{value:new THREE.Vector2()},fieldOrigin:{value:new THREE.Vector2()},fieldSize:{value:new THREE.Vector2()},dimensions:{value:new THREE.Vector2()}},vertexShader:'varying vec2 uvField;void main(){uvField=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:stampFragment});
+ const brushQuad=new THREE.Mesh(new THREE.PlaneGeometry(2,2),brushMat);brushQuad.frustumCulled=false;brushScene.add(brushQuad);
+ const tiles=[],patchRoot=new THREE.Group();patchRoot.name='Regolith · dauerhafte Höhenfelder';root.add(patchRoot);
+ const extent=Math.ceil(half/sector)*sector,padding=.38;
+ function config(mat,uniforms,depth=false){
+  mat.onBeforeCompile=shader=>{
+   Object.assign(shader.uniforms,shared,uniforms);insertVertex(shader);
+   if(depth){shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vLunarWorld;uniform float lClip;').replace('void main() {','void main() {\nif(lClip>0.&&max(abs(vLunarWorld.x),abs(vLunarWorld.z))<lClip)discard;');return;}
+   shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\n'+atlasGLSL)
+   .replace('#include <lights_physical_pars_fragment>',THREE.ShaderChunk.lights_physical_pars_fragment.replace('reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );',`reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor ) * lRoughDiffuse(geometryNormal,geometryViewDir,directLight.direction);
+   float bead=step(.9985,lHash(floor(vLunarWorld.xz*1200.)));
+   reflectedLight.directSpecular += irradiance * pow(max(dot(normalize(geometryViewDir+directLight.direction),geometryNormal),0.),72.)*bead*.014;`))
+   .replace('#include <map_fragment>',`if(lClip>0.&&max(abs(vLunarWorld.x),abs(vLunarWorld.z))<lClip)discard;
+   vec2 lp=vLunarWorld.xz;vec3 geologicalNormal=normalize(cross(dFdx(vLunarWorld),dFdy(vLunarWorld)));float slope=1.-abs(geologicalNormal.y);float lg=clamp(lNoise(lp*.115)*.62+slope*.30+smoothstep(-1.4,.5,vLunarWorld.y)*.22,0.,.999);
+   vec3 lView=normalize(cameraPosition-vLunarWorld);
+   vec2 p=lParallax(lp,lView,lg);LSample micro=lTri(p,1./lTile,lg),macro=lTri(lp,.18/lTile,lg);
+   float dist=length(cameraPosition-vLunarWorld),mixMacro=mix(.22,.86,smoothstep(7.,65.,dist));
+   vec3 soilColor=mix(micro.c,macro.c,mixMacro);
+   float deformation=lD(lp);float compact=smoothstep(.002,.022,-deformation);
+   float soilAO=mix(micro.h.b,macro.h.b,mixMacro);
+   diffuseColor.rgb*=soilColor*(1.-.135*compact)*mix(.84,1.,soilAO);
+   `)
+   .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+   roughnessFactor=clamp(mix(micro.h.g,macro.h.g,mixMacro)+compact*.027,.85,.98);`)
+   .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+   vec2 stepM=lBounds.zw/lFieldRes;
+   vec2 deformGrad=vec2(lD(lp+vec2(stepM.x,0.))-lD(lp-vec2(stepM.x,0.)),lD(lp+vec2(0.,stepM.y))-lD(lp-vec2(0.,stepM.y)))/(2.*stepM);
+   vec3 grainN=normalize(mix(micro.n,macro.n,mixMacro));
+   normal=normalize(normal+mat3(viewMatrix)*vec3(grainN.x*lNormalStrength*(1.-.30*compact)-deformGrad.x,0.,grainN.y*lNormalStrength*(1.-.30*compact)-deformGrad.y));`);
+  };
+  mat.customProgramCacheKey=()=>depth?'regolith-depth-153':'regolith-153';
+  return mat;
+ }
+ function uniforms(x,z,size,clip=0){return {lField:{value:blank},lBounds:{value:new THREE.Vector4(x,z,size,size)},lEnabled:{value:0},lBias:{value:bias},lFieldRes:{value:resolution},lClip:{value:clip}};}
+ function geometry(t,segments){
+  const g=new THREE.PlaneGeometry(sector,sector,segments,segments);g.rotateX(-Math.PI/2);g.translate(t.x+sector/2,0,t.z+sector/2);
+  const p=g.attributes.position;for(let i=0;i<p.count;i++){let x=p.getX(i),z=p.getZ(i),y=height(x,z);
+   // Match the coarser boundary geometry after refining one sector.
+   if(segments!==initialSegments&&(Math.abs(x-t.x)<.0001||Math.abs(x-t.x-sector)<.0001||Math.abs(z-t.z)<.0001||Math.abs(z-t.z-sector)<.0001)){
+    const onX=Math.abs(x-t.x)<.0001||Math.abs(x-t.x-sector)<.0001,unit=sector/initialSegments,pos=onX?z-t.z:x-t.x,k=Math.min(initialSegments-1,Math.floor(pos/unit+.00001)),f=clamp(pos/unit-k);
+    y=onX?THREE.MathUtils.lerp(height(x,t.z+k*unit),height(x,t.z+(k+1)*unit),f):THREE.MathUtils.lerp(height(t.x+k*unit,z),height(t.x+(k+1)*unit,z),f);
+   }
+   p.setY(i,y);}
+  g.computeVertexNormals();g.computeBoundingSphere();g.boundingSphere.radius+=.15;return g;
+ }
+ function material(u){return config(new THREE.MeshStandardMaterial({color:0xffffff,roughness:.95,metalness:0,envMapIntensity:0}),u);}
+ function depth(u){return config(new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking}),u,true);}
+ for(let z=-extent;z<extent;z+=sector)for(let x=-extent;x<extent;x+=sector){
+  const u=uniforms(x-padding,z-padding,sector+2*padding),t={x,z,u,target:null};
+  t.mesh=new THREE.Mesh(geometry(t,initialSegments),material(u));t.mesh.customDepthMaterial=depth(u);t.mesh.receiveShadow=t.mesh.castShadow=true;t.mesh.raycast=outer?()=>{}:THREE.Mesh.prototype.raycast;patchRoot.add(t.mesh);tiles.push(t);
+ }
+ let outerOld=null;
+ if(outer){outerOld=outer.material;const u=uniforms(0,0,1,extent);outer.material=material(u);outer.customDepthMaterial=depth(u);outer.castShadow=outer.receiveShadow=true;}
+ let count=0;
+ function stamp(x,z,dx,dz,{tire=false,depth=.024,width=tire?.24:.185,length=tire?.31:.35}={}){
+  if(disposed||exclude(x,z)||!Number.isFinite(x+z+dx+dz))return false;
+  const hyp=Math.hypot(dx,dz)||1,reach=Math.max(width,length)*.85;let changed=false;
+  const u=brushMat.uniforms,oldTarget=renderer.getRenderTarget(),oldXR=renderer.xr.enabled,oldAuto=renderer.autoClear;
+  const viewport=renderer.getViewport(new THREE.Vector4()),scissor=renderer.getScissor(new THREE.Vector4()),scissorTest=renderer.getScissorTest();
+  try{
+   renderer.xr.enabled=false;renderer.autoClear=true;renderer.setScissorTest(false);
+   u.center.value.set(x,z);u.direction.value.set(dx/hyp,dz/hyp);u.depth.value=clamp(depth,.001,.055);u.kind.value=tire?1:0;u.rimRatio.value=ratio[tire?1:0];u.dimensions.value.set(width/2,length/2);
+   for(const t of tiles){
+    if(x+reach<t.x-padding||x-reach>t.x+sector+padding||z+reach<t.z-padding||z-reach>t.z+sector+padding)continue;
+    if(!t.target){t.mesh.geometry.dispose();t.mesh.geometry=geometry(t,detailSegments);}
+    u.first.value=t.target?0:1;u.previous.value=t.target?.texture??blank;u.fieldOrigin.value.set(t.x-padding,t.z-padding);u.fieldSize.value.set(sector+padding*2,sector+padding*2);
+    renderer.setRenderTarget(scratch);renderer.render(brushScene,brushCam);
+    const old=t.target;t.target=scratch;scratch=old??new THREE.WebGLRenderTarget(resolution,resolution,targetOptions);
+    t.u.lField.value=t.target.texture;t.u.lEnabled.value=1;changed=true;
+   }
+  }finally{renderer.setRenderTarget(oldTarget);renderer.setViewport(viewport);renderer.setScissor(scissor);renderer.setScissorTest(scissorTest);renderer.xr.enabled=oldXR;renderer.autoClear=oldAuto;}
+  if(changed){count++;renderer.shadowMap.needsUpdate=true;}return changed;
+ }
+ function reset(){count=0;for(const t of tiles){if(t.target){t.target.dispose();t.target=null;t.u.lEnabled.value=0;t.u.lField.value=blank;t.mesh.geometry.dispose();t.mesh.geometry=geometry(t,initialSegments);}}renderer.shadowMap.needsUpdate=true;}
+ return {root:patchRoot,tiles,shared,stamp,reset,setPhoto,get atlas(){return atlas;},get stampCount(){return count;},get halfFloat(){return fullFloat;},dispose(){
+  if(disposed)return;disposed=true;photoRequest++;for(const t of tiles){t.target?.dispose();t.mesh.geometry.dispose();t.mesh.material.dispose();t.mesh.customDepthMaterial.dispose();}
+  if(outer){outer.material.dispose();outer.customDepthMaterial.dispose();outer.material=outerOld;outer.customDepthMaterial=undefined;}
+  for(const key of ['lAlbedo','lNormal','lProps'])shared[key].value.dispose();scratch.dispose();blank.dispose();brushMat.dispose();brushQuad.geometry.dispose();patchRoot.removeFromParent();atlas=null;
+ }};
+}
+
+// Preview rocks: angular, fractured basalt embedded into the soil.
+export function addBasalt(root,height,half,{count=650,exclude=()=>false}={}){
+ const rand=rng(17051972),geos=[],meshes=[],m=new THREE.MeshStandardMaterial({color:0x63615e,roughness:.96,metalness:0,flatShading:true,envMapIntensity:0}),dummy=new THREE.Object3D();
+ for(let k=0;k<5;k++){
+  const g=new THREE.IcosahedronGeometry(1,2),p=g.attributes.position;
+  for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i),s=1+.16*Math.sin(x*13+y*19+z*9+k)+.12*Math.cos(x*29-z*17+k);p.setXYZ(i,x*s,y*s*.66,z*s);}
+  g.computeVertexNormals();geos.push(g);const mesh=new THREE.InstancedMesh(g,m,Math.ceil(count/5));mesh.castShadow=mesh.receiveShadow=true;root.add(mesh);meshes.push(mesh);
+  let used=0;for(let i=0;i<mesh.count;i++){
+   const x=(rand()*2-1)*half,z=(rand()*2-1)*half,coarse=noise(x*.18,z*.18,8);if(exclude(x,z)||rand()>coarse+.4)continue;
+   const s=.025+.76*rand()**3;dummy.position.set(x,height(x,z)+s*.23,z);dummy.rotation.set(rand()*.45,rand()*TAU,rand()*.4);dummy.scale.set(s*(.8+rand()*.7),s*(.75+rand()*.3),s*(.8+rand()*.6));dummy.updateMatrix();mesh.setMatrixAt(used,dummy.matrix);mesh.setColorAt(used++,new THREE.Color().setScalar(.7+rand()*.5));
+  }mesh.count=used;mesh.userData.maxCount=used;
+ }
+ return {density(v){for(const mesh of meshes)mesh.count=Math.round(mesh.userData.maxCount*v);},dispose(){for(const mesh of meshes)mesh.removeFromParent();geos.forEach(g=>g.dispose());m.dispose();}};
+}

@@ -4,7 +4,7 @@
 import {THREE,EYE} from './engine.js?v=5.25';
 import {startModelLoading} from './model-loader.js?v=1.15';
 import {installPlanetPhysics} from './habitat-base.js?v=1.48';
-import {createKennedyNarration} from './moon-audio.js?v=1.50';
+import {createKennedyNarration} from './moon-audio.js?v=1.53';
 import {createMarsKit,V,PI} from './mars-render.js?v=1.42';
 import {createKennedyMaterials,buildKennedyLandscape} from './kennedy-landscape.js?v=1.52';
 import {detailKennedyStructures,batchKennedyStatics} from './kennedy-structures.js?v=1.52';
@@ -109,8 +109,9 @@ export function buildSaturnTransfer(engine,onBoard,{loadModels=startModelLoading
  const inCar=(x,z)=>Math.abs(x-tx)<L/2-.20&&Math.abs(z)<L/2-.20;
  function beginLift(){if(phase!=='walk'||!inCar(engine.camera.position.x,engine.camera.position.z)||engine.airborne)return;phase='lift';liftFrom=liftHeight;liftTo=TOP;liftT=0;gates.forEach(o=>o.visible=true);}
  engine.register(control,{solid:false,interactive:true,hoverHint:'Aufzug starten',onClick:beginLift});
- let hatchOpen=false,doorProgress=0;
- engine.register(entry,{solid:false,interactive:true,hoverHint:'In die '+rocketName+' einsteigen',onClick(){if(phase==='top')hatchOpen=true;}});
+ let hatchOpen=!modern,doorProgress=modern?0:1;
+ entry.visible=modern;
+ if(modern)engine.register(entry,{solid:false,interactive:true,hoverHint:'In die '+rocketName+' einsteigen',onClick(){if(phase==='top')hatchOpen=true;}});
  // Open electric service vehicle, seats, sprung wheels, visible steering.
  const cart=group(root);cart.name='Offenes Besucherfahrzeug';const paint=M(0xe4e6e3,{metalness:.25,roughness:.37}),rubber=M(0x252b2c,{roughness:.84});slab(cart,1.7,.20,3.05,dark,0,.58,0,.09);slab(cart,1.52,.32,.92,paint,0,.83,-.89,.13);slab(cart,1.52,.20,.41,paint,0,.79,1.19,.08);
  const wheels=[];
@@ -136,7 +137,7 @@ export function buildSaturnTransfer(engine,onBoard,{loadModels=startModelLoading
  };
  const base={departure:true,floorAt:padFloor,ceilingAt:()=>Infinity,blocked(x,z,feet){
   if(phase==='top'||phase==='lift'){
-   if(feet>20){if(x<bridgeMin+.36&&(!hatchOpen||doorProgress<.95))return true;return !(inCar(x,z)||x>=bridgeMin-.12&&x<=bridgeMax+.18&&Math.abs(z)<bridgeHalf-.20);}
+   if(feet>20){if(modern&&x<bridgeMin+.36&&(!hatchOpen||doorProgress<.95))return true;return !(inCar(x,z)||x>=bridgeMin-.12&&x<=bridgeMax+.18&&Math.abs(z)<bridgeHalf-.20);}
   }
   if(Math.hypot(x,z)>29)return true;
   for(const sx of [-1,1])for(const sz of [-1,1])if(Math.abs(x-(tx+sx*tw/2))<.72&&Math.abs(z-sz*td/2)<.72)return true;
@@ -151,7 +152,7 @@ export function buildSaturnTransfer(engine,onBoard,{loadModels=startModelLoading
  engine.surfaceMovement=dt=>{if(phase==='walk'||phase==='top')walk(dt);};
  engine.surfaceJump=()=>{if(phase==='walk'||phase==='top')jump();};
  engine.surfaceAirborne=()=>['walk','top'].includes(phase)&&airborne();
- engine.setTaskProvider(()=>phase==='loading'?rocketName+' wird geladen …':phase==='error'?error:phase==='ride'?'Schau dich während der Fahrt zur '+rocketName+' um.':phase==='disembark'?'Steige aus dem Fahrzeug.':phase==='walk'?'Gehe um die Triebwerke herum zum Aufzug im Startturm.':phase==='lift'?'Schau während der Fahrt zur Raketenspitze hinaus.':phase==='top'?(hatchOpen?'Gehe über den Steg in die Rakete.':'Gehe über den Steg. Schau dir die Aussicht an und klicke auf die Einstiegstür.'):phase==='launch'?'Artemis-Start (Orion) · anschliessend eigenständige Dragon-Mission im Erdorbit.':'');
+ engine.setTaskProvider(()=>phase==='loading'?rocketName+' wird geladen …':phase==='error'?error:phase==='ride'?'Schau dich während der Fahrt zur '+rocketName+' um.':phase==='disembark'?'Steige aus dem Fahrzeug.':phase==='walk'?'Gehe um die Triebwerke herum zum Aufzug im Startturm.':phase==='lift'?'Schau während der Fahrt zur Raketenspitze hinaus.':phase==='top'?(!modern?'Gehe über den Steg in die Saturn V.':hatchOpen?'Gehe über den Steg in die Rakete.':'Gehe über den Steg. Schau dir die Aussicht an und klicke auf die Einstiegstür.'):phase==='launch'?'Artemis-Start (Orion) · anschliessend eigenständige Dragon-Mission im Erdorbit.':'');
  let launchT=0;const exhaust=new THREE.Group();rocket.add(exhaust);exhaust.visible=false;
  if(modern){
   const hot=new THREE.MeshBasicMaterial({color:0xfff1bb,transparent:true,opacity:.9,depthWrite:false}),outer=new THREE.MeshBasicMaterial({color:0xff8b42,transparent:true,opacity:.35,depthWrite:false});
@@ -182,7 +183,7 @@ export function buildSaturnTransfer(engine,onBoard,{loadModels=startModelLoading
   }
   display.set('LIFT',[Math.round(liftHeight)+' m']);
   if(hatchOpen){doorProgress=Math.min(1,doorProgress+dt*.9);hatch.rotation.y=-PI/2*doorProgress;}
-  if(phase==='top'&&hatchOpen&&doorProgress>.92&&engine.camera.position.x<bridgeMin+(modern?.18:.11)&&Math.abs(engine.camera.position.z)<.82){
+  if(phase==='top'&&(!modern||(hatchOpen&&doorProgress>.92))&&engine.camera.position.x<bridgeMin+(modern?.18:.11)&&Math.abs(engine.camera.position.z)<.82){
    if(modern){phase='launch';launchT=0;exhaust.visible=true;engine.camera.position.set(96,7,155);engine.camera.lookAt(0,rocketHeight*.55,0);engine.yaw=engine.camera.rotation.y;engine.pitch=engine.camera.rotation.x;}
    else{phase='boarded';engine.surfaceMovement=null;onBoard();}
   }
