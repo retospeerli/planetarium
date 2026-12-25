@@ -10,9 +10,29 @@ const MAPS={
  mars:['./assets/surface/mars-regolith117.webp','./assets/surface/mars-normal117.webp','./assets/surface/mars-rough117.webp']
 };
 const smooth=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);};
+// Spatially index the compact support of the smoothstep site masks.
+// A skipped zone would have contributed exactly 1. The original order and
+// distance formula are kept for all overlapping masks.
+export function createSiteFalloff(zones,margin,cell=12){
+ const grid=new Map(),id=(x,z)=>x+','+z;
+ for(const q of zones){
+  const r=q.r+margin;
+  for(let j=Math.floor((q.z-r)/cell);j<=Math.floor((q.z+r)/cell);j++)
+   for(let i=Math.floor((q.x-r)/cell);i<=Math.floor((q.x+r)/cell);i++){
+    const key=id(i,j);if(!grid.has(key))grid.set(key,[]);grid.get(key).push(q);
+   }
+ }
+ return (x,z)=>{
+  const group=grid.get(id(Math.floor(x/cell),Math.floor(z/cell)));
+  if(!group)return 1;
+  let f=1;
+  for(const q of group){f*=smooth(q.r,q.r+margin,Math.hypot(x-q.x,z-q.z));if(f===0)break;}
+  return f;
+ };
+}
 export function random(seed){return ()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);}
 export function surfaceHeight(kind,half,zones=[],habitat=false){
- const moon=kind==='moon';
+ const moon=kind==='moon',marsMask=moon?null:createSiteFalloff(zones,1.8);
  // Distant topography, not an invented map of a specific historic landing site.
  const craters=moon?[[36,-39,11,2.1],[-42,28,14,2.6],[-70,-55,23,3.4],[78,39,19,3.1],[22,98,24,3.7]]:[[-55,-49,22,2.1],[67,64,27,3.0]];
  return (x,z)=>{
@@ -22,7 +42,7 @@ export function surfaceHeight(kind,half,zones=[],habitat=false){
    h+=.16*Math.sin(x*.23+Math.sin(z*.20)*1.5)+.12*Math.cos(z*.29-x*.12)+.065*Math.sin(x*.72+z*.77);
    for(const [cx,cz,rad,depth] of craters){const d=Math.hypot(x-cx,z-cz)/rad;if(d<1.5)h+=-depth*Math.max(0,1-d*d)**2+depth*.25*Math.exp(-(((d-1)/.19)**2));}
   }
-  for(const q of zones){const d=Math.hypot(x-q.x,z-q.z);h*=smooth(q.r,q.r+1.8,d);}
+  if(marsMask)h*=marsMask(x,z);else for(const q of zones){const d=Math.hypot(x-q.x,z-q.z);h*=smooth(q.r,q.r+1.8,d);}
   // Keep the existing door/tunnel floor flush with the planetary surface.
   if(Math.abs(x)<2.0&&z< -half+3)h*=smooth(.9,2,Math.abs(x));
   const far=smooth(half+4,half+38,r);

@@ -1,6 +1,6 @@
 import {CABIN,pressureAt,atmosphereRows} from './mars-atmosphere.js?v=1.46';
 import {THREE,EYE} from './engine.js?v=5.25';
-import {FLOOR,CEILING,LOCK,ROOMS,indoors,inLock,inRamp,roomAt,floorAt} from './mars-layout.js?v=1.46';
+import {FLOOR,CEILING,LOCK,ROOMS,MARS_WORKBENCH,indoors,inLock,inRamp,roomAt,floorAt} from './mars-layout.js?v=1.54';
 import {V,PI,ease} from './mars-render.js?v=1.42';
 import {lunarAirlockState} from './moon-airlock.js?v=1.48';
 import {buildRoundPressureDoor,buildDoorButton,buildPressureLever} from './moon-airlock-hardware.js?v=1.45';
@@ -231,7 +231,7 @@ export function buildMarsHabitat(engine,world,k,notice,objects,makeModel){
  mesh(sampleTray,new THREE.BoxGeometry(.97,.024,.44),mat.glass,0,.426,0);
  // Workshop: original ray-rendered tool texture mounted on the rear wall.
  const toolMap=new THREE.TextureLoader().load('./assets/surface/mars-workshop-tools.webp');toolMap.colorSpace=THREE.SRGBColorSpace;toolMap.anisotropy=Math.min(8,engine.renderer.capabilities.getMaxAnisotropy());
- const toolboard=group(root,-3.05,Y+1.65,32.0,PI);
+ const toolboard=group(root,MARS_WORKBENCH.x,Y+1.65,MARS_WORKBENCH.boardZ,PI);
  slab(toolboard,3.15,1.75,.08,mat.edge,0,0,0,.025);
  mesh(toolboard,new THREE.PlaneGeometry(3.05,1.69),new THREE.MeshStandardMaterial({map:toolMap,roughness:.65,metalness:.08,fog:false}),0,0,.052);
  for(const x of [-1.46,1.46])for(const y of [-.78,.78])bolt(toolboard,x,y,.061,'z',.025);
@@ -247,7 +247,7 @@ export function buildMarsHabitat(engine,world,k,notice,objects,makeModel){
   }
  }
  collider(spareRack);
- const workLight=light(root,-2.9,Y+2.55,29.6,22,0xe4f4ff,5);b(root,2.4,.08,.12,mat.grow,-3.0,Y+2.57,31.58);
+ const workLight=light(root,MARS_WORKBENCH.x,Y+2.55,30.9,22,0xe4f4ff,5);b(root,2.4,.08,.12,mat.grow,MARS_WORKBENCH.x,Y+2.57,31.58);
  // Gas supply and filters on the back wall of the equipment bay.
  const services=group(root,-5.58,Y,28.5,PI/2);
  for(let i=0;i<3;i++){const xx=(i-1)*.48;cyl(services,.19,1.48,mat.steel,xx,.79,.17);mesh(services,new THREE.SphereGeometry(.19,24,12),mat.steel,xx,1.53,.17).scale.y=.46;cyl(services,.072,.15,mat.edge,xx,1.69,.17);ring(services,.19,.028,mat.dark,xx,.32,.17,'y');ring(services,.19,.028,mat.dark,xx,1.31,.17,'y');tube(services,[V(xx,1.77,.17),V(xx,1.96,.17),V(xx,2.00,.03)],.027,mat.teal);}

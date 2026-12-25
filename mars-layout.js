@@ -1,6 +1,8 @@
 // All distances in metres; +z is the hillside behind the habitat.
 export const MARS_HALF=94;
 export const FLOOR=.32,CEILING=3.02;
+// Rear utility-room station: back edge at z=31.645, inner wall at 31.825.
+export const MARS_WORKBENCH=Object.freeze({x:-3.15,z:31.23,width:1.75,depth:.83,dockY:.982,boardZ:31.75});
 export const LOCK={outer:10,inner:14,half:1.31,ramp:7.2};
 export const ROOMS=Object.freeze([
  {id:'command',x0:-5,x1:5,z0:14,z1:27},
@@ -88,15 +90,23 @@ export function solarHillHeight(x,z){
  const radio=Math.hypot(x-RADIO_SITE.x,z-RADIO_SITE.z);
  return SOLAR_HILL.height*Math.max(1-smooth(SOLAR_HILL.top,SOLAR_HILL.foot,d),1-smooth(20,31,radio))*(1-smooth(-19.0,-16.5,x));
 }
+const MESAS=[[-61,7,16,6.5],[48,48,18,10],[-56,-63,18,8.3],[64,-3,13,5.7],[-4,64,24,13],[3,-70,18,6.7],[32,-6,11,5.8],[-10,-30,10,4.9],[55,6,10,5.2]];
 export function marsRelief(base,zones,x,z){
  let h=base;
- const mesas=[[-61,7,16,6.5],[48,48,18,10],[-56,-63,18,8.3],[64,-3,13,5.7],[-4,64,24,13],[3,-70,18,6.7],[32,-6,11,5.8],[-10,-30,10,4.9],[55,6,10,5.2]];
- for(const [cx,cz,r,y] of mesas){const a=Math.atan2(z-cz,x-cx),d=Math.hypot(x-cx,z-cz)/(r*(1+.09*Math.sin(5*a)+.052*Math.cos(9*a)));h+=y*(1-smooth(.54,1.20,d))*(.94+.06*Math.sin(14*d));}
+ // Max radial perturbation 1+.09+.052; beyond 1.38*r the old formula
+ // returned exactly zero. Avoid expensive trig for distant mesas.
+ for(const [cx,cz,r,y] of MESAS){const dx=x-cx,dz=z-cz;if(dx*dx+dz*dz>(r*1.38)**2)continue;const a=Math.atan2(z-cz,x-cx),d=Math.hypot(x-cx,z-cz)/(r*(1+.09*Math.sin(5*a)+.052*Math.cos(9*a)));h+=y*(1-smooth(.54,1.20,d))*(.94+.06*Math.sin(14*d));}
  h+=.28*Math.sin(x*.14+z*.21)*Math.sin(x*.29-z*.08)+.095*Math.sin(x*1.65+z*.84);
  // Behind the habitat, the slope meets the buried roof; no mound interrupts the floor.
  const ridge=smooth(31.4,36,z)*(1-smooth(49,63,z))*(1-smooth(15,26,Math.abs(x)));
  h+=6.4*ridge*(.92+.08*Math.sin(x*.62+z*.2));
- const flat= Math.max(...ROOMS.map(r=>1-smooth(0,1.8,Math.hypot(Math.max(r.x0-x,0,x-r.x1),Math.max(r.z0-z,0,z-r.z1)))),inRamp(x,z)?1:0);
+ let flat=inRamp(x,z)?1:0;
+ for(const r of ROOMS){
+  if(flat===1)break;
+  const dx=Math.max(r.x0-x,0,x-r.x1),dz=Math.max(r.z0-z,0,z-r.z1);
+  if(dx>=1.8||dz>=1.8)continue;
+  flat=Math.max(flat,1-smooth(0,1.8,Math.hypot(dx,dz)));
+ }
  h*=1-flat;
  for(const q of zones)h*=smooth(q.r,q.r+2.5,Math.hypot(x-q.x,z-q.z));
  return h;

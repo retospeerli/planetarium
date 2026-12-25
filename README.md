@@ -1,4 +1,12 @@
-# Astronomie-Escape-Room V1.53
+# Astronomie-Escape-Room V1.54
+
+## V1.54 – Mars: gestaffelte GLB-Ladefolge und Werkbank an der Rückwand
+
+- Die sechs Rover werden erst bei der Entwarnung nach dem Sandsturm (Phase RETURN, ersatzweise FIELD) tatsächlich heruntergeladen und dekodiert. Die übrigen Modelle bleiben erhalten; der Raumanzug steht am Beginn der Warteschlange. Beim Freigeben der Rover werden diese vor noch wartenden übrigen Modellen, nach Entfernung vom Basisausgang sortiert, geladen. Ein GLB-Worker und ein Draco-Worker begrenzen gleichzeitige Dekodierarbeit. Die anderen Levels behalten zwei Worker.
+- Das Gelände nutzt einen räumlichen Index der Standort-Glättungen und überspringt Mesa-/Raumberechnungen ausserhalb ihrer mathematischen Reichweite. Im Vergleich über 174'020 Gelände-Vertices und 54 Zonen benötigte die Höhenberechnung rund 0,50 statt 1,33 Sekunden (2,66-fach schneller, maximale Höhendifferenz 4,45e-16 m). Das ist ein CPU-Teiltest, keine Messung der gesamten Ladezeit im Spiel.
+- Die Rover-Werkbank steht an der Rückwand im Technikraum. Monitor, Werkzeugwand, Dock, Kollisionsbox und Beleuchtung sind darauf abgestimmt. Der sechsachsige Arm und die bestehende Reparaturaufgabe bleiben unverändert. Geprüft: 2'273 Bewegungsposen mit den originalen GLB-Abmessungen des Sojourner; keine Kollision mit Rover, Monitor oder Rückwand.
+- Geprüft: Tests für die Ladephasen, Abbruch, Geländemasken und Werkbank; Chromium-Ladertest mit echter Sojourner-GLB und zwei kleinen Test-GLBs: vor Freigabe nur das erste GLB angefragt, danach beide zurückgestellten Modelle. V1.53 sowie V1.52 und Transfer-Geometrietests bestanden. Ein vollständiger Durchlauf des Marslevels mit sämtlichen grossen Assets wurde nicht gemessen. Die historische Gesamttestsuite scheitert im lokal verfügbaren Stand weiterhin an fehlenden älteren Testmodulen (check-v120.mjs).
+- Installation: Update in den vorhandenen V1.53-Projektordner entpacken und die enthaltenen Dateien ersetzen. Alle bisherigen Assets bleiben unverändert.
 
 ## V1.53 – Apollo-Einstieg und verformbare Mondoberfläche
 
