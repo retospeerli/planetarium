@@ -2,6 +2,7 @@
 // Distances are metres. Height inferred from image contrast, not photogrammetry.
 import * as THREE from 'three';
 
+export const MARS_ATLASES=Object.freeze(['./assets/surface/mars-atlas155-albedo.webp','./assets/surface/mars-atlas155-normal.webp','./assets/surface/mars-atlas155-properties.webp']);
 export const APOLLO_REGOLITH='./assets/lunar-regolith/apollo11-regolith.webp';
 export const ATLAS_SIZE=2048, TILE_COUNT=36, CELL=341, CORE=320, GUTTER=10;
 const TAU=2*Math.PI, clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
@@ -15,11 +16,11 @@ function soil(x,y,s){return .45*noise(x*8,y*8,s)+.24*noise(x*23,y*23,s+1)+.17*no
 
 // Deterministic rotated/flipped/cropped cells, opposite-edge cross-fade,
 // then periodic Sobel gradients. Packed property channels H/R/AO.
-export function generateAtlas(photo=null,{apolloCrop=false}={}){
+export function generateAtlas(photo=null,{apolloCrop=false,kind='moon'}={}){
  const atlases={albedo:canvas(ATLAS_SIZE),normal:canvas(ATLAS_SIZE),properties:canvas(ATLAS_SIZE)};
  const contexts=Object.fromEntries(Object.entries(atlases).map(([k,c])=>[k,c.getContext('2d')]));
  const sample=canvas(CORE),sc=sample.getContext('2d',{willReadFrequently:true}),rand=rng(19690720);
- const n=CORE,raw=new Float32Array(n*n),seam=new Float32Array(n*n),h=new Float32Array(n*n),integ=new Float64Array((n+1)*(n+1));
+ const mars=kind==='mars',n=CORE,raw=new Float32Array(n*n),seam=new Float32Array(n*n),h=new Float32Array(n*n),integ=new Float64Array((n+1)*(n+1));
  const iw=photo?.naturalWidth||photo?.width,ih=photo?.naturalHeight||photo?.height;
  for(let tile=0;tile<36;tile++){
   const coarse=tile/35;
@@ -57,7 +58,14 @@ export function generateAtlas(photo=null,{apolloCrop=false}={}){
   for(let y=0;y<n;y++)for(let x=0;x<n;x++){
    const x0=Math.max(0,x-rad),x1=Math.min(n,x+rad+1),y0=Math.max(0,y-rad),y1=Math.min(n,y+rad+1);
    const mean=(integ[y1*(n+1)+x1]-integ[y0*(n+1)+x1]-integ[y1*(n+1)+x0]+integ[y0*(n+1)+x0])/((x1-x0)*(y1-y0));
-   seam[y*n+x]=clamp(.5+(raw[y*n+x]-mean)*(1.25+coarse*.7)+(mean-.5)*.13+(grain(x,y,tile)-.5)*.035);
+   let v=.5+(raw[y*n+x]-mean)*(1.25+coarse*.7)+(mean-.5)*.13+(grain(x,y,tile)-.5)*.035;
+   if(mars){
+    // Iron-rich powder, granular patches and small clasts. The original
+    // Mars material supplies the broad tonal structure; add fine geology.
+    const u=x/n,w=y/n,gr=soil(u*(1.1+coarse),w*(1.1+coarse),tile+113);
+    const ridge=noise(u*34,w*34,tile+61),pebble=smooth(.64,.87,ridge)*coarse;
+    v=.5+(raw[y*n+x]-mean)*(1.35+coarse*.65)+(mean-.47)*.42+(gr-.5)*(.35+.32*coarse)+pebble*.30;
+   }seam[y*n+x]=clamp(v);
   }
   // Four overlapping samples, feathered together at the original edges.
   // At both ends the shifted sample converges to the same interior location.
@@ -75,7 +83,10 @@ export function generateAtlas(photo=null,{apolloCrop=false}={}){
    const norm=Math.hypot(dx,dy,1),a=clamp(.095+(q-.5)*.095,.07,.12),r=.85+.13*(1-q),ao=clamp(.65+q*.48,.62,1);
    // Albedo atlas stored sRGB, so the shader receives linear reflectance.
    const srgb=t=>Math.round(255*(1.055*t**(1/2.4)-.055));
-   images.albedo.data.set([srgb(a*1.02),srgb(a),srgb(a*.96),255],i);
+   if(mars){
+    const tone=clamp(.235+(q-.5)*.44+(coarse-.5)*.027,.10,.40);
+    images.albedo.data.set([srgb(tone*1.40),srgb(tone*.92),srgb(tone*.59),255],i);
+   }else images.albedo.data.set([srgb(a*1.02),srgb(a),srgb(a*.96),255],i);
    images.normal.data.set([Math.round(127.5*(1-dx/norm)),Math.round(127.5*(1-dy/norm)),Math.round(127.5*(1+1/norm)),255],i);
    images.properties.data.set([Math.round(q*255),Math.round(r*255),Math.round(ao*255),255],i);
   }
@@ -88,11 +99,13 @@ export function generateAtlas(photo=null,{apolloCrop=false}={}){
 const atlasGLSL=`
 uniform sampler2D lAlbedo,lNormal,lProps,lField;
 uniform vec4 lBounds;
-uniform float lEnabled,lBias,lFieldRes,lTile,lSharp,lNormalStrength,lOpposition,lClip;
+uniform float lEnabled,lBias,lFieldRes,lTile,lSharp,lNormalStrength,lOpposition,lClip,lFade,lMars;
+uniform sampler2D lActiveTiles;uniform vec3 lTileGrid;uniform float lSparseOuter;
 varying vec3 vLunarWorld;
 float lHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float lNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(lHash(i),lHash(i+vec2(1,0)),f.x),mix(lHash(i+vec2(0,1)),lHash(i+vec2(1,1)),f.x),f.y);}
-float lD(vec2 p){return (texture2D(lField,clamp((p-lBounds.xy)/lBounds.zw,0.,1.)).r-lBias)*.24*lEnabled;}
+bool lCovered(vec2 p){vec2 cell=floor((p+vec2(lTileGrid.x))/lTileGrid.y);return lSparseOuter>.5&&all(greaterThanEqual(cell,vec2(0.)))&&all(lessThan(cell,vec2(lTileGrid.z)))&&texture2D(lActiveTiles,(cell+.5)/lTileGrid.z).r>.5;}
+float lD(vec2 p){if(lEnabled<.5)return 0.;return (texture2D(lField,clamp((p-lBounds.xy)/lBounds.zw,0.,1.)).r-lBias)*.24*lEnabled*lFade;}
 vec2 lUV(vec2 local,float index){return (vec2(mod(index,6.),floor(index/6.))*341.+10.+fract(local)*320.)/2048.;}
 mat2 lRotate(float k){float a=floor(k*4.)*1.57079632679;float c=cos(a),s=sin(a);return mat2(c,-s,s,c);}
 struct LSample{vec3 c;vec3 n;vec3 h;};
@@ -133,11 +146,11 @@ float lRoughDiffuse(vec3 n,vec3 v,vec3 l){
  float sa=sqrt(max(0.,1.-min(nv,nl)*min(nv,nl))),tb=sqrt(max(0.,1.-max(nv,nl)*max(nv,nl)))/max(max(nv,nl),.08);
  float oren=1.-.5*s2/(s2+.33)+.45*s2/(s2+.09)*gamma*sa*tb;
  float phase=acos(clamp(dot(v,l),-1.,1.));
- return oren*(1.+lOpposition*exp(-phase/.12));
+ return mix(oren,1.,lMars*.45)*(1.+lOpposition*exp(-phase/.12));
 }
 `;
 const vertexGLSL=`
-uniform sampler2D lProps,lField;uniform vec4 lBounds;uniform float lEnabled,lBias,lTile,lClip;
+uniform sampler2D lProps,lField;uniform vec4 lBounds;uniform float lEnabled,lBias,lTile,lClip,lFade,lMars;
 varying vec3 vLunarWorld;
 float lVHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float lVCell(vec2 p,vec2 id,float f,float geo){
@@ -147,7 +160,7 @@ float lVCell(vec2 p,vec2 id,float f,float geo){
  return texture2D(lProps,uv).r;
 }
 float lVertexHeight(vec2 p){
- vec2 uv=(p-lBounds.xy)/lBounds.zw;float d=(texture2D(lField,clamp(uv,0.,1.)).r-lBias)*.24*lEnabled;
+ vec2 uv=(p-lBounds.xy)/lBounds.zw;float d=(texture2D(lField,clamp(uv,0.,1.)).r-lBias)*.24*lEnabled*lFade;
  float freq=1./max(lTile,.001);vec2 q=p*freq*.53;
  vec2 s=vec2(q.x-q.y*.57735027,q.y*1.15470054),i=floor(s),f=fract(s);
  vec2 a=i,b=i+vec2(1,0),c=i+vec2(0,1);vec3 w=vec3(1.-f.x-f.y,f.x,f.y);
@@ -155,7 +168,7 @@ float lVertexHeight(vec2 p){
  vec2 j=floor(p*.115),k=fract(p*.115);k=k*k*(3.-2.*k);float geo=mix(mix(lVHash(j),lVHash(j+vec2(1,0)),k.x),mix(lVHash(j+vec2(0,1)),lVHash(j+1.),k.x),k.y);
  vec3 h=vec3(lVCell(p,a,freq,geo),lVCell(p,b,freq,geo),lVCell(p,c,freq,geo));
  w*=exp2((h-max(max(h.x,h.y),h.z))*4.);w/=max(dot(w,vec3(1.)),.00001);
- return d+(dot(w,h)-.5)*.004;
+ return d+(dot(w,h)-.5)*mix(.004,.001,lMars);
 
 }`;
 const insertVertex=(shader)=>{shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\n'+vertexGLSL).replace('#include <begin_vertex>',`#include <begin_vertex>
@@ -163,10 +176,20 @@ const insertVertex=(shader)=>{shader.vertexShader=shader.vertexShader.replace('#
  float lunarDisplacement=lVertexHeight(vLunarWorld.xz);
  transformed.y+=lunarDisplacement;vLunarWorld.y+=lunarDisplacement;`);};
 const stampFragment=`
-uniform sampler2D previous;uniform float first,bias,depth,kind,rimRatio;
+uniform sampler2D previous;uniform float first,bias,depth,kind,rimRatio,decay;
+uniform vec2 texel;
 uniform vec2 center,direction,fieldOrigin,fieldSize,dimensions;
 varying vec2 uvField;
 void main(){
+ if(kind>1.5){
+  // Wind transport erodes both the depressed tread and raised dust rim.
+  // The slight directional diffusion removes fine ribs before broad contours.
+  float a=texture2D(previous,uvField).r-bias;
+  vec2 w=texel*vec2(1.,.45);
+  float b=texture2D(previous,uvField+w).r+texture2D(previous,uvField-w).r-2.*bias;
+  float c=texture2D(previous,uvField+vec2(-w.y,w.x)).r+texture2D(previous,uvField-vec2(-w.y,w.x)).r-2.*bias;
+  gl_FragColor=vec4(clamp(bias+(a*.59+b*.15+c*.055)*decay,0.,1.),0.,0.,1.);return;
+ }
  vec2 d=fieldOrigin+uvField*fieldSize-center;
  vec2 q=vec2(dot(d,vec2(direction.y,-direction.x)),dot(d,direction))/dimensions;
  float width=mix(.78,1.,smoothstep(-.8,.4,q.y));
@@ -175,7 +198,7 @@ void main(){
  if(kind>.5){radius=max(abs(q.x),abs(q.y));inner=1.-smoothstep(.82,1.,radius);rib=.48+.52*smoothstep(.2,.8,abs(sin(q.y*12.+abs(q.x)*2.7)));}
  float rim=smoothstep(.86,1.10,radius)*(1.-smoothstep(1.12,1.55,radius));
  float delta=(-inner*rib+rim*rimRatio)*depth;
- float old=first>.5?0.:(texture2D(previous,uvField).r-bias)*.24;
+ float old=first>.5?0.:(texture2D(previous,uvField).r-bias)*.24*decay;
  gl_FragColor=vec4(clamp((old+delta)/.24+bias,0.,1.),0.,0.,1.);
 }`;
 // Numerically balance the area of the depression against the displaced berm.
@@ -193,45 +216,62 @@ export function stampRimRatio(tire=false){
 // texture, sharing one scratch render target. No giant 112m/2048 coarse
 // height texture that would lose the centimetre-scale tread. At seams both
 // adjacent sectors receive the same world-space brush.
-export function createRegolith(renderer,{root,height,half=60,sector=12,resolution=1024,initialSegments=32,detailSegments=192,outer=null,photoURL=null,alpha=null,exclude=()=>false}={}){
- const shared={lAlbedo:{value:null},lNormal:{value:null},lProps:{value:null},lTile:{value:.65},lSharp:{value:5.5},lNormalStrength:{value:.98},lOpposition:{value:.48}};
+export function createRegolith(renderer,{root,height,half=60,sector=12,resolution=1024,initialSegments=32,detailSegments=192,outer=null,photoURL=null,alpha=null,exclude=()=>false,kind='moon',atlasURLs=null,sparse=false,baseMeshHeight=null}={}){
+ const mars=kind==='mars';
+ const shared={lMars:{value:mars?1:0},lAlbedo:{value:null},lNormal:{value:null},lProps:{value:null},lTile:{value:mars?.85:.65},lSharp:{value:5.5},lNormalStrength:{value:mars?.85:.98},lOpposition:{value:mars?.07:.48}};
  const blank=new THREE.DataTexture(new Uint8Array([128,0,0,255]),1,1);blank.needsUpdate=true;
  const fullFloat=renderer.extensions.has('EXT_color_buffer_float'),bias=fullFloat?.5:128/255;
  const targetOptions={type:fullFloat?THREE.HalfFloatType:THREE.UnsignedByteType,format:fullFloat?THREE.RedFormat:THREE.RGBAFormat,minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,depthBuffer:false,stencilBuffer:false,generateMipmaps:false};
  let scratch=new THREE.WebGLRenderTarget(resolution,resolution,targetOptions),disposed=false,atlas=null,photoRequest=0;
  const makeTexture=(c,srgb)=>{const t=new THREE.CanvasTexture(c);t.flipY=false;t.colorSpace=srgb?THREE.SRGBColorSpace:THREE.NoColorSpace;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());t.needsUpdate=true;return t;};
  function installAtlases(next){atlas=next;for(const [key,name,srgb] of [['lAlbedo','albedo',true],['lNormal','normal',false],['lProps','properties',false]]){const old=shared[key].value;shared[key].value=makeTexture(next[name],srgb);old?.dispose();}renderer.shadowMap.needsUpdate=true;}
- installAtlases(generateAtlas());
+ // Mars uses prepared atlases, so there is no multi-second canvas slicing
+ // or full-field geometry allocation during the initial level load.
+ if(atlasURLs){
+  const fallback={albedo:canvas(1),normal:canvas(1),properties:canvas(1)};
+  for(const [k,col] of Object.entries({albedo:'#a68162',normal:'#8080ff',properties:'#80eddd'})){const c=fallback[k].getContext('2d');c.fillStyle=col;c.fillRect(0,0,1,1);}
+  installAtlases(fallback);
+  const req=++photoRequest;Promise.all(atlasURLs.map(src=>new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(Error(src));img.src=src;}))).then(([albedo,normal,properties])=>{if(!disposed&&photoRequest===req)installAtlases({albedo,normal,properties});}).catch(e=>{if(!disposed)console.error('Mars-Regolith-Atlas konnte nicht geladen werden; Ersatzfarbe bleibt aktiv:',e);});
+ }else installAtlases(generateAtlas(null,{kind}));
  async function setPhoto(source,apolloCrop=false){
   const request=++photoRequest;const img=typeof source==='string'?await new Promise((resolve,reject)=>{const i=new Image();i.onload=()=>resolve(i);i.onerror=()=>reject(Error('Mondfoto konnte nicht geladen werden.'));i.src=source;}):source;
   if(disposed||request!==photoRequest)return false;
-  installAtlases(generateAtlas(img,{apolloCrop}));return true;
+  installAtlases(generateAtlas(img,{apolloCrop,kind}));return true;
  }
  if(photoURL)setPhoto(photoURL,true).catch(e=>console.warn('Prozeduraler Mondboden bleibt aktiv:',e));
  const brushScene=new THREE.Scene(),brushCam=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
  const ratio=[stampRimRatio(false),stampRimRatio(true)];
- const brushMat=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,toneMapped:false,uniforms:{previous:{value:blank},first:{value:1},bias:{value:bias},depth:{value:.024},kind:{value:0},rimRatio:{value:ratio[0]},center:{value:new THREE.Vector2()},direction:{value:new THREE.Vector2()},fieldOrigin:{value:new THREE.Vector2()},fieldSize:{value:new THREE.Vector2()},dimensions:{value:new THREE.Vector2()}},vertexShader:'varying vec2 uvField;void main(){uvField=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:stampFragment});
+ const brushMat=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,toneMapped:false,uniforms:{previous:{value:blank},first:{value:1},bias:{value:bias},depth:{value:.024},kind:{value:0},rimRatio:{value:ratio[0]},decay:{value:1},texel:{value:new THREE.Vector2(1/resolution,1/resolution)},center:{value:new THREE.Vector2()},direction:{value:new THREE.Vector2()},fieldOrigin:{value:new THREE.Vector2()},fieldSize:{value:new THREE.Vector2()},dimensions:{value:new THREE.Vector2()}},vertexShader:'varying vec2 uvField;void main(){uvField=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:stampFragment});
  const brushQuad=new THREE.Mesh(new THREE.PlaneGeometry(2,2),brushMat);brushQuad.frustumCulled=false;brushScene.add(brushQuad);
- const tiles=[],patchRoot=new THREE.Group();patchRoot.name='Regolith · dauerhafte Höhenfelder';root.add(patchRoot);
- const extent=Math.ceil(half/sector)*sector,padding=.38;
+ const tiles=[],patchRoot=new THREE.Group();patchRoot.name=mars?'Mars-Regolith · Wind und Fussspuren':'Regolith · dauerhafte Höhenfelder';root.add(patchRoot);
+ const extent=Math.ceil(half/sector)*sector,padding=.38,gridSize=Math.round(2*extent/sector);
+ const occupied=new Uint8Array(gridSize*gridSize*4),occupancy=new THREE.DataTexture(occupied,gridSize,gridSize);
+ occupancy.minFilter=occupancy.magFilter=THREE.NearestFilter;occupancy.needsUpdate=true;
+ const grid=new THREE.Vector3(extent,sector,gridSize);
+ let windClock=0,windTick=0;
+ function markTile(t,active){occupied[4*t.index]=active?255:0;occupied[4*t.index+3]=255;occupancy.needsUpdate=true;}
+
  function config(mat,uniforms,depth=false){
   mat.onBeforeCompile=shader=>{
    Object.assign(shader.uniforms,shared,uniforms);insertVertex(shader);
-   if(depth){shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vLunarWorld;uniform float lClip;').replace('void main() {','void main() {\nif(lClip>0.&&max(abs(vLunarWorld.x),abs(vLunarWorld.z))<lClip)discard;');return;}
+   if(depth){shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vLunarWorld;uniform float lClip,lSparseOuter;uniform sampler2D lActiveTiles;uniform vec3 lTileGrid;bool covered(vec2 p){vec2 c=floor((p+vec2(lTileGrid.x))/lTileGrid.y);return lSparseOuter>.5&&all(greaterThanEqual(c,vec2(0.)))&&all(lessThan(c,vec2(lTileGrid.z)))&&texture2D(lActiveTiles,(c+.5)/lTileGrid.z).r>.5;}').replace('void main() {','void main() {\nif((lClip>0.&&max(abs(vLunarWorld.x),abs(vLunarWorld.z))<lClip)||covered(vLunarWorld.xz))discard;');return;}
    shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\n'+atlasGLSL)
    .replace('#include <lights_physical_pars_fragment>',THREE.ShaderChunk.lights_physical_pars_fragment.replace('reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );',`reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor ) * lRoughDiffuse(geometryNormal,geometryViewDir,directLight.direction);
    float bead=step(.9985,lHash(floor(vLunarWorld.xz*1200.)));
    reflectedLight.directSpecular += irradiance * pow(max(dot(normalize(geometryViewDir+directLight.direction),geometryNormal),0.),72.)*bead*.014;`))
-   .replace('#include <map_fragment>',`if(lClip>0.&&max(abs(vLunarWorld.x),abs(vLunarWorld.z))<lClip)discard;
+   .replace('#include <map_fragment>',`if((lClip>0.&&max(abs(vLunarWorld.x),abs(vLunarWorld.z))<lClip)||lCovered(vLunarWorld.xz))discard;
    vec2 lp=vLunarWorld.xz;vec3 geologicalNormal=normalize(cross(dFdx(vLunarWorld),dFdy(vLunarWorld)));float slope=1.-abs(geologicalNormal.y);float lg=clamp(lNoise(lp*.115)*.62+slope*.30+smoothstep(-1.4,.5,vLunarWorld.y)*.22,0.,.999);
    vec3 lView=normalize(cameraPosition-vLunarWorld);
    vec2 p=lParallax(lp,lView,lg);LSample micro=lTri(p,1./lTile,lg),macro=lTri(lp,.18/lTile,lg);
    float dist=length(cameraPosition-vLunarWorld),mixMacro=mix(.22,.86,smoothstep(7.,65.,dist));
    vec3 soilColor=mix(micro.c,macro.c,mixMacro);
+   if(lMars>.5)soilColor*=1.+slope*.075*sin(vLunarWorld.y*19.+lp.x*.12+lp.y*.08);
    float deformation=lD(lp);float compact=smoothstep(.002,.022,-deformation);
    float soilAO=mix(micro.h.b,macro.h.b,mixMacro);
    diffuseColor.rgb*=soilColor*(1.-.135*compact)*mix(.84,1.,soilAO);
    `)
+   .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+   if(lMars>.5)totalEmissiveRadiance*=soilColor;`)
    .replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
    roughnessFactor=clamp(mix(micro.h.g,macro.h.g,mixMacro)+compact*.027,.85,.98);`)
    .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
@@ -240,29 +280,36 @@ export function createRegolith(renderer,{root,height,half=60,sector=12,resolutio
    vec3 grainN=normalize(mix(micro.n,macro.n,mixMacro));
    normal=normalize(normal+mat3(viewMatrix)*vec3(grainN.x*lNormalStrength*(1.-.30*compact)-deformGrad.x,0.,grainN.y*lNormalStrength*(1.-.30*compact)-deformGrad.y));`);
   };
-  mat.customProgramCacheKey=()=>depth?'regolith-depth-153':'regolith-153';
+  mat.customProgramCacheKey=()=>depth?'regolith-depth-155':'regolith-155';
   return mat;
  }
- function uniforms(x,z,size,clip=0){return {lField:{value:blank},lBounds:{value:new THREE.Vector4(x,z,size,size)},lEnabled:{value:0},lBias:{value:bias},lFieldRes:{value:resolution},lClip:{value:clip}};}
+ function uniforms(x,z,size,clip=0,sparseOuter=false){return {lSparseOuter:{value:sparseOuter?1:0},lActiveTiles:{value:occupancy},lTileGrid:{value:grid},lFade:{value:1},lField:{value:blank},lBounds:{value:new THREE.Vector4(x,z,size,size)},lEnabled:{value:0},lBias:{value:bias},lFieldRes:{value:resolution},lClip:{value:clip}};}
  function geometry(t,segments){
   const g=new THREE.PlaneGeometry(sector,sector,segments,segments);g.rotateX(-Math.PI/2);g.translate(t.x+sector/2,0,t.z+sector/2);
   const p=g.attributes.position;for(let i=0;i<p.count;i++){let x=p.getX(i),z=p.getZ(i),y=height(x,z);
    // Match the coarser boundary geometry after refining one sector.
-   if(segments!==initialSegments&&(Math.abs(x-t.x)<.0001||Math.abs(x-t.x-sector)<.0001||Math.abs(z-t.z)<.0001||Math.abs(z-t.z-sector)<.0001)){
+   if(!sparse&&segments!==initialSegments&&(Math.abs(x-t.x)<.0001||Math.abs(x-t.x-sector)<.0001||Math.abs(z-t.z)<.0001||Math.abs(z-t.z-sector)<.0001)){
     const onX=Math.abs(x-t.x)<.0001||Math.abs(x-t.x-sector)<.0001,unit=sector/initialSegments,pos=onX?z-t.z:x-t.x,k=Math.min(initialSegments-1,Math.floor(pos/unit+.00001)),f=clamp(pos/unit-k);
     y=onX?THREE.MathUtils.lerp(height(x,t.z+k*unit),height(x,t.z+(k+1)*unit),f):THREE.MathUtils.lerp(height(t.x+k*unit,z),height(t.x+(k+1)*unit,z),f);
    }
+   if(sparse&&baseMeshHeight){const edge=Math.min(x-t.x,t.x+sector-x,z-t.z,t.z+sector-z);if(edge<.42)y=THREE.MathUtils.lerp(baseMeshHeight(x,z),y,smooth(0,.42,edge));}
    p.setY(i,y);}
   g.computeVertexNormals();g.computeBoundingSphere();g.boundingSphere.radius+=.15;return g;
  }
- function material(u){return config(new THREE.MeshStandardMaterial({color:0xffffff,roughness:.95,metalness:0,envMapIntensity:0}),u);}
+ function material(u){return config(new THREE.MeshStandardMaterial({color:0xffffff,roughness:.95,metalness:0,envMapIntensity:mars?.32:0,shadowSide:mars?THREE.DoubleSide:null}),u);}
  function depth(u){return config(new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking}),u,true);}
+ function attachTile(t,segments){
+  t.mesh=new THREE.Mesh(geometry(t,segments),material(t.u));t.mesh.customDepthMaterial=depth(t.u);
+  t.mesh.receiveShadow=t.mesh.castShadow=true;t.mesh.raycast=outer?()=>{}:THREE.Mesh.prototype.raycast;patchRoot.add(t.mesh);
+  if(sparse)markTile(t,true);
+ }
+ function removeTile(t){if(!t.mesh)return;t.mesh.removeFromParent();t.mesh.geometry.dispose();t.mesh.material.dispose();t.mesh.customDepthMaterial.dispose();t.mesh=null;if(sparse)markTile(t,false);}
  for(let z=-extent;z<extent;z+=sector)for(let x=-extent;x<extent;x+=sector){
-  const u=uniforms(x-padding,z-padding,sector+2*padding),t={x,z,u,target:null};
-  t.mesh=new THREE.Mesh(geometry(t,initialSegments),material(u));t.mesh.customDepthMaterial=depth(u);t.mesh.receiveShadow=t.mesh.castShadow=true;t.mesh.raycast=outer?()=>{}:THREE.Mesh.prototype.raycast;patchRoot.add(t.mesh);tiles.push(t);
+  const u=uniforms(x-padding,z-padding,sector+2*padding),t={x,z,u,target:null,mesh:null,index:tiles.length,epoch:0,peak:0};
+  if(!sparse)attachTile(t,initialSegments);tiles.push(t);
  }
  let outerOld=null;
- if(outer){outerOld=outer.material;const u=uniforms(0,0,1,extent);outer.material=material(u);outer.customDepthMaterial=depth(u);outer.castShadow=outer.receiveShadow=true;}
+ if(outer){outerOld=outer.material;const u=uniforms(0,0,1,sparse?0:extent,sparse);outer.material=material(u);outer.customDepthMaterial=depth(u);outer.castShadow=outer.receiveShadow=true;}
  let count=0;
  function stamp(x,z,dx,dz,{tire=false,depth=.024,width=tire?.24:.185,length=tire?.31:.35}={}){
   if(disposed||exclude(x,z)||!Number.isFinite(x+z+dx+dz))return false;
@@ -274,20 +321,39 @@ export function createRegolith(renderer,{root,height,half=60,sector=12,resolutio
    u.center.value.set(x,z);u.direction.value.set(dx/hyp,dz/hyp);u.depth.value=clamp(depth,.001,.055);u.kind.value=tire?1:0;u.rimRatio.value=ratio[tire?1:0];u.dimensions.value.set(width/2,length/2);
    for(const t of tiles){
     if(x+reach<t.x-padding||x-reach>t.x+sector+padding||z+reach<t.z-padding||z-reach>t.z+sector+padding)continue;
-    if(!t.target){t.mesh.geometry.dispose();t.mesh.geometry=geometry(t,detailSegments);}
-    u.first.value=t.target?0:1;u.previous.value=t.target?.texture??blank;u.fieldOrigin.value.set(t.x-padding,t.z-padding);u.fieldSize.value.set(sector+padding*2,sector+padding*2);
+    if(!t.target){if(sparse)attachTile(t,detailSegments);else{t.mesh.geometry.dispose();t.mesh.geometry=geometry(t,detailSegments);}}
+    u.decay.value=t.u.lFade.value;u.first.value=t.target?0:1;u.previous.value=t.target?.texture??blank;u.fieldOrigin.value.set(t.x-padding,t.z-padding);u.fieldSize.value.set(sector+padding*2,sector+padding*2);
     renderer.setRenderTarget(scratch);renderer.render(brushScene,brushCam);
     const old=t.target;t.target=scratch;scratch=old??new THREE.WebGLRenderTarget(resolution,resolution,targetOptions);
-    t.u.lField.value=t.target.texture;t.u.lEnabled.value=1;changed=true;
+    t.u.lField.value=t.target.texture;t.u.lEnabled.value=1;t.u.lFade.value=1;t.epoch=windClock;t.peak=1;changed=true;
    }
   }finally{renderer.setRenderTarget(oldTarget);renderer.setViewport(viewport);renderer.setScissor(scissor);renderer.setScissorTest(scissorTest);renderer.xr.enabled=oldXR;renderer.autoClear=oldAuto;}
   if(changed){count++;renderer.shadowMap.needsUpdate=true;}return changed;
  }
- function reset(){count=0;for(const t of tiles){if(t.target){t.target.dispose();t.target=null;t.u.lEnabled.value=0;t.u.lField.value=blank;t.mesh.geometry.dispose();t.mesh.geometry=geometry(t,initialSegments);}}renderer.shadowMap.needsUpdate=true;}
- return {root:patchRoot,tiles,shared,stamp,reset,setPhoto,get atlas(){return atlas;},get stampCount(){return count;},get halfFloat(){return fullFloat;},dispose(){
-  if(disposed)return;disposed=true;photoRequest++;for(const t of tiles){t.target?.dispose();t.mesh.geometry.dispose();t.mesh.material.dispose();t.mesh.customDepthMaterial.dispose();}
+ // Half-life is deliberately a visible teaching time scale, not a claim
+ // about actual aeolian erosion rates. A storm removes tracks much faster.
+ function wind(dt,strength=0){
+  if(!mars||disposed||!Number.isFinite(dt)||dt<=0)return;
+  windClock+=dt*(1+9*clamp(strength));windTick+=dt;
+  for(const t of tiles)if(t.target)t.u.lFade.value=Math.pow(.5,(windClock-t.epoch)/85);
+  // Only one sector is blurred in a frame; decay is cheap uniform work.
+  if(windTick<.25)return;windTick=0;
+  let t=null;for(const candidate of tiles)if(candidate.target&&windClock-candidate.epoch>=7&&(!t||candidate.epoch<t.epoch))t=candidate;if(!t)return;
+  const factor=t.u.lFade.value;t.peak*=factor;
+  if(t.peak<.025){t.target.dispose();t.target=null;t.u.lEnabled.value=0;t.u.lFade.value=1;t.u.lField.value=blank;removeTile(t);renderer.shadowMap.needsUpdate=true;return;}
+  const u=brushMat.uniforms,oldTarget=renderer.getRenderTarget(),oldXR=renderer.xr.enabled,oldAuto=renderer.autoClear,viewport=renderer.getViewport(new THREE.Vector4()),scissor=renderer.getScissor(new THREE.Vector4()),scissorTest=renderer.getScissorTest();
+  try{
+   renderer.xr.enabled=false;renderer.autoClear=true;renderer.setScissorTest(false);
+   u.previous.value=t.target.texture;u.kind.value=2;u.decay.value=factor;
+   renderer.setRenderTarget(scratch);renderer.render(brushScene,brushCam);
+   const old=t.target;t.target=scratch;scratch=old;t.u.lField.value=t.target.texture;t.epoch=windClock;t.u.lFade.value=1;renderer.shadowMap.needsUpdate=true;
+  }finally{renderer.setRenderTarget(oldTarget);renderer.setViewport(viewport);renderer.setScissor(scissor);renderer.setScissorTest(scissorTest);renderer.xr.enabled=oldXR;renderer.autoClear=oldAuto;}
+ }
+ function reset(){count=0;for(const t of tiles){if(t.target){t.target.dispose();t.target=null;t.u.lEnabled.value=0;t.u.lFade.value=1;t.u.lField.value=blank;t.peak=0;if(sparse)removeTile(t);else{t.mesh.geometry.dispose();t.mesh.geometry=geometry(t,initialSegments);}}}renderer.shadowMap.needsUpdate=true;}
+ return {root:patchRoot,tiles,shared,stamp,reset,setPhoto,wind,get atlas(){return atlas;},get stampCount(){return count;},get halfFloat(){return fullFloat;},dispose(){
+  if(disposed)return;disposed=true;photoRequest++;for(const t of tiles){t.target?.dispose();removeTile(t);}
   if(outer){outer.material.dispose();outer.customDepthMaterial.dispose();outer.material=outerOld;outer.customDepthMaterial=undefined;}
-  for(const key of ['lAlbedo','lNormal','lProps'])shared[key].value.dispose();scratch.dispose();blank.dispose();brushMat.dispose();brushQuad.geometry.dispose();patchRoot.removeFromParent();atlas=null;
+  for(const key of ['lAlbedo','lNormal','lProps'])shared[key].value.dispose();scratch.dispose();blank.dispose();occupancy.dispose();brushMat.dispose();brushQuad.geometry.dispose();patchRoot.removeFromParent();atlas=null;
  }};
 }
 

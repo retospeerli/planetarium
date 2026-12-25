@@ -81,19 +81,30 @@ export function buildSolarMission(engine,world,{makeModel,wearingSuit,notice,mon
   const root=new THREE.Group();root.name='Servicegehäuse Solarpanel '+(i+1);
   if(large){root.position.set(p.x,world.height(p.x,p.z),p.z-2.3);world.root.add(root);}
   else{root.position.set(0,.028,-SMALL_SERVICE_OFFSET);turntable.add(root);}
-  const base=new THREE.Group();root.add(base);b(base,.71,.13,.64,dark,0,.075,0);b(base,.59,.62,.48,steel,0,.44,0);b(base,.65,.06,.54,cream,0,.78,0);
-  const hatch=new THREE.Group();hatch.position.set(-.31,.46,-.26);root.add(hatch);b(hatch,.60,.48,.067,cream,.30,0,0);
-  for(const x of [.08,.52])for(const y of [-.19,.19])cyl(hatch,.035,.025,black,x,y,-.047,'z');
-  b(base,.41,.30,.032,dark,0,.50,-.26);const led=m(0x9e3229,{emissive:0xb53121,emissiveIntensity:.7});b(base,.075,.055,.03,led,.17,.63,-.30);
-  const socket=cyl(base,.073,.075,gold,-.09,.50,-.31,'z');const connector=new THREE.Group();connector.position.set(-.09,.33,-.47);root.add(connector);cyl(connector,.052,.13,steel,0,0,0,'z');cyl(connector,.065,.04,black,0,0,-.055,'z');
-  pipe(root,[V(.22,.18,-.22),V(.28,.14,-.42),V(.0,.19,-.55),V(-.09,.33,-.47)],.024,black);
-  pipe(root,[V(0,.18,.24),V(0,.09,.68),V(0,.09,large?1.95:SMALL_SERVICE_OFFSET-1.14)],.028,black);
+  // Same recessed plug/cable geometry as the Mars solar stations. Scale
+  // the cabinet only; the existing rotating foundation remains unchanged.
+  const cabinet=new THREE.Group();cabinet.scale.setScalar(.72);root.add(cabinet);
+  const base=new THREE.Group();cabinet.add(base);
+  b(base,.94,.10,.72,dark,0,.12,0);b(base,.94,.80,.07,steel,0,.56,.325);
+  for(const x of [-.435,.435])b(base,.07,.80,.65,steel,x,.56,0);
+  b(base,.94,.09,.72,steel,0,.96,0);b(base,1.01,.055,.78,cream,0,1.025,0);
+  const hatch=new THREE.Group();hatch.position.set(-.48,.56,-.38);cabinet.add(hatch);
+  b(hatch,.96,.76,.055,cream,.48,0,0);rod(hatch,V(.78,-.10,-.06),V(.78,.12,-.06),.023);
+  const led=m(0x9e3229,{emissive:0xb53121,emissiveIntensity:.7});cyl(base,.032,.024,led,.30,.963,-.37,'z');
+  cyl(base,.075,.10,dark,-.14,.61,.20,'z');
+  const connector=new THREE.Group();connector.position.set(-.14,.41,-.105);cabinet.add(connector);
+  cyl(connector,.052,.15,steel,0,0,0,'z');
+  const seal=new THREE.Mesh(new THREE.TorusGeometry(.054,.014,12,32),black);seal.position.z=-.04;connector.add(seal);
+  const gland=V(.23,.22,.12);cyl(base,.046,.09,black,gland.x,gland.y,gland.z,'y');
+  function cableCurve(){const tail=connector.position.clone().add(V(0,0,-.075));return new THREE.TubeGeometry(new THREE.CatmullRomCurve3([gland.clone(),V(.23,.28,-.04),V(.07,.32,-.20),tail.clone().add(V(.05,-.055,-.025)),tail]),30,.023,10,false);}
+  const cable=new THREE.Mesh(cableCurve(),black);cable.castShadow=cable.receiveShadow=true;cabinet.add(cable);cable.raycast=()=>{};
+  pipe(root,[V(0,.16,.22),V(0,.09,.68),V(0,.09,large?1.95:SMALL_SERVICE_OFFSET-1.14)],.028,black);
   if(large)collision(engine,base);
   else{root.updateWorldMatrix(true,true);boxBounds=new THREE.Box3().setFromObject(base);engine.furniture.push(boxBounds);}
   const ex=makeModel(meta,{solid:large,onClick:repair,...(turntable?{parent:turntable,position:V()}: {})});entries.push(ex);
   let good=null;
   if(large){good=makeModel({...meta,name:'Solarpanel 2 · intakter Originalzustand',detailNode:3},{onClick:repair});good.pivot.visible=false;entries.push(good);}
-  const unit={root,ex,good,hatch,connector,led,turntable,boxBounds,carrierBounds,boxBody:base,extension,phase:'fault',time:0,tracking:null};units.push(unit);
+  const unit={root,ex,good,hatch,connector,cable,cableCurve,led,turntable,boxBounds,carrierBounds,boxBody:base,extension,phase:'fault',time:0,tracking:null};units.push(unit);
   function repair(){
    if(!wearingSuit()){notice('Solarpanel','Die Aussenarbeiten erfolgen im Raumanzug.');return;}
    if(unit.phase==='done'){notice('Solarpanel','Dieses Panel liefert wieder Strom.');return;}
@@ -142,9 +153,10 @@ export function buildSolarMission(engine,world,{makeModel,wearingSuit,notice,mon
   }
   if(active)for(const u of units)if(u.phase==='repair'){
    u.time+=dt;const t=u.time;
-   u.hatch.rotation.y=1.75*ease(t/.55)*(1-ease((t-2.65)/.70));
-   u.connector.position.y=.33+.17*ease((t-.65)/.9);
-   u.connector.position.z=-.47+.125*ease((t-1.55)/.55);
+   u.hatch.rotation.y=1.40*ease(t/.55)*(1-ease((t-2.65)/.70));
+   const inserted=ease((t-.65)/1.4);
+   u.connector.position.set(-.14,.41+.20*inserted,-.105+.180*inserted);
+   if(t<=2.1||u.cable.userData.finished!==true){u.cable.geometry.dispose();u.cable.geometry=u.cableCurve();if(t>2.1)u.cable.userData.finished=true;}
    if(u.good&&t>=2.15&&!u.good.pivot.visible){
     // Original intact version swaps in after the service operation.
     u.ex.pivot.visible=false;u.good.pivot.visible=true;

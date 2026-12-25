@@ -7,7 +7,7 @@ const rocky=new Set(['Mercury','Venus','Earth','Mars']);
 export function deskPlanetRadius(key){
  if(rocky.has(key))return ROCKY_EARTH_DIAMETER/2*RADII[key]/RADII.Earth;
  if(['Jupiter','Saturn','Uranus','Neptune'].includes(key))return GIANT_JUPITER_DIAMETER/2*RADII[key]/RADII.Jupiter;
- return .32; // the separate Sun listening globe is unchanged
+ return .50; // Sun listening globe: one metre diameter
 }
 export const SATURN_DESK=Object.freeze({width:2.55,depth:2.20,wallOffset:1.24,modelX:-.18,modelZ:0,quizX:1.085});
 export const ROW_SUN_DEFAULT_RADIUS=1.10;

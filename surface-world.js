@@ -2,7 +2,7 @@
 // Near the exhibits the ground is almost level, while real 3-D relief continues
 // far beyond the invisible circular walk boundary. No room walls or ceiling.
 import {THREE} from './engine.js?v=5.25';
-import {createRegolith,APOLLO_REGOLITH} from './lunar-regolith.js?v=1.53';
+import {createRegolith,APOLLO_REGOLITH,MARS_ATLASES} from './lunar-regolith.js?v=1.55';
 
 const TAU=2*Math.PI,SURFACE_RADIUS=240;
 const MAPS={
@@ -99,6 +99,27 @@ function terrainMesh(kind,half,height,renderer,opts={}){
  const material=new THREE.MeshPhysicalMaterial({specularIntensity:kind==='moon'?.30:.12,map,normalMap,roughnessMap,normalScale:new THREE.Vector2(nScale,nScale),roughness:1,metalness:0,vertexColors:true,...(palette?{emissive:0xffffff,emissiveMap:map,emissiveIntensity:palette.emissiveIntensity,envMapIntensity:.85}: {})});
  const m=new THREE.Mesh(g,material);m.name="Durchgehendes Gelände";m.userData.terrainGrid={radii,segments:n};m.receiveShadow=true;m.raycast=()=>{};return m;
 }
+// Exact original polar-triangle interpolation at the boundary of a lazy
+// refined sector. No crack, overlap or vertical step at the mesh transition.
+export function polarMeshSampler(geometry,fallback){
+ const {radii,segments}=geometry.userData.terrainGrid??{};
+ if(!radii||!segments)return fallback;
+ const p=geometry.attributes.position,step=TAU/segments,stride=segments+1;
+ function triangle(x,z,a,b,c){
+  const ax=p.getX(a),az=p.getZ(a),bx=p.getX(b)-ax,bz=p.getZ(b)-az,cx=p.getX(c)-ax,cz=p.getZ(c)-az,det=bx*cz-bz*cx;
+  if(Math.abs(det)<1e-14)return null;
+  const dx=x-ax,dz=z-az,u=(dx*cz-dz*cx)/det,v=(bx*dz-bz*dx)/det;
+  return u>=-1e-5&&v>=-1e-5&&u+v<=1.00001?p.getY(a)*(1-u-v)+p.getY(b)*u+p.getY(c)*v:null;
+ }
+ return (x,z)=>{
+  const ang=(Math.atan2(z,x)+TAU)%TAU,j=Math.min(segments-1,Math.floor(ang/step));
+  const r=Math.hypot(x,z)*Math.cos(ang-(j+.5)*step)/Math.cos(step*.5);
+  if(r<radii[0])return triangle(x,z,radii.length*stride,j+1,j)??fallback(x,z);
+  let lo=0,hi=radii.length-1;while(hi-lo>1){const m=(lo+hi)>>1;if(r>=radii[m])lo=m;else hi=m;}
+  const a=lo*stride+j,b=a+stride;
+  return triangle(x,z,a,a+1,b)??triangle(x,z,b,a+1,b+1)??fallback(x,z);
+ };
+}
 // Angular sky radiance: the solar disc and forward-scattered dust share the
 // actual direction of the shadow-casting light. Lunar glare is optical, not atmosphere.
 function planetarySky(moon,sunDir){
@@ -191,16 +212,23 @@ export function surfaceRoom(engine,{kind,half,zones=[],excluded,habitat=false,te
  const sun=new THREE.DirectionalLight(moon?0xfffaf3:0xbfd6ff,moon?7.0:2.15);sun.position.copy(sunDir).multiplyScalar(150);sun.target.position.set(0,0,0);root.add(sun,sun.target);
  sun.castShadow=true;const d=half+4;Object.assign(sun.shadow.camera,{left:-d,right:d,top:d,bottom:-d,near:1,far:310});sun.shadow.camera.updateProjectionMatrix();sun.shadow.mapSize.set(4096,4096);sun.shadow.bias=moon?-.00008:-.00018;sun.shadow.normalBias=moon?.008:.024;sun.shadow.radius=moon?1:2;
  addRocks(root,kind,half,height,zones,excluded,habitat?engine:null,terrainOptions.palette??null);
- const regolith=moon&&habitat?createRegolith(engine.renderer,{root,height,half:half+4,sector:12,resolution:1024,outer:terrain,photoURL:APOLLO_REGOLITH}):null;
+ let regolith=moon&&habitat?createRegolith(engine.renderer,{root,height,half:half+4,sector:12,resolution:1024,outer:terrain,photoURL:APOLLO_REGOLITH}):null;
  // Historical, fixed boot trail now uses the very same displaced soil as player prints.
- if(regolith){const r=random(19690720);for(const [sx,sz,n,a] of [[0,4.8,17,.30],[1.1,8.4,11,-1.04]])for(let i=0;i<n;i++){
+ if(moon&&regolith){const r=random(19690720);for(const [sx,sz,n,a] of [[0,4.8,17,.30],[1.1,8.4,11,-1.04]])for(let i=0;i<n;i++){
    const x=sx+Math.sin(a)*i*.44+(i%2?1:-1)*.135+(.5-r())*.045,z=sz+Math.cos(a)*i*.44+(.5-r())*.06;
    regolith.stamp(x,z,Math.sin(a),Math.cos(a),{depth:.018});
  }}
  const restoreEnv=surfaceEnvironment(engine,kind);
  // Lunar soil has no atmospheric/environment fill; the cabin's lights remain.
  if(moon)engine.scene.environmentIntensity=0;
- return {root,height,terrain,regolith,sun,sunDirection:sunDir.clone(),restore(){
+ return {root,height,terrain,get regolith(){return regolith;},sun,sunDirection:sunDir.clone(),
+  enableMarsRegolith(){
+   if(moon||!habitat||regolith)return regolith;
+   // Roof and launch pad have already cloned the original mapped material.
+   // Only the actual exposed terrain is upgraded; mesh sectors are lazy.
+   regolith=createRegolith(engine.renderer,{kind:'mars',root,height,half:half+4,sector:8,resolution:1024,detailSegments:128,outer:terrain,atlasURLs:MARS_ATLASES,sparse:true,baseMeshHeight:polarMeshSampler(terrain.geometry,height)});
+   return regolith;
+  },restore(){
   regolith?.dispose();restoreEnv();scene.background=prev.bg;scene.fog=prev.fog;engine.camera.far=prev.far;engine.camera.updateProjectionMatrix();engine.ambientLight.intensity=prev.ambient;engine.mainLight.intensity=prev.main;engine.fillLight.intensity=prev.fill;engine.setPlanetariumMode(false);
  }};
 }

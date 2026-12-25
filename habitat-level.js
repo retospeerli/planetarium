@@ -3,7 +3,7 @@ import {tableFrame,roundedSlab} from './lab-furniture.js?v=1.27';
 // Two complete planetary field levels sharing the pressure-base lifecycle.
 // No outdoor placards, platforms or switches: click the actual exhibit.
 import {THREE,EYE,box} from './engine.js?v=5.25';
-import {surfaceRoom,random} from './surface-world.js?v=1.53';
+import {surfaceRoom,random} from './surface-world.js?v=1.55';
 import {BASE,buildHabitat,installPlanetPhysics} from './habitat-base.js?v=1.48';
 import {startModelLoading} from './model-loader.js?v=1.15';
 import {addExhibit} from './museum.js?v=1.29';
@@ -16,7 +16,7 @@ import {createLemAccess} from './lem-access.js?v=1.22';
 import {buildGloveStation,createSampleMap,createMoonComputers} from './moon-lab.js?v=1.48';
 
 import {samplePositions,LAUNCH,LAUNCH_ZONES} from './lunar-expedition.js?v=1.26';
-import {buildBonusCase,buildSolarMission,detailMoonHabitat} from './lunar-expedition-world.js?v=1.33';
+import {buildBonusCase,buildSolarMission,detailMoonHabitat} from './lunar-expedition-world.js?v=1.55';
 import {buildLunarDeparture,buildLaunchPad} from './lunar-departure.js?v=1.50';
 
 import {buildLunarFarewell,FAREWELL_SITE} from './lunar-farewell.js?v=1.50';

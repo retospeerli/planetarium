@@ -1,4 +1,5 @@
-import {deskPlanetRadius,SATURN_DESK,ROW_SUN_DEFAULT_RADIUS,ROW_SUN_TRUE_RADIUS,ROW_SUN_DEFAULT_POSITION,ROW_SUN_TRUE_POSITION,createSunPreview} from './planet-exhibit-scale.js?v=1.37';
+import {createSolarScopePC} from './solar-scope-pc.js?v=1.51';
+import {deskPlanetRadius,SATURN_DESK,ROW_SUN_DEFAULT_RADIUS,ROW_SUN_TRUE_RADIUS,ROW_SUN_DEFAULT_POSITION,ROW_SUN_TRUE_POSITION,createSunPreview} from './planet-exhibit-scale.js?v=1.55';
 import {nearestTask} from './task-guidance.js?v=1.29';
 import {buildPlanetPodium} from './planet-podium.js?v=1.31';
 import {createPlanetAudio} from './planet-audio.js?v=1.36';
@@ -7,6 +8,7 @@ import {tableFrame,roundedSlab} from './lab-furniture.js?v=1.27';
 import {installWallVideo} from './wall-video.js?v=1.32';
 import {EARTH_TRACK_X,EARTH_TRACK_Y,EARTH_TRACK_Z,EARTH_DESK,QUIZ_DESKS,VIDEO_SCREEN,FALL_STATION} from './level3-layout.js?v=1.44';
 import {MODEL_ORBIT_LENGTH} from './earth-day-physics.js?v=1.44';
+import {startModelLoading} from './model-loader.js?v=1.54';
 import {THREE,box} from './engine.js?v=5.25';
 import {PLANET_INFO} from './astro.js';
 import {V,TAU,texture,mat,room,panel,display,button,solarVisual,litMaterial,orientBody} from './astro-room.js?v=1.29';
@@ -114,6 +116,7 @@ export function buildLevel(engine){
  const images=Object.fromEntries(PLANETS.map(key=>{
   const info=PLANET_INFO[key];return [key,{day:texture(info.texture),...(key==='Earth'?{night:texture(info.night),cloud:texture(info.clouds,true)}:{}),...(key==='Venus'?{atmosphere:texture(info.atmosphere)}:{}),...(key==='Saturn'?{ring:texture(info.ring)}:{})}];
  }));
+ const moonTex=texture('./assets/level3-moon.jpg'),moonModels=[];
  const sunTex=texture('./assets/level3-sun.jpg'),row=new THREE.Group();row.name='Massstäbliche Planetengrössen';root.add(row);
  const planets=PLANETS.map((key,i)=>{
   const b=buildPlanet(row,key,RADII[key]*SIZE_SCALE,images[key],{exhibit:true});
@@ -253,19 +256,40 @@ export function buildLevel(engine){
   const radius=deskPlanetRadius(key);let globe;
   if(key==='Sun'){globe=sphere(radius,new THREE.MeshBasicMaterial({map:sunTex,toneMapped:false}));globeRoot.add(globe);}
   else{globe=buildPlanet(globeRoot,key,radius,images[key],{exhibit:true});orientBody(globe.body,key,now);}
-  const modelX=saturn?SATURN_DESK.modelX:-.55,modelZ=saturn?SATURN_DESK.modelZ:key==='Jupiter'?0:-.08;
+  const modelX=saturn?SATURN_DESK.modelX:-.55,modelZ=saturn?SATURN_DESK.modelZ:(key==='Jupiter'||key==='Sun')?0:-.08;
   globeRoot.position.set(modelX,0,modelZ);globeRoot.updateWorldMatrix(true,true);
   const bodyBottom=new THREE.Box3().setFromObject(key==='Sun'?globe:globe.mesh,true).min.y;
   const ringBottom=saturn?new THREE.Box3().setFromObject(globe.ring,true).min.y:0;
   const footTop=.8305,stemMin=.18;
   // Actual lower surface determines contact height; ring clearance is
   // independent of the body's diameter. The thin stem touches the globe.
-  globeRoot.position.y=key==='Sun'?1.18:Math.max(footTop+stemMin-bodyBottom,saturn?.905-ringBottom:0);
+  globeRoot.position.y=Math.max(footTop+stemMin-bodyBottom,saturn?.905-ringBottom:0);
   const stemHeight=globeRoot.position.y+bodyBottom-footTop;
   const supportMat=mat(0x718390,{metalness:.68,roughness:.33});
   const foot=new THREE.Mesh(new THREE.CylinderGeometry(.13,.16,.023,32),supportMat);foot.position.set(modelX,.819,modelZ);
   const stem=new THREE.Mesh(new THREE.CylinderGeometry(.025,.035,stemHeight,24),supportMat);stem.position.set(modelX,footTop+stemHeight/2,modelZ);desk.add(foot,stem);
   engine.register(globeRoot,{interactive:true,solid:false,hoverHint:QUIZZES[key].name+' · Hörtext abspielen / pausieren',onClick(){audio.toggle(key,QUIZZES[key].name);}});
+  // Earth/Moon use a true mutual diameter scale; the tiny Martian moons
+  // are enlarged together for inspection, explicitly marked on the worktop.
+  function moonStand(name,x,z,diameter,file){
+   const stand=new THREE.Group();stand.name=name;stand.position.set(x,0,z);desk.add(stand);
+   const r=diameter/2,foot=new THREE.Mesh(new THREE.CylinderGeometry(.048,.057,.018,24),supportMat);
+   foot.position.y=.814;stand.add(foot);
+   const height=.085,stem=new THREE.Mesh(new THREE.CylinderGeometry(.008,.012,height,18),supportMat);
+   stem.position.y=.823+height/2;stand.add(stem);
+   const pivot=new THREE.Group();pivot.position.y=.823+height;stand.add(pivot);
+   const label=panel(key==='Earth'?.26:.27,.095,name);label.mesh.rotation.x=-Math.PI/2;label.mesh.position.set(0,.808,.15);stand.add(label.mesh);
+   label.refresh(name,'#eef4f6','#26343e');
+   if(!file){
+    const moon=sphere(r,new THREE.MeshBasicMaterial({map:moonTex,toneMapped:false}));moon.position.y=r;pivot.add(moon);
+   }else moonModels.push({meta:{name,file,size:diameter,miniature:true,lifeSize:true},pivot,loaded:false,status:{refresh(message,error){if(error)label.refresh(name+' · fehlt','#ffd9d9','#572b29');}}});
+  }
+  if(key==='Earth')moonStand('Mond',-.06,-.22,.30*3474.8/12742);
+  if(key==='Mars'){
+   moonStand('Phobos',-.08,-.25,.105,'./assets/mars/24878_Phobos_1_1000.glb');
+   moonStand('Deimos',.29,-.25,.058,'./assets/mars/24879_Deimos_1_1000.glb');
+   const scale=panel(.65,.08,'Marsmonde vergrössert');scale.mesh.rotation.x=-Math.PI/2;scale.mesh.position.set(.105,.809,-.44);desk.add(scale.mesh);
+  }
   let animationButton=null;
   if(key==='Earth'){
    const control=new THREE.Group();control.position.set(.46,.737,-.26);control.rotation.x=-Math.PI/2;desk.add(control);
@@ -273,6 +297,24 @@ export function buildLevel(engine){
   }
   return {key,desk,globe,globeRoot,animationButton,...questionButton(desk,key,i,saturn?{x:SATURN_DESK.quizX}:undefined)};
  });
+ const moonLoading=startModelLoading(moonModels,{concurrency:1,decoderWorkers:1});
+ // Optional research PC on the front wall, left of the existing beamer.
+ // Leave the planetary row, Earth-day exhibit and all nine quiz desks intact.
+ const scopeDesk=makeDesk(engine,root,-12.2,-HALF_DEPTH+1.10,0,1.8,1.12);
+ scopeDesk.name='Lern-PC · Solar System Scope';
+ const scopeMonitor=new THREE.Group();scopeMonitor.name='Solar System Scope';scopeMonitor.position.set(0,1.36,-.22);scopeDesk.add(scopeMonitor);
+ const scopeCase=mat(0x27343e,{metalness:.36,roughness:.44}),scopeTrim=mat(0x657b89,{metalness:.5,roughness:.37});
+ scopeMonitor.add(box(1.38,.83,.085,scopeCase,0,0,-.025));
+ scopeDesk.add(box(.46,.045,.30,scopeCase,0,.83,-.21),box(.115,.18,.085,scopeTrim,0,.94,-.22));
+ const scopeDisplay=panel(1.29,.68,'Solar System Scope');
+ scopeDisplay.refresh('Solar System Scope','#0c2636','#e6f6ff');
+ scopeDisplay.mesh.position.set(0,.035,.028);scopeMonitor.add(scopeDisplay.mesh);
+ const scopeHint=panel(1.18,.12,'Vollbild öffnen');scopeHint.refresh('Vollbild öffnen','#0c2636','#95d2ef');
+ scopeHint.mesh.position.set(0,-.335,.029);scopeMonitor.add(scopeHint.mesh);
+ scopeDesk.add(box(.65,.035,.23,scopeCase,-.12,.83,.28),box(.13,.045,.20,scopeCase,.53,.84,.27));
+ for(let row=0;row<4;row++)for(let col=0;col<12;col++)scopeDesk.add(box(.040,.009,.036,scopeTrim,-.12+(col-5.5)*.049,.852,.28+(row-1.5)*.047));
+ const scopePC=createSolarScopePC(engine,scopeMonitor);
+ engine.register(scopeMonitor,{interactive:true,solid:false,allowAfterComplete:true,hoverHint:'Solar System Scope · Lern-PC im Vollbild öffnen',onClick:()=>scopePC.open()});
  const media=installWallVideo(engine,{videoSrc:'./assets/video3a.mp4',videoTitle:'VIDEO 3a',wallZ:VIDEO_SCREEN.z,wallX:VIDEO_SCREEN.x,wallYaw:VIDEO_SCREEN.yaw});
  const fall=buildDropChambers(engine,root,{...FALL_STATION,lockedMessage:'Ordne zuerst die acht Namensschilder zu und löse die neun Hörquiz.',onComplete:()=>engine.completeLevel()});
  function updateTask(){if(mission.ready)fall.enable();}
@@ -304,6 +346,6 @@ export function buildLevel(engine){
   if(state.running){orbitClock=Math.min(SOLAR_MAX,orbitClock+dt*state.speed*DAY);spinClock=Math.min(SOLAR_MAX,spinClock+dt*spinSpeed(state.speed)*DAY);state.date=new Date(orbitClock);state.spinDate=new Date(spinClock);layoutOrbit();clock+=dt;if(clock>.18){clock=0;dateDisplay.refresh(historicalText(state.date));}}
  }
  refresh(true);updateTask();planets.forEach(p=>p.update(now,lightDir,engine.camera.position));engine.setUpdate(update);
-  engine.setCleanup(()=>{audio.dispose();earthDemo.dispose();media.dispose();fall.dispose();sunTex.dispose();Object.values(images).forEach(o=>Object.values(o).forEach(t=>t.dispose()));restore();});
- return {media,fall,state,mission,planets,plates,slots,quizTables,orbitGroup,orbiters,orbitControl,refresh,update,podium,rowSun,sunPreview,earthDemo};
+  engine.setCleanup(()=>{moonLoading.stop();moonTex.dispose();scopePC.dispose();audio.dispose();earthDemo.dispose();media.dispose();fall.dispose();sunTex.dispose();Object.values(images).forEach(o=>Object.values(o).forEach(t=>t.dispose()));restore();});
+ return {scopePC,scopeDesk,media,fall,state,mission,planets,plates,slots,quizTables,orbitGroup,orbiters,orbitControl,refresh,update,podium,rowSun,sunPreview,earthDemo};
 }

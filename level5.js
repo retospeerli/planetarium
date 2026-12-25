@@ -3,7 +3,8 @@ import {buildCobot,openProgram} from './mars-cobot.js?v=1.47';
 import {THREE,EYE} from './engine.js?v=5.25';
 import {createMastAnimation,MAST_END} from './perseverance-mast.js?v=1.43';
 import {MARS_EXHIBITS} from './exhibits.js?v=1.09';
-import {surfaceRoom,wheelTracks,createSiteFalloff} from './surface-world.js?v=1.54';
+import {surfaceRoom,wheelTracks,createSiteFalloff} from './surface-world.js?v=1.55';
+import {installMarsFootprints} from './mars-footprints.js?v=1.55';
 import {installPlanetPhysics} from './habitat-base.js?v=1.48';
 import {startModelLoading} from './model-loader.js?v=1.54';
 import {nearestTask} from './task-guidance.js?v=1.29';
@@ -215,8 +216,8 @@ export function buildLevel(engine){
  // The cockpit chair remains usable as a visual seat but leaves a clear
  // passage; the pressure lock uses its own floor/ceiling and gate collider.
  engine.camera.position.set(0,FLOOR+EYE,19.0);engine.yaw=0;engine.pitch=-.025;engine.applyView();
- const physics=installPlanetPhysics(engine,world,{...base,departure:true,blocked(x,z,y){return base.blocked(x,z,y)||launch.blocked(x,z,y)||radio.blocked(x,z,y)||greenhouses.blocked(x,z,y);},
-  floorAt(x,z){const h=launch.floorAt(x,z,greenhouses.floorAt(x,z,radio.floorAt(x,z,base.floorAt(x,z)))),d=Math.hypot(x-LAUNCH.x,z-LAUNCH.z);return d<LAUNCH.r+.7?Math.max(h,world.height(LAUNCH.x,LAUNCH.z)+.24*(1-THREE.MathUtils.smoothstep(d,LAUNCH.r,LAUNCH.r+.7))):h;}},{gravity:3.72,half:MARS_HALF});
+ const exposedFloor=(x,z)=>{const h=launch.floorAt(x,z,greenhouses.floorAt(x,z,radio.floorAt(x,z,base.floorAt(x,z)))),d=Math.hypot(x-LAUNCH.x,z-LAUNCH.z);return d<LAUNCH.r+.7?Math.max(h,world.height(LAUNCH.x,LAUNCH.z)+.24*(1-THREE.MathUtils.smoothstep(d,LAUNCH.r,LAUNCH.r+.7))):h;};
+ const physics=installPlanetPhysics(engine,world,{...base,departure:true,blocked(x,z,y){return base.blocked(x,z,y)||launch.blocked(x,z,y)||radio.blocked(x,z,y)||greenhouses.blocked(x,z,y);},floorAt:exposedFloor},{gravity:3.72,half:MARS_HALF});
  // The suit is the first item (created in buildMarsHabitat). The initial
  // plants, radio telescope, rocks and spacecraft stay available in the
  // first EVA. The six rover GLB requests are held back until the all-clear.
@@ -225,6 +226,8 @@ export function buildLevel(engine){
  deferredRovers.sort((a,b)=>Math.hypot(a.meta.x,a.meta.z-LOCK.outer)-Math.hypot(b.meta.x,b.meta.z-LOCK.outer));
  const loading=startModelLoading(initialModels,{deferred:deferredRovers,concurrency:1,decoderWorkers:1});
  const atmosphere=createMarsAtmosphere(THREE,engine,world,base,greenhouses,mission);
+ world.enableMarsRegolith();
+ const footprints=installMarsFootprints(engine,{world,physics,worn:()=>base.worn,floorAt:exposedFloor,excluded:(x,z)=>indoors(x,z)||inRamp(x,z)||!!greenhouses.zone(x,z)||Math.hypot(x-LAUNCH.x,z-LAUNCH.z)<LAUNCH.r+.7});
  engine.setTaskProvider(p=>{
   const phase=mission.phase,inside=indoors(p.x,p.z);
   if(inLock(p.x,p.z))return base.task();
@@ -256,11 +259,12 @@ export function buildLevel(engine){
    for(const ex of deferredRovers)if(!ex.status.failed)ex.status.message='Modell wird geladen …';
    loading.releaseDeferred();
   }
+  if(active)world.regolith?.wind(dt,mission.stormStrength);
   solar.update(dt);launch.update(dt);greenhouses.update(dt);hud.update(dt);map.update(dt);weather.update(dt);radio.update(dt);updateSojourner(dt);atmosphere.update(dt);
   const phase=mission.phase,report=phase===STAGE.WARNING||phase===STAGE.STORM?'SANDSTURM · ALARM':phase===STAGE.CLEAR?'ENTWARNUNG':phase===STAGE.OUTBOUND?'TREIBHÄUSER PRÜFEN':phase===STAGE.RETURN?'AUSSENMISSION FREI':mission.complete?'TRANSFER FREI':mission.fieldReady?'AUSWERTUNG STARTEN':'FELDMISSION AKTIV';
   base.pc.set('ROVER · MISSION',['ROVER '+mission.seen.size+' / 6 · MAST '+(mission.mastRaised?'OK':'–'),'SOLAR '+mission.solar.filter(Boolean).length+' / 3 · FUNK '+(mission.radioReady?'OK':'–'),'SOJOURNER '+(mission.sojourner==='repaired'?'REPARIERT':mission.sojourner.toUpperCase()),'WASSER '+mission.irrigation.filter(Boolean).length+' / 2 · '+report]);
   base.command.set('BASIS · TELEMETRIE',[...atmosphereRows(CABIN),report]);
  };
- engine.setCleanup(()=>{programClose?.();atmosphere.dispose();base.dispose();map.dispose();hud.dispose();weather.dispose();loading.stop();for(const ex of objects)ex.animation?.dispose();world.restore();engine.portalParts.forEach(({object})=>object.visible=true);});
- return {world,base,solar,radio,launch,greenhouses,mission,objects,loading,physics};
+ engine.setCleanup(()=>{programClose?.();footprints.dispose();atmosphere.dispose();base.dispose();map.dispose();hud.dispose();weather.dispose();loading.stop();for(const ex of objects)ex.animation?.dispose();world.restore();engine.portalParts.forEach(({object})=>object.visible=true);});
+ return {world,base,solar,radio,launch,greenhouses,mission,objects,loading,physics,footprints};
 }
