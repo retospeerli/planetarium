@@ -9,7 +9,7 @@ import {createMarsKit,V,PI} from './mars-render.js?v=1.62';
 import {createKennedyMaterials,buildKennedyLandscape} from './kennedy-landscape.js?v=1.62';
 import {detailKennedyStructures,detailModernLaunchStructures,batchKennedyStatics} from './kennedy-structures.js?v=1.62';
 import {createLaunchPlume,launchStateAt,LAUNCH_END_SECONDS} from './launch-plume.js?v=1.62';
-import {createLaunchSound} from './launch-sound.js?v=1.62';
+import {createLaunchSound,createArtemisLaunchSound} from './launch-sound.js?v=1.64';
 export const RIDE_SECONDS=30, SATURN_HEIGHT=363*.3048, ROCKET_FILE='./assets/models/apollo/saturn_v_-_nasa.glb';
 // NASA nominal height, including the launch escape system. One scene unit = 1 m.
 // Reference body height is distinct from first-person eye height.
@@ -201,7 +201,7 @@ export function buildSaturnTransfer(engine,onBoard,{loadModels=startModelLoading
  engine.surfaceAirborne=()=>['walk','top'].includes(phase)&&airborne();
  engine.setTaskProvider(()=>phase==='loading'?rocketName+' wird geladen …':phase==='error'?error:phase==='ride'?'Schau dich während der Fahrt zur '+rocketName+' um.':phase==='disembark'?'Steige aus dem Fahrzeug.':phase==='walk'?'Gehe um die Triebwerke herum zum Aufzug im Startturm.':phase==='lift'?'Schau während der Fahrt zur Raketenspitze hinaus.':phase==='top'?(!modern?'Gehe über den Steg in die Saturn V.':hatchOpen?'Gehe über den Steg in die Rakete.':'Gehe über den Steg. Schau dir die Aussicht an und klicke auf die Einstiegstür.'):phase==='launch'?(starship?'Starship-Start von der Erde · anschliessend Marsmission.':'Artemis-Start (Orion) · anschliessend eigenständige Dragon-Mission im Erdorbit.'):'');
  let launchT=0,launchStamp=null;const plume=modern?createLaunchPlume(root,rocket,{starship,mountY}):null;
- const launchSound=modern?createLaunchSound(engine):null;
+ const launchSound=sls?createArtemisLaunchSound(engine):starship?createLaunchSound(engine):null;
  engine.surfaceFrame=dt=>{
   if(engine.state!=='playing'){narration?.update(false,false);launchStamp=Number.isFinite(engine.lastFrame)?engine.lastFrame:null;launchSound?.update(launchT,false);return;}
   landscape?.update(dt);

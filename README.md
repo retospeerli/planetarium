@@ -1,6 +1,17 @@
-# Astronomie-Escape-Room V1.63
+# Astronomie-Escape-Room V1.64
 
-## Installation V1.63
+## Installation V1.64
+ZIP über das bestehende Projekt V1.63 entpacken. Enthaltene Dateien und Verzeichnisse in GitHub übernehmen bzw. ersetzen. Alle übrigen GLB-Modelle und Assets behalten. Kein Build nötig. Cache nach Veröffentlichung mit Ctrl+F5 leeren.
+
+## V1.64 – Einschlaglabor und Artemis-Startton
+- Der vorhandene Artemis-Mitschnitt bleibt bytegenau erhalten. Die Startanimation lädt ihn bereits bei der Anfahrt, startet ab T+8 s und blendet ihn gegen T+32 s aus. Bei Pause folgt der Ton dem Animationszeitpunkt. Falls Dekodierung oder Laden fehlschlagen, bleibt synthetischer Startton verfügbar.
+- Meteorkörper nur als heller Lichtpunkt, auf der Erde mit glühender atmosphärischer Spur. Kurzer starker Lichtblitz, schnelle Kraterbildung, kleine Auswurfpartikel, Staubfront, glühende Impaktschmelze und vereinzelte heisse Partikel. Erdmodell mit bei der Druckfront umgeworfenen Pflanzen, Mond mit ballistischen Partikeln ohne atmosphärische Druckwelle. Pflanzen bewusst vergrössert, um den Effekt sichtbar zu machen.
+- Getrennt startbarer 14-sekündiger Verwitterungszeitraffer: Wolken, Dunst, feine Regenfäden, Wind und Regenklang, Vertiefung von Rinnen, langsame Veränderung der Kraterwände. Mondrand und Auswurf bleiben weitgehend erhalten. Erdmodell nähert sich dabei dem vorhandenen Barringer-Krater-Relief und seiner fotografischen Textur an.
+- Barringer-Relief und Textur: abgeleitet aus „Meteor Crater – Winslow, Arizona“ von Nate Loper, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), https://sketchfab.com/3d-models/meteor-crater-winslow-arizona-52d34cf590ff4ad3a0c2b4e197ec09fb . Bearbeitung: 97x97 Höhenraster, auf Modellmassstab normiert, Fototextur umprojiziert, Rand ausgeblendet. Kein unverändertes Höhenvermessungsprodukt.
+- Acht neu gestaltete Ausstellungstische: flache Beschriftung, beleuchtete drehbare Originalmodelle auf Drehtellern, kleine rote Schaltfläche für Drehung/Stopp, grosse Informationsansicht beim Anklicken des Exponats oder der Beschriftung. Modelle werden weiter erst bei Annäherung geladen. Bestehende Mission und Levelcodes unverändert.
+- Das Einschlagmodell ist eine didaktische Echtzeit-Visualisierung, kein numerischer Hydrodynamik-Solver. Der zeitliche Verlauf ist inszeniert. Keine exakte Rekonstruktion des historischen Ereignisses. Technische Tests: beide Einschlags-/Alterungsabläufe, Wiederholung, Levelcodes, Rotation, Informationsdialog, Modellabmessungen der fünf lokalen Original-GLBs, Startton/Offset. Alle acht GLSL-Programme kompilieren und linken in OpenGL ES 3 mit echten Three.js r170-Shaderchunks. Browser-Sichtprüfung nicht möglich (kein Chromium-Binary); visueller Eindruck und Bildrate auf Schulgeräten nicht verifiziert.
+
+## Installation V1.63 (historisch)
 ZIP über das bestehende Projekt V1.62 entpacken. Die enthaltenen Dateien und Ordner ins GitHub-Repository übernehmen, bestehende Dateien ersetzen, **alle übrigen Assets und GLB-Modelle behalten**. Die vier neuen Dateien in assets/earth/ und die beiden korrigierten Materialtexturen in assets/models/orbit/materials/ gehören zwingend zum Update. Kein Build-Schritt. Nach Veröffentlichung Ctrl+F5.
 
 ## V1.63 – Jahreszeitliche Erde und orbitales Licht

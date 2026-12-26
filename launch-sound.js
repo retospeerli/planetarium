@@ -1,6 +1,6 @@
 // Local procedural launch Foley, synchronised to the simulation clock.
 // Low pressure waves, broadband crackling combustion and a thrust ramp.
-import {IGNITION_SECONDS,LIFTOFF_SECONDS} from './launch-plume.js?v=1.62';
+import {IGNITION_SECONDS,LIFTOFF_SECONDS,LAUNCH_END_SECONDS} from './launch-plume.js?v=1.62';
 export function createLaunchSound(engine){
  let ctx,buffer,master,bass,roar,crackle,started=false,lifted=false,disposed=false;
  const nodes=[],sources=[];
@@ -41,4 +41,47 @@ export function createLaunchSound(engine){
  }
  function dispose(){disposed=true;for(const s of sources)try{s.stop();}catch{}for(const n of nodes)try{n.disconnect();}catch{}}
  return {prepare:setup,update,dispose};
+}
+
+// Uploaded Artemis launch recording. Decode during the 30 s approach rather
+// than making the cinematic wait. The original file is retained unchanged.
+export const ARTEMIS_AUDIO='./assets/audio/artemis-ii-liftoff.mp3';
+export function createArtemisLaunchSound(engine,{load=async(ctx)=>{
+ const response=await fetch(ARTEMIS_AUDIO);
+ if(!response.ok)throw new Error('HTTP '+response.status);
+ return ctx.decodeAudioData(await response.arrayBuffer());
+}}={}){
+ const fallback=createLaunchSound(engine);
+ let ctx=null,loading=null,clip=null,choice=null,source=null,gain=null,startClock=0,startOffset=0,disposed=false,finished=false;
+ function prepare(){
+  if(disposed)return false;
+  const c=engine.audio?.ctx;if(!c||c.state!=='running')return false;
+  ctx=c;if(!loading)loading=Promise.resolve().then(()=>load(c)).then(b=>{if(!disposed)clip=b;}).catch(e=>{if(!disposed)console.warn('Artemis-Aufnahme nicht verfügbar; synthetischer Startton:',e);});
+  return !!clip;
+ }
+ function stop(){
+  if(source){source.onended=null;try{source.stop();}catch{}try{source.disconnect();}catch{}source=null;}
+  if(gain){try{gain.disconnect();}catch{}gain=null;}
+ }
+ function update(t,playing=true){
+  if(disposed)return;prepare();
+  if(!playing){stop();if(choice==='fallback')fallback.update(t,false);return;}
+  if(t<IGNITION_SECONDS)return;
+  if(!choice&&ctx?.state==='running')choice=clip?'recording':'fallback';
+  if(choice==='fallback'){fallback.update(t,playing);return;}
+  if(!clip||!ctx||finished)return;
+  const offset=Math.max(0,t-IGNITION_SECONDS);
+  if(offset>=clip.duration){stop();finished=true;return;}
+  // Follow the real cinematic clock even after tab suspension or a slow GPU.
+  const drift=source?Math.abs(startOffset+(ctx.currentTime-startClock)-offset):Infinity;
+  if(!source||drift>.45){
+   stop();source=ctx.createBufferSource();gain=ctx.createGain();source.buffer=clip;
+   gain.gain.value=.95;source.connect(gain);gain.connect(ctx.destination);
+   startClock=ctx.currentTime;startOffset=offset;
+   source.start(0,offset);source.onended=()=>{stop();finished=true;};
+  }
+  // Fade only the final fraction of a second before the destination level.
+  gain.gain.setTargetAtTime(.95*Math.max(0,Math.min(1,(LAUNCH_END_SECONDS-t)/.45)),ctx.currentTime,.035);
+ }
+ return {prepare,update,dispose(){disposed=true;stop();fallback.dispose();},get usingRecording(){return choice==='recording';}};
 }
