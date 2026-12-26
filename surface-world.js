@@ -2,7 +2,7 @@
 // Near the exhibits the ground is almost level, while real 3-D relief continues
 // far beyond the invisible circular walk boundary. No room walls or ceiling.
 import {THREE} from './engine.js?v=5.25';
-import {createRegolith,APOLLO_REGOLITH,MARS_ATLASES,MOON_PACKED_ATLAS} from './lunar-regolith.js?v=1.57';
+import {createRegolith,APOLLO_REGOLITH,MARS_ATLASES,MOON_PACKED_ATLAS} from './lunar-regolith.js?v=1.58';
 import {createLunarShadowCache} from './lunar-render-budget.js?v=1.57';
 
 const TAU=2*Math.PI,SURFACE_RADIUS=240;
@@ -32,6 +32,18 @@ export function createSiteFalloff(zones,margin,cell=12){
  };
 }
 export function random(seed){return ()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);}
+// Open rock faces with a broad plateau, fractured cliff rim and talus.
+ // Heights and cliff widths are metres. Used only beyond the Mars mission
+ // field, so the traversable routes and rover positions remain unchanged.
+export function marsEscarpment(x,z,cx,cz,r,H){
+ const dx=x-cx,dz=z-cz;if(dx*dx+dz*dz>(1.35*r)**2)return 0;
+ const a=Math.atan2(dz,dx),outline=1+.10*Math.sin(a*5+.9)+.055*Math.cos(a*11)+.026*Math.sin(a*23);
+ const d=Math.hypot(dx,dz)/(r*outline);
+ const cliff=.53*(1-smooth(.75,.86,d))+.19*(1-smooth(.86,.94,d))+.28*(1-smooth(.94,1.20,d));
+ const fissure=.90+.065*Math.sin(a*13+d*4)+.035*Math.cos(a*27-d*7);
+ const crown=.96+.04*Math.sin(x*.26+z*.19);
+ return H*cliff*(THREE.MathUtils.lerp(crown,fissure,smooth(.55,.72,d)));
+}
 export function surfaceHeight(kind,half,zones=[],habitat=false){
  const moon=kind==='moon',marsMask=moon?null:createSiteFalloff(zones,1.8);
  // Distant topography, not an invented map of a specific historic landing site.
@@ -56,8 +68,15 @@ export function surfaceHeight(kind,half,zones=[],habitat=false){
    if(d<1.6)h+=far*(-depth*Math.max(0,1-d*d)**1.7+depth*.36*Math.exp(-(((d-1)/.19)**2)));
   }
   if(habitat){
-   const mountains=moon?[[70,-110,36,9],[-90,-85,33,11],[150,40,42,13]]:[[75,-100,27,17],[-90,-78,27,19],[130,45,38,15],[-58,120,30,13]];
-   for(const [cx,cz,rad,H] of mountains){const d=Math.hypot(x-cx,z-cz)/rad;h+=H*(1-smooth(moon?.02:.42,1.20,d))*(.84+.16*Math.sin(x*.13+z*.12));}
+   if(moon){
+    for(const [cx,cz,rad,H] of [[70,-110,36,9],[-90,-85,33,11],[150,40,42,13]]){const d=Math.hypot(x-cx,z-cz)/rad;h+=H*(1-smooth(.02,1.20,d))*(.84+.16*Math.sin(x*.13+z*.12));}
+   }else{
+    // Irregular layered mesas and scarps line the horizon in every
+    // direction. Keep the actual mission sites and pathways clear.
+    const cliffs=[[85,-131,39,25],[-113,-106,37,30],[150,56,41,27],[-67,145,40,22],[35,174,50,24],[-170,32,45,30],[12,-175,40,21],[180,-72,42,25]];
+    let rock=0;for(const [cx,cz,rad,H] of cliffs)rock+=marsEscarpment(x,z,cx,cz,rad,H);
+    h+=rock*smooth(half+2,half+14,r);
+   }
   }
   return h;
  };
@@ -78,7 +97,7 @@ function texture(file,linear,renderer,fallback=null){
 function terrainMesh(kind,half,height,renderer,opts={}){
  // Dense near mesh, gradually coarser far mesh. Polar topology makes a round horizon.
  const n=opts.segments??256,inner=opts.innerHole??0,radii=[inner>0?inner-.5:.001];for(let r=.25;r<=half+5;r+=.25)if(r>radii[0])radii.push(r);
- for(let r=half+5.8;r<SURFACE_RADIUS;r+=Math.max(.8,(r-half-5)*.065))radii.push(r);
+ for(let r=half+5.8;r<SURFACE_RADIUS;r+=Math.max(.8,(r-half-5)*(kind==='mars'?.041:.065)))radii.push(r);
  radii.push(SURFACE_RADIUS);
  const p=[],uv=[],colors=[],idx=[];
  for(const r of radii)for(let j=0;j<=n;j++){
@@ -150,20 +169,37 @@ function planetarySky(moon,sunDir){
  }`});
  const mesh=new THREE.Mesh(new THREE.SphereGeometry(SURFACE_RADIUS+25,64,40),m);mesh.name='Planetarischer Himmel';mesh.renderOrder=-100;mesh.raycast=()=>{};return mesh;
 }
-function addRocks(root,kind,half,height,zones,excluded,engine,palette=null){
+// Spatial lookup of visible rocks, used by footprints. Each entry encloses
+// the actual projected rock geometry, not the whole terrain cell.
+export function createRockMask(cell=2){
+ const cells=new Map(),key=(i,j)=>i+','+j;
+ return {add(x,z,r){
+  const e={x,z,r};for(let j=Math.floor((z-r)/cell);j<=Math.floor((z+r)/cell);j++)for(let i=Math.floor((x-r)/cell);i<=Math.floor((x+r)/cell);i++){const k=key(i,j);if(!cells.has(k))cells.set(k,[]);cells.get(k).push(e);}
+ },contains(x,z,margin=0){
+  for(let j=Math.floor((z-margin)/cell);j<=Math.floor((z+margin)/cell);j++)for(let i=Math.floor((x-margin)/cell);i<=Math.floor((x+margin)/cell);i++)for(const e of cells.get(key(i,j))??[]){if((x-e.x)**2+(z-e.z)**2<=(e.r+margin)**2)return true;}
+  return false;
+ }};
+}
+function addRocks(root,kind,half,height,zones,excluded,engine,palette=null,groundMaterial=null){
+ const rockMask=createRockMask();
  const rnd=random(kind==='moon'?3491:93619),mars=kind==='mars';
  const shapes=[];
  for(let s=0;s<5;s++){
-  const g=new THREE.IcosahedronGeometry(1,mars?(s%2?1:0):2),p=g.attributes.position;
+  const g=new THREE.IcosahedronGeometry(1,mars&&s%2===1?1:2),p=g.attributes.position;
   for(let i=0;i<p.count;i++){
    const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
    // Deterministic per vertex: shared corners stay joined.
    const q=1+.21*Math.sin(x*12.6+y*11.9+z*8.1+s*2.1)+.11*Math.cos(x*21-z*12+s);
-   p.setXYZ(i,x*q,y*q*.65,z*q);
+   if(mars){
+    // Flat bedding planes and asymmetric broken edges rather than rounded
+    // boulders. Subdivision keeps the smaller fractures visible up close.
+    const yy=y*q,ledge=Math.abs(yy)>.40?Math.sign(yy)*(.40+(Math.abs(yy)-.40)*.56):yy;
+    p.setXYZ(i,x*q,ledge*(.59+(s%3)*.045),z*q*(.83+.10*Math.sin(s)));
+   }else p.setXYZ(i,x*q,y*q*.65,z*q);
   }
   g.computeVertexNormals();shapes.push(g);
  }
- const rockMat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,flatShading:true,...(palette?{emissive:palette.rockGlow,emissiveIntensity:.12}: {})});
+ const rockMat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,flatShading:true,...(mars&&groundMaterial?.map?{map:groundMaterial.map,normalMap:groundMaterial.normalMap,normalScale:new THREE.Vector2(.48,.48),roughnessMap:groundMaterial.roughnessMap}:palette?{emissive:palette.rockGlow,emissiveIntensity:.12}: {})});
  const groups=shapes.map(g=>new THREE.InstancedMesh(g,rockMat,mars?450:350));
  const counts=groups.map(()=>0),dummy=new THREE.Object3D(),color=new THREE.Color();
  for(let i=0;i<(mars?2100:1500);i++){
@@ -174,11 +210,13 @@ function addRocks(root,kind,half,height,zones,excluded,engine,palette=null){
   dummy.position.set(x,height(x,z)+scale*.22,z);dummy.rotation.set((rnd()-.5)*.6,rnd()*TAU,(rnd()-.5)*.7);
   dummy.scale.set(scale*(.7+rnd()*.8),scale*(.5+rnd()*.55),scale*(.7+rnd()*.8));dummy.updateMatrix();
   const c=.75+rnd()*.36;
-  color.set(palette?palette.rocks[Math.floor(rnd()*palette.rocks.length)]:mars?0x8b6650:0x777570).multiplyScalar(c);
+  color.set(mars?[0xecdfd0,0xbdbdb6,0xf6e3c6,0xe1c9aa,0xa9a29b][Math.floor(rnd()*5)]:palette?palette.rocks[Math.floor(rnd()*palette.rocks.length)]:0x777570).multiplyScalar(c);
+  if(mars){const r=1.29*Math.max(dummy.scale.x,dummy.scale.y,dummy.scale.z);rockMask.add(x,z,r);}
   group.setMatrixAt(counts[k],dummy.matrix);group.setColorAt(counts[k]++,color);
   if(near&&scale>.24&&engine){const b=new THREE.Box3().setFromCenterAndSize(dummy.position,new THREE.Vector3(scale*1.35,scale*.9,scale*1.35));engine.furniture.push(b);}
  }
  groups.forEach((g,i)=>{g.count=counts[i];g.castShadow=true;g.receiveShadow=true;g.raycast=()=>{};g.instanceMatrix.needsUpdate=true;if(g.instanceColor)g.instanceColor.needsUpdate=true;root.add(g);});
+ return rockMask;
 }
 // A simple outdoor PBR environment (only sky and regolith, not an indoor RoomEnvironment).
 function surfaceEnvironment(engine,kind){
@@ -204,7 +242,7 @@ export function surfaceRoom(engine,{kind,half,zones=[],excluded,habitat=false,te
  engine.ambientLight.intensity=0;engine.mainLight.intensity=0;engine.fillLight.intensity=0;
  // The inherited lab lights have zero intensity, but their shader slots and
  // spotlight shadow pass still cost GPU time. Disable only for this level.
- const oldVisibility=optimized?[engine.ambientLight,engine.mainLight,engine.fillLight].map(l=>[l,l.visible]):[];
+ const oldVisibility=habitat?[engine.ambientLight,engine.mainLight,engine.fillLight].map(l=>[l,l.visible]):[];
  oldVisibility.forEach(([l])=>l.visible=false);
  const root=new THREE.Group();root.name=moon?'Mondoberfläche':'Marsoberfläche';engine.add(root,{solid:false});
  const sunDir=new THREE.Vector3(moon?-.72:-.55,moon?Math.hypot(.72,.84)*Math.tan(Math.PI/12):.145,-.84).normalize();
@@ -220,7 +258,7 @@ export function surfaceRoom(engine,{kind,half,zones=[],excluded,habitat=false,te
  const hemi=new THREE.HemisphereLight(moon?0xd5d2cb:0xf6e0d1,moon?0x65605a:0xb89578,moon?0:terrainOptions.hemiIntensity??.85);if(!optimized)root.add(hemi);
  const sun=new THREE.DirectionalLight(moon?0xfffaf3:0xbfd6ff,moon?7.0:2.15);sun.position.copy(sunDir).multiplyScalar(150);sun.target.position.set(0,0,0);root.add(sun,sun.target);
  sun.castShadow=true;const d=half+4;Object.assign(sun.shadow.camera,{left:-d,right:d,top:d,bottom:-d,near:1,far:310});sun.shadow.camera.updateProjectionMatrix();sun.shadow.mapSize.set(4096,4096);sun.shadow.bias=moon?-.00008:-.00018;sun.shadow.normalBias=moon?.008:.024;sun.shadow.radius=moon?1:2;
- addRocks(root,kind,half,height,zones,excluded,habitat?engine:null,terrainOptions.palette??null);
+ const rocks=addRocks(root,kind,half,height,zones,excluded,habitat?engine:null,terrainOptions.palette??null,terrain.material);
  let regolith=moon&&habitat?createRegolith(engine.renderer,{root,height,half:half+4,sector:12,resolution:1024,outer:terrain,photoURL:APOLLO_REGOLITH,optimizeMoon:optimized,packedAtlasURL:MOON_PACKED_ATLAS}):null;
  // Historical, fixed boot trail now uses the very same displaced soil as player prints.
  if(moon&&regolith){const r=random(19690720);for(const [sx,sz,n,a] of [[0,4.8,17,.30],[1.1,8.4,11,-1.04]])for(let i=0;i<n;i++){
@@ -235,12 +273,13 @@ export function surfaceRoom(engine,{kind,half,zones=[],excluded,habitat=false,te
  const shadowCache=optimized?createLunarShadowCache(sun,scene):null;
  // Lunar soil has no atmospheric/environment fill; the cabin's lights remain.
  if(moon)engine.scene.environmentIntensity=0;
- return {root,height,terrain,get regolith(){return regolith;},sun,sunDirection:sunDir.clone(),
+ return {root,height,terrain,rockAt:(x,z,margin=0)=>rocks.contains(x,z,margin),get regolith(){return regolith;},sun,sunDirection:sunDir.clone(),
   updateLunarRendering(dt){
    if(!optimized)return;
    const p=engine.camera.position;regolith.updateDetail(p.x,p.z,p.y);
    shadowCache.update(dt,regolith.revision);
   },
+  updateMarsRendering(){if(!moon&&regolith){const p=engine.camera.position;regolith.updateDetail(p.x,p.z,p.y);}},
   enableMarsRegolith(){
    if(moon||!habitat||regolith)return regolith;
    // Roof and launch pad have already cloned the original mapped material.

@@ -3,16 +3,18 @@ import {FOOT_LENGTH,FOOT_WIDTH,createFootstepTracker} from './lunar-footprint-ge
 
 // Identical left/right sole and grounded-movement logic to the lunar EVA.
 // No marks on the pressure habitat, greenhouse, platform, lift or during a jump.
-export function installMarsFootprints(engine,{world,physics,worn,floorAt,excluded}){
+export function installMarsFootprints(engine,{world,physics,worn,floorAt,excluded,rockModelAt=()=>false}){
  let count=0,disposed=false;
  function exposed(x,z){return !excluded(x,z)&&Math.abs(floorAt(x,z)-world.height(x,z))<.025;}
  function append(foot){
-  if(!exposed(foot.x,foot.z))return;
+  // A sole including its small pushed-up rim must not intersect a stone.
+  const radius=Math.hypot(FOOT_WIDTH,FOOT_LENGTH)*.68;
+  if(!exposed(foot.x,foot.z)||world.rockAt?.(foot.x,foot.z,radius)||rockModelAt(foot.x,foot.z,radius))return;
   for(const f of [-1,1])for(const s of [-1,1]){
    const x=foot.x+foot.dx*f*FOOT_LENGTH/2-foot.dz*s*FOOT_WIDTH/2,z=foot.z+foot.dz*f*FOOT_LENGTH/2+foot.dx*s*FOOT_WIDTH/2;
    if(!exposed(x,z))return;
   }
-  if(world.regolith?.stamp(foot.x,foot.z,foot.dx,foot.dz,{depth:.022,width:FOOT_WIDTH,length:FOOT_LENGTH}))count++;
+  if(world.regolith?.stamp(foot.x,foot.z,foot.dx,foot.dz,{depth:.004,width:FOOT_WIDTH,length:FOOT_LENGTH}))count++;
  }
  const tracker=createFootstepTracker(append),movement=engine.surfaceMovement;
  function eligible(){return worn()&&!engine.dialogOpen&&!engine.labWork&&(engine.state==='playing'||engine.state==='escaping');}

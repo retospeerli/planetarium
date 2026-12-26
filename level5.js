@@ -3,8 +3,8 @@ import {buildCobot,openProgram} from './mars-cobot.js?v=1.47';
 import {THREE,EYE} from './engine.js?v=5.25';
 import {createMastAnimation,MAST_END} from './perseverance-mast.js?v=1.43';
 import {MARS_EXHIBITS} from './exhibits.js?v=1.09';
-import {surfaceRoom,wheelTracks,createSiteFalloff} from './surface-world.js?v=1.55';
-import {installMarsFootprints} from './mars-footprints.js?v=1.55';
+import {surfaceRoom,wheelTracks,createSiteFalloff} from './surface-world.js?v=1.58';
+import {installMarsFootprints} from './mars-footprints.js?v=1.58';
 import {installPlanetPhysics} from './habitat-base.js?v=1.48';
 import {startModelLoading} from './model-loader.js?v=1.54';
 import {nearestTask} from './task-guidance.js?v=1.29';
@@ -30,7 +30,7 @@ const PLANT_FILES={
  potted:'./assets/models/mars-base/potted_plant.glb',
  pottedset:'./assets/models/mars-base/optimized_potted_plants.glb'
 };
-const MARS_MAPS=['./assets/surface/mars-regolith142.webp','./assets/surface/mars-normal142.webp','./assets/surface/mars-rough142.webp'];
+const MARS_MAPS=['./assets/surface/mars-surface158-albedo.webp','./assets/surface/mars-surface158-normal.webp','./assets/surface/mars-surface158-rough.webp'];
 function createHud(){
  const el=document.createElement('aside');el.setAttribute('role','status');el.style.cssText='position:fixed;z-index:12;right:18px;bottom:22px;width:min(350px,calc(100vw - 36px));pointer-events:none;background:rgba(17,27,30,.94);color:#e6efec;border:1px solid #708887;border-radius:7px;padding:12px 15px;font:14px/1.45 system-ui;display:none';const title=document.createElement('strong'),body=document.createElement('div');title.style.color='#c2e9e6';el.append(title,body);document.body.append(el);let t=0;
  return {show(a,b){title.textContent=a;body.textContent=b;el.style.display='block';t=9;},update(dt){t-=dt;if(t<0)el.style.display='none';},dispose(){el.remove();}};
@@ -227,7 +227,10 @@ export function buildLevel(engine){
  const loading=startModelLoading(initialModels,{deferred:deferredRovers,concurrency:1,decoderWorkers:1});
  const atmosphere=createMarsAtmosphere(THREE,engine,world,base,greenhouses,mission);
  world.enableMarsRegolith();
- const footprints=installMarsFootprints(engine,{world,physics,worn:()=>base.worn,floorAt:exposedFloor,excluded:(x,z)=>indoors(x,z)||inRamp(x,z)||!!greenhouses.zone(x,z)||Math.hypot(x-LAUNCH.x,z-LAUNCH.z)<LAUNCH.r+.7});
+ // Actual GLB rocks are also excluded, independently of scattered basalt.
+ const rockModelAt=(x,z,r)=>objects.some(ex=>ex.state==='ground'&&ex.collider&&
+  Math.hypot(Math.max(ex.collider.min.x-x,0,x-ex.collider.max.x),Math.max(ex.collider.min.z-z,0,z-ex.collider.max.z))<=r);
+ const footprints=installMarsFootprints(engine,{world,physics,rockModelAt,worn:()=>base.worn,floorAt:exposedFloor,excluded:(x,z)=>indoors(x,z)||inRamp(x,z)||!!greenhouses.zone(x,z)||Math.hypot(x-LAUNCH.x,z-LAUNCH.z)<LAUNCH.r+.7});
  engine.setTaskProvider(p=>{
   const phase=mission.phase,inside=indoors(p.x,p.z);
   if(inLock(p.x,p.z))return base.task();
@@ -259,7 +262,7 @@ export function buildLevel(engine){
    for(const ex of deferredRovers)if(!ex.status.failed)ex.status.message='Modell wird geladen …';
    loading.releaseDeferred();
   }
-  if(active)world.regolith?.wind(dt,mission.stormStrength);
+  if(active){world.regolith?.wind(dt,mission.stormStrength);world.updateMarsRendering();}
   solar.update(dt);launch.update(dt);greenhouses.update(dt);hud.update(dt);map.update(dt);weather.update(dt);radio.update(dt);updateSojourner(dt);atmosphere.update(dt);
   const phase=mission.phase,report=phase===STAGE.WARNING||phase===STAGE.STORM?'SANDSTURM · ALARM':phase===STAGE.CLEAR?'ENTWARNUNG':phase===STAGE.OUTBOUND?'TREIBHÄUSER PRÜFEN':phase===STAGE.RETURN?'AUSSENMISSION FREI':mission.complete?'TRANSFER FREI':mission.fieldReady?'AUSWERTUNG STARTEN':'FELDMISSION AKTIV';
   base.pc.set('ROVER · MISSION',['ROVER '+mission.seen.size+' / 6 · MAST '+(mission.mastRaised?'OK':'–'),'SOLAR '+mission.solar.filter(Boolean).length+' / 3 · FUNK '+(mission.radioReady?'OK':'–'),'SOJOURNER '+(mission.sojourner==='repaired'?'REPARIERT':mission.sojourner.toUpperCase()),'WASSER '+mission.irrigation.filter(Boolean).length+' / 2 · '+report]);

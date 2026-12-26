@@ -2,7 +2,7 @@
 // the farewell only becomes visible once the departure quizzes unlock.
 import {THREE} from './engine.js?v=5.25';
 import {LAUNCH} from './lunar-expedition.js?v=1.26';
-export const FAREWELL_SITE=Object.freeze({x:25,z:20.6,r:1.1,height:1.85});
+export const FAREWELL_SITE=Object.freeze({x:13.5,z:37.8,r:1.1,height:1.85});
 export const FAREWELL_FILE='./assets/models/lunar-base/animated_astronaut_in_space_suit_loop.glb';
 // The 33.858-second clip includes a right-hand wave around seconds 9–12.
 // Sample just that original section; do not play the unrelated gestures.
@@ -35,7 +35,7 @@ export function buildLunarFarewell(world,missionReady){
    if(!revealed||!loaded)return;
    pivot.visible=true;
    if(!active)return;
-   time=(time+dt)%(WAVE_END-WAVE_START);
+   time=(time+dt*.68)%(WAVE_END-WAVE_START);
    action.time=WAVE_START+time;mixer.update(0);
   },
   dispose(){if(mixer){mixer.stopAllAction();mixer.uncacheRoot(root);}pivot.visible=false;}
