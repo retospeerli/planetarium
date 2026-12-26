@@ -1,10 +1,10 @@
 import {LAUNCH_QUIZ} from './mars-launch-quiz.js?v=1.46';
 import {shuffledOptions} from './solar-mission.js?v=1.33';
-import {greenhouseAccess} from './mars-greenhouse.js?v=1.60';
+import {greenhouseAccess} from './mars-greenhouse.js?v=1.62';
 import {THREE} from './engine.js?v=5.25';
 import {buildRoundPressureDoor} from './moon-airlock-hardware.js?v=1.39';
 import {V,PI,ease} from './mars-render.js?v=1.61';
-import {DOMES,DOME_CROPS,SOLAR_SITES,LAUNCH,LANDER} from './mars-layout.js?v=1.61';
+import {DOMES,DOME_CROPS,SOLAR_SITES,LAUNCH,LANDER} from './mars-layout.js?v=1.62';
 export function buildGreenhouses(engine,world,k,mission,notice,wearing){
  const {mat,mesh,b,slab,cyl,ring,rod,tube,group,aabb,light}=k,plantSites=[],access=[];
  const domeGlass=mat.glass.clone();domeGlass.roughness=.028;domeGlass.transmission=.99;domeGlass.thickness=.035;domeGlass.envMapIntensity=.70;domeGlass.fog=true;
@@ -103,7 +103,7 @@ export function buildMarsSolar(engine,world,k,mission,notice,wearing,canService=
   function cableCurve(){const tail=plug.position.clone().add(V(0,0,-.075));return new THREE.TubeGeometry(new THREE.CatmullRomCurve3([gland.clone(),V(.23,.28,-.04),V(.07,.32,-.20),tail.clone().add(V(.05,-.055,-.025)),tail]),30,.023,10,false);}
   const cable=mesh(service,cableCurve(),mat.gasket);cable.raycast=()=>{};
   const led=M(0xb83e25,{emissive:0x7e160a,emissiveIntensity:1.2});cyl(service,.032,.024,led,.30,.963,-.37,'z');
-  const u={site,g,turn,hinge,frame,service,lid,plug,cable,cableCurve,led,dust,opened:false,clean:false,connected:false,cleanTime:-1,connectTime:-1,angleTime:-1,lidAngle:0};units.push(u);
+  const u={site,g,turn,hinge,frame,service,lid,plug,cable,cableCurve,led,dust,opened:false,clean:false,connected:false,cleanTime:-1,connectTime:-1,angleTime:-1,lidAngle:0,yawMoving:false,tiltMoving:false};units.push(u);
   function allowed(){if(!wearing()){notice('Solarfeld','Alle Aussenarbeiten erfolgen im Raumanzug.');return false;}if(!canService()){notice('Solarfeld','Erst nach dem Sandsturm können die Aussenanlagen gewartet werden.');return false;}return true;}
   function open(){if(!allowed()||u.connected)return;u.opened=true;notice('Solarfeld','Das Servicegehäuse ist offen. Die Verbindung ist lose. Klicke den Stecker im Gehäuse an.');}
   function connect(){if(!allowed())return;if(!u.opened){open();return;}if(u.lidAngle<1.05)return;if(u.connectTime>=0||u.connected)return;u.connectTime=0;notice('Solarfeld','Steckverbindung wird gesichert.');}
@@ -117,7 +117,7 @@ export function buildMarsSolar(engine,world,k,mission,notice,wearing,canService=
  }
  function update(dt){
   for(let i=0;i<units.length;i++){
-   const u=units[i],target=u.opened&&!u.connected?1.40:0;u.lidAngle=THREE.MathUtils.lerp(u.lidAngle,target,1-Math.exp(-dt*4.3));u.lid.rotation.y=u.lidAngle;
+   const u=units[i],oldYaw=u.turn.rotation.y,oldTilt=u.hinge.rotation.x,target=u.opened&&!u.connected?1.40:0;u.lidAngle=THREE.MathUtils.lerp(u.lidAngle,target,1-Math.exp(-dt*4.3));u.lid.rotation.y=u.lidAngle;
    if(u.cleanTime>=0&&!u.clean){u.cleanTime+=dt;u.dust.opacity=.44*(1-ease(u.cleanTime/1.6));if(u.cleanTime>=1.6){u.clean=true;u.dust.opacity=0;}}
    if(u.connectTime>=0&&!u.connected){u.connectTime+=dt;const t=ease(u.connectTime/1.1);u.plug.position.set(-.14,.41+.20*t,-.105+.180*t);u.cable.geometry.dispose();u.cable.geometry=u.cableCurve();if(u.connectTime>=1.1)u.connected=true;}
    if(u.clean&&u.connected&&u.angleTime<0){u.angleTime=0;u.startYaw=u.turn.rotation.y;const s=world.sunDirection;u.endYaw=Math.atan2(s.x,s.z);u.endYaw=u.startYaw+Math.atan2(Math.sin(u.endYaw-u.startYaw),Math.cos(u.endYaw-u.startYaw));u.endTilt=Math.atan2(Math.hypot(s.x,s.z),s.y);}
@@ -126,10 +126,11 @@ export function buildMarsSolar(engine,world,k,mission,notice,wearing,canService=
     u.hinge.rotation.x=THREE.MathUtils.lerp(.95,u.endTilt,ease((u.angleTime-2.3)/2.6));
     if(u.angleTime>=4.9){u.led.color.setHex(0x39b774);u.led.emissive.setHex(0x239b59);mission.repair(i);notice('Solarfeld','Stromproduktion wiederhergestellt ('+mission.solar.filter(Boolean).length+'/3).');}
    }
+   u.yawMoving=Math.abs(u.turn.rotation.y-oldYaw)>1e-7;u.tiltMoving=Math.abs(u.hinge.rotation.x-oldTilt)>1e-7;
   }
   if(!powered&&mission.solar.every(Boolean)){powered=true;notice('Marsbasis','Die Solarstationen liefern wieder Energie.');}
  }
- return {units,update};
+ return {units,update,motorStates:()=>units.flatMap((u,i)=>[{id:"solar-yaw-"+i,type:"solar",moving:u.yawMoving,position:V(u.site.x,u.g.position.y+1,u.site.z)},{id:"solar-tilt-"+i,type:"solar",moving:u.tiltMoving,position:V(u.site.x,u.g.position.y+2.1,u.site.z)}])};
 }
 // Fictional launch infrastructure: an equipped ascent tower, ground-level
 // pressurised transfer capsule, fuel/umbilical hardware and landing area.
@@ -227,8 +228,8 @@ export function buildMarsLaunch(engine,world,k,notice,wearing,ready,solarReady=r
   if(reviewed||engine.state==='escaping'){reviewed=true;return;}
   engine.requestQuiz({title:'Mars · Startkontrolle',items:shuffledOptions(LAUNCH_QUIZ),source:exit,check:answers=>{reviewed=answers.length===LAUNCH_QUIZ.length&&LAUNCH_QUIZ.every((q,i)=>answers[i]===q.correct);return reviewed?{ok:true,message:'Einstieg freigegeben. Schau dich noch um. Gehe durch die Tür, wenn du bereit bist.'}:{ok:false,message:'Überprüfe deine Antworten.'};}});
  }});
- const baseY=g.position.y;
- return {rocketPosition:V(LAUNCH.x,baseY+1.04,LAUNCH.z),
+ const baseY=g.position.y;let liftMotorMoving=false,hatchMotorMoving=false;
+ return {motorStates:()=>[{id:"launch-lift",type:"lift",moving:liftMotorMoving,position:V(LAUNCH.x,baseY+height,LAUNCH.z+13)},{id:"launch-hatch",type:"door",moving:hatchMotorMoving,position:V(LAUNCH.x,baseY+top,LAUNCH.z+13)}],rocketPosition:V(LAUNCH.x,baseY+1.04,LAUNCH.z),
   floorAt(x,z,h){const p=local(x,z);if(onLift(x,z))return Math.max(h,baseY+height);if((height>=top-.01||engine.camera.position.y>=baseY+top)&&Math.abs(p.x)<1.05&&p.z>endZ&&p.z<lz-.8)return Math.max(h,baseY+top);if(Math.abs(p.x)<W/2&&Math.abs(p.z)<D/2)return Math.max(h,baseY+.24);return h;},
   blocked(x,z,feet){const p=local(x,z);if(Math.abs(p.x)<1.25&&Math.abs(p.z-lz)<1.28&&height>1&&feet<baseY+height-.36)return true;
    const was=onLift(engine.camera.position.x,engine.camera.position.z);if(moving&&was&&!onLift(x,z))return true;
@@ -239,13 +240,14 @@ export function buildMarsLaunch(engine,world,k,notice,wearing,ready,solarReady=r
    if(feet<baseY+h&&p.z<lz-L/2+.1&&p.z>lz-L/2-.35&&Math.abs(p.x)<1.35)return true;
    if(feet>baseY+top-.45&&Math.abs(p.z-doorZ)<.25&&Math.abs(p.x)<1.1&&doorOpen<.95)return true;
    return false;},
-  update(dt){const unlocked=available();qscreen.set('STARTKONTROLLE',[unlocked?'AUFZUG FREI':'MISSION AUSSTEHEND','MARSDRUCK · ANZUG']);liftLamp.emissive.setHex(unlocked?0x44c68b:0xaa5c1e);
+  update(dt){const oldHeight=height,oldDoor=doorOpen;const unlocked=available();qscreen.set('STARTKONTROLLE',[unlocked?'AUFZUG FREI':'MISSION AUSSTEHEND','MARSDRUCK · ANZUG']);liftLamp.emissive.setHex(unlocked?0x44c68b:0xaa5c1e);
    for(const {m,l} of lamps){const powered=solarReady();m.emissive.setHex(powered?0xffae68:0x000000);m.emissiveIntensity=powered?2.0:0;l.intensity=powered?30:0;}
    if(moving){const p=engine.camera.position,old=height,target=atTop?top:.24;height+=Math.sign(target-height)*Math.min(Math.abs(target-height),dt*5.2);lift.position.y=height;if(onLift(p.x,p.z))p.y+=height-old;
     if(height===target){moving=false;barrier.visible=atTop;arrived=atTop;rear.visible=!arrived;}}
    const p=engine.camera.position,loc=local(p.x,p.z);
    if(reviewed){doorOpen=Math.min(1,doorOpen+dt*1.2);hatch.rotation.y=doorOpen*PI/2;exitLamp.emissive.setHex(0x28ad75);}
    if(reviewed&&doorOpen>.95&&p.y>baseY+top&&loc.z<doorZ-.35&&loc.z>endZ&&Math.abs(loc.x)<.87){if(engine.state==='playing')engine.completeLevel();exitRequested=true;}
+   liftMotorMoving=Math.abs(height-oldHeight)>1e-6;hatchMotorMoving=Math.abs(doorOpen-oldDoor)>1e-6;
    liftDisplay.set('AUFZUG',[Math.round(height)+' m',moving?'FAHRT':arrived?'EINSTIEGSEBENE':'EBENE 0']);
    if(exitRequested&&engine.state==='escaping'&&engine.doorOpen)engine.beginExit();
   },get open(){return reviewed||engine.state==='escaping';},task(x,z){const p=local(x,z);if(Math.abs(p.x)>3.3||p.z<endZ-.5||p.z>4.3)return null;return moving?'Der Aufzug fährt.':arrived?(reviewed?'Sieh dich um. Gehe durch die Einstiegstür, wenn du bereit bist.':'Gehe über den Steg zur Einstiegstür und löse das Quiz.'):available()?'Betritt den Aufzug und drücke den Taster.':'Schliesse die Feldmissionen und die Auswertung ab.';}

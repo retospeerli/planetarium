@@ -1,6 +1,6 @@
 import {THREE} from './engine.js?v=5.25';
 import {V,PI} from './mars-render.js?v=1.42';
-import {RADIO_SITE as SITE,RADIO_TARGET,RADIO_INITIAL,RADIO_STAIR,radioFloor,alignment} from './mars-layout.js?v=1.46';
+import {RADIO_SITE as SITE,RADIO_TARGET,RADIO_INITIAL,RADIO_STAIR,radioFloor,alignment} from './mars-layout.js?v=1.62';
 // Reference installation: 34 m reflector. The uploaded game asset has no
 // audited physical dimensions; its width is normalised to this reference.
 export function buildRadioStation(engine,world,k,mission,notice,wearing){
@@ -24,7 +24,7 @@ export function buildRadioStation(engine,world,k,mission,notice,wearing){
  for(const x of [9.85,13.65])for(const z of [-2.3,-.3]){rod(deck,V(x,0,z),V(x,s.rise,z),.065,mat.edge);rod(deck,V(x,0,z),V(11.3,s.rise,z),.035,mat.steel);}
  const control=group(root,11.4,s.rise,-1.95);slab(control,1.42,.92,.52,mat.shell,0,.46,0,.05);b(control,1.52,.055,.62,mat.edge,0,.94,0);collider(control);
  const display=screen(control,1.28,.63,0,1.39,-.16,'FUNK · ERDE',['STEUERUNG']);display.root.rotation.x=-.09;
- const buttons=[];let az=RADIO_INITIAL.az,el=RADIO_INITIAL.el,angle=az,elevation=el,auto=false,elapsed=0,azPivot,pitchPivot,loaded=false;
+ const buttons=[];let az=RADIO_INITIAL.az,el=RADIO_INITIAL.el,angle=az,elevation=el,auto=false,elapsed=0,azPivot,pitchPivot,loaded=false,moving=false;
  const target=()=>({az:RADIO_TARGET.az+(auto?Math.sin(elapsed*.025)*7:0),el:RADIO_TARGET.el+(auto?Math.sin(elapsed*.018)*3:0)});
  function interact(deltaAz,deltaEl,automatic=false){
   if(!wearing()||!mission.field){notice('Funkstation','Aussenwartung erst nach dem Sandsturm im Raumanzug.');return;}
@@ -46,13 +46,15 @@ export function buildRadioStation(engine,world,k,mission,notice,wearing){
  function update(dt){
   if(auto){elapsed+=dt;const t=target();az=t.az;el=t.el;}
   const approach=(a,b)=>a+Math.sign(b-a)*Math.min(Math.abs(b-a),dt*14);
+  const oldAngle=angle,oldElevation=elevation;
   angle=(approach(angle,angle+((az-angle+540)%360)-180)+360)%360;elevation=approach(elevation,el);
+  moving=loaded&&(Math.abs(((angle-oldAngle+540)%360)-180)>1e-7||Math.abs(elevation-oldElevation)>1e-7);
   if(loaded){azPivot.rotation.y=(angle*PI/180)-SITE.yaw;pitchPivot.rotation.x=PI/2-elevation*PI/180;}
   const a=alignment(angle,elevation,target()),signal=Math.max(0,100-Math.round(Math.hypot(a.da,a.de)*3.1));
   display.set('FUNK · ERDSIGNAL',[('AZ '+angle.toFixed(0)+'° / SOLL '+target().az.toFixed(0)+'°'),('EL '+elevation.toFixed(0)+'° / SOLL '+target().el.toFixed(0)+'°'),('SIGNAL '+signal+' %'),auto?'AUTOMATIK AKTIV':a.ok?'SIGNAL ERFASST · AUTO':'MANUELL · SIMULATION']);
   buttons.forEach((v,i)=>{v.t=Math.max(0,v.t-dt);v.button.position.y=1.0-(v.t>0?.018:0);if(i===4&&auto){v.m.emissive.setHex(0x5fe797);v.m.emissiveIntensity=1.4;}});
  }
- return {attach,update,floorAt:(x,z,h)=>radioFloor(x,z,h),blocked(x,z,feet){const lx=x-SITE.x,lz=z-SITE.z,gy=root.position.y;
+ return {attach,update,motorState:()=>({id:"radio-dish",type:"dish",moving,position:root.position.clone().add(V(0,4.5,0))}),floorAt:(x,z,h)=>radioFloor(x,z,h),blocked(x,z,feet){const lx=x-SITE.x,lz=z-SITE.z,gy=root.position.y;
  if(lx>-8.54&&lx<9.32&&lz>-8.50&&lz<9.18&&feet<gy+16.3)return true;
  // prevent falling through guardrails (but keep stair entrance and junction clear)
  if(feet>gy+.16&&feet<gy+s.rise+1.4){

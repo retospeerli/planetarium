@@ -64,17 +64,17 @@ export function createVisor(){
  return {show(value){el.style.display=value?'block':'none';},dispose(){el.remove();}};
 }
 
-export function buildSuitNiche(engine,root,floor){
- const g=new THREE.Group();g.name='Raumanzug-Nische';g.position.set(2.48,floor,18);g.rotation.y=-Math.PI/2;root.add(g);
+export function buildSuitNiche(engine,root,floor,{depth=.90,x=2.48,z=18}={}){
+ const g=new THREE.Group();g.name='Raumanzug-Nische';g.position.set(x,floor,z);g.rotation.y=-Math.PI/2;root.add(g);
  const white=mat(0xd9e1e3),dark=mat(0x263740),metal=mat(0x7c8b95,{metalness:.6});
  // Open-front recessed locker, broad enough for the model's outstretched arms.
- g.add(box(1.94,2.22,.085,dark,0,1.11,-.43),box(.06,2.22,.90,white,-.97,1.11,0),box(.06,2.22,.90,white,.97,1.11,0),box(2.0,.055,.90,white,0,2.21,0),box(2.0,.055,.90,metal,0,.0275,0));
- const light=new THREE.MeshStandardMaterial({color:0xc7ecff,emissive:0xc7ecff,emissiveIntensity:2.4});g.add(box(1.73,.035,.07,light,0,2.15,.33));
- const lamp=new THREE.PointLight(0xe5f4ff,6,3);lamp.position.set(0,2.06,.28);g.add(lamp);
- const tag=panel(1.7,.17,'RAUMANZUG');tag.mesh.position.set(0,2.30,.46);g.add(tag.mesh);
+ g.add(box(1.94,2.22,.085,dark,0,1.11,-depth/2+.020),box(.06,2.22,depth,white,-.97,1.11,0),box(.06,2.22,depth,white,.97,1.11,0),box(2.0,.055,depth,white,0,2.21,0),box(2.0,.055,depth,metal,0,.0275,0));
+ const light=new THREE.MeshStandardMaterial({color:0xc7ecff,emissive:0xc7ecff,emissiveIntensity:2.4});g.add(box(1.73,.035,.07,light,0,2.15,depth/2-.12));
+ const lamp=new THREE.PointLight(0xe5f4ff,6,3);lamp.position.set(0,2.06,depth/2-.17);g.add(lamp);
+ const tag=panel(1.7,.17,'RAUMANZUG');tag.mesh.position.set(0,2.30,depth/2+.01);g.add(tag.mesh);
  // No solid volume across the front: players can approach the real suit.
  for(const o of g.children.slice(0,5)){o.updateWorldMatrix(true,true);engine.furniture.push(new THREE.Box3().setFromObject(o));}
- return {root:g,yaw:g.rotation.y,position:new THREE.Vector3(2.48,floor+.055,18)};
+ return {root:g,yaw:g.rotation.y,position:new THREE.Vector3(x,floor+.055,z)};
 }
 
 export function buildSampleHatch(engine,base,{floor,x,z,yaw,id,capacity,canUse,begin,finish}){

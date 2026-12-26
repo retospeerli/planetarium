@@ -156,3 +156,65 @@ export function batchKennedyStatics(root,excluded){
  }
  root.traverse(o=>{if(o.geometry)disposals.delete(o.geometry);});for(const g of disposals)g.dispose();
 }
+
+// Modern pads have a different service layout and steel finish. Use the
+// same high-resolution surface projection and environmental lighting,
+// without putting Apollo's red umbilical arms on a Starship tower.
+export function detailModernLaunchStructures(root,tower,k,m,{tw,td,th,TOP,starship}){
+ const {b,rod,cyl,mesh,group}=k,steel=m.galv,dark=m.dark,concrete=m.concrete;
+ const white=k.M(0xd2d5d0,{roughness:.46,metalness:.27});
+ for(const x of [-tw/2,tw/2])for(const z of [-td/2,td/2]){
+  for(const d of [-1,1]){b(tower,.065,th,.75,steel,x+d*.26,th/2,z);b(tower,.75,th,.065,steel,x,th/2,z+d*.26);}
+  for(let y=4;y<th;y+=4){b(tower,.88,.76,.075,dark,x,y,z+Math.sign(z)*.33);b(tower,.075,.76,.88,dark,x+Math.sign(x)*.33,y,z);}
+ }
+ for(let y=4;y<th-3;y+=12){
+  for(const z of [-td/2+.20,td/2-.20]){
+   for(let x=-tw/2+.12;x<tw/2-.1;x+=.35)b(tower,.055,.055,1.60,dark,x,y+.105,z);
+   rod(tower,V(-tw/2,y+1.10,z),V(tw/2,y+1.10,z),.035,steel);
+  }
+  // Ladder along the outside frame, not across the player entrance.
+  const x=tw/2+.32;
+  for(const z of [-.32,.32])rod(tower,V(x,y,z),V(x,y+11.8,z),.05,steel);
+  for(let j=0;j<35;j++)rod(tower,V(x,y+j*.34,-.32),V(x,y+j*.34,.32),.024,steel);
+ }
+ for(const z of [-1.2,.15,1.3]){
+  rod(tower,V(tw/2+.48,1,z),V(tw/2+.48,th-4,z),.10,steel);
+  for(let y=4;y<th-4;y+=8)b(tower,.42,.145,.33,dark,tw/2+.35,y,z);
+ }
+ // Deluge pipes and cryogenic tank group adjacent to each launch apron.
+ const y0=starship?1.1:.75;
+ for(const z of [-13.3,13.3]){
+  rod(root,V(-18,y0,z),V(-4,y0,z),.31,steel);
+  rod(root,V(-18,y0,z),V(-18,y0,0),.31,steel);
+  for(let x=-16;x<-4;x+=3)b(root,.55,.64,1.1,concrete,x,.32,z);
+ }
+ const x0=starship?-82:-70,z0=-61,utility=group(root,x0,terrainHeight(x0,z0),z0);
+ b(utility,24,.22,14,concrete,0,.10,0);
+ for(const x of [-8,0,8]){
+  cyl(utility,2.3,7.8,white,x,4.1,0);
+  const cap=mesh(utility,new THREE.SphereGeometry(2.3,28,16),white,x,8,0);cap.scale.y=.42;
+  b(utility,4.8,.34,4.8,concrete,x,.27,0);rod(utility,V(x,1,0),V(x,1,5),.16,steel);
+ }
+ rod(utility,V(-10,1,5),V(10,1,5),.19,steel);
+ // SLS: lightning-protection towers like those surrounding LC-39B.
+ // Outside the walkable area, slender lattice towers and fine top cables.
+ if(!starship){
+  const positions=[[-57,-49],[60,-46],[-19,74]],height=145;
+  for(const [x,z] of positions){
+   const g=group(root,x,terrainHeight(x,z),z);
+   for(const a of [0,Math.PI*2/3,Math.PI*4/3]){
+    const bx=Math.cos(a)*2.8,bz=Math.sin(a)*2.8;
+    rod(g,V(bx,0,bz),V(bx*.32,height-16,bz*.32),.13,steel);
+    const next=a+Math.PI*2/3;
+    for(let y=2;y<height-20;y+=6){
+     const d=1-.68*y/(height-16),d2=1-.68*(y+6)/(height-16);
+     rod(g,V(bx*d,y,bz*d),V(Math.cos(next)*2.8*d2,y+6,Math.sin(next)*2.8*d2),.048,steel);
+     rod(g,V(bx*d,y,bz*d),V(Math.cos(next)*2.8*d,y,Math.sin(next)*2.8*d),.055,steel);
+    }
+   }
+   rod(g,V(0,height-20,0),V(0,height,0),.12,steel);
+   const lamp=k.M(0x8f2316,{emissive:0xea3820,emissiveIntensity:1.3});cyl(g,.11,.16,lamp,0,height+.1,0);
+  }
+  for(let i=0;i<3;i++){const [x,z]=positions[i],[ex,ez]=positions[(i+1)%3];for(let j=0;j<14;j++){const point=t=>V(x+(ex-x)*t,height+terrainHeight(x,z)*(1-t)+terrainHeight(ex,ez)*t-3.5*Math.sin(Math.PI*t),z+(ez-z)*t);rod(root,point(j/14),point((j+1)/14),.021,steel);}}
+ }
+}

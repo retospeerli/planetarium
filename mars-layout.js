@@ -4,13 +4,14 @@ export const FLOOR=.32,CEILING=3.02;
 // Rear utility-room station: back edge at z=31.645, inner wall at 31.825.
 export const MARS_WORKBENCH=Object.freeze({x:-3.15,z:31.23,width:1.75,depth:.83,dockY:.982,boardZ:31.75});
 export const LOCK={outer:10,inner:14,half:1.31,ramp:7.2};
+export const SUIT_NICHE=Object.freeze({x:1.78,z:12,depth:.45,wall:2.19});
 export const ROOMS=Object.freeze([
  {id:'command',x0:-5,x1:5,z0:14,z1:27},
  {id:'living',x0:-15,x1:-5,z0:16,z1:25},
  {id:'bio',x0:5,x1:15,z0:16,z1:25},
  {id:'utility',x0:-6,x1:6,z0:27,z1:32},
  {id:'airlock',x0:-1.31,x1:1.31,z0:10,z1:14},
- {id:'suit',x0:1.31,x1:3.07,z0:10.68,z1:13.32}
+ {id:'suit',x0:1.31,x1:SUIT_NICHE.wall,z0:10.68,z1:13.32}
 ]);
 export const inRect=(x,z,r,p=0)=>x>=r.x0-p&&x<=r.x1+p&&z>=r.z0-p&&z<=r.z1+p;
 export const roomAt=(x,z)=>ROOMS.find(r=>inRect(x,z,r));

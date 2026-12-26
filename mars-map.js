@@ -1,4 +1,4 @@
-import {MARS_HALF,ROOMS,DOMES,SOLAR_SITES,ROVER_LAYOUT,RADIO_SITE,LANDER,LAUNCH,SOJOURNER_RETURN,indoors} from './mars-layout.js?v=1.46';
+import {MARS_HALF,ROOMS,DOMES,SOLAR_SITES,ROVER_LAYOUT,RADIO_SITE,LANDER,LAUNCH,SOJOURNER_RETURN,indoors} from './mars-layout.js?v=1.62';
 const PI=Math.PI, S=720, C=S/2,scale=3.44;
 export function cartography(engine,world,mission,base){
  const wrapper=document.createElement('div'),cv=document.createElement('canvas'),caption=document.createElement('div');

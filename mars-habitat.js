@@ -1,10 +1,10 @@
 import {CABIN,pressureAt,atmosphereRows} from './mars-atmosphere.js?v=1.46';
 import {THREE,EYE} from './engine.js?v=5.25';
-import {FLOOR,CEILING,LOCK,ROOMS,MARS_WORKBENCH,indoors,inLock,inRamp,roomAt,floorAt} from './mars-layout.js?v=1.61';
+import {FLOOR,CEILING,LOCK,SUIT_NICHE,ROOMS,MARS_WORKBENCH,indoors,inLock,inRamp,roomAt,floorAt} from './mars-layout.js?v=1.62';
 import {V,PI,ease} from './mars-render.js?v=1.61';
 import {lunarAirlockState} from './moon-airlock.js?v=1.48';
 import {buildRoundPressureDoor,buildDoorButton,buildPressureLever} from './moon-airlock-hardware.js?v=1.45';
-import {buildSuitNiche,createVisor,createPressureSound,createVentSound} from './moon-base.js?v=1.23';
+import {buildSuitNiche,createVisor,createPressureSound,createVentSound} from './moon-base.js?v=1.62';
 const Y=FLOOR,H=CEILING;
 export function buildMarsHabitat(engine,world,k,notice,objects,makeModel){
  const {mat,mesh,b,slab,cyl,ring,rod,tube,group,collider,aabb,bolt,light,screen,table,keyboard,chair}=k;
@@ -107,7 +107,7 @@ export function buildMarsHabitat(engine,world,k,notice,objects,makeModel){
  const fascia=new THREE.BufferGeometry();fascia.setAttribute('position',new THREE.Float32BufferAttribute(fp,3));fascia.setAttribute('uv',new THREE.Float32BufferAttribute(fu,2));fascia.setIndex(fi);fascia.computeVertexNormals();const fasciaMesh=mesh(root,fascia,cap);fasciaMesh.name='Geschlossene Regolithkante';roofMeshes.push(fasciaMesh);
  aabb(-16.15,1.6,25,1.9,3.2,20);aabb(16.15,1.6,25,1.9,3.2,20);aabb(0,2.1,33.2,12.0,4.2,2.2);
  // Airlock, deliberately narrow and visibly separated from the living area.
- wz(-1.31,10,14,-1);wz(1.31,9.20,10,1);wz(-1.31,14,14.86);wz(1.31,10,10.68,1);wz(1.31,13.32,14,1);wz(3.07,10.68,13.32,1);wx(10.68,1.31,3.07,[],-1);wx(13.32,1.31,3.07,[],1);
+ wz(-1.31,10,14,-1);wz(1.31,9.20,10,1);wz(-1.31,14,14.86);wz(1.31,10,10.68,1);wz(1.31,13.32,14,1);wz(SUIT_NICHE.wall,10.68,13.32,1);wx(10.68,1.31,SUIT_NICHE.wall,[],-1);wx(13.32,1.31,SUIT_NICHE.wall,[],1);
  for(let z=10.45;z<14;z+=.55){b(root,.05,.01,.39,mat.orange,-1.18,Y+.008,z);b(root,.05,.01,.39,mat.orange,1.18,Y+.008,z);}
  const ramp=group(root,0,Y/2,(LOCK.outer+LOCK.ramp)/2);const slope=b(ramp,2.62,.12,LOCK.outer-LOCK.ramp,mat.edge);slope.rotation.x=-Math.atan2(Y,LOCK.outer-LOCK.ramp);
  for(let i=0;i<12;i++)b(ramp,2.47,.020,.045,mat.gasket,0,-Y/2+Y*i/11+.065,-(LOCK.outer-LOCK.ramp)/2+i*(LOCK.outer-LOCK.ramp)/11);
@@ -134,8 +134,8 @@ export function buildMarsHabitat(engine,world,k,notice,objects,makeModel){
  }
  const leverParent=group(root,0,0,12.77-18.83);const lever=buildPressureLever(engine,leverParent,{floor:Y,air,environment:f=>pressureAt(f).toFixed(2)+' kPa',action(){const a=air.togglePressure({inside:lockNow(),worn});if(!a.ok)notice('Druckausgleich',a.reason);}});
  engine.objects.get(lever.root).allowAfterComplete=true;
- const nicheParent=group(root,0,0,-6);const niche=buildSuitNiche(engine,nicheParent,Y);
- const suit=makeModel({name:'Raumanzug',file:'./assets/models/apollo/astronaut.glb',x:2.48,z:12,lifeSize:true,size:1.85,fit:'height',yaw:niche.yaw},{parent:root,position:V(2.48,Y+.055,12),onClick(){if(lockNow()&&!worn){worn=true;suit.pivot.visible=false;notice('Raumanzug','Angezogen. Druckausgleich mit dem roten Hebel.');}}});
+ const niche=buildSuitNiche(engine,root,Y,SUIT_NICHE);
+ const suit=makeModel({name:'Raumanzug',file:'./assets/models/apollo/astronaut.glb',x:SUIT_NICHE.x,z:SUIT_NICHE.z,lifeSize:true,size:1.85,fit:'height',yaw:niche.yaw},{parent:root,position:niche.position,onClick(){if(lockNow()&&!worn){worn=true;suit.pivot.visible=false;notice('Raumanzug','Angezogen. Druckausgleich mit dem roten Hebel.');}}});
  objects.push(suit);engine.objects.get(suit.pivot).allowAfterComplete=true;
  // The suit niche is inside the lock; the empty niche is the removal control.
  engine.register(niche.root,{interactive:true,solid:false,allowAfterComplete:true,hoverHint:'Raumanzug-Nische',onClick(){if(worn&&lockNow()&&air.safeToRemove){worn=false;suit.pivot.visible=true;notice('Raumanzug','Im sicheren Kabinendruck abgelegt.');}else if(worn)notice('Luftschleuse','Erst beide Türen schliessen und belüften.');else if(suit.loaded&&lockNow()){worn=true;suit.pivot.visible=false;}}});

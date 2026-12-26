@@ -1,7 +1,15 @@
-# Astronomie-Escape-Room V1.61
+# Astronomie-Escape-Room V1.62
 
-## Installation V1.61
-Die drei ZIP-Dateien in das bestehende Projekt V1.59 entpacken und deren Inhalt an den jeweiligen Pfaden ins GitHub-Repository übernehmen. Vorhandene Dateien ersetzen, übrige Dateien unverändert lassen. Die beiden Modellpakete enthalten ausschliesslich neue bzw. aktualisierte GLBs unter assets/models/orbit/. ISS und Dragon aus V1.49 müssen weiterhin unter assets/models/orbit/iss_stationary.glb bzw. assets/models/orbit/spacex_-_dragon_2.glb vorhanden sein. Keine weiteren Audiodateien nötig. Nach Veröffentlichung Ctrl+F5.
+## Installation V1.62
+ZIP in das vorhandene Projekt V1.61 entpacken. Die Dateien samt Ordnerstruktur ins GitHub-Repository übernehmen und vorhandene Dateien ersetzen. Alle bisherigen GLB-, Bild-, Hörtext- und Videodateien behalten. Die neue Datei assets/kennedy/launch-smoke162.webp muss am angegebenen Pfad bleiben. Keine Build-Schritte, keine zusätzliche Software, keine weiteren Downloads. Nach Veröffentlichung Ctrl+F5.
+
+## V1.62 – Planetenraum, Mars und Raketenstart
+- Level 3: Asteroidengürtel (Gesteinsdurchmesser ca. 1,2–4,6 cm im Raummodell) auf 2 m Höhe. Kein Erdtag-Schild am Tisch mehr; ein kleiner runder Startknopf ersetzt es. Quiz und Erdtag-Zeitsteuerung unverändert.
+- Level 6: halb so tiefe Nische für den Raumanzug; der Anzug behält seinen Massstab. Alle beweglichen Antriebe der Marsmission erhalten gleichzeitig mögliche, entfernungs- und druckabhängige Geräusche: tieffrequentes Motorbrummen bei Bewegung, gedämpfter mechanischer Anschlag beim Anhalten. Solar-Azimut und -Neigung, Kameramast, Funkantenne, Aufzug, Türen, Pumpen und Cobot.
+- Starship und SLS: dieselbe detailreiche Küstenlandschaft mit nahtlos variierten Fototexturen, Vegetation, spiegelndem Wasser, Stahlmaterialien und Umweltreflexionen wie beim Saturn-V-Übergang; passende, individuelle Startturm- und Infrastrukturdetails.
+- In den beiden berechneten Startanimationen: Triebwerke und Abgasgeräusch ab Sekunde 8; Abheben mit verstärktem Triebwerkslärm bei Sekunde 15; Ende bei Sekunde 32. Das sind didaktisch inszenierte Zeitmarken, keine historischen Startprotokolle. Die Original-Apollo-Startvideodatei video3d.mp4 bleibt unverändert.
+- Rauch: 16 aus einem dreidimensionalen Dichtefeld mit Lichtabsorption vorberechnete Bildvarianten, dynamisch als sortierte Instanzwolken gerendert (maximal 740), Abgasstrahlen mit weichen Kanten, Abgas- und Dampfentwicklung entlang der Flugbahn. Keine Echtzeit-Volumensimulation oder Originalaufnahme. Die vorhandenen Raketenmodelle werden unverändert weiterverwendet.
+- Automatisierte Geometrie- und Logiktests (auch Drucktüren, Motoranschläge, beide Startanimationen und Saturn-V-Route) bestanden; lokale WebGL-Bildprüfung war mangels funktionsfähiger Chromium-Binärdatei nicht möglich.
 
 ## V1.61 – Mars: Relief, Oberfläche und Laden
 - Beige Mars-Sand- und Schiefergestein-Varianten aus den drei bereitgestellten Fotos. Separater gepackter Höhen-/Normalatlas, instanzierte Steine und Kies, letzterer in kleinen Batches während der ersten Spielsekunden.

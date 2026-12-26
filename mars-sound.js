@@ -2,8 +2,8 @@
 // cabin surfaces / suit-conducted sand / wind / mechanical servomotors.
 // No external requests, music, or per-frame creation of audio buffers.
 const clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v));
-export function createMarsSound(engine,{pressure,grounded,doors,motor,storm=()=>0}){
- const ctx=()=>engine.audio.ctx;let c=null,noise=null,bed=null,servo=null,previous=null,stepClock=0,foot=0,wasGrounded=true,elapsed=0,disposed=false;const lastDoors=new Map(),tails=new Set();
+export function createMarsSound(engine,{pressure,grounded,doors,motor,motors=()=>[],storm=()=>0}){
+ const ctx=()=>engine.audio.ctx;let c=null,noise=null,bed=null,servo=null,previous=null,stepClock=0,foot=0,wasGrounded=true,elapsed=0,disposed=false;const lastDoors=new Map(),tails=new Set(),motorVoices=new Map();
  const old=engine.audio.contactOverride;
  function active(){return engine.state==='playing'||engine.state==='escaping';}
  function gap(p){const q=engine.camera.position;return Math.hypot(q.x-p.x,q.y-p.y,q.z-p.z);}
@@ -19,17 +19,47 @@ export function createMarsSound(engine,{pressure,grounded,doors,motor,storm=()=>
  function contact(kind='click',{spacePressure=pressure(),volume=1,delay=0}={}){
   if(!init()||!active())return;
   const p=clamp(spacePressure),outside=1-p,t=c.currentTime+delay;
-  const spec={step:[.23,.22,2350,390,75],landing:[.28,.29,1900,330,65],click:[.075,.16,2900,500,105],key:[.045,.105,4400,620,190],drop:[.23,.23,2200,330,72],latch:[.15,.24,2600,450,85],touch:[.10,.13,2250,420,100]}[kind]??[.10,.13,2250,420,100];
+  const spec={step:[.23,.22,2350,390,75],landing:[.28,.29,1900,330,65],click:[.075,.16,2900,500,105],key:[.045,.105,4400,620,190],drop:[.23,.23,2200,330,72],latch:[.15,.24,2600,450,85],clonk:[.34,.59,2100,245,58],heavyClonk:[.43,.72,1700,215,47],touch:[.10,.13,2250,420,100]}[kind]??[.10,.13,2250,420,100];
   const [dur,amp,high,low,pitch]=spec,src=c.createBufferSource(),lp=c.createBiquadFilter(),hp=c.createBiquadFilter(),gain=c.createGain(),osc=c.createOscillator(),og=c.createGain();
-  src.buffer=noise;lp.type='lowpass';lp.frequency.value=low+(high-low)*p;lp.Q.value=.65;hp.type='highpass';hp.frequency.value=kind==='key'?240:42;
+  src.buffer=noise;lp.type='lowpass';lp.frequency.value=low+(high-low)*p;lp.Q.value=.65;hp.type='highpass';hp.frequency.value=kind==='key'?240:kind.toLowerCase().includes('clonk')?24:42;
   src.connect(hp).connect(lp).connect(gain);const pan=c.createStereoPanner?.();if(pan&&kind==='step'){pan.pan.value=foot%2?.22:-.22;gain.connect(pan).connect(c.destination);}else gain.connect(c.destination);
   const a=amp*volume*(.38+.62*p);gain.gain.setValueAtTime(.0001,t);gain.gain.linearRampToValueAtTime(a,t+.008);
   // Several sand grains under the sole, rather than one identical thud.
   if(kind==='step'&&outside>.45){for(let j=1;j<=4;j++){gain.gain.linearRampToValueAtTime(a*(.25+.11*j),t+j*.026);gain.gain.linearRampToValueAtTime(a*(.12+.1*Math.random()),t+j*.026+.010);}}
   gain.gain.exponentialRampToValueAtTime(.0001,t+dur);
-  osc.type='triangle';osc.frequency.setValueAtTime(pitch*(.85+.18*p)*(foot%2?.94:1),t);osc.frequency.exponentialRampToValueAtTime(Math.max(32,pitch*.50),t+dur);og.gain.setValueAtTime(.0001,t);og.gain.linearRampToValueAtTime(a*.23,t+.009);og.gain.exponentialRampToValueAtTime(.0001,t+dur);osc.connect(og).connect(c.destination);
+  osc.type='triangle';osc.frequency.setValueAtTime(pitch*(.85+.18*p)*(foot%2?.94:1),t);osc.frequency.exponentialRampToValueAtTime(Math.max(32,pitch*.50),t+dur);og.gain.setValueAtTime(.0001,t);og.gain.linearRampToValueAtTime(a*(kind.toLowerCase().includes('clonk')?.58:.23),t+.009);og.gain.exponentialRampToValueAtTime(.0001,t+dur);osc.connect(og).connect(c.destination);
   const nodes=[src,lp,hp,gain,osc,og,pan].filter(Boolean),tail={nodes,src,osc};tails.add(tail);src.onended=()=>{nodes.forEach(n=>n.disconnect());tails.delete(tail);};
   src.start(t,Math.random()*3);src.stop(t+dur+.015);osc.start(t);osc.stop(t+dur+.01);
+ }
+ // Independent persistent voices, not one oscillator per animation frame.
+ // Distinct geared drives have low electrical hum plus broadband motor load.
+ const profiles={solar:[65,340,.068,7],mast:[94,550,.070,6],dish:[39,250,.12,22],lift:[49,360,.091,10],door:[66,480,.060,5],pump:[82,430,.065,5],cobot:[112,820,.056,4]};
+ function voice(m){
+  const [hz,band,amplitude,range]=profiles[m.type]??profiles.solar;
+  const src=c.createBufferSource(),filter=c.createBiquadFilter(),ng=c.createGain(),o=c.createOscillator(),og=c.createGain(),h=c.createOscillator(),hg=c.createGain();
+  src.buffer=noise;src.loop=true;filter.type='lowpass';filter.frequency.value=band;ng.gain.value=0;src.connect(filter).connect(ng).connect(c.destination);src.start();
+  o.type='triangle';o.frequency.value=hz;og.gain.value=0;o.connect(og).connect(c.destination);o.start();
+  h.type='sine';h.frequency.value=hz*2.04;hg.gain.value=0;h.connect(hg).connect(c.destination);h.start();
+  return {src,filter,ng,o,og,h,hg,hz,band,amplitude,range,moving:false,nodes:[src,filter,ng,o,og,h,hg]};
+ }
+ function updateMotors(on,press,now){
+  const seen=new Set();
+  for(const m of motors()??[]){
+   if(!m?.position||m.id==null)continue;seen.add(m.id);
+   let v=motorVoices.get(m.id);if(!v&&!m.moving)continue;if(!v){v=voice(m);motorVoices.set(m.id,v);}
+   const att=1/(1+(gap(m.position)/v.range)**2),moving=!!m.moving&&on;
+   // In the suit, conduction/low frequencies dominate. Distant machinery
+   // fades away, while the dish remains appreciably audible at its console.
+   const gain=moving?v.amplitude*att*(.46+.54*press):0;
+   v.ng.gain.setTargetAtTime(gain*.46,now,.065);
+   v.filter.frequency.setTargetAtTime(v.band*(.57+.43*press),now,.09);
+   const wobble=1+.018*Math.sin(elapsed*9+m.id.toString().length);
+   v.o.frequency.setTargetAtTime(v.hz*wobble,now,.055);v.h.frequency.setTargetAtTime(v.hz*2.04*wobble,now,.055);
+   v.og.gain.setTargetAtTime(gain*.55,now,.055);v.hg.gain.setTargetAtTime(gain*.21,now,.055);
+   if(on&&v.moving&&!moving&&att>.035)contact(m.type==='dish'?'heavyClonk':'clonk',{spacePressure:press,volume:att*(m.type==='dish'?1.10:.78)});
+   v.moving=moving;v.last=m;
+  }
+  for(const [id,v] of motorVoices)if(!seen.has(id)){v.ng.gain.setTargetAtTime(0,now,.06);v.og.gain.setTargetAtTime(0,now,.06);v.hg.gain.setTargetAtTime(0,now,.06);v.moving=false;}
  }
  function typing(){for(let i=0;i<5;i++)contact('key',{delay:i*.047+Math.random()*.024,volume:.73});}
  engine.audio.contactOverride=name=>{
@@ -48,10 +78,11 @@ export function createMarsSound(engine,{pressure,grounded,doors,motor,storm=()=>
   for(const d of doors()){
    const key=d.door,prev=lastDoors.get(key),cur=key.open,change=prev?Math.abs(cur-prev.open):0,moving=change>1e-5,atten=1/(1+(gap(d.position)/3)**2);
    if(on&&moving)drive=Math.max(drive,atten*(.32+.68*press));
-   if(on&&prev?.moving&&!moving&&atten>.08)contact('latch',{spacePressure:press,volume:atten*.76});
+   if(on&&prev?.moving&&!moving&&atten>.06)contact('clonk',{spacePressure:press,volume:atten*.84});
    if(d.cycle)vent=Math.max(vent,atten*(d.inner?.15:.3));
    lastDoors.set(key,{open:cur,moving});
   }
+  updateMotors(on,press,now);
   const m=motor?.();if(on&&m?.moving)joint=1/(1+(gap(m.position)/3.3)**2);
   const motorLevel=on?Math.max(drive*.037,joint*.051,vent*.027):0;
   servo.g.gain.setTargetAtTime(motorLevel,now,.065);servo.filter.frequency.setTargetAtTime(press<.45?420:vent>drive?1800:1100,now,.06);
@@ -67,5 +98,5 @@ export function createMarsSound(engine,{pressure,grounded,doors,motor,storm=()=>
   }
   previous=p.clone();wasGrounded=floor;
  }
- return {contact,typing,update,dispose(){disposed=true;if(engine.audio.contactOverride!==old)engine.audio.contactOverride=old;for(const t of tails){try{t.src.stop();t.osc.stop();}catch{}t.nodes.forEach(n=>n.disconnect());}tails.clear();if(bed){try{bed.src.stop();servo.src.stop();servo.osc.stop();servo.osc2.stop();}catch{}for(const n of [bed.src,bed.filter,bed.g,servo.src,servo.filter,servo.g,servo.osc,servo.oscGain,servo.osc2,servo.gain2])n.disconnect();}noise=null;previous=null;}};
+ return {contact,typing,update,dispose(){disposed=true;if(engine.audio.contactOverride!==old)engine.audio.contactOverride=old;for(const t of tails){try{t.src.stop();t.osc.stop();}catch{}t.nodes.forEach(n=>n.disconnect());}tails.clear();for(const v of motorVoices.values()){try{v.src.stop();v.o.stop();v.h.stop();}catch{}v.nodes.forEach(n=>n.disconnect());}motorVoices.clear();if(bed){try{bed.src.stop();servo.src.stop();servo.osc.stop();servo.osc2.stop();}catch{}for(const n of [bed.src,bed.filter,bed.g,servo.src,servo.filter,servo.g,servo.osc,servo.oscGain,servo.osc2,servo.gain2])n.disconnect();}noise=null;previous=null;}};
 }

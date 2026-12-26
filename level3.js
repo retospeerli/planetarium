@@ -66,7 +66,7 @@ function buildAsteroidBelt(parent){
   g.computeVertexNormals();const m=new THREE.InstancedMesh(g,material,220),items=[];
   for(let j=0;j<220;j++){
    const u=.07+.86*rand(),r=THREE.MathUtils.lerp(...BELT_RADII,u),a=rand()*TAU,au=2.1+1.18*u;
-   const scale=.019+.048*rand()**2,inc=(rand()-.5)*.19;
+   const scale=.006+.017*rand()**2,inc=(rand()-.5)*.16;
    items.push({r,a,period:365.256*au**1.5,scale,inc,tilt:rand()*TAU,speed:(rand()-.5)*.4});
    color.set([0x6d665d,0x9a8c79,0xb7a59a,0x655c54,0x7f8283][Math.floor(rand()*5)]);
    m.setColorAt(j,color);
@@ -77,7 +77,7 @@ function buildAsteroidBelt(parent){
   const days=(+date-origin)/DAY,spin=(+spinDate-origin)/DAY;
   for(const {m,items} of groups){
    for(let j=0;j<items.length;j++){const q=items[j],a=q.a+TAU*(days%q.period)/q.period;
-    dummy.position.set(Math.cos(a)*q.r,Math.sin(a+q.tilt)*q.inc,-Math.sin(a)*q.r);
+    dummy.position.set(Math.cos(a)*q.r,(2.00-ORBIT_CENTER[1])+Math.sin(a+q.tilt)*q.inc,-Math.sin(a)*q.r);
     dummy.rotation.set(q.tilt+spin*q.speed, a+q.tilt, q.tilt*.6);
     dummy.scale.set(q.scale,q.scale*(.83+.15*Math.sin(q.tilt)),q.scale);dummy.updateMatrix();m.setMatrixAt(j,dummy.matrix);
    }m.instanceMatrix.needsUpdate=true;
@@ -323,8 +323,12 @@ export function buildLevel(engine){
   }
   let animationButton=null;
   if(key==='Earth'){
-   const control=new THREE.Group();control.position.set(.46,.737,-.26);control.rotation.x=-Math.PI/2;desk.add(control);
-   animationButton=button(engine,control,0,0,'Erdtag · 21. März',earthStart,{w:.90,h:.28}).mesh.parent;
+   const control=new THREE.Group();control.name='Erdtag starten';control.position.set(.46,.833,-.26);desk.add(control);
+   const rim=new THREE.Mesh(new THREE.CylinderGeometry(.105,.115,.036,40),mat(0x314953,{metalness:.75,roughness:.32}));control.add(rim);
+   const face=new THREE.Mesh(new THREE.CylinderGeometry(.087,.087,.018,40),mat(0x236b9a,{emissive:0x143f61,emissiveIntensity:.5,roughness:.34}));face.position.y=.025;control.add(face);
+   const tri=new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute([-.030,.036,-.038,-.030,.036,.038,.046,.036,0],3));tri.computeVertexNormals();
+   control.add(new THREE.Mesh(tri,new THREE.MeshBasicMaterial({color:0xe6f5ff,side:THREE.DoubleSide,toneMapped:false})));
+   engine.register(control,{interactive:true,solid:false,hoverHint:'Erdtag-Animation starten',onClick:earthStart});animationButton=control;
   }
   return {key,desk,globe,globeRoot,animationButton,...questionButton(desk,key,i,saturn?{x:SATURN_DESK.quizX}:undefined)};
  });

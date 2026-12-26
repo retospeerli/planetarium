@@ -1,6 +1,6 @@
 // Mars training expedition. A simulated short storm is not a literal
 // meteorological timescale. Outside tasks become available only after shelter.
-import {createMarsMission,SOJOURNER_RETURN} from './mars-layout.js?v=1.46';
+import {createMarsMission,SOJOURNER_RETURN} from './mars-layout.js?v=1.62';
 export const WARNING_SECONDS=11, STORM_SECONDS=26, CLEAR_SECONDS=5;
 export const STAGE={OUTBOUND:'greenhouses',WARNING:'warning',STORM:'storm',CLEAR:'clearing',RETURN:'return',FIELD:'field'};
 export function createMarsExpedition(){

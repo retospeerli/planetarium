@@ -1,5 +1,5 @@
 // Original photo-real material textures and an independently modelled coastal
-// landscape. Only Apollo uses this module; SLS retains its existing visuals.
+// landscape shared by the three transfer experiences.
 import {THREE} from './engine.js?v=5.25';
 import {KSC_PAD,KSC_ROADS,KSC_WATER_Y,coastX,field,terrainHeight,plantAllowed,roadDistance,padDistance,smooth} from './kennedy-layout.js?v=1.52';
 const TAU=2*Math.PI;

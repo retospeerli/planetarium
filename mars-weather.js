@@ -1,6 +1,6 @@
 import {THREE} from './engine.js?v=5.25';
-import {STAGE} from './mars-mission.js?v=1.46';
-import {indoors,DOMES} from './mars-layout.js?v=1.46';
+import {STAGE} from './mars-mission.js?v=1.62';
+import {indoors,DOMES} from './mars-layout.js?v=1.62';
 import {random} from './surface-world.js?v=1.42';
 // The dust is atmospheric, not a screen-wide opaque wall. Fog, sunlight,
 // ground-level blowing grains and three separate moving vortices respond to

@@ -3,8 +3,8 @@ import {THREE,box} from './engine.js?v=5.25';
 import {roundedSlab,tableFrame} from './lab-furniture.js?v=1.27';
 export const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),PI=Math.PI;
 export const ease=t=>{t=THREE.MathUtils.clamp(t,0,1);return t*t*(3-2*t);};
-export function createMarsKit(engine,world){
- const exterior=createExteriorFinish();
+export function createMarsKit(engine,world,{weathered=true}={}){
+ const exterior=weathered?createExteriorFinish():null;
  const M=(c,extra={})=>new THREE.MeshStandardMaterial({color:c,roughness:.56,...extra});
  // Small-scale finish maps for powder-coated alloy, brushed metal and grip flooring.
  function finish(kind){

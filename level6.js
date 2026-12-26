@@ -1,4 +1,4 @@
-import {createMarsSound} from './mars-sound.js?v=1.60';
+import {createMarsSound} from './mars-sound.js?v=1.62';
 import {CABIN,atmosphereRows,createMarsAtmosphere} from './mars-atmosphere.js?v=1.46';
 import {buildCobot,openProgram} from './mars-cobot.js?v=1.60';
 import {THREE,EYE} from './engine.js?v=5.25';
@@ -10,14 +10,14 @@ import {installPlanetPhysics} from './habitat-base.js?v=1.48';
 import {startModelLoading} from './model-loader.js?v=1.61';
 import {nearestTask} from './task-guidance.js?v=1.29';
 import {shuffledOptions} from './solar-mission.js?v=1.33';
-import {MARS_HALF,FLOOR,MARS_WORKBENCH,ROVER_LAYOUT,ROCKS,FACTS,SOLAR_SITES,DOMES,LAUNCH,LANDER,ROOMS,LOCK,indoors,inLock,inRamp,marsRelief,solarHillHeight,RADIO_SITE,MARS_PALETTE,ENERGY_ITEMS,SOJOURNER_RETURN} from './mars-layout.js?v=1.61';
+import {MARS_HALF,FLOOR,MARS_WORKBENCH,ROVER_LAYOUT,ROCKS,FACTS,SOLAR_SITES,DOMES,LAUNCH,LANDER,ROOMS,LOCK,indoors,inLock,inRamp,marsRelief,solarHillHeight,RADIO_SITE,MARS_PALETTE,ENERGY_ITEMS,SOJOURNER_RETURN} from './mars-layout.js?v=1.62';
 import {createMarsKit,V,PI} from './mars-render.js?v=1.61';
-import {buildMarsHabitat} from './mars-habitat.js?v=1.61';
-import {buildGreenhouses,buildMarsSolar,buildMarsLaunch} from './mars-field.js?v=1.61';
-import {createMarsExpedition,STAGE} from './mars-mission.js?v=1.46';
-import {createMarsWeather} from './mars-weather.js?v=1.61';
-import {cartography} from './mars-map.js?v=1.48';
-import {buildRadioStation} from './mars-radio.js?v=1.46';
+import {buildMarsHabitat} from './mars-habitat.js?v=1.62';
+import {buildGreenhouses,buildMarsSolar,buildMarsLaunch} from './mars-field.js?v=1.62';
+import {createMarsExpedition,STAGE} from './mars-mission.js?v=1.62';
+import {createMarsWeather} from './mars-weather.js?v=1.62';
+import {cartography} from './mars-map.js?v=1.62';
+import {buildRadioStation} from './mars-radio.js?v=1.62';
 export {MARS_HALF,ROVER_LAYOUT};
 export const INSTRUCTIONS='Ziehe den Raumanzug in der Schleuse an und gehe zu den Treibhäusern. M öffnet die Geländekarte. Beachte die Funkmeldungen und erledige die Aussenmissionen. Leertaste: Mars-Sprung.';
 export const PLACEHOLDER=false;
@@ -233,7 +233,13 @@ export function buildLevel(engine){
   pressure(){const p=engine.camera.position;return base.lockNow()?base.air.pressure:base.inCabin()?1:(greenhouses.zone(p.x,p.z)?.pressure??0);},
   grounded:()=>!engine.surfaceAirborne?.(),
   doors:()=>[...base.air.doors.map((door,i)=>({door,position:V(0,FLOOR+1.35,i?LOCK.inner:LOCK.outer),inner:!!i,cycle:base.air.cycle})),...greenhouses.access.flatMap(a=>a.air.doors.map((door,i)=>({door,position:a.doorPositions[i],inner:!!i,cycle:a.air.cycle})))],
-  motor:()=>({moving:cobotMoving,position:V(station.x,FLOOR+1.0,station.z)}),storm:()=>mission.stormStrength
+  motors:()=>[
+   {id:'cobot',type:'cobot',moving:cobotMoving,position:V(station.x,FLOOR+1.0,station.z)},
+   ...solar.motorStates(),radio.motorState(),...launch.motorStates(),...greenhouses.access.map(a=>a.motorState()),
+   {id:'perseverance-mast',type:'mast',moving:!!mastEx?.animation&&Math.abs(mastEx.animation.target-mastEx.animation.time)>1e-6,position:mastEx?.pivot.position.clone().add(V(0,1.6,0))??V()},
+   {id:'base-pressure-pump',type:'pump',moving:!!base.air.cycle,position:V(0,FLOOR+1,12)},
+   ...greenhouses.access.map((a,i)=>({id:'dome-pressure-'+i,type:'pump',moving:!!a.air.cycle,position:a.doorPositions[0]}))
+  ],storm:()=>mission.stormStrength
  });
  
  // The suit is the first item (created in buildMarsHabitat). The initial
