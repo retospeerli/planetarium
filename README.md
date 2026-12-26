@@ -1,4 +1,28 @@
-# Astronomie-Escape-Room V1.59
+# Astronomie-Escape-Room V1.60
+
+## Installation V1.60
+Die drei ZIP-Dateien in das bestehende Projekt V1.59 entpacken und deren Inhalt an den jeweiligen Pfaden ins GitHub-Repository übernehmen. Vorhandene Dateien ersetzen, übrige Dateien unverändert lassen. Die beiden Modellpakete enthalten ausschliesslich neue bzw. aktualisierte GLBs unter assets/models/orbit/. ISS und Dragon aus V1.49 müssen weiterhin unter assets/models/orbit/iss_stationary.glb bzw. assets/models/orbit/spacex_-_dragon_2.glb vorhanden sein. Keine weiteren Audiodateien nötig. Nach Veröffentlichung Ctrl+F5.
+
+## V1.60 – Mars und Orbit
+- Level 6: Marsabdrücke haben einen sichtbaren erhöhten, fein beleuchteten Staubrand und dunkler verdichtete Sohlen. Die Vertiefung bleibt flach (4,5 mm Modellwert); der Rand und die Sohlen verwischen weiterhin im Marswind. Keine Spuren auf Steinen. Mondboden unverändert.
+- Druckabhängige WebAudio-Geräusche: leiser Wind und gedämpftes Sandknirschen im Freien, lautere Schritte auf dem Habitatboden, Kontakte/Knöpfe, Ablegen, Tastatur, elektrische Gelenkmotoren des Cobots und Schleusentüren. Keine neue Audiodatei; Browser-Audio beginnt mit der ersten Nutzerinteraktion. Näherungsweise synthetische Geräusche, keine Originalaufnahmen. Sandsturmgeräusch bleibt bestehen.
+- Alle zwölf Schleusentaster (Basis und zwei Gewächshäuser) auf den seitlichen Wänden, jeweils auf beiden Seiten der Tür. Türdurchgang und Druckverriegelung unverändert.
+- Level 7: Sechs Inspektionen (ISS, Hubble, James Webb, Beispielsatellit, Sputnik 1, Voyager). W verlässt die Dragon, Zielmarkierung und aktueller Auftrag direkt im blauen HUD. Modelle bis auf 13 m annähern und anklicken; N wechselt zum nächsten noch nicht untersuchten Ziel, 1–6 direkte Zielwahl. Nach allen sechs N/1 zurück zur Dragon, heranfliegen und anklicken. Kein Popup. Modelle werden seriell geladen; der HUD-Status zeigt Ladephase, fehlende Modelle und Fortschritt. Keine Ersetzung fehlender GLBs durch Attrappen.
+- Die Missionsorte sind räumlich getrennte Referenzansichten, keine aktuelle gemeinsame Umlaufbahn. Sputnik 1 historisch (1957), Voyager als illustrative Ansicht in 150 AE Entfernung mit angepasster Belichtung, Webb bei L2, Hubble und ISS in eigenen erdnahen Referenzbahnen. Grössen des generischen Satelliten, Sputnik- und Voyager-Modells sind Anschauungswerte, keine exakte technische Rekonstruktion.
+- Hubble: alte Specular/Glossiness-Materialextension durch kompatibles PBR-Material ersetzt, alle ursprünglichen Texturbytes, Geometrie und Gelenke erhalten; abgeleitete Metallic/Roughness-Maps. Die vier anderen GLBs unverändert.
+- Tests: simulierte EVA und alle sechs Inspektionen per N mit Rückkehr und Levelabschluss; die fünf echten GLB-Strukturen mit Three.js GLTFLoader geparst und Modellabmessungen nach Skalierung geprüft (Bilddekodierung im Test durch Dummy-ImageBitmap ersetzt). Zwölf Wandtaster auf tatsächlicher Three.js-Geometrie und WebAudio-Steuerung mit Test-Audiokontext geprüft. Mond-/Mars-Regolith-Shader mit originalen Three.js-Chunks in OpenGL ES 3 kompiliert und gelinkt; Mond-Höhenfeldregression bestanden. Kein vollständiger Sicht-/Hörtest im Browser oder GitHub-Pages-Deployment in dieser Umgebung.
+
+### Credits der gelieferten Modelle
+- jwst_james_webb_space_telescope.glb: JWST (james webb space telescope) · Paul (Sketchfab) (https://sketchfab.com/paul_sketch) · CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/) · https://sketchfab.com/3d-models/jwst-james-webb-space-telescope-6c92c08a672640afb58ee44d248fd0fe
+- satellite.glb: Satellite · Daan van Leeuwen (https://sketchfab.com/superwortel) · CC-BY-NC-4.0 (http://creativecommons.org/licenses/by-nc/4.0/) · https://sketchfab.com/3d-models/satellite-d232fe608c874009bad9613c8093a972
+- sputnik_1.glb: Sputnik 1 · uperesito (https://sketchfab.com/uperesito) · CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/) · https://sketchfab.com/3d-models/sputnik-1-a9ae7f57c7cf4c0ca9119cf3b6ef4c2f
+- telescopio_espacial_hubble.glb: Telescopio Espacial Hubble · Roberto Domínguez (https://sketchfab.com/vmmaniac) · CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/) · https://sketchfab.com/3d-models/telescopio-espacial-hubble-86dc4aabd6254ae09b1ebbfec5b44e65 (PBR-Konvertierung)
+- voyager_space_satellite__draft.glb: Voyager Space Satellite | Draft · Almaz (https://sketchfab.com/Almazmeteor) · CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/) · https://sketchfab.com/3d-models/voyager-space-satellite-draft-3ae2bb2b18784eb7987ad3d46b160f02
+Das generische Satellitenmodell steht unter CC BY-NC 4.0; für kommerziellen Einsatz ist eine andere Lizenz bzw. Erlaubnis nötig.
+
+---
+
+## Historie V1.59
 
 ## Installation V1.59
 Alle vier ZIP-Dateien in das bestehende Projekt (V1.58) entpacken und den Inhalt an seinen jeweiligen Pfaden auf GitHub Pages hochladen. Vorhandene Dateien ersetzen; keine alten Assets löschen. Die drei Modellpakete enthalten ausschliesslich die fünf unveränderten hochgeladenen GLB-Dateien, im Verzeichnis assets/models/meteorites/. Die ausführbare Aktualisierung enthält den vollständigen lokalen Importbaum von Level 3, um fehlende JavaScript-Abhängigkeiten zu ersetzen. Keine Generatoren oder Testskripte erforderlich. Browser nach Veröffentlichung mit Ctrl+F5 aktualisieren.

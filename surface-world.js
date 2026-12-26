@@ -2,7 +2,7 @@
 // Near the exhibits the ground is almost level, while real 3-D relief continues
 // far beyond the invisible circular walk boundary. No room walls or ceiling.
 import {THREE} from './engine.js?v=5.25';
-import {createRegolith,APOLLO_REGOLITH,MARS_ATLASES,MOON_PACKED_ATLAS} from './lunar-regolith.js?v=1.58';
+import {createRegolith,APOLLO_REGOLITH,MARS_ATLASES,MOON_PACKED_ATLAS} from './lunar-regolith.js?v=1.60';
 import {createLunarShadowCache} from './lunar-render-budget.js?v=1.57';
 
 const TAU=2*Math.PI,SURFACE_RADIUS=240;

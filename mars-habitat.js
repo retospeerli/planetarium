@@ -94,7 +94,7 @@ export function buildMarsHabitat(engine,world,k,notice,objects,makeModel){
 
  aabb(-16.15,1.6,25,1.9,3.2,20);aabb(16.15,1.6,25,1.9,3.2,20);aabb(0,2.1,33.2,12.0,4.2,2.2);
  // Airlock, deliberately narrow and visibly separated from the living area.
- wz(-1.31,10,14);wz(1.31,10,10.68);wz(1.31,13.32,14);wz(3.07,10.68,13.32);wx(10.68,1.31,3.07);wx(13.32,1.31,3.07);
+ wz(-1.31,10,14);wz(1.31,9.20,10);wz(-1.31,14,14.86);wz(1.31,10,10.68);wz(1.31,13.32,14);wz(3.07,10.68,13.32);wx(10.68,1.31,3.07);wx(13.32,1.31,3.07);
  for(let z=10.45;z<14;z+=.55){b(root,.05,.01,.39,mat.orange,-1.18,Y+.008,z);b(root,.05,.01,.39,mat.orange,1.18,Y+.008,z);}
  const ramp=group(root,0,Y/2,(LOCK.outer+LOCK.ramp)/2);const slope=b(ramp,2.62,.12,LOCK.outer-LOCK.ramp,mat.edge);slope.rotation.x=-Math.atan2(Y,LOCK.outer-LOCK.ramp);
  for(let i=0;i<12;i++)b(ramp,2.47,.020,.045,mat.gasket,0,-Y/2+Y*i/11+.065,-(LOCK.outer-LOCK.ramp)/2+i*(LOCK.outer-LOCK.ramp)/11);
@@ -114,7 +114,10 @@ export function buildMarsHabitat(engine,world,k,notice,objects,makeModel){
   const res=air.request(i);if(!res.ok)notice('Luftschleuse',res.reason);
  }
  for(let i=0;i<2;i++)for(const s of [-1,1]){
-  const g=buildDoorButton(engine,root,{x:1.20,y:Y+1.39,z:gateZ[i]+s*.19,yaw:s===1?0:PI,label:'Drucktür-Taster',door:air.doors[i],allowed:()=>!air.cycle&&(i===0?air.pressure<.001&&worn:air.pressure>.999&&!worn)&&air.doors[1-i].open<.001,action:()=>request(i)});buttons.push(g);engine.objects.get(g.root).allowAfterComplete=true;
+  // All four controls are screwed to the side wall. The outside return
+  // wall is on the RIGHT, clear of the outward-swinging hatch on the left.
+  const outside=i===0&&s===-1,x=outside?1.124:-1.124,z=gateZ[i]+s*.58,yaw=outside?-PI/2:PI/2;
+  const g=buildDoorButton(engine,root,{x,y:Y+1.39,z,yaw,label:'Drucktür-Taster',door:air.doors[i],allowed:()=>!air.cycle&&(i===0?air.pressure<.001&&worn:air.pressure>.999&&!worn)&&air.doors[1-i].open<.001,action:()=>{engine.audio.play('click');request(i);}});buttons.push(g);engine.objects.get(g.root).allowAfterComplete=true;
  }
  const leverParent=group(root,0,0,12.77-18.83);const lever=buildPressureLever(engine,leverParent,{floor:Y,air,environment:f=>pressureAt(f).toFixed(2)+' kPa',action(){const a=air.togglePressure({inside:lockNow(),worn});if(!a.ok)notice('Druckausgleich',a.reason);}});
  engine.objects.get(lever.root).allowAfterComplete=true;
@@ -125,7 +128,7 @@ export function buildMarsHabitat(engine,world,k,notice,objects,makeModel){
  engine.register(niche.root,{interactive:true,solid:false,allowAfterComplete:true,hoverHint:'Raumanzug-Nische',onClick(){if(worn&&lockNow()&&air.safeToRemove){worn=false;suit.pivot.visible=true;notice('Raumanzug','Im sicheren Kabinendruck abgelegt.');}else if(worn)notice('Luftschleuse','Erst beide Türen schliessen und belüften.');else if(suit.loaded&&lockNow()){worn=true;suit.pivot.visible=false;}}});
  for(const y of [Y+2.77]){b(root,2.18,.045,.12,mat.grow,0,y,12);light(root,0,y-.20,12,11,0xe3f5ff,4);}
  // Command centre: recessed workstations, displays, keyboards, chairs, cables.
- function console(x,z,w,title,rows,yaw=0){const g=group(root,x,Y,z,yaw);slab(g,w,.09,.82,mat.white,0,.85,0,.07);for(const sx of [-1,1]){b(g,.17,.77,.66,mat.dark,sx*(w/2-.19),.41,0);b(g,.075,.055,.72,mat.steel,sx*(w/2-.19),.055,0);}collider(g);const s=screen(g,w-.24,.57,0,1.25,-.32,title,rows);keyboard(g,0,.914,.18);
+ function console(x,z,w,title,rows,yaw=0){const g=group(root,x,Y,z,yaw);slab(g,w,.09,.82,mat.white,0,.85,0,.07);for(const sx of [-1,1]){b(g,.17,.77,.66,mat.dark,sx*(w/2-.19),.41,0);b(g,.075,.055,.72,mat.steel,sx*(w/2-.19),.055,0);}collider(g);const s=screen(g,w-.24,.57,0,1.25,-.32,title,rows);s.keyboard=keyboard(g,0,.914,.18);
   for(let i=0;i<4;i++){cyl(g,.025,.035,i===1?mat.orange:mat.teal,-w/2+.15+i*.10,.93,.19);rod(g,V(w/2-.13,.91,.15),V(w/2-.13,1.04,.15),.018);}
   tube(g,[V(-w/2+.15,1.12,-.36),V(-w/2+.13,.64,-.38),V(-w/2+.16,.14,-.31)],.018,mat.gasket);return {g,s};}
  const command=console(-4.1,16.65,2.3,'BASIS · TELEMETRIE',atmosphereRows(CABIN),PI/2);

@@ -32,12 +32,13 @@ export function openProgram(engine,initial,onRun,onSave=()=>{}){
   s.ids.forEach((id,i)=>{if(['otherwise','end'].includes(id))branch=false;const q=block(id);if(branch)q.classList.add('branch');if(['condition','otherwise'].includes(id))branch=true;q.onpointerdown=e=>begin(e,s,i);el.append(q);});return el;
  }
  function render(){palette.replaceChildren();grid.replaceChildren();const used=new Set(program.stacks.flatMap(s=>s.ids));for(const id of Object.keys(COMMANDS))if(!used.has(id)){const q=block(id);q.onpointerdown=e=>begin(e,null,0,id);palette.append(q);}for(const s of program.stacks)grid.append(stackNode(s));}
- function begin(e,s,i,id){if(e.button!==0||drag)return;e.preventDefault();const pt=point(e),r=e.currentTarget.getBoundingClientRect(),ox=e.clientX-r.left+(s?e.currentTarget.offsetLeft:0),oy=e.clientY-r.top;
+ function begin(e,s,i,id){if(e.button!==0||drag)return;engine.audio.play('key');e.preventDefault();const pt=point(e),r=e.currentTarget.getBoundingClientRect(),ox=e.clientX-r.left+(s?e.currentTarget.offsetLeft:0),oy=e.clientY-r.top;
   let moving;if(s){moving={x:s.x,y:s.y+i*42,ids:s.ids.splice(i)};if(!s.ids.length)program.stacks.splice(program.stacks.indexOf(s),1);}else moving={x:pt.x-ox,y:pt.y-oy,ids:[id]};
   program.stacks.push(moving);render();let el=grid.lastElementChild;el.classList.add('moving');drag={s:moving,el,ox,oy,pid:e.pointerId};overlay.setPointerCapture(e.pointerId);move(e);
  }
  function move(e){if(!drag)return;const pt=point(e);drag.s.x=pt.x-drag.ox;drag.s.y=pt.y-drag.oy;drag.el.style.left=drag.s.x+'px';drag.el.style.top=drag.s.y+'px';marker?.remove();marker=null;const target=snapCandidate(program.stacks,drag.s);if(target){marker=document.createElement('div');marker.className='mp-snap';marker.style.left=target.s.x+'px';marker.style.top=(target.s.y+target.i*42-2)+'px';grid.append(marker);}}
  function end(e){if(!drag)return;const s=drag.s,box=work.getBoundingClientRect(),inside=e.clientX>=box.left&&e.clientX<=box.right&&e.clientY>=box.top&&e.clientY<=box.bottom;const snap=inside?snapCandidate(program.stacks,s):null;
+  if(snap)engine.audio.play('key');
   if(!inside||snap){program.stacks.splice(program.stacks.indexOf(s),1);if(snap){if(snap.above&&snap.s.y>=s.ids.length*42)snap.s.y-=s.ids.length*42;snap.s.ids.splice(snap.i,0,...s.ids);}}else{s.x=Math.max(0,s.x);s.y=Math.max(0,s.y);}
   if(overlay.hasPointerCapture(drag.pid))overlay.releasePointerCapture(drag.pid);drag=null;marker=null;render();
  }

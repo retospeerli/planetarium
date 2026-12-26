@@ -330,7 +330,9 @@ export function createRegolith(renderer,{root,height,half=60,sector=12,resolutio
    }`:''}
    float deformation=lD(lp);float compact=${mars?'smoothstep(.0006,.0045,-deformation)':'smoothstep(.002,.022,-deformation)'};
    float soilAO=mix(micro.h.b,macro.h.b,mixMacro);
-   diffuseColor.rgb*=soilColor*(1.-.135*compact)*mix(.84,1.,soilAO);
+   // A shallow but distinctly visible loose-dust berm only on Mars.
+   float berm=${mars?'smoothstep(.00020,.0019,deformation)':'0.'};
+   diffuseColor.rgb*=soilColor*(1.-${mars?'.19':'.135'}*compact+${mars?'.22':'0.'}*berm)*mix(.84,1.,soilAO);
    `)
    .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
    if(lMars>.5)totalEmissiveRadiance*=soilColor;`)
@@ -340,9 +342,9 @@ export function createRegolith(renderer,{root,height,half=60,sector=12,resolutio
    vec2 stepM=lBounds.zw/lFieldRes;
    vec2 deformGrad=vec2(lD(lp+vec2(stepM.x,0.))-lD(lp-vec2(stepM.x,0.)),lD(lp+vec2(0.,stepM.y))-lD(lp-vec2(0.,stepM.y)))/(2.*stepM);
    vec3 grainN=normalize(mix(micro.n,macro.n,mixMacro));
-   normal=normalize(normal+mat3(viewMatrix)*vec3(grainN.x*lNormalStrength*(1.-.30*compact)-deformGrad.x,0.,grainN.y*lNormalStrength*(1.-.30*compact)-deformGrad.y));`);
+   normal=normalize(normal+mat3(viewMatrix)*vec3(grainN.x*lNormalStrength*(1.-.30*compact)-deformGrad.x*${mars?'2.1':'1.'},0.,grainN.y*lNormalStrength*(1.-.30*compact)-deformGrad.y*${mars?'2.1':'1.'}));`);
   };
-  mat.customProgramCacheKey=()=>`regolith-158-${depth?'depth-':''}${optimized?'packed-moon':mars?'mars':'moon'}`;
+  mat.customProgramCacheKey=()=>`regolith-160-${depth?'depth-':''}${optimized?'packed-moon':mars?'mars':'moon'}`;
   return mat;
  }
  function uniforms(x,z,size,clip=0,sparseOuter=false){return {lSparseOuter:{value:sparseOuter?1:0},lActiveTiles:{value:occupancy},lTileGrid:{value:grid},lFade:{value:1},lField:{value:blank},lBounds:{value:new THREE.Vector4(x,z,size,size)},lEnabled:{value:0},lBias:{value:bias},lFieldRes:{value:resolution},lClip:{value:clip},lVertexMicro:{value:1}};}
@@ -404,7 +406,7 @@ export function createRegolith(renderer,{root,height,half=60,sector=12,resolutio
   const viewport=renderer.getViewport(new THREE.Vector4()),scissor=renderer.getScissor(new THREE.Vector4()),scissorTest=renderer.getScissorTest();
   try{
    renderer.xr.enabled=false;renderer.autoClear=true;renderer.setScissorTest(false);
-   u.center.value.set(x,z);u.direction.value.set(dx/hyp,dz/hyp);u.depth.value=clamp(depth,.001,.055);u.kind.value=tire?1:0;u.rimRatio.value=ratio[tire?1:0];u.dimensions.value.set(width/2,length/2);
+   u.center.value.set(x,z);u.direction.value.set(dx/hyp,dz/hyp);u.depth.value=clamp(depth,.001,.055);u.kind.value=tire?1:0;u.rimRatio.value=ratio[tire?1:0]*(mars&&!tire?1.32:1);u.dimensions.value.set(width/2,length/2);
    for(const t of tiles){
     if(x+reach<t.x-padding||x-reach>t.x+sector+padding||z+reach<t.z-padding||z-reach>t.z+sector+padding)continue;
     if(!t.target){if(sparse)attachTile(t,detailSegments);else refine(t,detailSegments);}else if(lod&&t.segments!==detailSegments)refine(t,detailSegments);

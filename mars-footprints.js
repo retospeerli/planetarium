@@ -14,7 +14,7 @@ export function installMarsFootprints(engine,{world,physics,worn,floorAt,exclude
    const x=foot.x+foot.dx*f*FOOT_LENGTH/2-foot.dz*s*FOOT_WIDTH/2,z=foot.z+foot.dz*f*FOOT_LENGTH/2+foot.dx*s*FOOT_WIDTH/2;
    if(!exposed(x,z))return;
   }
-  if(world.regolith?.stamp(foot.x,foot.z,foot.dx,foot.dz,{depth:.004,width:FOOT_WIDTH,length:FOOT_LENGTH}))count++;
+  if(world.regolith?.stamp(foot.x,foot.z,foot.dx,foot.dz,{depth:.0045,width:FOOT_WIDTH,length:FOOT_LENGTH}))count++;
  }
  const tracker=createFootstepTracker(append),movement=engine.surfaceMovement;
  function eligible(){return worn()&&!engine.dialogOpen&&!engine.labWork&&(engine.state==='playing'||engine.state==='escaping');}

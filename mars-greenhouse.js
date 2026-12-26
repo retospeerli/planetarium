@@ -23,9 +23,9 @@ export function greenhouseAccess(engine,world,k,g,r,di,mission,notice,wearing){
   const leaves=[-1,1].map(s=>{const q=group(frame,s*.43,0,0);slab(q,.86,2.10,.13,mat.steel,0,1.05,0,.05);slab(q,.69,1.81,.035,mat.shell,0,1.05,.09,.04);return q;});doors.push(leaves);
   // Controls stand clear of the shell and the moving door leaves on BOTH sides.
   for(const side of [-1,1]){
-   const zz=z+side*.58,xx=.82;
+   const zz=z+side*.71,xx=.819;
    // Flush, wall-mounted enclosure on the extended pressure wall.
-   const button=buildDoorButton(engine,g,{x:xx,y:1.66,z:zz,yaw:-PI/2,label:'Gewächshaus · Türtaster',door:air.doors[i],allowed:()=>!air.cycle&&(i?air.pressure>.999:air.pressure<.001)&&air.doors[1-i].open<.001,action(){if(!wearing()){notice('Gewächshaus','Zutritt im Raumanzug.');return;}const q=air.request(i);if(!q.ok)notice('Gewächshaus-Schleuse',q.reason);}});
+   const button=buildDoorButton(engine,g,{x:xx,y:1.66,z:zz,yaw:-PI/2,label:'Gewächshaus · Türtaster',door:air.doors[i],allowed:()=>!air.cycle&&(i?air.pressure>.999:air.pressure<.001)&&air.doors[1-i].open<.001,action(){engine.audio.play('click');if(!wearing()){notice('Gewächshaus','Zutritt im Raumanzug.');return;}const q=air.request(i);if(!q.ok)notice('Gewächshaus-Schleuse',q.reason);}});
    engine.objects.get(button.root).allowAfterComplete=true;controls.push(button);
   }
  }
@@ -59,5 +59,5 @@ export function greenhouseAccess(engine,world,k,g,r,di,mission,notice,wearing){
   for(const button of controls)button.update(dt);
   if(testing){testing+=dt;monitor.set('BEWÄSSERUNG',['DURCHFLUSS '+Math.min(100,Math.round(testing/3*100))+' %','DRUCK  160 kPa']);for(const {drop,phase} of water){drop.visible=true;drop.position.y=.99-((testing*1.8+phase)%1)*.16;}if(testing>=3){testing=0;mission.checkIrrigation(di);for(const {drop} of water)drop.visible=false;led.emissive.setHex(0x27bd79);led.color.setHex(0x37c989);monitor.set('BEWÄSSERUNG',['DURCHFLUSS OK','DRUCK  160 kPa']);notice('Gewächshaus '+(di+1),'Bewässerung geprüft.');}}
  }
- return {air,update,floorAt,blocked,inLock,inDome,zone(x,z){return inLock(x,z)?{pressure:air.pressure}:inDome(x,z)?{pressure:1}:null;},task(x,z){if(inDome(x,z))return mission.irrigation[di]?'Verlasse das Gewächshaus durch die Schleuse.':'Prüfe die Bewässerung am Pumpenmodul.';if(inLock(x,z))return 'Schliesse beide Türen, gleiche den Druck an und öffne den passenden Taster.';return null;}};
+ return {air,doorPositions:[V(g.position.x,y+1.35,g.position.z+outer),V(g.position.x,y+1.35,g.position.z+inner)],controls,update,floorAt,blocked,inLock,inDome,zone(x,z){return inLock(x,z)?{pressure:air.pressure}:inDome(x,z)?{pressure:1}:null;},task(x,z){if(inDome(x,z))return mission.irrigation[di]?'Verlasse das Gewächshaus durch die Schleuse.':'Prüfe die Bewässerung am Pumpenmodul.';if(inLock(x,z))return 'Schliesse beide Türen, gleiche den Druck an und öffne den passenden Taster.';return null;}};
 }

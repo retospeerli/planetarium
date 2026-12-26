@@ -1,9 +1,9 @@
 import {THREE} from './engine.js?v=5.25';
 import {startModelLoading} from './model-loader.js?v=1.15';
-import {ORBITS,angularEarthDiameter} from './orbit-physics.js?v=1.49';
-import {createOrbitSky} from './orbit-sky.js?v=1.49';
+import {ORBITS,angularEarthDiameter} from './orbit-physics.js?v=1.60';
+import {createOrbitSky} from './orbit-sky.js?v=1.60';
 
-export const INSTRUCTIONS='Du erreichst die ISS in einer Dragon-Kapsel. Im All fliegst du mit W genau in Blickrichtung, mit A/D und R/F seitlich bzw. auf und ab; S rückwärts. Q/E rollen um deine Längsachse. Alle Informationen stehen im blauen Helm-HUD.';
+export const INSTRUCTIONS='Du erreichst die ISS in einer Dragon-Kapsel. Im All fliegst du mit W genau in Blickrichtung, mit A/D und R/F seitlich bzw. auf und ab; S rückwärts. Q/E rollen um deine Längsachse. Untersuche sechs Raumfahrzeuge: ausrichten, bis auf 13 m heranfliegen, anklicken. N führt zum nächsten Ziel, 1–6 wählen direkt. Kehre anschliessend zur Dragon zurück. Alle Informationen stehen im blauen Helm-HUD.';
 export const PLACEHOLDER=false;
 const dir='./assets/models/orbit/';
 export const ORBIT_MODELS=Object.freeze([
@@ -11,14 +11,18 @@ export const ORBIT_MODELS=Object.freeze([
  {name:'SpaceX Dragon 2',file:dir+'spacex_-_dragon_2.glb',size:8.1,axis:'z',rotateX:-Math.PI/2,site:0,position:[0,0,15]},
  {name:'Hubble',file:dir+'telescopio_espacial_hubble.glb',size:13.2,axis:'x',site:1,position:[0,0,-35]},
  {name:'James Webb',file:dir+'jwst_james_webb_space_telescope.glb',size:21.2,axis:'z',site:2,position:[0,0,-43]},
- {name:'Satellit',file:dir+'satellite.glb',size:12,axis:'x',site:3,position:[0,0,-30]}
+ {name:'Satellit',file:dir+'satellite.glb',size:12,axis:'x',site:3,position:[0,0,-30]},
+ {name:'Sputnik 1',file:dir+'sputnik_1.glb',size:3.4,axis:'x',site:4,position:[0,0,-9]},
+ {name:'Voyager',file:dir+'voyager_space_satellite__draft.glb',size:13.5,axis:'x',site:5,position:[0,0,-32]}
 ]);
 const facts=[
  'ISS · Forschung in Schwerelosigkeit · Umlaufbahn 51,6° gegen den Äquator.',
  'Dragon · transportiert Menschen und Fracht zur ISS.',
  'Hubble · beobachtet Licht aus dem Universum über der dichten Erdatmosphäre.',
  'James Webb · Infrarotteleskop in einer Umlaufbahn um den Sonne-Erde-Lagrangepunkt L2.',
- 'Satellit · Solarpaneele liefern Strom; Antennen übertragen Daten. Beispielumlaufbahn.'
+ 'Satellit · Solarpaneele liefern Strom; Antennen übertragen Daten. Beispielumlaufbahn.',
+ 'Sputnik 1 · erster künstlicher Erdsatellit (1957). Historische Rekonstruktion: Sputnik ist nicht mehr im Orbit.',
+ 'Voyager · Raumsonden zur Erforschung der äusseren Planeten und des interstellaren Raums. Modellansicht, keine aktuelle Telemetrie.'
 ];
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
 const keys=['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyQ','KeyE','KeyR','KeyF','Space','KeyC','ShiftLeft','ShiftRight'];
@@ -75,14 +79,14 @@ function makeCabin(root){
 }
 function fitOrbitModel(ex){
  // fitModel grounds the mesh; in orbit we use its true centre and original shape.
- const h=ex.modelHolder;h.updateWorldMatrix(true,true);
+ const h=ex.modelHolder;const matrices=()=>{ex.pivot.updateWorldMatrix(true,true);ex.pivot.updateMatrixWorld(true);};matrices();
  const bounds=new THREE.Box3().setFromObject(h,true);
  const size=bounds.getSize(V());
  const k=ex.spec.size/size[ex.spec.axis];
  h.scale.multiplyScalar(k);
- h.updateWorldMatrix(true,true);
+ matrices();
  const after=new THREE.Box3().setFromObject(h,true);h.position.sub(ex.pivot.worldToLocal(after.getCenter(V())));
- ex.pivot.updateWorldMatrix(true,true);
+ matrices();
  ex.bounds=new THREE.Box3().setFromObject(h,true);
  ex.collision=[];
  h.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.raycast=o.isSkinnedMesh?THREE.SkinnedMesh.prototype.raycast:THREE.Mesh.prototype.raycast;
@@ -113,17 +117,27 @@ export function buildLevel(engine,{loadModels=startModelLoading}={}){
    const ex={spec,index,pivot,meta:{name:spec.name,file:spec.file,lifeSize:true,fit:spec.axis==='y'?'height':'horizontal',size:spec.size,rotateX:spec.rotateX},status:{refresh(msg,failed){if(failed){ex.error=msg;console.error(msg);}}},onModelLoaded(){fitOrbitModel(ex);if(index===1&&inside)pivot.visible=false;}};
    return ex;
  });
- const loading=loadModels(exhibits);
+ const loading=loadModels(exhibits,{concurrency:1,decoderWorkers:1});
+ const objectives=[0,2,3,4,5,6],siteEx=n=>exhibits[objectives[n]];
+ const completed=()=>objectives.every(i=>inspected.has(i));
  function alertText(s,seconds=5){notice=s;noticeTime=seconds;}
  function orientTo(p){camera.lookAt(p);camera.updateMatrixWorld(true);}
  function location(n){
   site=n;sites.forEach((g,i)=>g.visible=i===site);inside=false;cabin.visible=false;exhibits[1].pivot.visible=true;
-  camera.position.set(0,0,site===0?32:12);orientTo(exhibits[site===0?0:site+1].pivot.position);
+  const focus=site===0&&ready?exhibits[1]:siteEx(site);
+  camera.position.copy(focus.pivot.position).add(V(0,0,Math.max(12,site===0&&!ready?95:focus.spec.size*1.65)));orientTo(focus.pivot.position);
  }
  sites.forEach((g,i)=>g.visible=i===0);
  function goTo(n){
-  if(n===site||inside||transit)return;
+  if(inside){alertText('Verlasse zuerst die Dragon mit W.');return;}
+  if(n===site||transit)return;
   transit={type:'site',to:n,t:0};engine.keys.clear();alertText('Zeitgeraffter Missionswechsel · Zielorbit wird geladen',4);
+ }
+ function nextDestination(){
+  if(inside){leaveDragon();return;}if(transit)return;
+  if(ready){if(site!==0)goTo(0);else{orientTo(exhibits[1].pivot.position);alertText('Dragon anvisieren, heranfliegen und anklicken.');}return;}
+  if(!inspected.has(objectives[site])){orientTo(siteEx(site).pivot.position);alertText('Untersuche zuerst '+siteEx(site).spec.name+'.');return;}
+  goTo(objectives.findIndex(i=>!inspected.has(i)));
  }
  function leaveDragon(){
   if(!inside||transit)return;
@@ -147,6 +161,8 @@ export function buildLevel(engine,{loadModels=startModelLoading}={}){
    const hits=raycaster.intersectObjects(candidates,false);
    if(hits.length&&hits[0].distance<bestD){best=ex;bestD=hits[0].distance;}
   }
+  // A centred HUD target is also selectable at close range (thin antennas and open trusses).
+  if(!best){const ex=site===0&&ready?exhibits[1]:siteEx(site);if(ex.loaded&&ex.bounds&&ex.pivot.visible){const rel=ex.bounds.getCenter(V()).sub(camera.position),d=boxDistance(ex,camera.position);if(d<=13&&rel.normalize().dot(direction)>Math.cos(Math.PI/45)){best=ex;bestD=d;}}}
   return best?{ex:best,distance:bestD}:null;
  }
  function blocked(from,to){
@@ -169,13 +185,14 @@ export function buildLevel(engine,{loadModels=startModelLoading}={}){
   const {ex,distance}=aim;
   if(distance>13){alertText('Fliege näher heran.');return true;}
   if(ex.index===1&&ready){finish();return true;}
-  inspected.add(ex.index);alertText(facts[ex.index],8);return true;
+  inspected.add(ex.index);ready=completed();alertText(facts[ex.index],8);return true;
  };
  engine.spaceFlight={
   look(dx,dy){if(transit)return;camera.rotateY(-dx*.0022);camera.rotateX(-dy*.0022);camera.quaternion.normalize();camera.updateMatrixWorld(true);},
   keyDown(e){
    if(keys.includes(e.code)){engine.keys.add(e.code);return true;}
-   if(/^Digit[1-4]$/.test(e.code)){if(!e.repeat)goTo(Number(e.code.slice(-1))-1);return true;}
+   if(e.code==='KeyN'){if(!e.repeat)nextDestination();return true;}
+   if(/^Digit[1-6]$/.test(e.code)){if(!e.repeat)goTo(Number(e.code.slice(-1))-1);return true;}
    if(e.code==='KeyT'){if(!e.repeat)rate=rate===1?10:rate===10?60:1;return true;}return false;
   }
  };
@@ -195,19 +212,21 @@ export function buildLevel(engine,{loadModels=startModelLoading}={}){
  engine.orbitAdminFinish=finish;
  function updateHUD(){
   const f=frameData;if(!f)return;
-  const names=ORBITS.map((o,i)=>`${i+1}  ${o.name} ${inspected.has(i===0?0:i+1)?'✓':''}`);
-  const errors=exhibits.filter(e=>e.error).map(e=>e.spec.name+': '+e.error);
-  hud.top.textContent=inside?'DRAGON 2 · ANKUNFT AN DER ISS':transit?'MISSIONSWECHSEL':ORBITS[site].name.toUpperCase()+' · '+(site===2?'SONNE–ERDE L2':'ERDORBIT');
-  hud.left.textContent=site===2?'Erde: ca. 1,5 Mio. km\nSonnenumlauf · L2\nKein Erdorbit':`Höhe  ${Math.round((f.distance-6371000)/1000)} km\nUmlauf  ${(f.period/60).toFixed(1)} min\nBahntempo  ${(f.speed/1000).toFixed(2)} km/s\nInklination  ${ORBITS[site].inclination.toFixed(1)}°`;
-  hud.left.textContent+='\nZeitmodell  '+rate+'×';
-  hud.right.textContent='MISSIONSZIELE  '+Math.max(0,inspected.size-(inspected.has(1)?1:0))+'/4\n'+names.join('\n')+'\n'+(ready?'Zurück zur Dragon':'');
-  hud.bottom.textContent=errors.length?errors.join('\n'):noticeTime>0?notice:inside?'W · Ausstieg zur EVA (vereinfachter Übergang)   |   Maus · umsehen':transit?'Zeitgeraffter Wechsel zwischen getrennten Umlaufbahnen':!engine.locked?'Klicke ins Bild, um die Maussteuerung zu aktivieren.':ready?'Kehre zur Dragon zurück, nähere dich und klicke sie an.':'W/S vor/zurück  ·  A/D seitlich  ·  R/F hoch/tief  ·  Q/E rollen  ·  Shift schneller  ·  1–4 Zielorbit  ·  T Zeit';
-  hud.target.textContent=target&&!inside&&!transit?target.ex.spec.name+'  '+Math.round(target.distance)+' m'+(target.distance<=13?'  ·  Klick':''):'';
-  const focus=site===0?(ready?exhibits[1]:exhibits[0]):exhibits[site+1];
+  const names=ORBITS.map((o,i)=>{const ex=siteEx(i);return `${i===site?'▶':' '}${i+1}  ${o.name}  ${inspected.has(ex.index)?'✓':ex.error?'!':ex.loaded?'○':'…'}`;});
+  const focus=site===0&&ready?exhibits[1]:siteEx(site),o=ORBITS[site];
+  const count=objectives.filter(i=>inspected.has(i)).length;
+  let task=inside?'W · Dragon verlassen':transit?'Zeitgeraffter Transfer':ready?(site===0?'Dragon anvisieren, heranfliegen und anklicken':'N oder 1 · Zur Dragon zurückkehren'):inspected.has(focus.index)?'N · Nächstes Missionsziel':focus.error?'Modell fehlt · siehe Fehlermeldung':!focus.loaded?'Modell wird geladen …':focus.spec.name+' · Heranfliegen und anklicken';
+  hud.top.textContent=(inside?'DRAGON 2 · ANKUNFT AN DER ISS':transit?'MISSIONSWECHSEL':o.name.toUpperCase()+' · '+(o.deepSpace?'FERNER WELTRAUM':o.historic?'HISTORISCHE ANSICHT 1957':o.solar?'SONNE–ERDE L2':'ERDORBIT'))+'\n'+task;
+  hud.left.textContent=o.deepSpace?'Illustrative Entfernung: 150 AE\nKein Erdorbit\nBelichtung angepasst':o.solar?'Erde: ca. 1,5 Mio. km\nSonnenumlauf · L2\nKein Erdorbit':`Höhe  ${Math.round((f.distance-6371000)/1000)} km\nUmlauf  ${(f.period/60).toFixed(1)} min\nBahntempo  ${(f.speed/1000).toFixed(2)} km/s\nInklination  ${o.inclination.toFixed(1)}°`;
+  hud.left.textContent+='\nZeitmodell  '+rate+'×'+(o.illustrative?'\nReferenzansicht':'');
+  hud.right.textContent='MISSIONSZIELE '+count+'/6\n'+names.join('\n')+'\n'+(ready?'✓ Alle untersucht · zurück zur Dragon':'N · nächstes Ziel   1–6 · Zielwahl');
+  const error=inside?(exhibits[0].error||exhibits[1].error):focus.error;
+  hud.bottom.textContent=error?(focus.spec.name+' · '+error):noticeTime>0?notice:inside?'W · Ausstieg zur EVA   |   Maus · umsehen':transit?'Zeitgeraffter Wechsel zwischen getrennten Missionsorten':!engine.locked?'Klicke ins Bild, um die Maussteuerung zu aktivieren.':ready?'W/S · fliegen  |  Q/E · rollen  |  N · Rückkehr  |  Klick auf Dragon zum Abschluss':'W/S vor/zurück  ·  A/D seitlich  ·  R/F hoch/tief  ·  Q/E rollen  ·  Shift schneller  ·  N nächstes Ziel  ·  1–6 Zielwahl  ·  T Zeit';
+  hud.target.textContent=target&&!inside&&!transit?target.ex.spec.name+'  '+Math.round(target.distance)+' m'+(target.distance<=13?'  ·  Klick: '+(ready&&target.ex.index===1?'zurückkehren':inspected.has(target.ex.index)?'bereits untersucht':'untersuchen'):'  ·  W: näher heran'):'';
   const p=focus.pivot.getWorldPosition(V());const rel=p.clone().sub(camera.position);
   const view=V();camera.getWorldDirection(view);
   p.project(camera);const behind=rel.dot(view)<0,local=rel.clone().applyQuaternion(camera.quaternion.clone().invert());const visible=!behind&&Math.abs(p.x)<.94&&Math.abs(p.y)<.84;
-  hud.marker.hidden=inside||!!transit||!!target||!focus.loaded;
+  hud.marker.hidden=inside||!!transit||target?.ex===focus||!focus.loaded;
   if(!hud.marker.hidden){
    let x=p.x,y=p.y;if(!visible){const dx=local.x,dy=local.y,edge=Math.max(Math.abs(dx)/.88,Math.abs(dy)/.72);x=edge>1e-6?dx/edge:0;y=edge>1e-6?dy/edge:-.72;}
    hud.marker.style.left=(50+50*x)+'%';hud.marker.style.top=(50-50*y)+'%';
@@ -229,13 +248,13 @@ export function buildLevel(engine,{loadModels=startModelLoading}={}){
     if(transit.t>=2.8){hud.veil.style.opacity='0';transit=null;noticeTime=0;}
    }
   }
-  frameData=sky.update(ORBITS[site],seconds,camera);sun.target.position.copy(exhibits[site===0?0:site+1].pivot.position);sun.position.fromArray(frameData.sun).multiplyScalar(400).add(sun.target.position);
+  frameData=sky.update(ORBITS[site],seconds,camera);sun.target.position.copy(siteEx(site).pivot.position);sun.position.fromArray(frameData.sun).multiplyScalar(400).add(sun.target.position);
   shadowClock+=dt;if(shadowClock>=.5){sun.shadow.needsUpdate=true;shadowClock=0;}
-  earthshine.intensity=site===2?.015:.6*Math.max(0,-frameData.sun[1]*.65+.5);
+  earthshine.intensity=ORBITS[site].deepSpace?0:ORBITS[site].solar?.015:.6*Math.max(0,-frameData.sun[1]*.65+.5);
   // Earth eclipses the Sun in the night section of the orbit.
   const earthAngle=angularEarthDiameter(frameData.distance)/2;
-  sun.intensity= Math.acos(THREE.MathUtils.clamp(-frameData.sun[1],-1,1))<earthAngle?0:4.5;
-  ready=[0,2,3,4].every(i=>inspected.has(i));
+  sun.intensity= ORBITS[site].deepSpace?3.5:Math.acos(THREE.MathUtils.clamp(-frameData.sun[1],-1,1))<earthAngle?0:4.5;
+  ready=completed();
   lastHud+=dt;if(lastHud>.13){target=inside||transit?null:aimed();updateHUD();lastHud=0;}
  };
  frameData=sky.update(ORBITS[0],0,camera);updateHUD();
