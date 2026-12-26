@@ -5,10 +5,11 @@ export const LEVEL_WORDS = Object.freeze({
   2: 'MONDBAHN',
   3: 'PLANETEN',
   4: 'RAUMSTATION',
-  5: 'MONDLANDUNG',
-  6: 'MARSROVER'
+  5: 'METEORITEN',
+  6: 'MONDLANDUNG',
+  7: 'MARSROVER'
 });
-export const LEVEL_COUNT = 6;
+export const LEVEL_COUNT = 7;
 
 export function normalizeName(value) {
   return String(value ?? '').normalize('NFC')

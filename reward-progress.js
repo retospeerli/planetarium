@@ -1,7 +1,7 @@
-// Normale Spielabschlüsse (Level 0–6), unabhängig vom Testmodus.
+// Normale Spielabschlüsse (Level 0–7), unabhängig vom Testmodus.
 // localStorage ist nur eine Spielstandshilfe, keine manipulationssichere Anmeldung.
-export const FINAL_REWARD = 7;
-export function createRewardProgress(lastLevel=6, saved=[]) {
+export const FINAL_REWARD = 8;
+export function createRewardProgress(lastLevel=7, saved=[]) {
   const valid=n=>Number.isInteger(n)&&n>=0&&n<=lastLevel;
   const completed=new Set(Array.isArray(saved)?saved.filter(valid):[]);
   return {

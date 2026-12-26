@@ -115,7 +115,7 @@
     <div class="panel start-panel">
       <div class="tag">Forschungslabor · Ausstellung + 6 Labore</div>
       <h1 id="startTitle">Astronomie-<br>Escape-Room</h1>
-      <p class="muted">Lerne zuerst die Steuerung und besuche danach die sechs Ausstellungstische. Anschliessend warten sechs Forschungslabore auf dich. Beobachte, experimentiere und entdecke astronomische Zusammenhänge in deinem eigenen Tempo.</p>
+      <p class="muted">Lerne zuerst die Steuerung und besuche danach die sechs Ausstellungstische. Anschliessend warten sieben Forschungslabore auf dich. Beobachte, experimentiere und entdecke astronomische Zusammenhänge in deinem eigenen Tempo.</p>
       <div class="forms">
         <form id="newForm" novalidate>
           <h2>Neues Spiel starten</h2>
@@ -139,7 +139,7 @@
         <h2>Entwicklermodus · Levelwahl</h2>
         <label for="masterLevel">Raum</label>
         <select id="masterLevel" style="width:100%;padding:10px;font:inherit;background:#20333e;color:white;border:1px solid #657b83;border-radius:8px">
-          <option value="0">0 · Tutorial und Ausstellung</option><option value="1">1 · Erde, Sonne und Mond</option><option value="2">2 · Planetarium</option><option value="3">3 · Sonnensystem</option><option value="4">4 · Mond / Apollo</option><option value="5">5 · Mars</option><option value="6">6 · ISS</option><option value="7">Finale · Schwarzes Loch</option>
+          <option value="0">0 · Tutorial und Ausstellung</option><option value="1">1 · Erde, Sonne und Mond</option><option value="2">2 · Planetarium</option><option value="3">3 · Sonnensystem</option><option value="4">4 · Mond / Apollo</option><option value="5">5 · Meteoriten und Asteroiden</option><option value="6">6 · Mars</option><option value="7">7 · ISS</option><option value="8">Finale · Schwarzes Loch</option>
         </select>
         <button type="submit">Raum direkt betreten</button>
         <button type="button" class="secondary" id="masterLogout">Entwicklermodus beenden</button>
@@ -227,16 +227,16 @@
     try {
       if(location.protocol==='file:') throw new Error('Lokale Datei (file://): Bitte über GitHub Pages oder einen lokalen HTTP-Server öffnen. ES-Module und GLB-Dateien werden sonst durch Browser-CORS blockiert.');
       const {isMasterPassword}=await import("./developer-mode.js?v=1.04");
-      const {createRewardProgress,canEnterReward,nextRoom,FINAL_REWARD}=await import('./reward-progress.js?v=1.12');
+      const {createRewardProgress,canEnterReward,nextRoom,FINAL_REWARD}=await import('./reward-progress.js?v=1.59');
       // Kernmodule sind Voraussetzung. Level werden unabhängig vorgeladen:
       // eine defekte Level-Abhängigkeit darf die anderen Räume nicht blockieren.
       const [{normalizeName, validateName, codeForLevel, levelFromCode, LEVEL_COUNT},
              {LabEngine}] = await Promise.all([
-        import('./crypto.js?v=1.03'), import('./engine.js?v=5.25.50')
+        import('./crypto.js?v=1.59'), import('./engine.js?v=5.25.50')
       ]);
       const levelResults = await Promise.allSettled([
         import('./level0.js?v=1.33'), import('./level1.js?v=1.33'), import('./level2.js?v=1.33'),
-        import('./level3.js?v=1.55'), import('./level4.js?v=1.58'), import('./level5.js?v=1.58'), import('./level6.js?v=1.49'), import('./level7.js?v=1.33')
+        import('./level3.js?v=1.59'), import('./level4.js?v=1.58'), import('./level5.js?v=1.59'), import('./level6.js?v=1.59'), import('./level7-iss.js?v=1.59'), import('./level8.js?v=1.59')
       ]);
       const levelModules = levelResults.map(result=>result.status==='fulfilled'?result.value:null);
       const LEVEL_BUILDERS = Object.freeze(levelModules.map((module, number) => {
@@ -261,17 +261,21 @@
       }
       let player = '', level = 0, activeCode = null, activeQuiz = null, fadeRevision = 0, pendingBlack=false;
       let progress=createRewardProgress(LEVEL_COUNT), successor=0, launchClip=null, transferActive=false;
-      const progressKey=name=>'planetarium.completed.v2:'+name;
+      const progressKey=name=>'planetarium.completed.v3:'+name;
+      const previousProgressKey=name=>'planetarium.completed.v2:'+name;
       const oldProgressKey=name=>'planetarium.completed.v1:'+name;
       function restoreProgress(name,fresh=false){
         let saved=[];
         if(!fresh){try{
           const current=localStorage.getItem(progressKey(name));
           if(current!==null)saved=JSON.parse(current);
-          else{
+          else if(localStorage.getItem(previousProgressKey(name))!==null){
+            const old=JSON.parse(localStorage.getItem(previousProgressKey(name))||'[]');
+            if(Array.isArray(old))saved=old.map(n=>n===5?6:n===6?7:n);
+          }else{
             // V1.14: 4=ISS, 5=Apollo, 6=Mars. Carry completion over by topic.
             const old=JSON.parse(localStorage.getItem(oldProgressKey(name))||'[]');
-            if(Array.isArray(old))saved=old.map(n=>n===4?6:n===5?4:n===6?5:n);
+            if(Array.isArray(old))saved=old.map(n=>n===4?7:n===5?4:n===6?6:n);
           }
         }catch{}}
         progress=createRewardProgress(LEVEL_COUNT,saved);
@@ -281,7 +285,7 @@
       function skipCurrent(){
         if(!masterActive||level>LEVEL_COUNT||engine.state!=='playing'||engine.dialogOpen||engine.airborne)return false;
         if(transferActive){finishTransfer();return false;}
-        if(level===6&&engine.orbitAdminFinish){engine.orbitAdminFinish();return false;}
+        if(level===7&&engine.orbitAdminFinish){engine.orbitAdminFinish();return false;}
         if(engine.ride)engine.leaveRide();
         return engine.completeLevel();
       }
@@ -290,7 +294,7 @@
       const engine = new LabEngine($('viewport'), {
         onWin: showSuccess,
         onExit: () => { $('reset').hidden=true; blackout.classList.add('black'); },
-        onTask: (step,text) => { $('taskBanner').hidden=step===null; $('taskStep').textContent=step===null?'':step==='exit'?'AUSGANG':step==='lab'?(level===0?'AUSSTELLUNG':level===7?'FINALE':`LEVEL ${level} · NÄCHSTE AUFGABE`):`TUTORIAL · ${step} / 7`; $('taskText').textContent=text; },
+        onTask: (step,text) => { $('taskBanner').hidden=step===null; $('taskStep').textContent=step===null?'':step==='exit'?'AUSGANG':step==='lab'?(level===0?'AUSSTELLUNG':level===FINAL_REWARD?'FINALE':`LEVEL ${level} · NÄCHSTE AUFGABE`):`TUTORIAL · ${step} / 7`; $('taskText').textContent=text; },
         onQuiz: openQuiz,
         onCode: request => { activeCode=request; $('codeTitle').textContent=request.title; $('doorCode').value=''; $('doorError').textContent=''; $('doorLabel').textContent=request.numeric?`${request.length}-stelliger Zahlencode`:'Buchstabencode'; $('doorCode').maxLength=request.numeric?request.length:24; $('doorCode').inputMode=request.numeric?'numeric':'text'; $('doorCode').classList.toggle('numeric',!!request.numeric); $('doorCode').classList.toggle('longPin',!!request.numeric&&request.length>6); $('numberPad').hidden=!request.numeric; show('codeDialog'); $('doorCode').focus(); }
       });
@@ -378,14 +382,14 @@
       }
       function prepare(name, number, fromBlack=false) {
         pendingBlack=fromBlack; player = name; level = number;
-        if(number===6){pendingBlack=false;startLevel(fromBlack);return;}
+        if(number===7){pendingBlack=false;startLevel(fromBlack);return;}
         $('instructionLevel').textContent = level===0?'Level 0 · Tutorial und Ausstellung':`Labor ${level} von ${LEVEL_COUNT}`;
         $('rideInstruction').hidden=number!==2;
-        const surfaceLevel=number===4||number===5;
+        const surfaceLevel=number===4||number===6;const exhibitLevel=number===5;
         $('surfaceInstruction').hidden=!surfaceLevel;
-        $('clickInstruction').textContent=surfaceLevel?'klicke das Modell für Informationen oder nimm eine Gesteinsprobe in die Probentasche.':'nimm den Gegenstand auf und klicke erneut zum Absetzen.';
-        for(const id of ['rotateInstruction','tiltInstruction','carryInstruction'])$(id).hidden=surfaceLevel;
-        $('reachValue').textContent=number===3||number===4||number===5?'2,40':'1,80';
+        $('clickInstruction').textContent=exhibitLevel?'klicke die Bedienknöpfe und Exponate.':surfaceLevel?'klicke das Modell für Informationen oder nimm eine Gesteinsprobe in die Probentasche.':'nimm den Gegenstand auf und klicke erneut zum Absetzen.';
+        for(const id of ['rotateInstruction','tiltInstruction','carryInstruction'])$(id).hidden=surfaceLevel||exhibitLevel;
+        $('reachValue').textContent=number===3||number===4||number===5||number===6?'2,40':'1,80';
         $('instructionIntro').textContent=levelModules[number]?.INSTRUCTIONS ?? 'Erkunde das Labor und überprüfe deine Beobachtungen durch eigene Versuche.';
         $('instructionLevel').textContent=number===2?`Labor 2 von ${LEVEL_COUNT} · Planetarium`:$('instructionLevel').textContent;
         show('instructions'); $('go').focus();
@@ -417,7 +421,7 @@
         try{
           const {buildSaturnTransfer,buildStarshipTransfer,buildSlsTransfer}=await import('./launch-experience.js?v=1.58');
           if(revision!==fadeRevision||!transferActive)return;
-          engine.setLevelNumber(level);if(level===4)buildStarshipTransfer(engine,finishTransfer);else if(level===5)buildSlsTransfer(engine,finishTransfer);else buildSaturnTransfer(engine,finishTransfer);
+          engine.setLevelNumber(level);if(level>0)engine.sign.draw(`LABOR ${level} / ${LEVEL_COUNT}`);if(level===5)buildStarshipTransfer(engine,finishTransfer);else if(level===6)buildSlsTransfer(engine,finishTransfer);else buildSaturnTransfer(engine,finishTransfer);
           show(null);engine.start();engine.canvas.focus({preventScroll:true});
           requestAnimationFrame(()=>requestAnimationFrame(()=>{if(revision===fadeRevision)blackout.classList.remove('black');}));
         }catch(err){transferActive=false;clearFade();engine.stop();show('fatal');$('fatalText').textContent=err.message;$('fatalHome').hidden=false;console.error(err);}
@@ -431,17 +435,17 @@
       function showSuccess() {
         if(level>LEVEL_COUNT)return;
         if(level===3){if(!transferActive)startTransfer();return;}
-        if(level===4||level===5){if(!transferActive)startTransfer();return;}
+        if(level===5||level===6){if(!transferActive)startTransfer();return;}
         finishSuccess();
       }
       function finishSuccess(){
-        if(level===6){engine.clearLevel();}
+        if(level===7){engine.clearLevel();}
         if(masterActive){level=nextRoom(level,LEVEL_COUNT,progress,true);startLevel(true);return;}
         progress.record(level);saveProgress();
         successor=nextRoom(level,LEVEL_COUNT,progress);
         const reward=successor===FINAL_REWARD;
         const revisiting=level===LEVEL_COUNT&&!reward;
-        $('successTag').textContent=reward?'Alle sieben Level bestanden':level===0?'Ausstellung besucht':`Labor ${level} von ${LEVEL_COUNT} geschafft`;
+        $('successTag').textContent=reward?'Alle acht Level bestanden':level===0?'Ausstellung besucht':`Labor ${level} von ${LEVEL_COUNT} geschafft`;
         $('successTitle').textContent=reward?'Du hast alle Labore geschafft!':'Du hast das Labor verlassen!';
         $('successText').textContent=reward?'Deine Belohnung wartet: Betritt das Finale und erkunde das Schwarze Loch.':revisiting?`Noch nicht abgeschlossen: Level ${progress.missing.join(', ')}. Hole diese Räume nach, um die Belohnung freizuschalten.`:`Dein Zugangscode für Labor ${successor}:`;
         const showCode=!reward&&successor>0;

@@ -7,16 +7,17 @@ export const RADII=Object.freeze({Sun:695700,Mercury:2439.4,Venus:6051.8,Earth:6
 export const EQUATORIAL=Object.freeze({Mercury:2440.53,Venus:6051.8,Earth:6378.1366,Mars:3396.19,Jupiter:71492,Saturn:60268,Uranus:25559,Neptune:24764});
 export function shapeFactors(key){const q=EQUATORIAL[key]/RADII[key];return [q,1/(q*q),q];}
 export const AXES=Object.freeze({Mercury:.38709843,Venus:.72332102,Earth:1.00000018,Mars:1.52371243,Jupiter:5.20248019,Saturn:9.54149883,Uranus:19.18797948,Neptune:30.06952752});
-export const HALF=20,HALF_DEPTH=16.2,ROW_Z=6.9,ROW_Y=1.7,SIZE_SCALE=2.6/RADII.Jupiter;
+export const HALF=20,HALF_DEPTH=20.5,ROW_Z=6.9,ROW_Y=1.7,SIZE_SCALE=2.6/RADII.Jupiter;
 // Reserve the maximum equatorial/ring extent plus a small separation.
 // Tiny planets have space for their own 1.42 m name plates.
 const rowExtent=PLANETS.map(k=>RADII[k]*SIZE_SCALE*shapeFactors(k)[0]*(k==='Saturn'?2.32:k==='Venus'?1.018:k==='Earth'?1.012:1));
 const line=[0];for(let i=1;i<PLANETS.length;i++)line.push(line.at(-1)+Math.max(2.10,rowExtent[i-1]+rowExtent[i]+.70));
 const center=(line.at(-1)+rowExtent.at(-1)-rowExtent[0])/2;
 export const LINE_X=Object.freeze(line.map(x=>x-center));
-export const ORBIT_RADII=Object.freeze([1.45,2.05,2.70,3.45,4.3,5.1,6.1,7.15]);
-export const ORBIT_MODEL_RADII=Object.freeze([.105,.18,.19,.14,.37,.32,.24,.23]);
-export const ORBIT_CENTER=Object.freeze([0,1.65,-5.65]);
+export const ORBIT_RADII=Object.freeze([1.55,2.35,3.10,4.10,6.0,7.7,9.35,11.2]);
+export const ORBIT_MODEL_RADII=Object.freeze([.115,.20,.21,.15,.41,.35,.26,.25]);
+export const ORBIT_CENTER=Object.freeze([0,1.65,-8.45]);
+export const BELT_RADII=Object.freeze([4.68,5.25]);
 export const LABEL_START_Z=4.85;
 export const LABEL_SLOT_Z=ROW_Z-.85;
 export function labelOrder(rng=Math.random){const a=[...PLANETS];for(let i=a.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[a[i],a[j]]=[a[j],a[i]];}if(a.every((k,i)=>k===PLANETS[i]))[a[0],a[1]]=[a[1],a[0]];return a;}

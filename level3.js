@@ -1,21 +1,21 @@
-import {createSolarScopePC} from './solar-scope-pc.js?v=1.51';
-import {deskPlanetRadius,SATURN_DESK,ROW_SUN_DEFAULT_RADIUS,ROW_SUN_TRUE_RADIUS,ROW_SUN_DEFAULT_POSITION,ROW_SUN_TRUE_POSITION,createSunPreview} from './planet-exhibit-scale.js?v=1.55';
-import {nearestTask} from './task-guidance.js?v=1.29';
-import {buildPlanetPodium} from './planet-podium.js?v=1.31';
-import {createPlanetAudio} from './planet-audio.js?v=1.36';
-import {buildEarthDayModel} from './earth-day-model.js?v=1.44';
-import {tableFrame,roundedSlab} from './lab-furniture.js?v=1.27';
-import {installWallVideo} from './wall-video.js?v=1.32';
-import {EARTH_TRACK_X,EARTH_TRACK_Y,EARTH_TRACK_Z,EARTH_DESK,QUIZ_DESKS,VIDEO_SCREEN,FALL_STATION} from './level3-layout.js?v=1.44';
-import {MODEL_ORBIT_LENGTH} from './earth-day-physics.js?v=1.44';
-import {startModelLoading} from './model-loader.js?v=1.54';
+import {createSolarScopePC} from './solar-scope-pc.js?v=1.59';
+import {deskPlanetRadius,SATURN_DESK,ROW_SUN_DEFAULT_RADIUS,ROW_SUN_TRUE_RADIUS,ROW_SUN_DEFAULT_POSITION,ROW_SUN_TRUE_POSITION,createSunPreview} from './planet-exhibit-scale.js?v=1.59';
+import {nearestTask} from './task-guidance.js?v=1.59';
+import {buildPlanetPodium} from './planet-podium.js?v=1.59';
+import {createPlanetAudio} from './planet-audio.js?v=1.59';
+import {buildEarthDayModel} from './earth-day-model.js?v=1.59';
+import {tableFrame,roundedSlab} from './lab-furniture.js?v=1.59';
+import {installWallVideo} from './wall-video.js?v=1.59';
+import {EARTH_TRACK_X,EARTH_TRACK_Y,EARTH_TRACK_Z,EARTH_DESK,QUIZ_DESKS,VIDEO_SCREEN,FALL_STATION} from './level3-layout.js?v=1.59';
+import {MODEL_ORBIT_LENGTH} from './earth-day-physics.js?v=1.59';
+import {startModelLoading} from './model-loader.js?v=1.59';
 import {THREE,box} from './engine.js?v=5.25';
-import {PLANET_INFO} from './astro.js';
-import {V,TAU,texture,mat,room,panel,display,button,solarVisual,litMaterial,orientBody} from './astro-room.js?v=1.29';
-import {buildDropChambers} from './drop-experiment.js?v=1.48';
-import {PLANETS,DAY,SOLAR_MAX,historicalDate,historicalFields,historicalText,validSolarDate,advanceSolar,longPlanetPosition} from './solar-long-ephemeris.js?v=1.24';
-import {RADII,AXES,HALF,HALF_DEPTH,ROW_Z,ROW_Y,SIZE_SCALE,shapeFactors,LINE_X,ORBIT_RADII,ORBIT_MODEL_RADII,ORBIT_CENTER,LABEL_START_Z,LABEL_SLOT_Z,labelOrder,createSolarMission,QUIZZES,shuffledOptions,STATION_KEYS,REAL_SPEED,spinSpeed} from './solar-mission.js?v=1.32';
-export {RADII,AXES} from './solar-mission.js?v=1.32';
+import {PLANET_INFO} from './astro.js?v=1.59';
+import {V,TAU,texture,mat,room,panel,display,button,solarVisual,litMaterial,orientBody} from './astro-room.js?v=1.59';
+import {buildDropChambers} from './drop-experiment.js?v=1.59';
+import {PLANETS,DAY,SOLAR_MAX,historicalDate,historicalFields,historicalText,validSolarDate,advanceSolar,longPlanetPosition} from './solar-long-ephemeris.js?v=1.59';
+import {RADII,AXES,HALF,HALF_DEPTH,ROW_Z,ROW_Y,SIZE_SCALE,shapeFactors,LINE_X,ORBIT_RADII,ORBIT_MODEL_RADII,ORBIT_CENTER,BELT_RADII,LABEL_START_Z,LABEL_SLOT_Z,labelOrder,createSolarMission,QUIZZES,shuffledOptions,STATION_KEYS,REAL_SPEED,spinSpeed} from './solar-mission.js?v=1.59';
+export {RADII,AXES} from './solar-mission.js?v=1.59';
 export const INSTRUCTIONS='Ordne die acht Planetennamen zu und löse die neun Hörquiz in beliebiger Reihenfolge. Erkunde das Umlaufmodell und den Erdtag. Zum Schluss folgt der Fallversuch.';
 export const PLACEHOLDER=false;
 
@@ -53,6 +53,36 @@ function buildPlanet(parent,key,r,images,{exhibit=false}={}){
   }
  }
  return {key,anchor,body,mesh,r,ring,atmosphere,update};
+}
+// Main asteroid belt: very sparse, independently moving rocky bodies.
+// Visually enlarged so pupils can see the objects, with Kepler-period ordering.
+function buildAsteroidBelt(parent){
+ let seed=3715901;const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+ const material=new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,metalness:.04,flatShading:true});
+ const groups=[],dummy=new THREE.Object3D(),color=new THREE.Color(),origin=Date.UTC(2000,0,1,12);
+ for(let k=0;k<4;k++){
+  const g=new THREE.IcosahedronGeometry(1,1),p=g.attributes.position;
+  for(let j=0;j<p.count;j++){const x=p.getX(j),y=p.getY(j),z=p.getZ(j),a=1+.17*Math.sin(6*x+7*y+5*z+k)+.09*Math.cos(x*13-z*9+k);p.setXYZ(j,x*a,y*a*(.72+.08*k),z*a);}
+  g.computeVertexNormals();const m=new THREE.InstancedMesh(g,material,220),items=[];
+  for(let j=0;j<220;j++){
+   const u=.07+.86*rand(),r=THREE.MathUtils.lerp(...BELT_RADII,u),a=rand()*TAU,au=2.1+1.18*u;
+   const scale=.019+.048*rand()**2,inc=(rand()-.5)*.19;
+   items.push({r,a,period:365.256*au**1.5,scale,inc,tilt:rand()*TAU,speed:(rand()-.5)*.4});
+   color.set([0x6d665d,0x9a8c79,0xb7a59a,0x655c54,0x7f8283][Math.floor(rand()*5)]);
+   m.setColorAt(j,color);
+  }
+  m.name='Asteroidengürtel · Felsbrocken';m.frustumCulled=false;m.raycast=()=>{};m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);parent.add(m);groups.push({m,items});
+ }
+ return {update(date,spinDate){
+  const days=(+date-origin)/DAY,spin=(+spinDate-origin)/DAY;
+  for(const {m,items} of groups){
+   for(let j=0;j<items.length;j++){const q=items[j],a=q.a+TAU*(days%q.period)/q.period;
+    dummy.position.set(Math.cos(a)*q.r,Math.sin(a+q.tilt)*q.inc,-Math.sin(a)*q.r);
+    dummy.rotation.set(q.tilt+spin*q.speed, a+q.tilt, q.tilt*.6);
+    dummy.scale.set(q.scale,q.scale*(.83+.15*Math.sin(q.tilt)),q.scale);dummy.updateMatrix();m.setMatrixAt(j,dummy.matrix);
+   }m.instanceMatrix.needsUpdate=true;
+  }
+ }};
 }
 function makeDesk(engine,root,x,z,yaw,w=2.45,depth=1.12){
  const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=yaw;root.add(g);
@@ -110,7 +140,7 @@ export function buildLevel(engine){
  engine.ambientLight.intensity=1.1;
  const light=new THREE.DirectionalLight(0xdbeaff,1.25);light.position.set(18,27,25);root.add(light);
  const floor=root.children.find(o=>o.isMesh&&o.geometry.type==='BoxGeometry');
- for(const t of [floor?.material.map,floor?.material.bumpMap])if(t)t.repeat.set(21,18);
+ for(const t of [floor?.material.map,floor?.material.bumpMap])if(t)t.repeat.set(21,22);
  const mission=createSolarMission(),now=new Date(),state={date:now,spinDate:now,running:true,speed:REAL_SPEED};
  let orbitClock=+now,spinClock=+now;
  const images=Object.fromEntries(PLANETS.map(key=>{
@@ -180,15 +210,16 @@ export function buildLevel(engine){
  // Independent orbital exhibit, with compressed distance and separate body scale.
  // Floor tracks project each tilted ellipse; the actual spheres retain its 3D y.
  const orbitGroup=new THREE.Group();orbitGroup.name='Sonnensystem · Umlaufmodell';orbitGroup.position.set(...ORBIT_CENTER);orbitGroup.visible=true;root.add(orbitGroup);
- const sun=solarVisual(.71,sunTex);sun.filter(true);orbitGroup.add(sun.root);
+ const sun=solarVisual(.80,sunTex);sun.filter(true);orbitGroup.add(sun.root);
  const orbiters=PLANETS.map((key,i)=>{
   const b=buildPlanet(orbitGroup,key,ORBIT_MODEL_RADII[i],images[key]);
   const track=line([],0x8ba1b3,.76),marker=new THREE.Mesh(new THREE.RingGeometry(.075,.14,24),new THREE.MeshBasicMaterial({color:0xc0e1e9,side:THREE.DoubleSide,toneMapped:false}));marker.rotation.x=-Math.PI/2;
   const connector=line([V(),V()],0x9fb7c7,.42);orbitGroup.add(track,marker,connector);return {...b,track,marker,connector,scale:ORBIT_RADII[i]/AXES[key]};
  });
+ const asteroidBelt=buildAsteroidBelt(orbitGroup);
  const orbitControl=makeDesk(engine,root,6.7,-HALF_DEPTH+1.05,0,3.6,1.35),screen=angledScreen(orbitControl,3.36,1.29,1.28,-.12);
  screen.rotation.x=-Math.PI/4;
- const header=display(screen,0,.45,3.19,.28,['Umlaufmodell','Grössen und Distanzen nicht massstäblich']);
+ const header=display(screen,0,.45,3.19,.28,['Umlaufmodell bis Neptun','Asteroidengürtel zwischen Mars und Jupiter']);
  const dateDisplay=display(screen,0,.15,3.19,.24,'');
  const buttonGroup=new THREE.Group();screen.add(buttonGroup);buttonGroup.visible=true;
  const speeds=[REAL_SPEED,1/24,1,10,100,365,3650],speedNames=['Echtgeschwindigkeit','1 h/s','1 T/s','10 T/s','100 T/s','365 T/s','3650 T/s'],speedButtons=[];
@@ -208,7 +239,7 @@ export function buildLevel(engine){
    if(redo){const pts=[];for(let j=0;j<=192;j++){const pp=longPlanetPosition(o.key,date,TAU*j/192);pts.push(V(pp.x*o.scale,-ORBIT_CENTER[1]+.012,-pp.y*o.scale));}o.track.geometry.dispose();o.track.geometry=new THREE.BufferGeometry().setFromPoints(pts);}
    o.update(state.spinDate,o.anchor.position.clone().negate().normalize(),engine.camera.position);
   }
-  orientBody(sun.surface,'Sun',state.spinDate);if(redo)lastOrbit=+date;
+  asteroidBelt.update(date,state.spinDate);orientBody(sun.surface,'Sun',state.spinDate);if(redo)lastOrbit=+date;
  }
  function refresh(force=false){
   if(force){orbitClock=+state.date;spinClock=+state.spinDate;}
@@ -347,5 +378,5 @@ export function buildLevel(engine){
  }
  refresh(true);updateTask();planets.forEach(p=>p.update(now,lightDir,engine.camera.position));engine.setUpdate(update);
   engine.setCleanup(()=>{moonLoading.stop();moonTex.dispose();scopePC.dispose();audio.dispose();earthDemo.dispose();media.dispose();fall.dispose();sunTex.dispose();Object.values(images).forEach(o=>Object.values(o).forEach(t=>t.dispose()));restore();});
- return {scopePC,scopeDesk,media,fall,state,mission,planets,plates,slots,quizTables,orbitGroup,orbiters,orbitControl,refresh,update,podium,rowSun,sunPreview,earthDemo};
+ return {scopePC,scopeDesk,media,fall,state,mission,planets,plates,slots,quizTables,orbitGroup,orbiters,asteroidBelt,orbitControl,refresh,update,podium,rowSun,sunPreview,earthDemo};
 }

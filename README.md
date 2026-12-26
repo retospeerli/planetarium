@@ -1,4 +1,28 @@
-# Astronomie-Escape-Room V1.57
+# Astronomie-Escape-Room V1.59
+
+## Installation V1.59
+Alle vier ZIP-Dateien in das bestehende Projekt (V1.58) entpacken und den Inhalt an seinen jeweiligen Pfaden auf GitHub Pages hochladen. Vorhandene Dateien ersetzen; keine alten Assets löschen. Die drei Modellpakete enthalten ausschliesslich die fünf unveränderten hochgeladenen GLB-Dateien, im Verzeichnis assets/models/meteorites/. Die ausführbare Aktualisierung enthält den vollständigen lokalen Importbaum von Level 3, um fehlende JavaScript-Abhängigkeiten zu ersetzen. Keine Generatoren oder Testskripte erforderlich. Browser nach Veröffentlichung mit Ctrl+F5 aktualisieren.
+
+Wichtig: Die alte Datei level7.js (Schwarzes Loch) bleibt bestehen; level8.js bindet sie unverändert ein. level7-iss.js enthält die bisherige ISS-Mission. Das komplette bestehende Projekt einschliesslich aller bisherigen Modelle, Videos und Audiodateien wird weiterhin benötigt.
+
+## V1.59 – Sonnensystem und Meteoriten
+- Das Umlaufmodell hat einen äusseren Neptunradius von 11,2 m und 880 unabhängig umlaufende Felsbrocken im Hauptasteroidengürtel zwischen Mars und Jupiter. Umlaufabstände bleiben didaktisch komprimiert, die Einordnung und Perioden bleiben erhalten. Der Raum ist in der Tiefe erweitert, die Planetenreihe, Hörquiz, Tagesmodell, Fallversuch und Übergang mit Saturn V bleiben erhalten.
+- Level 5 ist ein neues Labor mit zwei 9,6 × 9,6 m grossen Modellflächen. Beide beginnen weitgehend eben. Erde: glühender Atmosphäreneintritt, kurzer Blitz, sich ausbreitende Staubfront, ballistischer Gesteinsauswurf unter Berücksichtigung von Gravitation und angenähertem Luftwiderstand, Einschlaggeräusch. Der Zeitverlauf visualisiert Regen, die Erosion des Randes und die Ablagerung von Material. Mond: Blitz und ballistischer Auswurf bei geringer Gravitation, kein glühender Atmosphärenschweif und keine atmosphärische Druckwelle, kein Schall. Kraterrand und Auswurfmaterial bleiben im Zeitverlauf weitgehend erhalten. Beide Experimente können beliebig wiederholt werden.
+- Die Simulation ist ein physikalisch motiviertes Anschauungsmodell, keine Hydrocodesimulation der Stosswellen, keine historische Rekonstruktion der exakten Einschlagsparameter. Die Gravitationswerte und Kraterdurchmesser sind als Ausgangsdaten verwendet, Zeit und Gesteinsgrössen didaktisch skaliert. Die Zeitraffer-Erosion ist schematisch. Barringer (etwa 1,2 km): USGS https://www.usgs.gov/centers/astrogeology-science-center/science/meteor-crater-arizona ; Linné (etwa 2,2 km): NASA/LROC https://science.nasa.gov/resource/linne-crater/ . Das Copernicus-GLB ist ein separates Relief, nicht das Linné-Modell.
+- Die realen Fotoausschnitte der vorhandenen Apollo-Regolithvorlage und der Arizona-Textur (Nate Loper, CC BY 4.0) sowie eingebrachte feinkörnige Fotomikrodetails sind nahtlos aufbereitet, mit abgeleiteten Normalmaps. Kein zusätzlicher Fotodownload beim Spielstart.
+- Fünf neue hochgeladene Exponate, bestehende Asteroiden Bennu, Kleopatra und Geographos (vorhandene Pfade assets/models/mars/); Bennu hat bei fehlendem Original ein ausdrücklich vereinfachtes Formmodell. Die GLBs werden erst bei Annäherung, jeweils einzeln geladen. Fehlende optionale GLBs blockieren das Quiz nicht.
+- Abschluss: beide Einschläge und beide Zeitverläufe, danach fünf Lernfragen einzeln am Ausgang. Level 4 Mond → Level 5 Meteoritenlabor → bisheriger Starship-Übergang → Level 6 Mars → bisheriger SLS-Übergang → Level 7 ISS → Level 8 Schwarzes Loch. Die alten Mars-/ISS-Zugangscodes und alten Aufgaben bleiben erhalten. Alte gespeicherte Abschlüsse werden den Themen neu zugeordnet; das neue Level wird nicht automatisch als bestanden markiert.
+- Lokale ES-Modulimporte und vollständige Importkette für Level 3 geprüft; beide animierten Einschlagzustände, Erosion, Wiederholung und Fortschritt numerisch geprüft; alle fünf GLBs mit Three.js GLTFLoader eingelesen. Die vier benutzten Shader (Boden und Staub) in OpenGL ES 3 kompiliert und gelinkt. Kein erfolgreicher interaktiver Browsertest oder Live-Deploy-Test, da der Browser im Testsystem nicht startete und die veröffentlichte GitHub-Pages-Seite nicht erreichbar war.
+
+### Quellen und Lizenzen der neuen GLB-Exponate
+Alle Originaldateien mit unveränderten eingebetteten Credits. Hraschina und Juncal stehen unter CC BY-NC 4.0; für kommerzielle Verwertung ist eine zusätzliche Erlaubnis erforderlich.
+- Copernicus crater on the Moon (ca 100 km diam.): SebastianSosnowski (https://sketchfab.com/SebastianSosnowski) · CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/) · https://sketchfab.com/3d-models/copernicus-crater-on-the-moon-ca-100-km-diam-0bc502fced134c39b1b50075bb05e654
+- Hraschina Meteorite (NHMW-MIN-A2): Natural History Museum Vienna (https://sketchfab.com/NHMWien) · CC-BY-NC-4.0 (http://creativecommons.org/licenses/by-nc/4.0/) · https://sketchfab.com/3d-models/hraschina-meteorite-nhmw-min-a2-52bbf1933af444d4adb2478d1bfafe0f
+- Juncal meteorite: Sara Carena (https://sketchfab.com/saracarena1) · CC-BY-NC-4.0 (http://creativecommons.org/licenses/by-nc/4.0/) · https://sketchfab.com/3d-models/juncal-meteorite-373c911153164c148aeaa0e1ce027d95
+- Meteor Crater – Winslow, Arizona: Nate Loper   🗺️ ⛏🏺 (https://sketchfab.com/arizonaguide) · CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/) · https://sketchfab.com/3d-models/meteor-crater-winslow-arizona-52d34cf590ff4ad3a0c2b4e197ec09fb
+- Meteorites: George Hager (https://sketchfab.com/adjective.george) · CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/) · https://sketchfab.com/3d-models/meteorites-7684d220b9cf49c9ba1bd6256aa0416f
+
+---
 
 ## V1.57 – Mondboden: GPU- und Ladezeitoptimierung
 
