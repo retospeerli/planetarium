@@ -1,5 +1,5 @@
 import {APOLLO_EXHIBITS} from './exhibits.js?v=1.09';
-import {buildHabitatLevel} from './habitat-level.js?v=1.55';
+import {buildHabitatLevel} from './habitat-level.js?v=1.57';
 import {installLunarFootprints} from './lunar-footprints.js?v=1.53';
 import {BASE} from './habitat-base.js?v=1.48';
 import {createMoonNarration,createArrivalNarration,touchesMoonSoil} from './moon-audio.js?v=1.53';
@@ -23,6 +23,7 @@ export function buildLevel(engine){
  const habitatFrame=engine.surfaceFrame,habitatCleanup=engine.levelCleanup;
  engine.surfaceFrame=dt=>{
   habitatFrame?.(dt);
+  level.world.updateLunarRendering(dt);
   const active=engine.state==='playing'||engine.state==='escaping';
   const p=engine.camera.position;
   arrival.update(active,active);

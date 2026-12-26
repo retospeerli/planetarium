@@ -266,8 +266,9 @@ export function buildHabitat(engine,world,{kind,notice,deposit,exitTask,moonMiss
 }
 // Kinematic player capsule projected against actual wall/furniture AABBs.
 // Jump acceleration equals local surface gravity; collision checks include feet
-// height and caps at the interior ceiling. Only installed in levels 4/5.
-export function installPlanetPhysics(engine,world,base,{gravity,half}){
+// height and caps at the interior ceiling. Default dimensions retain the
+// existing 1.70 m eye height; individual launch experiences may override both.
+export function installPlanetPhysics(engine,world,base,{gravity,half,eyeHeight=EYE,bodyHeight=eyeHeight+.12}){
  let feet=base.floorAt(engine.camera.position.x,engine.camera.position.z),velocity=0,onGround=true;
  const floorAt=base.floorAt,playerRadius=.22,airStep=V();
  function movementVector(){
@@ -279,7 +280,7 @@ export function installPlanetPhysics(engine,world,base,{gravity,half}){
   if(Math.hypot(x,z)>half-playerRadius||base.blocked(x,z,y))return true;
   if(floorAt(x,z)>y+.36)return true;
   return engine.furniture.some(b=>{
-   if(b.max.y<=y+.065||b.min.y>=y+EYE+.12)return false;
+   if(b.max.y<=y+.065||b.min.y>=y+bodyHeight)return false;
    const dx=x-THREE.MathUtils.clamp(x,b.min.x,b.max.x),dz=z-THREE.MathUtils.clamp(z,b.min.z,b.max.z);return dx*dx+dz*dz<playerRadius*playerRadius;
   });
  }
@@ -291,15 +292,15 @@ export function installPlanetPhysics(engine,world,base,{gravity,half}){
   const old=pos.clone(),f=V(-Math.sin(engine.yaw),0,-Math.cos(engine.yaw)),r=V(Math.cos(engine.yaw),0,-Math.sin(engine.yaw)),step=f.clone().multiplyScalar(fw).addScaledVector(r,st);
   if(step.lengthSq())step.normalize().multiplyScalar((engine.walkSpeed??WALK_SPEED)*dt);
   const ground=floorAt(pos.x,pos.z); // allow external teleport in diagnostics/tests
-  if(Math.abs(pos.y-(feet+EYE))>.5){feet=pos.y-EYE;velocity=0;onGround=feet<=ground+.03;}
+  if(Math.abs(pos.y-(feet+eyeHeight))>.5){feet=pos.y-eyeHeight;velocity=0;onGround=feet<=ground+.03;}
   if(!onGround){step.copy(airStep).multiplyScalar(dt);if(!blocked(pos.x+step.x,pos.z+step.z,feet)){pos.x+=step.x;pos.z+=step.z;}else airStep.set(0,0,0);}
   else {if(!blocked(pos.x+step.x,pos.z,feet))pos.x+=step.x;if(!blocked(pos.x,pos.z+step.z,feet))pos.z+=step.z;}
   let newGround=floorAt(pos.x,pos.z);
   for(const b of engine.furniture){if(b.max.y<=feet+.065&&b.max.y>newGround&&pos.x>b.min.x-playerRadius&&pos.x<b.max.x+playerRadius&&pos.z>b.min.z-playerRadius&&pos.z<b.max.z+playerRadius)newGround=b.max.y;}
   if(onGround){if(newGround>=feet-.24){feet=newGround;velocity=0;}else {onGround=false;airStep.copy(movementVector());}}
   if(!onGround){feet+=velocity*dt-.5*gravity*dt*dt;velocity-=gravity*dt;if(feet<=newGround){feet=newGround;velocity=0;onGround=true;}}
-  const cap=base.ceilingAt(pos.x,pos.z)-EYE-.12;if(feet>cap){feet=Math.max(newGround,cap);velocity=Math.min(0,velocity);}
-  pos.y=feet+EYE;const delta=pos.clone().sub(old);delta.y=0;const df=delta.dot(f),ds=delta.dot(r);
+  const cap=base.ceilingAt(pos.x,pos.z)-bodyHeight;if(feet>cap){feet=Math.max(newGround,cap);velocity=Math.min(0,velocity);}
+  pos.y=feet+eyeHeight;const delta=pos.clone().sub(old);delta.y=0;const df=delta.dot(f),ds=delta.dot(r);
   if(fw>0)engine.motion.forward+=Math.max(0,df);if(fw<0)engine.motion.back+=Math.max(0,-df);if(st>0)engine.motion.right+=Math.max(0,ds);if(st<0)engine.motion.left+=Math.max(0,-ds);
   engine.applyView();
   if(!base.departure&&engine.state==='escaping'&&engine.doorOpen&&Math.abs(pos.x)<1.02&&old.z<=BASE.exit&&pos.z>BASE.exit)engine.beginExit();

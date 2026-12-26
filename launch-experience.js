@@ -1,20 +1,24 @@
 // Non-persistent Apollo interlude. A spatial reconstruction of the 1969
 // Kennedy Space Center launch pad, not a surveyed reproduction of Pad 39A.
-// Metres throughout: uploaded Saturn V is 110.6 m high, not a miniature.
+// Metres throughout: uploaded Saturn V is 363 ft (110.6424 m) high, not a miniature.
 import {THREE,EYE} from './engine.js?v=5.25';
 import {startModelLoading} from './model-loader.js?v=1.15';
-import {installPlanetPhysics} from './habitat-base.js?v=1.48';
+import {installPlanetPhysics} from './habitat-base.js?v=1.56';
 import {createKennedyNarration} from './moon-audio.js?v=1.53';
 import {createMarsKit,V,PI} from './mars-render.js?v=1.42';
 import {createKennedyMaterials,buildKennedyLandscape} from './kennedy-landscape.js?v=1.52';
 import {detailKennedyStructures,batchKennedyStatics} from './kennedy-structures.js?v=1.52';
-export const RIDE_SECONDS=30, SATURN_HEIGHT=110.6, ROCKET_FILE='./assets/models/apollo/saturn_v_-_nasa.glb';
+export const RIDE_SECONDS=30, SATURN_HEIGHT=363*.3048, ROCKET_FILE='./assets/models/apollo/saturn_v_-_nasa.glb';
+// NASA nominal height, including the launch escape system. One scene unit = 1 m.
+// Reference body height is distinct from first-person eye height.
+export const SATURN_SCALE_RATIO=63, SATURN_PLAYER_HEIGHT=SATURN_HEIGHT/SATURN_SCALE_RATIO, SATURN_EYE_HEIGHT=SATURN_PLAYER_HEIGHT-.12;
 export const SLS_HEIGHT=98.2,SLS_FILE="./assets/models/orbit/nasa_artemis_ii_space_launch_system_sls.glb";
 const START=.20,PLATFORM=2.5;
 const clamp=THREE.MathUtils.clamp;
 export function ridePosition(t){const f=clamp(t/RIDE_SECONDS,0,1),u=f*f*(3-2*f);return V(82*(1-u)+10*u,0,188*(1-u)+23*u);}
 export function buildSaturnTransfer(engine,onBoard,{loadModels=startModelLoading,variant="saturn",createNarration=createKennedyNarration}={}){
  const modern=variant==="sls",rocketName=modern?"SLS / Artemis II":"Saturn V",rocketFile=modern?SLS_FILE:ROCKET_FILE,rocketHeight=modern?SLS_HEIGHT:SATURN_HEIGHT;
+ const eyeHeight=modern?EYE:SATURN_EYE_HEIGHT,bodyHeight=modern?EYE+.12:SATURN_PLAYER_HEIGHT;
  const narration=modern?null:createNarration(engine.audio?.ctx);
  let audioWait=0;
  const LIFT_X=modern?17:14,LIFT_Z=0,TOP=modern?89.5:103.0;
@@ -148,7 +152,7 @@ export function buildSaturnTransfer(engine,onBoard,{loadModels=startModelLoading
   if(Math.abs(z)<1.48&&x>tx-1.55&&x<tx-1.0)return true;
   return false;
  }};
- const physics=installPlanetPhysics(engine,{},base,{gravity:9.81,half:35}),walk=engine.surfaceMovement,jump=engine.surfaceJump,airborne=engine.surfaceAirborne;
+ const physics=installPlanetPhysics(engine,{},base,{gravity:9.81,half:35,eyeHeight,bodyHeight}),walk=engine.surfaceMovement,jump=engine.surfaceJump,airborne=engine.surfaceAirborne;
  engine.surfaceMovement=dt=>{if(phase==='walk'||phase==='top')walk(dt);};
  engine.surfaceJump=()=>{if(phase==='walk'||phase==='top')jump();};
  engine.surfaceAirborne=()=>['walk','top'].includes(phase)&&airborne();
@@ -173,7 +177,7 @@ export function buildSaturnTransfer(engine,onBoard,{loadModels=startModelLoading
   }
   if(phase==='disembark'){
    disembarkT=Math.min(1,disembarkT+dt/1.15);const u=disembarkT*disembarkT*(3-2*disembarkT);
-   engine.camera.position.copy(disembarkFrom).lerp(V(end.x+2.0,EYE,end.z),u);
+   engine.camera.position.copy(disembarkFrom).lerp(V(end.x+2.0,eyeHeight,end.z),u);
    engine.camera.position.y+=.08*Math.sin(disembarkT*PI*2);engine.applyView();
    if(disembarkT===1)phase='walk';
   }

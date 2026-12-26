@@ -1,4 +1,19 @@
-# Astronomie-Escape-Room V1.55
+# Astronomie-Escape-Room V1.57
+
+## V1.57 – Mondboden: GPU- und Ladezeitoptimierung
+
+- Nur Level 4: Die 36 Fotokacheln und das stochastische Material bleiben erhalten. Ein vorbereiteter, verlustfrei gespeicherter RGB-Atlas bündelt Mikrohöhe und zwei Komponenten der Normalen; Albedo, Rauheit und Porenabdunklung werden im Shader wie bisher aus der Höhe abgeleitet. Die Vorberechnung spart Canvas- und GPU-Upload-Arbeit beim Levelstart. Die Basis-Materialauswertung benötigt im Nahbereich sechs statt achtzehn Atlaszugriffe; in der Ferne drei. Der glatte Übergang der Mikrotextur beginnt bei 16 m und endet bei 46 m; Parallaxenstruktur und Detailnormalen bleiben nah erhalten. Die Rekonstruktion ist wegen Quantisierung und Filterung nicht pixelidentisch.
+- Geländegitter werden abhängig vom Abstand und der Höhe des Spielers in drei Stufen verfeinert bzw. wieder vereinfacht, mit Hysterese. Tiefe, Position und Persistenz aller Spuren in 1024²-Höhenfeldern bleiben unverändert. Die GPU verarbeitet bei weiteren Abdrücken in einem bereits belegten Sektor nur das relevante Rechteck. Die feinsten geometrischen Mikrodetails werden in der Ferne ausgelassen, nicht aus dem Höhenfeld gelöscht.
+- Die harte 4096²-Sonnen-Schattenkarte bleibt bestehen, wird aber bei statischer Szene wiederverwendet. Bewegte Schattenwerfer werden 12-mal pro Sekunde geprüft; Änderungen des Bodens lösen eine Aktualisierung aus. Unbenutzte Umgebungstexturen und ausgeschaltete Altlichter im Mondlevel entfallen. Ein kurzzeitiger Schatten-Nachlauf ist möglich. Die Schatten innerhalb der Mondbasis und ihr Licht bleiben erhalten.
+- Tests: V1.53–V1.57 und Syntaxprüfungen bestanden. Ein synthetischer Gang mit überlappenden und sektorübergreifenden Abdrücken ergab exakt dieselben Höhenwerte; der gesamte simulierte Höhenfeld-Shaderaufwand sank um Faktor 2,93 (inklusive Erstanlage der Felder). Die vollständigen Three.js-r170-Farb- und Tiefenshader wurden in OpenGL ES 3.2 (Mesa-Softwareimplementierung) erfolgreich kompiliert und gelinkt. Keine gemessene Bildrate des vollständigen Mondlevels. Der historische Gesamttest bleibt wegen des im Projektstand fehlenden Moduls tests/check-v120.mjs blockiert.
+- Alle Missionen, Modelle, Gravitation, Laufgeschwindigkeit und die übrigen Levels bleiben erhalten. Installation: Update in V1.56 entpacken und die enthaltenen Dateien an den identischen Pfaden ersetzen. Die neue Datei assets/lunar-regolith/moon-atlas157-packed.webp (5,8 MB) unbedingt mit hochladen; bisherige Assets behalten. Die optionalen Generator-Skripte dienen der Reproduzierbarkeit des Atlasses.
+
+## V1.56 – Saturn V im Massstab 1:1
+
+- NASA-Nennhöhe der Saturn V mit Rettungsturm: 363 ft = 110.6424 m (bisher auf 110.6 m gerundet).
+- Referenzkörperhöhe des Spielers ausschliesslich im Apollo-Zwischenlevel: Raketenhöhe / 63 = ca. 1.756 m; Augenhöhe ca. 1.636 m. Die Kollision und der Ausstieg aus dem Fahrzeug verwenden dieselben Masse.
+- SLS-Zwischenlevel, alle regulären Level, Sprungphysik und originaler GLB-Asset bleiben unverändert.
+- Prüfung der tatsächlichen mesh-genauen GLB-Ausdehnung und der Spielerabmessungen: `node tests/check-v156.mjs`.
 
 ## V1.55 – Mondmodelle, Solarservice und Mars-Regolith
 
