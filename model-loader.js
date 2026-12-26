@@ -80,7 +80,7 @@ export function createModelLoadQueue(initial,deferred=[]){
   get released(){return released;}
  };
 }
-export function startModelLoading(objects,{deferred=[],concurrency=2,decoderWorkers=2}={}){
+export function startModelLoading(objects,{deferred=[],concurrency=2,decoderWorkers=2,prefetch=false}={}){
  const all=[...objects,...deferred],queue=createModelLoadQueue(objects,deferred);
  let alive=true,decoder=null;const abort=new AbortController();
  function fail(ex,error){if(!alive)return;ex.status.refresh(errorText(error),true);console.error('[GLB]',ex.meta.name,ex.meta.file,error);}
@@ -89,14 +89,39 @@ export function startModelLoading(objects,{deferred=[],concurrency=2,decoderWork
   let loader;
   try{const {GLTFLoader}=await import(THREE_ADDONS+'loaders/GLTFLoader.js');if(!alive)return;loader=new GLTFLoader();}catch(e){for(const ex of all)fail(ex,diagnostic(ex.meta.file,'GLTFLoader-Import',e));return;}
   try{const {DRACOLoader}=await import(THREE_ADDONS+'loaders/DRACOLoader.js');if(!alive)return;decoder=new DRACOLoader();decoder.setDecoderPath(DRACO_PATH);decoder.setWorkerLimit(decoderWorkers);loader.setDRACOLoader(decoder);}catch(e){for(const ex of all)fail(ex,diagnostic(ex.meta.file,'DRACOLoader-Import / '+DRACO_PATH,e));return;}
-  async function worker(){while(alive){const ex=await queue.take();if(!alive||!ex)return;const file=ex.meta.file,url=new URL(file,document.baseURI);let model=null,stage='HTTP-Abruf';try{
-   const response=await fetch(url,{signal:abort.signal});if(!response.ok)throw new Error(`HTTP ${response.status} ${response.statusText} · ${url.href}`);
-   const buffer=await response.arrayBuffer();if(!alive)return;
-   stage='GLB-Header';const data=new DataView(buffer);if(buffer.byteLength<20||data.getUint32(0,true)!==0x46546c67||data.getUint32(4,true)!==2||data.getUint32(8,true)!==buffer.byteLength)throw new Error(`Keine gültige GLB-2-Datei (${buffer.byteLength} Bytes). Serverantwort: ${response.headers.get('content-type')||'unbekannt'}`);
-   const json=JSON.parse(new TextDecoder().decode(new Uint8Array(buffer,20,data.getUint32(12,true))));
-   stage=json.extensionsRequired?.includes('KHR_draco_mesh_compression')?`GLTFLoader / Draco-Dekodierung (${DRACO_PATH})`:'GLTFLoader / Modell-Dekodierung';const gltf=await loader.parseAsync(buffer,new URL('.',url).href);model=gltf.scene;if(!alive){disposeModel(model);return;}
-   stage='Modellplatzierung';fitModel(ex,gltf);
-  }catch(e){if(model)disposeModel(model);if(alive)fail(ex,diagnostic(file,stage,e));}}}
+  // Pipeline one download ahead of parsing. At most two complete GLB
+  // buffers are resident; all scene placement is still serial for Mars.
+  async function downloadNext(){
+   const ex=await queue.take();if(!alive||!ex)return null;
+   const file=ex.meta.file,url=new URL(file,document.baseURI);
+   try{
+    const response=await fetch(url,{signal:abort.signal,cache:'default'});
+    if(!response.ok)throw new Error(`HTTP ${response.status} ${response.statusText} · ${url.href}`);
+    const buffer=await response.arrayBuffer();
+    return {ex,file,url,buffer,type:response.headers.get('content-type')};
+   }catch(error){return {ex,file,url,error};}
+  }
+  async function worker(){
+   let pending=downloadNext();
+   while(alive){
+    const item=await pending;if(!alive||!item)return;
+    const {ex,file,url,buffer,type,error}=item;
+    if(prefetch)pending=downloadNext();
+    let model=null,stage='HTTP-Abruf';
+    try{
+     if(error)throw error;
+     stage='GLB-Header';const data=new DataView(buffer);if(buffer.byteLength<20||data.getUint32(0,true)!==0x46546c67||data.getUint32(4,true)!==2||data.getUint32(8,true)!==buffer.byteLength)throw new Error(`Keine gültige GLB-2-Datei (${buffer.byteLength} Bytes). Serverantwort: ${type||'unbekannt'}`);
+     const json=JSON.parse(new TextDecoder().decode(new Uint8Array(buffer,20,data.getUint32(12,true))));
+     stage=json.extensionsRequired?.includes('KHR_draco_mesh_compression')?`GLTFLoader / Draco-Dekodierung (${DRACO_PATH})`:'GLTFLoader / Modell-Dekodierung';
+     // Yield the UI between models; Draco decodes compressed meshes off-thread.
+     if(prefetch)await new Promise(resolve=>setTimeout(resolve,0));
+     if(!alive)return;
+     const gltf=await loader.parseAsync(buffer,new URL('.',url).href);model=gltf.scene;if(!alive){disposeModel(model);return;}
+     stage='Modellplatzierung';fitModel(ex,gltf);
+    }catch(e){if(model)disposeModel(model);if(alive)fail(ex,diagnostic(file,stage,e));}
+    if(!prefetch)pending=downloadNext();
+   }
+  }
   await Promise.all(Array.from({length:Math.max(1,Math.floor(concurrency))},()=>worker()));
  }
  const settled=run().catch(e=>{if(alive)for(const ex of all.filter(o=>!o.loaded))fail(ex,e);}).finally(()=>{decoder?.dispose();decoder=null;});

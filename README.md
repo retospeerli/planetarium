@@ -1,7 +1,14 @@
-# Astronomie-Escape-Room V1.60
+# Astronomie-Escape-Room V1.61
 
-## Installation V1.60
+## Installation V1.61
 Die drei ZIP-Dateien in das bestehende Projekt V1.59 entpacken und deren Inhalt an den jeweiligen Pfaden ins GitHub-Repository übernehmen. Vorhandene Dateien ersetzen, übrige Dateien unverändert lassen. Die beiden Modellpakete enthalten ausschliesslich neue bzw. aktualisierte GLBs unter assets/models/orbit/. ISS und Dragon aus V1.49 müssen weiterhin unter assets/models/orbit/iss_stationary.glb bzw. assets/models/orbit/spacex_-_dragon_2.glb vorhanden sein. Keine weiteren Audiodateien nötig. Nach Veröffentlichung Ctrl+F5.
+
+## V1.61 – Mars: Relief, Oberfläche und Laden
+- Beige Mars-Sand- und Schiefergestein-Varianten aus den drei bereitgestellten Fotos. Separater gepackter Höhen-/Normalatlas, instanzierte Steine und Kies, letzterer in kleinen Batches während der ersten Spielsekunden.
+- Überlappende statt bündig abgeschnittener Fussabdrucksektoren; Untergrund bleibt an den Grenzen erhalten.
+- Geschlossene Fundamentfüsse und ein zusammenhängendes, in das Gelände übergehendes Regolithdach mit derselben Materialprojektion.
+- Atmosphärische Dämpfung der Aussenmaterialien, auch im Sandsturm. Abgewetzte Lacke und metallisch-silberne Kratzer am Habitat, Turm und Aussenanlagen, ohne Rost.
+- GLBs: ein paralleler Netzwerk-Vorabruf während der seriellen Verarbeitung, zwei Draco-Worker; Rover werden im Schutzraum vor der Entwarnung geladen und danach sichtbar. Bestehende 3D-Dateien und Missionen bleiben erhalten.
 
 ## V1.60 – Mars und Orbit
 - Level 6: Marsabdrücke haben einen sichtbaren erhöhten, fein beleuchteten Staubrand und dunkler verdichtete Sohlen. Die Vertiefung bleibt flach (4,5 mm Modellwert); der Rand und die Sohlen verwischen weiterhin im Marswind. Keine Spuren auf Steinen. Mondboden unverändert.

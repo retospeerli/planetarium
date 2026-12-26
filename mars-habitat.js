@@ -1,7 +1,7 @@
 import {CABIN,pressureAt,atmosphereRows} from './mars-atmosphere.js?v=1.46';
 import {THREE,EYE} from './engine.js?v=5.25';
-import {FLOOR,CEILING,LOCK,ROOMS,MARS_WORKBENCH,indoors,inLock,inRamp,roomAt,floorAt} from './mars-layout.js?v=1.54';
-import {V,PI,ease} from './mars-render.js?v=1.42';
+import {FLOOR,CEILING,LOCK,ROOMS,MARS_WORKBENCH,indoors,inLock,inRamp,roomAt,floorAt} from './mars-layout.js?v=1.61';
+import {V,PI,ease} from './mars-render.js?v=1.61';
 import {lunarAirlockState} from './moon-airlock.js?v=1.48';
 import {buildRoundPressureDoor,buildDoorButton,buildPressureLever} from './moon-airlock-hardware.js?v=1.45';
 import {buildSuitNiche,createVisor,createPressureSound,createVentSound} from './moon-base.js?v=1.23';
@@ -13,10 +13,17 @@ export function buildMarsHabitat(engine,world,k,notice,objects,makeModel){
  let worn=false,lockIntent='out',lastZone='inside',oldInner=0;const buttons=[],walls=[],monitors=[],plantSites=[];
  const pos=()=>engine.camera.position, inCabin=()=>indoors(pos().x,pos().z)&&!inLock(pos().x,pos().z);
  const lockNow=()=>inLock(pos().x,pos().z);
- function wall(x,z,w,yaw=0,windowXs=[]){
+ function wall(x,z,w,yaw=0,windowXs=[],outsideSide=0){
   const g=group(root,x,Y,z,yaw),shape=new THREE.Shape();shape.moveTo(-w/2,0);shape.lineTo(w/2,0);shape.lineTo(w/2,H);shape.lineTo(-w/2,H);shape.closePath();
   for(const xx of windowXs){const p=new THREE.Path();p.absarc(xx,1.58,.70,0,2*PI,true);shape.holes.push(p);}
-  const geo=new THREE.ExtrudeGeometry(shape,{depth:.30,bevelEnabled:false,curveSegments:48});geo.translate(0,0,-.15);mesh(g,geo,mat.shell);
+  const geo=new THREE.ExtrudeGeometry(shape,{depth:.30,bevelEnabled:false,curveSegments:48});geo.translate(0,0,-.15);
+  if(outsideSide){
+   // Preserve the pristine cabin face; only outward-facing caps get worn paint and fog.
+   const a=geo.attributes.normal;geo.clearGroups();let start=0,previous=-1;
+   for(let i=0;i<a.count;i+=3){const m=a.getZ(i)*outsideSide<-.5?0:1;if(m!==previous){if(previous>=0)geo.addGroup(start,i-start,previous);start=i;previous=m;}}
+   geo.addGroup(start,a.count-start,previous);
+   mesh(g,geo,[mat.shell,k.exterior.material(mat.shell,'paint')]);
+  }else mesh(g,geo,mat.shell);
   // Interior and exterior pressure ribs, seals and fasteners. No vertical bars across glass.
   for(const xx of [-w/2+.08,w/2-.08])b(g,.12,H,.36,mat.edge,xx,H/2,0);
   for(const yy of [.12,H-.10])b(g,w,.11,.36,mat.edge,0,yy,0);
@@ -37,24 +44,28 @@ export function buildMarsHabitat(engine,world,k,notice,objects,makeModel){
   }
   for(const xx of windowXs){b(g,1.12,.17,.038,mat.dark,xx,.48,.172);for(let i=0;i<10;i++)b(g,.069,.10,.014,mat.edge,xx-.48+i*.106,.48,.194);}
   // A pressure window is not a walking aperture: collision is continuous.
-  const axis=Math.abs(Math.sin(yaw))>.5;const bb=aabb(x,Y+H/2,z,axis?.35:w,H,axis?w:.35);walls.push(bb);return g;
+  const axis=Math.abs(Math.sin(yaw))>.5;const bb=aabb(x,Y+H/2,z,axis?.35:w,H,axis?w:.35);walls.push(bb);
+  if(outsideSide){for(const child of g.children.slice(1)){if(!child.isMesh)continue;const local=child.position.z*outsideSide;if(local>=-.035||child.geometry.type==='TorusGeometry'||child.material===mat.glass)child.material=k.exterior.material(child.material);}}
+  return g;
  }
- function wx(z,x0,x1,windows=[]){return wall((x0+x1)/2,z,x1-x0,0,windows.map(x=>x-(x0+x1)/2));}
- function wz(x,z0,z1){return wall(x,(z0+z1)/2,z1-z0,PI/2);}
+ function wx(z,x0,x1,windows=[],side=0){return wall((x0+x1)/2,z,x1-x0,0,windows.map(x=>x-(x0+x1)/2),side);}
+ function wz(x,z0,z1,side=0){return wall(x,(z0+z1)/2,z1-z0,PI/2,[],side);}
  // T-shaped interior, four distinctly furnished zones, not the Moon plan.
- wx(14,-5,-1.31,[-3.15]);wx(14,1.31,5,[3.15]);
- wz(-5,14,16);wz(5,14,16);
- wx(16,-15,-5,[-12.6,-8.1]);wx(16,5,15,[8.1,12.6]);
- wz(-15,16,25);wz(15,16,25);wx(25,-15,-5);wx(25,5,15);
- wz(-5,25,27);wz(5,25,27);
- wx(27,-6,-5);wx(27,5,6);wz(-6,27,32);wz(6,27,32);wx(32,-6,6);
+ wx(14,-5,-1.31,[-3.15],-1);wx(14,1.31,5,[3.15],-1);
+ wz(-5,14,16,-1);wz(5,14,16,1);
+ wx(16,-15,-5,[-12.6,-8.1],-1);wx(16,5,15,[8.1,12.6],-1);
+ wz(-15,16,25,-1);wz(15,16,25,1);wx(25,-15,-5,[],1);wx(25,5,15,[],1);
+ wz(-5,25,27,-1);wz(5,25,27,1);
+ wx(27,-6,-5,[],-1);wx(27,5,6,[],-1);wz(-6,27,32,-1);wz(6,27,32,1);wx(32,-6,6,[],1);
  // Side partitions with 2.7 m open archways, not walls across the room.
  for(const x of [-5,5]){wz(x,16,18.15);wz(x,21.0,25);}
  wx(27,-5,-1.50);wx(27,1.50,5);
  // Floor and overhead panels per footprint, seams and recessed ceiling lighting.
  for(const r of ROOMS){
   const w=r.x1-r.x0,d=r.z1-r.z0,x=(r.x0+r.x1)/2,z=(r.z0+r.z1)/2;
-  b(root,w,.20,d,mat.floor,x,Y-.10,z);b(root,w,.19,d,mat.shell,x,Y+H+.095,z);
+  b(root,w,.20,d,mat.floor,x,Y-.10,z);b(root,w,.19,d,['airlock','suit'].includes(r.id)?k.exterior.material(mat.shell,'paint'):mat.shell,x,Y+H+.095,z);
+  // Structural foundation extends below the continuous ground plane.
+  b(root,w+.24,Y+.36,d+.24,k.exterior.material(mat.edge),x,(Y-.36)/2-.02,z);
   if(r.id!=='airlock'&&r.id!=='suit'){
    for(let zz=r.z0+.6;zz<r.z1-.3;zz+=1.2)b(root,w-.34,.004,.013,mat.seam,x,Y+.003,zz);
    for(let xx=r.x0+.8;xx<r.x1-.2;xx+=1.6)b(root,.013,.004,d-.34,mat.seam,xx,Y+.003,z);
@@ -69,40 +80,42 @@ export function buildMarsHabitat(engine,world,k,notice,objects,makeModel){
  }
  // Habitat roof is an actual soil-covered escarpment. The rock skin rises
  // over the separate pressure shell and joins the ridge at the rear.
- const cap=world.terrain.material.clone();cap.vertexColors=false;cap.side=THREE.DoubleSide;const P=[],U=[],I=[],nx=132,nz=100;
- function front(x){return 13.72+2.0*THREE.MathUtils.smoothstep(Math.abs(x),5.22,5.95);}
+ const cap=world.terrain.material.clone();cap.vertexColors=false;cap.side=THREE.DoubleSide;
+ const roofMeshes=[],P=[],U=[],I=[],nx=176,nz=124,roofRooms=ROOMS.filter(r=>r.id!=='airlock'&&r.id!=='suit');
+ const smooth=(a,b,x)=>THREE.MathUtils.smoothstep(x,a,b);
+ function front(x){return 13.84+2.0*smooth(5.15,5.52,Math.abs(x));}
+ function distance(x,z){let d=100;for(const r of roofRooms)d=Math.min(d,Math.hypot(Math.max(r.x0-.16-x,0,x-r.x1-.16),Math.max(r.z0-.16-z,0,z-r.z1-.16)));return d;}
+ function top(x,z){const d=distance(x,z),a=1-smooth(.0,5.5,d),f=smooth(front(x),front(x)+4.0,z);
+  const ridge=Y+H+.57+f*(1.38+.26*Math.sin(x*.78+z*.2))+.12*Math.sin(x*1.45+z*.9)*f+.09*Math.cos(x*3.3+z*1.2);
+  return THREE.MathUtils.lerp(world.height(x,z)-.20,Math.max(Y+H+.27,ridge),a);}
  for(let j=0;j<=nz;j++)for(let i=0;i<=nx;i++){
-  const x=-19+38*i/nx,z=front(x)+(39.0-front(x))*j/nz;
-  const side=1-THREE.MathUtils.smoothstep(Math.abs(x),15.35,19),f=THREE.MathUtils.smoothstep(z,front(x),front(x)+3.5),back=THREE.MathUtils.smoothstep(z,32.2,39);
-  const peak=Y+H+.87+f*(1.55+.28*Math.sin(x*.78+z*.2))+.14*Math.sin(x*1.45+z*.9)*f;
-  const y=THREE.MathUtils.lerp(world.height(x,z)-.12,Math.max(Y+H+.18,peak),side*(1-back));
-  P.push(x,y,z);U.push(x/4.6,z/4.6);
+  const x=-21.2+42.4*i/nx,z=front(x)+(43.0-front(x))*j/nz;
+  P.push(x,top(x,z),z);U.push(x/4.6,z/4.6);
   if(i<nx&&j<nz){const a=j*(nx+1)+i,c=a+nx+1;I.push(a,c,a+1,a+1,c,c+1);}
  }
- const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(P,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));geo.setIndex(I);geo.computeVertexNormals();mesh(root,geo,cap).name='Regolithdach · Kliff';
- // One connected front face, no floating tiles; skirts merge into the soil.
+ const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(P,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));geo.setIndex(I);geo.computeVertexNormals();const roof=mesh(root,geo,cap);roof.name='Regolithdach · verbundenes Kliff';roofMeshes.push(roof);
+ // Close the front face against the shell, or against the soil beyond its
+ // side walls. No open underside, unsupported wings or floating cliff edge.
  const fp=[],fu=[],fi=[];
  for(let i=0;i<=nx;i++){
-  const x=P[i*3],y=P[i*3+1],z=P[i*3+2],t=THREE.MathUtils.smoothstep(Math.abs(x),15.25,19);
-  const bottom=THREE.MathUtils.lerp(Y+H+.05,world.height(x,z)-.07,t);
-  fp.push(x,y,z,x,Math.min(y,bottom),z+.035);
+  const x=P[i*3],y=P[i*3+1],z=P[i*3+2],outside=smooth(15.12,15.8,Math.abs(x));
+  const bottom=THREE.MathUtils.lerp(Y+H-.04,world.height(x,z)-.18,outside);
+  fp.push(x,y,z,x,Math.min(y,bottom),z+.12);
   fu.push(x/4.6,y/4.6,x/4.6,bottom/4.6);
   if(i<nx){const a=i*2;fi.push(a,a+1,a+2,a+2,a+1,a+3);}
  }
- const fascia=new THREE.BufferGeometry();fascia.setAttribute('position',new THREE.Float32BufferAttribute(fp,3));fascia.setAttribute('uv',new THREE.Float32BufferAttribute(fu,2));fascia.setIndex(fi);fascia.computeVertexNormals();mesh(root,fascia,cap).name='Geschlossene Regolithkante';
- // The side/back apron is a single surface contiguous with the terrain.
-
+ const fascia=new THREE.BufferGeometry();fascia.setAttribute('position',new THREE.Float32BufferAttribute(fp,3));fascia.setAttribute('uv',new THREE.Float32BufferAttribute(fu,2));fascia.setIndex(fi);fascia.computeVertexNormals();const fasciaMesh=mesh(root,fascia,cap);fasciaMesh.name='Geschlossene Regolithkante';roofMeshes.push(fasciaMesh);
  aabb(-16.15,1.6,25,1.9,3.2,20);aabb(16.15,1.6,25,1.9,3.2,20);aabb(0,2.1,33.2,12.0,4.2,2.2);
  // Airlock, deliberately narrow and visibly separated from the living area.
- wz(-1.31,10,14);wz(1.31,9.20,10);wz(-1.31,14,14.86);wz(1.31,10,10.68);wz(1.31,13.32,14);wz(3.07,10.68,13.32);wx(10.68,1.31,3.07);wx(13.32,1.31,3.07);
+ wz(-1.31,10,14,-1);wz(1.31,9.20,10,1);wz(-1.31,14,14.86);wz(1.31,10,10.68,1);wz(1.31,13.32,14,1);wz(3.07,10.68,13.32,1);wx(10.68,1.31,3.07,[],-1);wx(13.32,1.31,3.07,[],1);
  for(let z=10.45;z<14;z+=.55){b(root,.05,.01,.39,mat.orange,-1.18,Y+.008,z);b(root,.05,.01,.39,mat.orange,1.18,Y+.008,z);}
  const ramp=group(root,0,Y/2,(LOCK.outer+LOCK.ramp)/2);const slope=b(ramp,2.62,.12,LOCK.outer-LOCK.ramp,mat.edge);slope.rotation.x=-Math.atan2(Y,LOCK.outer-LOCK.ramp);
  for(let i=0;i<12;i++)b(ramp,2.47,.020,.045,mat.gasket,0,-Y/2+Y*i/11+.065,-(LOCK.outer-LOCK.ramp)/2+i*(LOCK.outer-LOCK.ramp)/11);
- for(const side of [-1,1]){rod(root,V(side*1.36,.88,LOCK.ramp),V(side*1.36,1.12,LOCK.outer),.034,mat.steel);for(const zz of [7.2,8.6,10])rod(root,V(side*1.36,world.height(side*1.36,zz),zz),V(side*1.36,.90+(zz-7.2)*.08,zz),.032,mat.steel);}
- const outer=group(root,0,Y,LOCK.outer),round=buildRoundPressureDoor(outer,{steel:mat.steel,dark:mat.gasket,foam:mat.shell});
+ for(const side of [-1,1]){rod(root,V(side*1.36,.88,LOCK.ramp),V(side*1.36,1.12,LOCK.outer),.034,k.exterior.material(mat.steel));for(const zz of [7.2,8.6,10])rod(root,V(side*1.36,world.height(side*1.36,zz),zz),V(side*1.36,.90+(zz-7.2)*.08,zz),.032,k.exterior.material(mat.steel));}
+ const outer=group(root,0,Y,LOCK.outer),round=buildRoundPressureDoor(outer,{steel:k.exterior.material(mat.steel),dark:k.exterior.material(mat.gasket),foam:k.exterior.material(mat.shell,'paint')});
  // The round hatch frame is 2.45 m high; seal the entire remaining lintel.
  b(outer,2.62,H-2.45+.03,.34,mat.shell,0,(H+2.45)/2,0);
- b(outer,2.62,.10,.38,mat.edge,0,H-.05,0);
+ b(outer,2.62,.10,.38,mat.edge,0,H-.05,0);k.exterior.group(outer);k.exterior.group(ramp);
  // Round aperture reaches the same floor height; fixed side blocking and sill.
  const inner=group(root,0,Y,LOCK.inner);for(const side of [-1,1])b(inner,.22,H,.31,mat.edge,side*1.20,H/2,0);b(inner,2.62,.52,.34,mat.shell,0,2.76,0);
  const leaves=[-1,1].map(side=>{const g=group(inner,side*.605,0,0);b(g,1.21,2.45,.16,mat.steel,0,1.225,0);for(const s of [-1,1])b(g,1.06,2.18,.035,mat.shell,0,1.225,s*.09);return g;});
@@ -276,7 +289,7 @@ export function buildMarsHabitat(engine,world,k,notice,objects,makeModel){
   pressure.update(active&&(lockNow()||inCabin())?air.doors[1].open-oldInner:0);oldInner=air.doors[1].open;
   vent.update(active&&lockNow()&&!!air.cycle,air.pressure,air.cycle?.to===0);visor.show(worn&&active);globe.rotation.y+=dt*.10;
  }
- return {root,air,pc:pc.s,command:command.s,plantSites,sampleTray,task,update,get worn(){return worn;},inCabin,lockNow,
+ return {root,roofMeshes,air,pc:pc.s,command:command.s,plantSites,sampleTray,task,update,get worn(){return worn;},inCabin,lockNow,
   floorAt:(x,z)=>floorAt(world.height,x,z),ceilingAt:(x,z)=>indoors(x,z)?Y+H-.06:Infinity,
   blocked(x,z,feet){if(Math.abs(x)<1.45){for(let i=0;i<2;i++){if(Math.abs(z-gateZ[i])<.34&&(air.doors[i].open<.92||(i===0&&!worn)||(i===1&&worn)||i===0&&Math.abs(x)>.73))return true;}}return false;},
   dispose(){visor.dispose();pressure.dispose();vent.dispose();}

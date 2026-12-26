@@ -17,8 +17,8 @@ export function createMarsWeather(engine,world,mission,base){
  const fog=engine.scene.fog,originalColor=fog.color.clone(),originalDensity=fog.density,sun=world.sun,solar=sun.intensity;
  const sky=world.root.getObjectByName('Planetarischer Himmel');
  // Augment this Mars instance's shader only; level 4 remains unchanged.
- if(sky?.material?.uniforms){sky.material.uniforms.uStorm={value:0};sky.material.fragmentShader=sky.material.fragmentShader.replace('uniform int uMoon;','uniform int uMoon;uniform float uStorm;').replace('gl_FragColor=vec4(c,1.);','c=mix(c,vec3(.43,.235,.125),uStorm*.90);gl_FragColor=vec4(c,1.);');sky.material.needsUpdate=true;}
- let t=0;const dustColor=new THREE.Color(0xb7845d);
+ if(sky?.material?.uniforms){sky.material.uniforms.uStorm={value:0};sky.material.fragmentShader=sky.material.fragmentShader.replace('uniform int uMoon;','uniform int uMoon;uniform float uStorm;').replace('gl_FragColor=vec4(c,1.);','c=mix(c,vec3(.47,.36,.25),uStorm*.90);gl_FragColor=vec4(c,1.);');sky.material.needsUpdate=true;}
+ let t=0;const dustColor=new THREE.Color(0xc0a582);
  function update(dt){
   if(disposed)return;const active=engine.state==='playing'||engine.state==='escaping';if(!active){el.style.display='none';wind.pause();alarm.pause();return;}
   const p=engine.camera.position,phase=mission.phase,outside=!indoors(p.x,p.z),inStorm=[STAGE.WARNING,STAGE.STORM,STAGE.CLEAR].includes(phase),s=mission.stormStrength;
@@ -32,10 +32,10 @@ export function createMarsWeather(engine,world,mission,base){
   el.style.display=(warning||storm||clear)&&((base.worn&&outside)||base.inCabin()||base.worn)?'block':'none';
   el.style.borderColor=warning||storm?'#ffad50':'#a9dfb6';el.style.background=warning||storm?'#4c2119ed':'#1c3932e8';
   el.textContent=warning?'ACHTUNG · SANDSTURM IM ANMARSCH! Zur Basis zurück.':storm?(base.inCabin()?'SANDSTURM · Schutzraum erreicht. Warte auf Entwarnung.':'SANDSTURM · Sicht eingeschränkt! Zur Basis zurück.'):'ENTWARNUNG · Der Staubsturm klingt ab.';
-  fog.density=THREE.MathUtils.lerp(originalDensity,outside?.135:.034,s);fog.color.copy(originalColor).lerp(dustColor,s*.88);sun.intensity=solar*(1-.78*s);
+  fog.density=THREE.MathUtils.lerp(originalDensity, .125,s);fog.color.copy(originalColor).lerp(dustColor,s*.88);sun.intensity=solar*(1-.85*s);
   if(sky?.material?.uniforms?.uStorm)sky.material.uniforms.uStorm.value=s;
   if(playing)wind.volume=THREE.MathUtils.clamp((outside?.85:.19)*s,0,1);
-  particles.visible=inStorm&&s>.02;material.opacity=.53*s;material.size=.10+.40*s;t+=dt;
+  particles.visible=inStorm&&s>.02;material.opacity=.47*s;material.size=.075+.26*s;t+=dt;
   if(!particles.visible)return;
   for(let i=0;i<count;i++){
    const [a,b,r]=seed[i];let x,z,y;

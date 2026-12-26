@@ -1,8 +1,10 @@
+import {createExteriorFinish} from './mars-exterior.js?v=1.61';
 import {THREE,box} from './engine.js?v=5.25';
 import {roundedSlab,tableFrame} from './lab-furniture.js?v=1.27';
 export const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),PI=Math.PI;
 export const ease=t=>{t=THREE.MathUtils.clamp(t,0,1);return t*t*(3-2*t);};
 export function createMarsKit(engine,world){
+ const exterior=createExteriorFinish();
  const M=(c,extra={})=>new THREE.MeshStandardMaterial({color:c,roughness:.56,...extra});
  // Small-scale finish maps for powder-coated alloy, brushed metal and grip flooring.
  function finish(kind){
@@ -57,5 +59,5 @@ export function createMarsKit(engine,world){
  function table(root,w,d,x,y,z,yaw=0){const g=tableFrame(w,d,.91,{topMaterial:mat.white,frameMaterial:mat.steel,thickness:.048});g.position.set(x,y,z);g.rotation.y=yaw;root.add(g);collider(g);return g;}
  function keyboard(root,x,y,z){const g=group(root,x,y,z);slab(g,.55,.025,.20,mat.dark,0,0,0,.024);for(let row=0;row<4;row++)for(let i=0;i<15;i++)b(g,.029,.009,.030,mat.seam,(i-7)*.034,.018,(row-1.5)*.043);return g;}
  function chair(root,x,y,z,yaw=0){const g=group(root,x,y,z,yaw);cyl(g,.052,.45,mat.steel,0,.25,0);for(let i=0;i<5;i++){const a=2*PI*i/5;rod(g,V(0,.07,0),V(.31*Math.cos(a),.07,.31*Math.sin(a)),.028,mat.steel);cyl(g,.052,.04,mat.gasket,.31*Math.cos(a),.053,.31*Math.sin(a),'x');}slab(g,.51,.12,.47,mat.fabric,0,.48,0,.09);rod(g,V(-.16,.47,-.2),V(-.16,.78,-.25),.024);rod(g,V(.16,.47,-.2),V(.16,.78,-.25),.024);const back=slab(g,.48,.09,.46,mat.fabric,0,.77,-.24,.09);back.rotation.x=PI/2-.12;collider(g);return g;}
- return {M,mat,mesh,b,slab,cyl,ring,rod,tube,group,collider,aabb,bolt,light,screen,table,keyboard,chair};
+ return {exterior,M,mat,mesh,b,slab,cyl,ring,rod,tube,group,collider,aabb,bolt,light,screen,table,keyboard,chair};
 }

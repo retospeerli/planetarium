@@ -4,18 +4,18 @@ import {buildCobot,openProgram} from './mars-cobot.js?v=1.60';
 import {THREE,EYE} from './engine.js?v=5.25';
 import {createMastAnimation,MAST_END} from './perseverance-mast.js?v=1.43';
 import {MARS_EXHIBITS} from './exhibits.js?v=1.09';
-import {surfaceRoom,wheelTracks,createSiteFalloff} from './surface-world.js?v=1.60';
+import {surfaceRoom,wheelTracks,createSiteFalloff} from './surface-world.js?v=1.61';
 import {installMarsFootprints} from './mars-footprints.js?v=1.60';
 import {installPlanetPhysics} from './habitat-base.js?v=1.48';
-import {startModelLoading} from './model-loader.js?v=1.54';
+import {startModelLoading} from './model-loader.js?v=1.61';
 import {nearestTask} from './task-guidance.js?v=1.29';
 import {shuffledOptions} from './solar-mission.js?v=1.33';
-import {MARS_HALF,FLOOR,MARS_WORKBENCH,ROVER_LAYOUT,ROCKS,FACTS,SOLAR_SITES,DOMES,LAUNCH,LANDER,ROOMS,LOCK,indoors,inLock,inRamp,marsRelief,solarHillHeight,RADIO_SITE,MARS_PALETTE,ENERGY_ITEMS,SOJOURNER_RETURN} from './mars-layout.js?v=1.54';
-import {createMarsKit,V,PI} from './mars-render.js?v=1.42';
-import {buildMarsHabitat} from './mars-habitat.js?v=1.60';
-import {buildGreenhouses,buildMarsSolar,buildMarsLaunch} from './mars-field.js?v=1.60';
+import {MARS_HALF,FLOOR,MARS_WORKBENCH,ROVER_LAYOUT,ROCKS,FACTS,SOLAR_SITES,DOMES,LAUNCH,LANDER,ROOMS,LOCK,indoors,inLock,inRamp,marsRelief,solarHillHeight,RADIO_SITE,MARS_PALETTE,ENERGY_ITEMS,SOJOURNER_RETURN} from './mars-layout.js?v=1.61';
+import {createMarsKit,V,PI} from './mars-render.js?v=1.61';
+import {buildMarsHabitat} from './mars-habitat.js?v=1.61';
+import {buildGreenhouses,buildMarsSolar,buildMarsLaunch} from './mars-field.js?v=1.61';
 import {createMarsExpedition,STAGE} from './mars-mission.js?v=1.46';
-import {createMarsWeather} from './mars-weather.js?v=1.46';
+import {createMarsWeather} from './mars-weather.js?v=1.61';
 import {cartography} from './mars-map.js?v=1.48';
 import {buildRadioStation} from './mars-radio.js?v=1.46';
 export {MARS_HALF,ROVER_LAYOUT};
@@ -31,7 +31,7 @@ const PLANT_FILES={
  potted:'./assets/models/mars-base/potted_plant.glb',
  pottedset:'./assets/models/mars-base/optimized_potted_plants.glb'
 };
-const MARS_MAPS=['./assets/surface/mars-surface158-albedo.webp','./assets/surface/mars-surface158-normal.webp','./assets/surface/mars-surface158-rough.webp'];
+const MARS_MAPS=['./assets/surface/mars-rock161.webp','./assets/surface/mars-surface158-normal.webp','./assets/surface/mars-surface158-rough.webp'];
 function createHud(){
  const el=document.createElement('aside');el.setAttribute('role','status');el.style.cssText='position:fixed;z-index:12;right:18px;bottom:22px;width:min(350px,calc(100vw - 36px));pointer-events:none;background:rgba(17,27,30,.94);color:#e6efec;border:1px solid #708887;border-radius:7px;padding:12px 15px;font:14px/1.45 system-ui;display:none';const title=document.createElement('strong'),body=document.createElement('div');title.style.color='#c2e9e6';el.append(title,body);document.body.append(el);let t=0;
  return {show(a,b){title.textContent=a;body.textContent=b;el.style.display='block';t=9;},update(dt){t-=dt;if(t<0)el.style.display='none';},dispose(){el.remove();}};
@@ -56,10 +56,9 @@ export function buildLevel(engine){
  // bulldozing the rest of the Martian terrain.
  for(const m of ROVER_LAYOUT){if(!m.track)continue;const a=m.yaw??0;for(let i=1;i<m.track.length+3;i+=2.2)sites.push({x:m.x-Math.sin(a)*i,z:m.z-Math.cos(a)*i,r:2.7});}
  const siteMask=createSiteFalloff(sites,2);
- const world=surfaceRoom(engine,{kind:'mars',half:MARS_HALF,zones:sites,habitat:true,excluded:(x,z)=>indoors(x,z)||inRamp(x,z)||z>13&&z<38&&Math.abs(x)<18,terrainOptions:{height:(h,x,z)=>marsRelief(h,[],x,z)*siteMask(x,z)+solarHillHeight(x,z),maps:MARS_MAPS,tile:4.6,segments:384,fogColor:0xb59a80,fogDensity:.008,palette:MARS_PALETTE,hemiIntensity:1.15}});
- // Subtle strata on actual sloping rock faces, not a grey lunar texture.
- const c=world.terrain.geometry.attributes.color,p=world.terrain.geometry.attributes.position,n=world.terrain.geometry.attributes.normal;
- for(let i=0;i<c.count;i++){const slope=1-Math.max(0,n.getY(i)),y=p.getY(i),x=p.getX(i),z=p.getZ(i);const band=.065*Math.sin(y*19+x*.12+z*.08)+.030*Math.sin(y*41+x*.25),tone=1+slope*band;c.setXYZ(i,Math.max(.84,c.getX(i)*tone*(1+.038*slope)),Math.max(.84,c.getY(i)*tone),Math.max(.84,c.getZ(i)*tone*(1-.035*slope)));}c.needsUpdate=true;
+ const world=surfaceRoom(engine,{kind:'mars',half:MARS_HALF,zones:sites,habitat:true,excluded:(x,z)=>indoors(x,z)||inRamp(x,z)||z>13&&z<38&&Math.abs(x)<18,terrainOptions:{height:(h,x,z)=>marsRelief(h,[],x,z)*siteMask(x,z)+solarHillHeight(x,z),maps:MARS_MAPS,tile:4.6,segments:384,fogColor:0xc1ab8f,fogDensity:.012,palette:MARS_PALETTE,hemiIntensity:1.15}});
+ // The Mars atlas already shades exposed strata in world space. Skip the
+ // obsolete per-vertex legacy tint pass on level entry.
  engine.portalParts.forEach(({object})=>object.visible=false);engine.interactionReach=2.40;engine.exitInstruction='Gehe im Raumanzug zur Startrampe, fahre mit dem Aufzug zur Einstiegsebene.';engine.setTask(null,'');
  const kit=createMarsKit(engine,world);
  function makeModel(meta,{parent=world.root,position=V(meta.x,world.height(meta.x,meta.z),meta.z),onClick,onLoaded,solid=false,interactive=true}={}){
@@ -67,11 +66,12 @@ export function buildLevel(engine){
   const ex={meta:{...meta,groundModel:true,height:0},pivot,loaded:false,status:{message:'Modell wird geladen …',failed:false,refresh(t,err=false){this.message=t;this.failed=err;if(err)notice(meta.name,t);}}};
   if(interactive)engine.register(pivot,{solid:false,interactive:true,hoverHint:'',allowAfterComplete:true,silentClick:true,onClick(){engine.audio.play('click');if(ex.loaded)onClick?.(ex);else notice(meta.name,ex.status.message);}});
   ex.onModelLoaded=gltf=>{
+   if(!indoors(meta.x,meta.z)&&!meta.name.startsWith('Biokultur')&&!ROCKS.some(r=>r.name===meta.name))kit.exterior.group(ex.modelHolder,'selective');
    if(meta.terrainScan)seatScan(ex,world);else if(meta.embedGround)ex.pivot.position.y-=meta.embedGround;
    onLoaded?.(ex,gltf);pivot.updateWorldMatrix(true,true);
    const bounds=new THREE.Box3().setFromObject(ex.modelHolder);
    if(interactive){const s=bounds.getSize(V()),center=bounds.getCenter(V()),proxy=new THREE.Mesh(new THREE.BoxGeometry(Math.max(.08,s.x),Math.max(.08,s.y),Math.max(.08,s.z)),new THREE.MeshBasicMaterial({visible:false}));proxy.position.copy(pivot.worldToLocal(center));proxy.rotation.y=-(meta.yaw??0);proxy.name='Modell-Treffvolumen';pivot.add(proxy);ex.proxy=proxy;}
-   if(solid){engine.furniture.push(bounds);ex.collider=bounds;}
+   if(solid){ex.collider=bounds;if(!ex.deferred||mission.field||mission.phase===STAGE.RETURN)engine.furniture.push(bounds);}
   };
   return ex;
  }
@@ -167,9 +167,9 @@ export function buildLevel(engine){
    mission.visit(layout.name);ex.animation?.toggle();
    if(layout.name==='Sojourner'&&takeRover(ex))return;
    notice(layout.name,FACTS[layout.name]);
-  },onLoaded(ex,gltf){if(layout.track)wheelTracks(world,ex,layout.track);if(ex.meta.name!=='Perseverance')return;try{ex.animation=createMastAnimation(THREE,gltf,()=>{});}catch(error){console.error('Perseverance · Mastanimation',error);notice('Perseverance','Mastanimation nicht verfügbar: '+error.message);}}});
+  },onLoaded(ex,gltf){if(layout.track)ex.showTracks=()=>wheelTracks(world,ex,layout.track);if(ex.meta.name!=='Perseverance')return;try{ex.animation=createMastAnimation(THREE,gltf,()=>{});}catch(error){console.error('Perseverance · Mastanimation',error);notice('Perseverance','Mastanimation nicht verfügbar: '+error.message);}}});
   if(layout.name==='Sojourner')sojournerEx=ex;if(layout.name==='Perseverance')mastEx=ex;
-  ex.status.message='Rover wird nach der Sandsturm-Entwarnung geladen.';deferredRovers.push(ex);objects.push(ex);
+  ex.deferred=true;ex.pivot.visible=false;ex.status.message='Rover wird während des Aufenthalts im Schutzraum vorbereitet.';deferredRovers.push(ex);objects.push(ex);
  }
  let cobotMoving=false;
  function updateSojourner(dt){
@@ -207,8 +207,11 @@ export function buildLevel(engine){
  objects.push(makeModel({name:'Falcon Heavy',file:'./assets/models/mars-base/spacex_falcon_heavy.glb',x:LAUNCH.x,z:LAUNCH.z,lifeSize:true,fit:'height',size:LAUNCH.height},{position:launch.rocketPosition,solid:true,onClick(){notice('Falcon Heavy','Dieses hochgeladene Modell zeigt die Falcon Heavy (70 m), nicht die Falcon 9. Eine startbereite Falcon Heavy auf dem Mars ist hier ein fiktives Szenario.');}}));
  // Outdoor material instances receive the atmospheric fog. Interior finishes
  // are shared by the kit; clone only exterior instances to keep cabins clear.
- const exteriorMaterials=new Map();
- for(const node of world.root.children){if(node===base.root||node===world.terrain||node.name==='Planetarischer Himmel')continue;node.traverse(o=>{if(!o.isMesh)return;const change=m=>{if(m.fog!==false||m.isShaderMaterial)return m;if(!exteriorMaterials.has(m)){const c=m.clone();c.fog=true;exteriorMaterials.set(m,c);}return exteriorMaterials.get(m);};o.material=Array.isArray(o.material)?o.material.map(change):change(o.material);});}
+ // Weather & atmospheric attenuation on exterior infrastructure, not cabin furniture.
+ for(const node of world.root.children){
+  if(node===base.root||node===world.terrain||node.name==='Planetarischer Himmel'||node.isInstancedMesh||node.isLight)continue;
+  kit.exterior.group(node);
+ }
  const weather=createMarsWeather(engine,world,mission,base);
  // The reviewed data, not a generic question, unlocks the launch hatch.
  const terminal=base.pc.root;
@@ -239,9 +242,16 @@ export function buildLevel(engine){
  // One processing worker avoids simultaneous large buffer/texture decodes.
  const map=cartography(engine,world,mission,base),initialModels=objects.filter(ex=>!deferredRovers.includes(ex));
  deferredRovers.sort((a,b)=>Math.hypot(a.meta.x,a.meta.z-LOCK.outer)-Math.hypot(b.meta.x,b.meta.z-LOCK.outer));
- const loading=startModelLoading(initialModels,{deferred:deferredRovers,concurrency:1,decoderWorkers:1});
+ // Suit and crop collections first. Keep decoration behind the operational
+ // assets. A single decoding/placement worker with one download ahead.
+ const priority=ex=>ex.meta.name==='Raumanzug'?0:/Biokultur · (potato|corn|tomato)/.test(ex.meta.name)?1:/Biokultur/.test(ex.meta.name)?2:/Parabolantenne|Falcon|Landemodul/.test(ex.meta.name)?3:4;
+ initialModels.sort((a,b)=>priority(a)-priority(b));
+ const loading=startModelLoading(initialModels,{deferred:deferredRovers,concurrency:1,decoderWorkers:2,prefetch:true});
  const atmosphere=createMarsAtmosphere(THREE,engine,world,base,greenhouses,mission);
- world.enableMarsRegolith();
+ const regolith=world.enableMarsRegolith();
+ // Same world-space geological material, independent of the floor's
+ // deformation cutouts. This removes the mismatched smooth roof cover.
+ const roofMaterial=regolith.surfaceMaterial();for(const o of base.roofMeshes)o.material=roofMaterial;
  // Actual GLB rocks are also excluded, independently of scattered basalt.
  const rockModelAt=(x,z,r)=>objects.some(ex=>ex.state==='ground'&&ex.collider&&
   Math.hypot(Math.max(ex.collider.min.x-x,0,x-ex.collider.max.x),Math.max(ex.collider.min.z-z,0,z-ex.collider.max.z))<=r);
@@ -273,9 +283,12 @@ export function buildLevel(engine){
   const p=engine.camera.position,active=engine.state==='playing'||engine.state==='escaping';
   base.update(dt);returnMark.visible=mission.repaired&&mission.sojourner!=='returned';
   if(active)mission.update(dt,{outside:!indoors(p.x,p.z),worn:base.worn,greenhouse:DOMES.some(d=>Math.hypot(p.x-d.x,p.z-d.z)<d.r+3.2),safe:base.inCabin()&&!base.worn&&base.air.doors.every(d=>d.open<.05)});
-  if((mission.phase===STAGE.RETURN||mission.phase===STAGE.FIELD)&&!loading.deferredReleased){
+  if(((mission.phase===STAGE.STORM||mission.phase===STAGE.CLEAR)&&base.inCabin()&&!base.worn||mission.phase===STAGE.RETURN||mission.phase===STAGE.FIELD)&&!loading.deferredReleased){
    for(const ex of deferredRovers)if(!ex.status.failed)ex.status.message='Modell wird geladen …';
    loading.releaseDeferred();
+  }
+  if(mission.phase===STAGE.RETURN||mission.field)for(const ex of deferredRovers){
+   if(ex.loaded&&!ex.shown){ex.shown=true;ex.pivot.visible=true;if(ex.collider&&!engine.furniture.includes(ex.collider))engine.furniture.push(ex.collider);ex.showTracks?.();}
   }
   if(active){world.regolith?.wind(dt,mission.stormStrength);world.updateMarsRendering();}
   solar.update(dt);launch.update(dt);greenhouses.update(dt);hud.update(dt);map.update(dt);weather.update(dt);radio.update(dt);updateSojourner(dt);atmosphere.update(dt);sound.update(dt);
@@ -283,6 +296,6 @@ export function buildLevel(engine){
   base.pc.set('ROVER · MISSION',['ROVER '+mission.seen.size+' / 6 · MAST '+(mission.mastRaised?'OK':'–'),'SOLAR '+mission.solar.filter(Boolean).length+' / 3 · FUNK '+(mission.radioReady?'OK':'–'),'SOJOURNER '+(mission.sojourner==='repaired'?'REPARIERT':mission.sojourner.toUpperCase()),'WASSER '+mission.irrigation.filter(Boolean).length+' / 2 · '+report]);
   base.command.set('BASIS · TELEMETRIE',[...atmosphereRows(CABIN),report]);
  };
- engine.setCleanup(()=>{programClose?.();sound.dispose();footprints.dispose();atmosphere.dispose();base.dispose();map.dispose();hud.dispose();weather.dispose();loading.stop();for(const ex of objects)ex.animation?.dispose();world.restore();engine.portalParts.forEach(({object})=>object.visible=true);});
+ engine.setCleanup(()=>{programClose?.();sound.dispose();footprints.dispose();atmosphere.dispose();base.dispose();map.dispose();hud.dispose();weather.dispose();loading.stop();kit.exterior.dispose();for(const ex of objects)ex.animation?.dispose();world.restore();engine.portalParts.forEach(({object})=>object.visible=true);});
  return {world,base,solar,radio,launch,greenhouses,mission,objects,loading,physics,footprints};
 }

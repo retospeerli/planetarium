@@ -3,8 +3,8 @@ import {shuffledOptions} from './solar-mission.js?v=1.33';
 import {greenhouseAccess} from './mars-greenhouse.js?v=1.60';
 import {THREE} from './engine.js?v=5.25';
 import {buildRoundPressureDoor} from './moon-airlock-hardware.js?v=1.39';
-import {V,PI,ease} from './mars-render.js?v=1.42';
-import {DOMES,DOME_CROPS,SOLAR_SITES,LAUNCH,LANDER} from './mars-layout.js?v=1.46';
+import {V,PI,ease} from './mars-render.js?v=1.61';
+import {DOMES,DOME_CROPS,SOLAR_SITES,LAUNCH,LANDER} from './mars-layout.js?v=1.61';
 export function buildGreenhouses(engine,world,k,mission,notice,wearing){
  const {mat,mesh,b,slab,cyl,ring,rod,tube,group,aabb,light}=k,plantSites=[],access=[];
  const domeGlass=mat.glass.clone();domeGlass.roughness=.028;domeGlass.transmission=.99;domeGlass.thickness=.035;domeGlass.envMapIntensity=.70;domeGlass.fog=true;
@@ -155,7 +155,7 @@ export function buildMarsLaunch(engine,world,k,notice,wearing,ready,solarReady=r
  b(cabin,2.5,.16,1.3,mat.shell,0,h,-2.05);b(cabin,2.5,.16,1.1,mat.shell,0,h,2.15);
  // Welded steel lattice around the lift shaft. Clear openings at ground
  // and boarding levels; cross-braces are on the outside, never in the car.
- const steelRed=M(0x58656b,{metalness:.8,roughness:.35}),paint=M(0x8b4e34,{metalness:.35,roughness:.44}),tw=4.7,td=4.5,th=top+3.0;
+ const steelRed=k.exterior.material(M(0x9a3832,{metalness:.18,roughness:.61}),'paint'),paint=k.exterior.material(M(0xb94b42,{metalness:.12,roughness:.60}),'paint'),tw=4.7,td=4.5,th=top+3.0;
  for(const x of [-tw/2,tw/2])for(const z of [-td/2,td/2]){
   b(cabin,.28,th,.28,steelRed,x,th/2,z);b(cabin,.64,.18,.64,mat.edge,x,.18,z);
   for(const dx of [-.22,.22])for(const dz of [-.22,.22])bolt(cabin,x+dx,.29,z+dz,'y',.052);

@@ -2,7 +2,7 @@
 // Near the exhibits the ground is almost level, while real 3-D relief continues
 // far beyond the invisible circular walk boundary. No room walls or ceiling.
 import {THREE} from './engine.js?v=5.25';
-import {createRegolith,APOLLO_REGOLITH,MARS_ATLASES,MOON_PACKED_ATLAS} from './lunar-regolith.js?v=1.60';
+import {createRegolith,APOLLO_REGOLITH,MARS_ATLASES,MOON_PACKED_ATLAS} from './lunar-regolith.js?v=1.61';
 import {createLunarShadowCache} from './lunar-render-budget.js?v=1.57';
 
 const TAU=2*Math.PI,SURFACE_RADIUS=240;
@@ -82,7 +82,7 @@ export function surfaceHeight(kind,half,zones=[],habitat=false){
  };
 }
 function texture(file,linear,renderer,fallback=null){
- const configure=t=>{t.colorSpace=linear?THREE.NoColorSpace:THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return t;};
+ const configure=t=>{t.colorSpace=linear?THREE.NoColorSpace:THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=Math.min(8,renderer?.capabilities.getMaxAnisotropy()??1);return t;};
  if(!fallback)return configure(new THREE.TextureLoader().load(file,undefined,undefined,error=>console.error('Geländetextur:',file,error)));
  // Mars only: the same texture object is shared by terrain, roof and rocky
  // foundations. A valid coloured image exists even before the download and
@@ -90,7 +90,7 @@ function texture(file,linear,renderer,fallback=null){
  // Keep the canvas dimensions fixed: WebGL2 uses immutable texture storage.
  // Replacing a 2px texture with a 1536px image after its first frame can
  // otherwise produce GL_INVALID_VALUE and leave the terrain black.
- const c=document.createElement('canvas');c.width=c.height=1536;const ctx=c.getContext('2d');ctx.fillStyle='rgb('+fallback.join(',')+')';ctx.fillRect(0,0,c.width,c.height);
+ const c=document.createElement('canvas');c.width=c.height=file.includes('mars-rock161')?512:768;const ctx=c.getContext('2d');ctx.fillStyle='rgb('+fallback.join(',')+')';ctx.fillRect(0,0,c.width,c.height);
  const t=configure(new THREE.CanvasTexture(c));t.userData.marsFallback=true;
  new THREE.ImageLoader().load(file,img=>{ctx.drawImage(img,0,0,c.width,c.height);t.userData.marsFallback=false;t.needsUpdate=true;},undefined,error=>console.error('Geländetextur (Ersatzfarbe aktiv):',file,error));return t;
 }
@@ -185,7 +185,7 @@ function addRocks(root,kind,half,height,zones,excluded,engine,palette=null,groun
  const rnd=random(kind==='moon'?3491:93619),mars=kind==='mars';
  const shapes=[];
  for(let s=0;s<5;s++){
-  const g=new THREE.IcosahedronGeometry(1,mars&&s%2===1?1:2),p=g.attributes.position;
+  const g=new THREE.IcosahedronGeometry(1,mars&&s!==0?1:2),p=g.attributes.position;
   for(let i=0;i<p.count;i++){
    const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
    // Deterministic per vertex: shared corners stay joined.
@@ -199,23 +199,46 @@ function addRocks(root,kind,half,height,zones,excluded,engine,palette=null,groun
   }
   g.computeVertexNormals();shapes.push(g);
  }
- const rockMat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,flatShading:true,...(mars&&groundMaterial?.map?{map:groundMaterial.map,normalMap:groundMaterial.normalMap,normalScale:new THREE.Vector2(.48,.48),roughnessMap:groundMaterial.roughnessMap}:palette?{emissive:palette.rockGlow,emissiveIntensity:.12}: {})});
- const groups=shapes.map(g=>new THREE.InstancedMesh(g,rockMat,mars?450:350));
+ const stoneMap=mars?texture('./assets/surface/mars-rock161.webp',false,engine?.renderer,[174,165,150]):null;
+ const rockMat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.94,flatShading:true,...(mars?{map:stoneMap}:palette?{emissive:palette.rockGlow,emissiveIntensity:.12}: {})});
+ const groups=shapes.map(g=>new THREE.InstancedMesh(g,rockMat,mars?1250:350));
  const counts=groups.map(()=>0),dummy=new THREE.Object3D(),color=new THREE.Color();
- for(let i=0;i<(mars?2100:1500);i++){
-  const r=2+Math.sqrt(rnd())*(half+60),a=rnd()*TAU,x=r*Math.cos(a),z=r*Math.sin(a);
+ for(let i=0;i<(mars?6400:1500);i++){
+  const r=2+Math.sqrt(rnd())*(half+(mars&&i<4800?3:60)),a=rnd()*TAU,x=r*Math.cos(a),z=r*Math.sin(a);
+  if(mars&&rnd()>.45+.55*Math.abs(Math.sin(x*.16+Math.sin(z*.12))*Math.sin(z*.18+x*.06)))continue;
   if(z < -half+5&&Math.abs(x)<3.8||zones.some(q=>Math.hypot(x-q.x,z-q.z)<q.r+1)||excluded?.(x,z))continue;
   const k=Math.floor(rnd()*groups.length),group=groups[k];if(counts[k]>=group.count)continue;
-  const near=r<half+3,scale=near?(mars?.035+.70*rnd()**4:.018+.43*rnd()**4):.14+1.35*rnd()**3;
-  dummy.position.set(x,height(x,z)+scale*.22,z);dummy.rotation.set((rnd()-.5)*.6,rnd()*TAU,(rnd()-.5)*.7);
+  const near=r<half+3,scale=near?(mars?.046+.68*rnd()**3:.018+.43*rnd()**4):.14+1.35*rnd()**3;
+  dummy.position.set(x,height(x,z)+(mars?scale*.035:scale*.22),z);dummy.rotation.set((rnd()-.5)*.6,rnd()*TAU,(rnd()-.5)*.7);
   dummy.scale.set(scale*(.7+rnd()*.8),scale*(.5+rnd()*.55),scale*(.7+rnd()*.8));dummy.updateMatrix();
   const c=.75+rnd()*.36;
   color.set(mars?[0xecdfd0,0xbdbdb6,0xf6e3c6,0xe1c9aa,0xa9a29b][Math.floor(rnd()*5)]:palette?palette.rocks[Math.floor(rnd()*palette.rocks.length)]:0x777570).multiplyScalar(c);
-  if(mars){const r=1.29*Math.max(dummy.scale.x,dummy.scale.y,dummy.scale.z);rockMask.add(x,z,r);}
+  if(mars){const r=1.06*Math.max(dummy.scale.x,dummy.scale.z);rockMask.add(x,z,r);}
   group.setMatrixAt(counts[k],dummy.matrix);group.setColorAt(counts[k]++,color);
   if(near&&scale>.24&&engine){const b=new THREE.Box3().setFromCenterAndSize(dummy.position,new THREE.Vector3(scale*1.35,scale*.9,scale*1.35));engine.furniture.push(b);}
  }
  groups.forEach((g,i)=>{g.count=counts[i];g.castShadow=true;g.receiveShadow=true;g.raycast=()=>{};g.instanceMatrix.needsUpdate=true;if(g.instanceColor)g.instanceColor.needsUpdate=true;root.add(g);});
+ // Fine gravel in discrete stony patches, instanced low-poly, no expensive
+ // individual colliders or shadow-casting passes for millimetre-scale grains.
+ if(mars){
+  const g=new THREE.IcosahedronGeometry(1,0),gravel=new THREE.InstancedMesh(g,rockMat,10500);let j=0,i=0;
+  gravel.count=0;gravel.castShadow=false;gravel.receiveShadow=true;gravel.raycast=()=>{};
+  gravel.boundingSphere=new THREE.Sphere(new THREE.Vector3(),half+30);root.add(gravel);
+  function growGravel(budget=950){
+   if(i>=24000||j>=10500)return;
+   const from=j,end=Math.min(24000,i+budget);
+   for(;i<end&&j<10500;i++){
+   const r=2+Math.sqrt(rnd())*(half+3),a=rnd()*TAU,x=r*Math.cos(a),z=r*Math.sin(a);
+   if(rnd()>.36+.58*Math.abs(Math.sin(x*.23+Math.sin(z*.25))*Math.cos(z*.19+x*.07))||excluded?.(x,z)||zones.some(q=>Math.hypot(x-q.x,z-q.z)<q.r+.5))continue;
+   const t=.012+.065*rnd()**2;dummy.position.set(x,height(x,z)+t*.17,z);dummy.rotation.set(rnd()*.4,rnd()*TAU,rnd()*.4);dummy.scale.set(t*(.8+rnd()*.6),t*.48,t*(.75+rnd()*.55));dummy.updateMatrix();
+   gravel.setMatrixAt(j,dummy.matrix);gravel.setColorAt(j++,color.set([0xc0b7a9,0xaba69c,0xdbccb4,0x8e8b85][Math.floor(rnd()*4)]));
+   }
+   gravel.count=j;if(j>from){gravel.instanceMatrix.addUpdateRange(from*16,(j-from)*16);gravel.instanceMatrix.needsUpdate=true;if(gravel.instanceColor){gravel.instanceColor.addUpdateRange(from*3,(j-from)*3);gravel.instanceColor.needsUpdate=true;}}
+  }
+  // Generate in small batches while the player is still in the habitat.
+  // No delayed rock collisions: only tiny decorative gravel expands here.
+  if(engine)rockMask.update=growGravel;else growGravel(24000);
+ }
  return rockMask;
 }
 // A simple outdoor PBR environment (only sky and regolith, not an indoor RoomEnvironment).
@@ -236,7 +259,7 @@ export function surfaceRoom(engine,{kind,half,zones=[],excluded,habitat=false,te
  engine.setMainTableVisible(false);engine.roomHalf=half;engine.circularWalk=true;engine.doorShiftZ=8.5-half;
  engine.roomShell.forEach(o=>o.visible=false);for(const {object,z} of engine.portalParts)object.position.z=z+engine.doorShiftZ;
  const moon=kind==='moon',optimized=moon&&habitat,baseHeight=surfaceHeight(kind,half,zones,habitat),height=terrainOptions.height?((x,z)=>terrainOptions.height(baseHeight(x,z),x,z)):baseHeight;engine.groundHeight=height;engine.interactionReach=2.1;
- scene.background=new THREE.Color(moon?0x020202:0x9c6549);
+ scene.background=new THREE.Color(moon?0x020202:0xc1a98d);
  scene.fog=moon?null:new THREE.FogExp2(terrainOptions.fogColor??0xb17b58,terrainOptions.fogDensity??.010);
  engine.camera.far=SURFACE_RADIUS+40;engine.camera.updateProjectionMatrix();
  engine.ambientLight.intensity=0;engine.mainLight.intensity=0;engine.fillLight.intensity=0;
@@ -279,7 +302,7 @@ export function surfaceRoom(engine,{kind,half,zones=[],excluded,habitat=false,te
    const p=engine.camera.position;regolith.updateDetail(p.x,p.z,p.y);
    shadowCache.update(dt,regolith.revision);
   },
-  updateMarsRendering(){if(!moon&&regolith){const p=engine.camera.position;regolith.updateDetail(p.x,p.z,p.y);}},
+  updateMarsRendering(){if(!moon&&regolith){const p=engine.camera.position;rocks.update?.();regolith.updateDetail(p.x,p.z,p.y);}},
   enableMarsRegolith(){
    if(moon||!habitat||regolith)return regolith;
    // Roof and launch pad have already cloned the original mapped material.

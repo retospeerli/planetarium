@@ -35,7 +35,7 @@ export function radioFloor(x,z,ground){
 export function alignment(az,el,target=RADIO_TARGET){const da=((target.az-az+540)%360)-180,de=target.el-el;return {da,de,ok:Math.abs(da)<=2&&Math.abs(de)<=2};}
 // Exact crop composition per greenhouse, one type per raised bed.
 export const DOME_CROPS=[['potato','corn','corn','tomato'],['potato','tomato','tomato','corn']];
-export const MARS_PALETTE=Object.freeze({sand:[156,131,105],rocks:[0xaf8a68,0xb9926d,0x9f7e5e,0xc59f77,0x9a7d63],rockGlow:0x9e7d60,normalScale:.45,emissiveIntensity:.20});
+export const MARS_PALETTE=Object.freeze({sand:[193,171,140],rocks:[0xc4b7a3,0xa9a59d,0xc8b292,0xb7aa98,0x918e87],rockGlow:0xb5a991,normalScale:.45,emissiveIntensity:.12});
 export const DOMES=[{x:26,z:19,r:5.2},{x:39,z:26,r:4.6}];
 export const LAUNCH={x:49,z:-48,r:12,height:70,gateX:49,gateZ:-37};
 export const SOJOURNER_RETURN=Object.freeze({x:7.5,z:5.5,r:1.6});
@@ -108,6 +108,13 @@ export function marsRelief(base,zones,x,z){
   flat=Math.max(flat,1-smooth(0,1.8,Math.hypot(dx,dz)));
  }
  h*=1-flat;
+ // Backfilled foundations and approach apron meet the actual shell,
+ // not the underside of a floating slab. Keep the pressure chamber floor clear.
+ if(!indoors(x,z)&&!inRamp(x,z)){
+  let d=99;for(const r of ROOMS)d=Math.min(d,Math.hypot(Math.max(r.x0-x,0,x-r.x1),Math.max(r.z0-z,0,z-r.z1)));
+  if(d<2.2)h=Math.max(h,(FLOOR-.09)*(1-smooth(.18,2.2,d)));
+ }
+
  for(const q of zones)h*=smooth(q.r,q.r+2.5,Math.hypot(x-q.x,z-q.z));
  return h;
 }
