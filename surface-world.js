@@ -1,3 +1,5 @@
+import {createEarthTextures} from './earth-textures.js?v=1.63';
+import {litMaterial} from './astro-room.js?v=1.63';
 // Lunar/Martian landscape environments. One Three.js unit = one metre.
 // Near the exhibits the ground is almost level, while real 3-D relief continues
 // far beyond the invisible circular walk boundary. No room walls or ceiling.
@@ -270,10 +272,11 @@ export function surfaceRoom(engine,{kind,half,zones=[],excluded,habitat=false,te
  const root=new THREE.Group();root.name=moon?'Mondoberfläche':'Marsoberfläche';engine.add(root,{solid:false});
  const sunDir=new THREE.Vector3(moon?-.72:-.55,moon?Math.hypot(.72,.84)*Math.tan(Math.PI/12):.145,-.84).normalize();
  root.add(planetarySky(moon,sunDir));
+ const earthTextures=moon?createEarthTextures({renderer:engine.renderer}):null;
  if(moon){
   const rng=random(1969),p=[],col=[];for(let i=0;i<2100;i++){const y=rng()*.98+.02,a=rng()*TAU,r=Math.sqrt(1-y*y),c=.18+rng()*.48;p.push(230*r*Math.cos(a),230*y,230*r*Math.sin(a));col.push(c,c,c*1.05);}
   const sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.Float32BufferAttribute(p,3));sg.setAttribute('color',new THREE.Float32BufferAttribute(col,3));const star=new THREE.Points(sg,new THREE.PointsMaterial({vertexColors:true,size:1.15,sizeAttenuation:false,transparent:true,opacity:.82,fog:false,depthWrite:false,toneMapped:false}));star.raycast=()=>{};root.add(star);
-  const map=texture("./assets/level3-earth.jpg",false,engine.renderer);const earth=new THREE.Mesh(new THREE.SphereGeometry(3.65,64,40),new THREE.MeshStandardMaterial({map,roughness:1,fog:false}));earth.position.set(146,40,-163);earth.name="Erde am Mondhorizont";root.add(earth);earth.raycast=()=>{};}
+  const map=earthTextures.get();const earth=new THREE.Mesh(new THREE.SphereGeometry(3.65,64,40),litMaterial(map,{earth:true}));earth.material.uniforms.sunDir.value.copy(sunDir);earth.position.set(146,40,-163);earth.name="Erde am Mondhorizont";root.add(earth);earth.raycast=()=>{};}
  // The inner square is already covered by the sector grid. The original outer
  // polar mesh no longer sends invisible interior triangles to the GPU.
  const terrain=terrainMesh(kind,half,height,engine.renderer,optimized?{...terrainOptions,innerHole:Math.ceil((half+4)/12)*12}:terrainOptions);root.add(terrain);
@@ -310,7 +313,7 @@ export function surfaceRoom(engine,{kind,half,zones=[],excluded,habitat=false,te
    regolith=createRegolith(engine.renderer,{kind:'mars',root,height,half:half+4,sector:8,resolution:1024,detailSegments:128,outer:terrain,atlasURLs:MARS_ATLASES,sparse:true,baseMeshHeight:polarMeshSampler(terrain.geometry,height)});
    return regolith;
   },restore(){
-  shadowCache?.dispose();regolith?.dispose();restoreEnv();oldVisibility.forEach(([l,visible])=>l.visible=visible);scene.background=prev.bg;scene.fog=prev.fog;engine.camera.far=prev.far;engine.camera.updateProjectionMatrix();engine.ambientLight.intensity=prev.ambient;engine.mainLight.intensity=prev.main;engine.fillLight.intensity=prev.fill;engine.setPlanetariumMode(false);
+  earthTextures?.dispose();shadowCache?.dispose();regolith?.dispose();restoreEnv();oldVisibility.forEach(([l,visible])=>l.visible=visible);scene.background=prev.bg;scene.fog=prev.fog;engine.camera.far=prev.far;engine.camera.updateProjectionMatrix();engine.ambientLight.intensity=prev.ambient;engine.mainLight.intensity=prev.main;engine.fillLight.intensity=prev.fill;engine.setPlanetariumMode(false);
  }};
 }
 // Surface-conforming decal, with no collision and no floating rectangle.

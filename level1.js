@@ -1,16 +1,17 @@
+import {createEarthTextures,EARTH_TEXTURES} from './earth-textures.js?v=1.63';
 import {nearestTask,observationTasks} from './task-guidance.js?v=1.29';
 import {tableFrame,roundedSlab} from './lab-furniture.js?v=1.27';
 import {installWallVideo} from './wall-video.js?v=1.25';
 import {THREE,box} from './engine.js?v=5.25';
 import {ephemeris,EARTH_KM,MOON_KM,eclToWorld,advance,moonFraction,MAX_DATE} from './ephemeris.js';
-import {V,TAU,texture,mat,room,panel,display,button,solarVisual,litMaterial,orientBody,dateText,dateDialog,changeDate} from './astro-room.js?v=1.29';
+import {V,TAU,texture,mat,room,panel,display,button,solarVisual,litMaterial,orientBody,dateText,dateDialog,changeDate} from './astro-room.js?v=1.63';
 export const INSTRUCTIONS='Erkunde die fünf Beobachtungsstationen in beliebiger Reihenfolge. Die Anzeige oben zeigt dir die nächste Aufgabe in deiner Nähe. Danach öffnest du die Tür mit dem Schalter.';
 export const PLACEHOLDER=false;
 const R=1.45,KM=R/EARTH_KM,DAY=864e5,HOUR=36e5;
 function meshSphere(r,m){return new THREE.Mesh(new THREE.SphereGeometry(r,128,96),m);}
 // Ausschliesslich die vorgeschriebenen Texturen; keine Ersatzkarten.
 export const LEVEL1_ASSETS=Object.freeze({
- day:'./assets/level3-earth.jpg',clouds:'./assets/level3-clouds.jpg',night:'./assets/earth_night.webp',
+ day:EARTH_TEXTURES.winter,clouds:'./assets/level3-clouds.jpg',night:'./assets/earth_night.webp',
  moon:'./assets/level3-moon.jpg',sun:'./assets/level3-sun.jpg',
  bennu:'./assets/models/Asteroid 101955 Bennu.stl',comet:'./assets/kometen.jpg',meteor:'./assets/meteor.jpg'
 });
@@ -64,10 +65,11 @@ export function buildLevel(engine){
  const {root,restore}=room(engine,8.5,310);engine.interactionReach=1.8;engine.camera.position.set(0,1.7,6.8);engine.yaw=0;engine.pitch=.24;engine.applyView();
  const earthCenter=V(0,4.65,0);const state={date:new Date(),running:true,speed:1/24,filter:false};
  let alive=true;const abort=new AbortController();
- const earthDay=texture(LEVEL1_ASSETS.day),earthNight=texture(LEVEL1_ASSETS.night),cloudMap=texture(LEVEL1_ASSETS.clouds,true),moonTex=texture(LEVEL1_ASSETS.moon),sunTex=texture(LEVEL1_ASSETS.sun);
+ const earthTextures=createEarthTextures({renderer:engine.renderer,initialDate:state.date,preload:true});
+ const earthDay=earthTextures.get(state.date),earthNight=texture(LEVEL1_ASSETS.night),cloudMap=texture(LEVEL1_ASSETS.clouds,true),moonTex=texture(LEVEL1_ASSETS.moon),sunTex=texture(LEVEL1_ASSETS.sun);
  for(const t of [earthDay,earthNight,cloudMap,moonTex,sunTex]){t.anisotropy=Math.min(16,engine.renderer.capabilities.getMaxAnisotropy());t.wrapS=THREE.RepeatWrapping;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;}
  const earth=new THREE.Group();earth.name='Erde';earth.position.copy(earthCenter);root.add(earth);
- const earthMat=litMaterial(earthDay,{night:earthNight});
+ const earthMat=litMaterial(earthDay,{night:earthNight,earth:true});
  const cloudMat=litMaterial(earthDay,{cloud:cloudMap,cloudOnly:true});
  // JPG hat keinen Alphakanal: die Graustufen entsprechen dem Alpha-Kanal der Original-PNG.
  cloudMat.fragmentShader=cloudMat.fragmentShader.replace('texture2D(cloud,vUv).a','texture2D(cloud,vUv).r');
@@ -112,9 +114,9 @@ export function buildLevel(engine){
  button(engine,exit,0,1.48,'Tür öffnen',()=>{if(observations.complete)engine.completeLevel();else engine.showInteractionNotice('Erkunde zuerst die fünf Beobachtungsstationen.');},{w:1.18,h:.32});
  const media=installWallVideo(engine,{videoSrc:'./assets/video1.mp4',videoTitle:'VIDEO 1',wallZ:8.30,mountOnRail:true});
  let elapsed=0,dirtyScope=true;
- function apply(){const eph=ephemeris(state.date),sunVec=V(...eclToWorld(eph.sun)),moonVec=V(...eclToWorld(eph.moon));const dir=sunVec.clone().normalize();orientBody(earth,'Earth',state.date);moon.position.copy(earthCenter).addScaledVector(moonVec,KM);orientBody(moon,'Moon',state.date);earthMat.uniforms.sunDir.value.copy(dir);cloudMat.uniforms.sunDir.value.copy(dir);moonMat.uniforms.sunDir.value.copy(sunVec.clone().sub(moonVec).normalize());moonMat.uniforms.earthshine.value=.026*(1-moonFraction(state.date));const actualSun=earthCenter.clone().addScaledVector(sunVec,KM);for(const material of [earthMat,cloudMat,moonMat]){material.uniforms.sunCenter.value.copy(actualSun);material.uniforms.sunRadius.value=695700*KM;material.uniforms.occCenter.value.copy(material===moonMat?earthCenter:moon.position);material.uniforms.occRadius.value=material===moonMat?R:MOON_KM*KM;}solar.root.position.copy(earthCenter).addScaledVector(dir,190);const visualRadius=190*695700/Math.sqrt(sunVec.lengthSq()-695700**2);solar.root.scale.setScalar(visualRadius*4);orientBody(solar.surface,'Sun',state.date);solar.filter(state.filter);light.position.copy(solar.root.position);screen.refresh([dateText(state.date),`Simulation: ${state.running?'AN':'PAUSE'}`]);statePanel.refresh([state.speed>=1?`${state.speed} Tag/e pro s`:`${state.speed*24} h/s`,state.running?'Läuft':'Pause']);filterInfo.refresh(state.filter?'Sonnenfilter AN':'Sonnenfilter AUS');scopeInfo.refresh([`${Math.round(moonVec.length()).toLocaleString('de-CH')} km`,'Erde – Mond']);scopeCam.position.copy(earthCenter);scopeCam.up.set(0,1,0);scopeCam.lookAt(moon.position);dirtyScope=true;}
+ function apply(){earthMat.uniforms.day.value=earthTextures.get(state.date);const eph=ephemeris(state.date),sunVec=V(...eclToWorld(eph.sun)),moonVec=V(...eclToWorld(eph.moon));const dir=sunVec.clone().normalize();orientBody(earth,'Earth',state.date);moon.position.copy(earthCenter).addScaledVector(moonVec,KM);orientBody(moon,'Moon',state.date);earthMat.uniforms.sunDir.value.copy(dir);cloudMat.uniforms.sunDir.value.copy(dir);moonMat.uniforms.sunDir.value.copy(sunVec.clone().sub(moonVec).normalize());moonMat.uniforms.earthshine.value=.026*(1-moonFraction(state.date));const actualSun=earthCenter.clone().addScaledVector(sunVec,KM);for(const material of [earthMat,cloudMat,moonMat]){material.uniforms.sunCenter.value.copy(actualSun);material.uniforms.sunRadius.value=695700*KM;material.uniforms.occCenter.value.copy(material===moonMat?earthCenter:moon.position);material.uniforms.occRadius.value=material===moonMat?R:MOON_KM*KM;}solar.root.position.copy(earthCenter).addScaledVector(dir,190);const visualRadius=190*695700/Math.sqrt(sunVec.lengthSq()-695700**2);solar.root.scale.setScalar(visualRadius*4);orientBody(solar.surface,'Sun',state.date);solar.filter(state.filter);light.position.copy(solar.root.position);screen.refresh([dateText(state.date),`Simulation: ${state.running?'AN':'PAUSE'}`]);statePanel.refresh([state.speed>=1?`${state.speed} Tag/e pro s`:`${state.speed*24} h/s`,state.running?'Läuft':'Pause']);filterInfo.refresh(state.filter?'Sonnenfilter AN':'Sonnenfilter AUS');scopeInfo.refresh([`${Math.round(moonVec.length()).toLocaleString('de-CH')} km`,'Erde – Mond']);scopeCam.position.copy(earthCenter);scopeCam.up.set(0,1,0);scopeCam.lookAt(moon.position);dirtyScope=true;}
  function renderScope(){const old=engine.renderer.getRenderTarget(),visible=scopeScreen.visible,filter=solar.root.visible;scopeScreen.visible=false;solar.root.visible=false;try{engine.renderer.setRenderTarget(rt);engine.renderer.render(engine.scene,scopeCam);}finally{engine.renderer.setRenderTarget(old);scopeScreen.visible=visible;solar.root.visible=filter;}}
  engine.setTaskProvider(p=>{observations.update();return nearestTask(p,observations.tasks,"Zum Ausgang gehen und die Tür öffnen.");});
  apply();engine.setUpdate(dt=>{if(state.running){state.date=advance(state.date,dt,state.speed);if(+state.date>=MAX_DATE)state.running=false;apply();}elapsed+=dt;if(dirtyScope&&elapsed>.10){elapsed=0;dirtyScope=false;renderScope();}});
- engine.setCleanup(()=>{media.dispose();alive=false;abort.abort();rt.dispose();[earthDay,earthNight,cloudMap,moonTex,sunTex].forEach(t=>t.dispose());restore();});
+ engine.setCleanup(()=>{media.dispose();alive=false;abort.abort();rt.dispose();earthTextures.dispose();[earthNight,cloudMap,moonTex,sunTex].forEach(t=>t.dispose());restore();});
 }

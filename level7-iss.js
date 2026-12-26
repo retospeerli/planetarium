@@ -1,7 +1,8 @@
+import {createOrbitLighting} from './orbit-lighting.js?v=1.63';
 import {THREE} from './engine.js?v=5.25';
 import {startModelLoading} from './model-loader.js?v=1.15';
 import {ORBITS,angularEarthDiameter} from './orbit-physics.js?v=1.60';
-import {createOrbitSky} from './orbit-sky.js?v=1.60';
+import {createOrbitSky} from './orbit-sky.js?v=1.63';
 
 export const INSTRUCTIONS='Du erreichst die ISS in einer Dragon-Kapsel. Im All fliegst du mit W genau in Blickrichtung, mit A/D und R/F seitlich bzw. auf und ab; S rückwärts. Q/E rollen um deine Längsachse. Untersuche sechs Raumfahrzeuge: ausrichten, bis auf 13 m heranfliegen, anklicken. N führt zum nächsten Ziel, 1–6 wählen direkt. Kehre anschliessend zur Dragon zurück. Alle Informationen stehen im blauen Helm-HUD.';
 export const PLACEHOLDER=false;
@@ -100,11 +101,8 @@ export function buildLevel(engine,{loadModels=startModelLoading}={}){
  engine.ambientLight.intensity=engine.mainLight.intensity=engine.fillLight.intensity=0;
  const root=new THREE.Group();root.name='Orbitalmission';engine.add(root,{solid:false});
  const sky=createOrbitSky(root),hud=showHUD();
- // A low-intensity Earth-albedo reflection map, not a bright indoor HDRI.
- const envCanvas=document.createElement('canvas');envCanvas.width=512;envCanvas.height=256;const ctx=envCanvas.getContext('2d');
- const grad=ctx.createLinearGradient(0,0,0,256);grad.addColorStop(0,'#05070b');grad.addColorStop(.49,'#060b12');grad.addColorStop(.64,'#38577a');grad.addColorStop(1,'#6786a5');ctx.fillStyle=grad;ctx.fillRect(0,0,512,256);
- const env=new THREE.CanvasTexture(envCanvas);env.mapping=THREE.EquirectangularReflectionMapping;env.colorSpace=THREE.SRGBColorSpace;scene.environment=env;scene.environmentIntensity=.65;
- const sun=new THREE.DirectionalLight(0xfff8ee,4.5),earthshine=new THREE.DirectionalLight(0x8fb5df,.65),ambient=new THREE.AmbientLight(0xb5c7df,.16);
+ const lighting=createOrbitLighting(engine.renderer,scene,root);
+ const sun=new THREE.DirectionalLight(0xfff8ee,4.5),earthshine=new THREE.DirectionalLight(0xa9c9eb,.85),ambient=new THREE.AmbientLight(0xe9f1ff,.32);
  earthshine.position.set(0,-1,0);root.add(sun,earthshine,ambient,sun.target);
  sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-95,right:95,top:95,bottom:-95,near:1,far:600});sun.shadow.camera.updateProjectionMatrix();sun.shadow.bias=-.00015;sun.shadow.normalBias=.025;sun.shadow.autoUpdate=false;sun.shadow.needsUpdate=true;let shadowClock=0;
  const sites=ORBITS.map(()=>{const g=new THREE.Group();root.add(g);return g;});
@@ -114,7 +112,7 @@ export function buildLevel(engine,{loadModels=startModelLoading}={}){
  const exhibits=ORBIT_MODELS.map((spec,index)=>{
    const pivot=new THREE.Group();pivot.position.fromArray(spec.position);sites[spec.site].add(pivot);
    if(index===1)pivot.visible=false;
-   const ex={spec,index,pivot,meta:{name:spec.name,file:spec.file,lifeSize:true,fit:spec.axis==='y'?'height':'horizontal',size:spec.size,rotateX:spec.rotateX},status:{refresh(msg,failed){if(failed){ex.error=msg;console.error(msg);}}},onModelLoaded(){fitOrbitModel(ex);if(index===1&&inside)pivot.visible=false;}};
+   const ex={spec,index,pivot,meta:{name:spec.name,file:spec.file,lifeSize:true,fit:spec.axis==='y'?'height':'horizontal',size:spec.size,rotateX:spec.rotateX},status:{refresh(msg,failed){if(failed){ex.error=msg;console.error(msg);}}},onModelLoaded(){fitOrbitModel(ex);lighting.upgrade(ex);if(index===1&&inside)pivot.visible=false;}};
    return ex;
  });
  const loading=loadModels(exhibits,{concurrency:1,decoderWorkers:1});
@@ -249,15 +247,16 @@ export function buildLevel(engine,{loadModels=startModelLoading}={}){
    }
   }
   frameData=sky.update(ORBITS[site],seconds,camera);sun.target.position.copy(siteEx(site).pivot.position);sun.position.fromArray(frameData.sun).multiplyScalar(400).add(sun.target.position);
+  lighting.update(ORBITS[site],camera,siteEx(site).pivot.position);
   shadowClock+=dt;if(shadowClock>=.5){sun.shadow.needsUpdate=true;shadowClock=0;}
-  earthshine.intensity=ORBITS[site].deepSpace?0:ORBITS[site].solar?.015:.6*Math.max(0,-frameData.sun[1]*.65+.5);
+  earthshine.intensity=ORBITS[site].deepSpace?0:ORBITS[site].solar?.015:.95*Math.max(0,-frameData.sun[1]*.65+.5);
   // Earth eclipses the Sun in the night section of the orbit.
   const earthAngle=angularEarthDiameter(frameData.distance)/2;
   sun.intensity= ORBITS[site].deepSpace?3.5:Math.acos(THREE.MathUtils.clamp(-frameData.sun[1],-1,1))<earthAngle?0:4.5;
   ready=completed();
   lastHud+=dt;if(lastHud>.13){target=inside||transit?null:aimed();updateHUD();lastHud=0;}
  };
- frameData=sky.update(ORBITS[0],0,camera);updateHUD();
- engine.setCleanup(()=>{loading.stop();sky.dispose();hud.dispose();engine.orbitAdminFinish=null;engine.spaceFlight=null;scene.environment=old.environment;scene.environmentIntensity=old.environmentIntensity;env.dispose();scene.background=old.bg;scene.fog=old.fog;camera.far=old.far;camera.near=old.near;camera.updateProjectionMatrix();engine.ambientLight.intensity=old.a;engine.mainLight.intensity=old.m;engine.fillLight.intensity=old.f;engine.portalParts.forEach(({object})=>object.visible=true);});
+ frameData=sky.update(ORBITS[0],0,camera);lighting.update(ORBITS[0],camera,siteEx(0).pivot.position);updateHUD();
+ engine.setCleanup(()=>{loading.stop();sky.dispose();hud.dispose();engine.orbitAdminFinish=null;engine.spaceFlight=null;scene.environment=old.environment;scene.environmentIntensity=old.environmentIntensity;lighting.dispose();scene.background=old.bg;scene.fog=old.fog;camera.far=old.far;camera.near=old.near;camera.updateProjectionMatrix();engine.ambientLight.intensity=old.a;engine.mainLight.intensity=old.m;engine.fillLight.intensity=old.f;engine.portalParts.forEach(({object})=>object.visible=true);});
  return {get site(){return site;},get inside(){return inside;},get inspected(){return [...inspected];}};
 }

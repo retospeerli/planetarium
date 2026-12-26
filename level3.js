@@ -1,17 +1,18 @@
+import {createEarthTextures} from './earth-textures.js?v=1.63';
 import {createSolarScopePC} from './solar-scope-pc.js?v=1.59';
 import {deskPlanetRadius,SATURN_DESK,ROW_SUN_DEFAULT_RADIUS,ROW_SUN_TRUE_RADIUS,ROW_SUN_DEFAULT_POSITION,ROW_SUN_TRUE_POSITION,createSunPreview} from './planet-exhibit-scale.js?v=1.59';
 import {nearestTask} from './task-guidance.js?v=1.59';
 import {buildPlanetPodium} from './planet-podium.js?v=1.59';
 import {createPlanetAudio} from './planet-audio.js?v=1.59';
-import {buildEarthDayModel} from './earth-day-model.js?v=1.59';
+import {buildEarthDayModel} from './earth-day-model.js?v=1.63';
 import {tableFrame,roundedSlab} from './lab-furniture.js?v=1.59';
 import {installWallVideo} from './wall-video.js?v=1.59';
 import {EARTH_TRACK_X,EARTH_TRACK_Y,EARTH_TRACK_Z,EARTH_DESK,QUIZ_DESKS,VIDEO_SCREEN,FALL_STATION} from './level3-layout.js?v=1.59';
 import {MODEL_ORBIT_LENGTH} from './earth-day-physics.js?v=1.59';
 import {startModelLoading} from './model-loader.js?v=1.59';
 import {THREE,box} from './engine.js?v=5.25';
-import {PLANET_INFO} from './astro.js?v=1.59';
-import {V,TAU,texture,mat,room,panel,display,button,solarVisual,litMaterial,orientBody} from './astro-room.js?v=1.59';
+import {PLANET_INFO} from './astro.js?v=1.63';
+import {V,TAU,texture,mat,room,panel,display,button,solarVisual,litMaterial,orientBody} from './astro-room.js?v=1.63';
 import {buildDropChambers} from './drop-experiment.js?v=1.59';
 import {PLANETS,DAY,SOLAR_MAX,historicalDate,historicalFields,historicalText,validSolarDate,advanceSolar,longPlanetPosition} from './solar-long-ephemeris.js?v=1.59';
 import {RADII,AXES,HALF,HALF_DEPTH,ROW_Z,ROW_Y,SIZE_SCALE,shapeFactors,LINE_X,ORBIT_RADII,ORBIT_MODEL_RADII,ORBIT_CENTER,BELT_RADII,LABEL_START_Z,LABEL_SLOT_Z,labelOrder,createSolarMission,QUIZZES,shuffledOptions,STATION_KEYS,REAL_SPEED,spinSpeed} from './solar-mission.js?v=1.59';
@@ -29,7 +30,7 @@ function line(points,color,opacity=1){return new THREE.Line(new THREE.BufferGeom
 function buildPlanet(parent,key,r,images,{exhibit=false}={}){
  const anchor=new THREE.Group(),body=new THREE.Group();anchor.name=PLANET_INFO[key].name;anchor.add(body);parent.add(anchor);
  const flat=map=>new THREE.MeshBasicMaterial({map,toneMapped:false});
- const material=exhibit?flat(images.day):litMaterial(images.day,{night:images.night});
+ const material=key==='Earth'?litMaterial(images.day,{night:images.night,earth:true,earthExhibit:exhibit}):exhibit?flat(images.day):litMaterial(images.day,{night:images.night});
  if(!exhibit)material.uniforms.earthshine.value=.10;
  const factors=shapeFactors(key),shape=m=>{const o=sphere(r,m);o.geometry.scale(...factors);return o;};
  const mesh=shape(material);body.add(mesh);
@@ -41,9 +42,10 @@ function buildPlanet(parent,key,r,images,{exhibit=false}={}){
  const axis=line([V(0,-r*1.22,0),V(0,r*1.22,0)],0x8aa4b9,.60);body.add(axis);
  // Visible axes map the actual rotations; the large exhibition has a neutral
  // directional inspection light, the small orbital exhibit is sun-lit.
- function update(date,light,viewer){
+ function update(date,light,viewer,seasonDate=date){
   orientBody(body,key,date);
-  if(!exhibit)material.uniforms.sunDir.value.copy(light);
+  if(!exhibit||key==='Earth')material.uniforms.sunDir.value.copy(light);
+  if(key==='Earth')material.uniforms.day.value=images.seasons.get(seasonDate);
   if(cloudMat)cloudMat.uniforms.sunDir.value.copy(light);
   if(atmosphere){
    if(!exhibit)atmosphere.material.uniforms.sunDir.value.copy(light);
@@ -143,8 +145,9 @@ export function buildLevel(engine){
  for(const t of [floor?.material.map,floor?.material.bumpMap])if(t)t.repeat.set(21,22);
  const mission=createSolarMission(),now=new Date(),state={date:now,spinDate:now,running:true,speed:REAL_SPEED};
  let orbitClock=+now,spinClock=+now;
+ const earthTextures=createEarthTextures({renderer:engine.renderer,initialDate:now,preload:true});
  const images=Object.fromEntries(PLANETS.map(key=>{
-  const info=PLANET_INFO[key];return [key,{day:texture(info.texture),...(key==='Earth'?{night:texture(info.night),cloud:texture(info.clouds,true)}:{}),...(key==='Venus'?{atmosphere:texture(info.atmosphere)}:{}),...(key==='Saturn'?{ring:texture(info.ring)}:{})}];
+  const info=PLANET_INFO[key];return [key,{day:key==='Earth'?earthTextures.get(now):texture(info.texture),...(key==='Earth'?{seasons:earthTextures,night:texture(info.night),cloud:texture(info.clouds,true)}:{}),...(key==='Venus'?{atmosphere:texture(info.atmosphere)}:{}),...(key==='Saturn'?{ring:texture(info.ring)}:{})}];
  }));
  const moonTex=texture('./assets/level3-moon.jpg'),moonModels=[];
  const sunTex=texture('./assets/level3-sun.jpg'),row=new THREE.Group();row.name='Massstäbliche Planetengrössen';root.add(row);
@@ -237,7 +240,7 @@ export function buildLevel(engine){
    const projected=V(o.anchor.position.x,-ORBIT_CENTER[1]+.018,o.anchor.position.z);o.marker.position.copy(projected);
    const pos=o.connector.geometry.attributes.position;pos.setXYZ(0,projected.x,projected.y,projected.z);pos.setXYZ(1,o.anchor.position.x,o.anchor.position.y,o.anchor.position.z);pos.needsUpdate=true;o.connector.geometry.computeBoundingSphere();
    if(redo){const pts=[];for(let j=0;j<=192;j++){const pp=longPlanetPosition(o.key,date,TAU*j/192);pts.push(V(pp.x*o.scale,-ORBIT_CENTER[1]+.012,-pp.y*o.scale));}o.track.geometry.dispose();o.track.geometry=new THREE.BufferGeometry().setFromPoints(pts);}
-   o.update(state.spinDate,o.anchor.position.clone().negate().normalize(),engine.camera.position);
+   o.update(state.spinDate,o.anchor.position.clone().negate().normalize(),engine.camera.position,date);
   }
   asteroidBelt.update(date,state.spinDate);orientBody(sun.surface,'Sun',state.spinDate);if(redo)lastOrbit=+date;
  }
@@ -248,7 +251,7 @@ export function buildLevel(engine){
  }
  // Eight listening desks together, directly opposite the dedicated Earth wall.
  const audio=createPlanetAudio();let pulse=0;
- const earthDemo=buildEarthDayModel(root,images.Earth);
+ const earthDemo=buildEarthDayModel(root,{...images.Earth,day:earthTextures.get(new Date(2004,2,21,12))});
  function earthStart(){earthDemo.start();audio.startEarthDay();}
  engine.register(earthDemo.earth,{interactive:true,solid:false,hoverHint:'Erdtag · Start am 21. März (Tagundnachtgleiche)',onClick:earthStart});
  function wallName(key,x,z,yaw,y=2.10){
@@ -372,15 +375,15 @@ export function buildLevel(engine){
  function update(dt){
   fall.update(dt);earthDemo.update(audio.earthDayTime,dt,audio.earthDayEnded);exhibitTime+=dt*900000;pulse+=dt;
   const exDate=new Date(exhibitTime);
-  for(const p of planets)p.update(exDate,lightDir,engine.camera.position);
+  for(const p of planets)p.update(exDate,lightDir,engine.camera.position,new Date());
   orientBody(rowSun,'Sun',exDate);
   for(const [i,q] of quizTables.entries()){
-   if(q.key==='Sun')orientBody(q.globe,'Sun',exDate);else q.globe?.update(exDate,lightDir,engine.camera.position);
+   if(q.key==='Sun')orientBody(q.globe,'Sun',exDate);else q.globe?.update(exDate,lightDir,engine.camera.position,new Date());
    const solved=mission.quizzes[i],value=solved?1:.62+.38*Math.sin(pulse*3.5);q.markMat.color.setHex(solved?0x4de88a:0x55b7ff).multiplyScalar(value);q.halo.color.setHex(solved?0x38e987:0x3e9fff);q.halo.intensity=solved?.18:.24*value;q.capMat.emissive.setHex(solved?0x38e987:0x3e9fff);q.capMat.emissiveIntensity=solved?.55:.6*value;
   }
   if(state.running){orbitClock=Math.min(SOLAR_MAX,orbitClock+dt*state.speed*DAY);spinClock=Math.min(SOLAR_MAX,spinClock+dt*spinSpeed(state.speed)*DAY);state.date=new Date(orbitClock);state.spinDate=new Date(spinClock);layoutOrbit();clock+=dt;if(clock>.18){clock=0;dateDisplay.refresh(historicalText(state.date));}}
  }
  refresh(true);updateTask();planets.forEach(p=>p.update(now,lightDir,engine.camera.position));engine.setUpdate(update);
-  engine.setCleanup(()=>{moonLoading.stop();moonTex.dispose();scopePC.dispose();audio.dispose();earthDemo.dispose();media.dispose();fall.dispose();sunTex.dispose();Object.values(images).forEach(o=>Object.values(o).forEach(t=>t.dispose()));restore();});
+  engine.setCleanup(()=>{moonLoading.stop();moonTex.dispose();scopePC.dispose();audio.dispose();earthDemo.dispose();media.dispose();fall.dispose();sunTex.dispose();earthTextures.dispose();Object.entries(images).forEach(([key,o])=>Object.entries(o).forEach(([prop,t])=>{if(t.isTexture&&!(key==='Earth'&&prop==='day'))t.dispose();}));restore();});
  return {scopePC,scopeDesk,media,fall,state,mission,planets,plates,slots,quizTables,orbitGroup,orbiters,asteroidBelt,orbitControl,refresh,update,podium,rowSun,sunPreview,earthDemo};
 }

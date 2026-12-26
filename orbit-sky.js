@@ -1,16 +1,28 @@
+import {createEarthTextures,EARTH_WATER_GLSL} from './earth-textures.js?v=1.63';
 import {THREE} from './engine.js?v=5.25';
 import {EARTH_RADIUS,orbitFrame} from './orbit-physics.js?v=1.60';
 
 // Ray-traced Earth in Earth radii, independent of the metre-scale spacecraft.
 // True apparent angular size and moving LVLH orbit frame, without depth precision loss.
 export function createOrbitSky(root){
+ const startDate=new Date(),earthTextures=createEarthTextures({initialDate:startDate});
  const make=(r,g,b)=>{const t=new THREE.DataTexture(new Uint8Array([r,g,b,255]),1,1);t.needsUpdate=true;return t;};
- const day=make(47,85,128),night=make(0,0,0),cloud=make(0,0,0);
+ const day=earthTextures.get(startDate),night=make(0,0,0),cloud=make(0,0,0);
  const u={dayMap:{value:day},nightMap:{value:night},cloudMap:{value:cloud},originEarth:{value:new THREE.Vector3(0,1.066,0)},basis:{value:new THREE.Matrix3()},sunDir:{value:new THREE.Vector3(1,0,0)},spin:{value:0},sunRadius:{value:.00465}};
- const texs=[day,night,cloud];let alive=true;
- for(const [key,path,srgb] of [['dayMap','./assets/level3-earth.jpg',true],['nightMap','./assets/earth_night.webp',true],['cloudMap','./assets/earth_clouds_bw.webp',false]]){
-  new THREE.TextureLoader().load(path,t=>{if(!alive){t.dispose();return;}if(srgb)t.colorSpace=THREE.SRGBColorSpace;t.wrapS=THREE.RepeatWrapping;t.anisotropy=4;texs.push(t);u[key].value=t;},undefined,e=>console.error('Orbit-Textur',path,e));
+ const texs=[night,cloud];let alive=true;
+ function loadMap(key,paths,srgb){
+  if(!paths.length||!alive)return;
+  const [path,...fallback]=paths;
+  new THREE.TextureLoader().load(path,t=>{
+   if(!alive){t.dispose();return;}
+   if(srgb)t.colorSpace=THREE.SRGBColorSpace;
+   t.wrapS=THREE.RepeatWrapping;t.anisotropy=4;texs.push(t);u[key].value=t;
+  },undefined,e=>{if(fallback.length)loadMap(key,fallback,srgb);else console.warn('Orbit-Textur nicht verfügbar:',path,e);});
  }
+ loadMap('nightMap',['./assets/earth_night.webp'],true);
+ // Reuse the existing photographic cloud mask; the level-1 JPEG is a
+ // compatible fallback if the original orbital mask is not on the server.
+ loadMap('cloudMap',['./assets/earth_clouds_bw.webp','./assets/level3-clouds.jpg'],false);
  const material=new THREE.ShaderMaterial({uniforms:u,side:THREE.BackSide,depthWrite:false,depthTest:false,toneMapped:false,
  vertexShader:`varying vec3 ray;void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
  fragmentShader:`
@@ -21,6 +33,7 @@ export function createOrbitSky(root){
  uniform mat3 basis;
  uniform float spin,sunRadius;
  const float PI=3.141592653589793;
+ ${EARTH_WATER_GLSL}
  float hit(vec3 o,vec3 d,float r){
    float b=dot(o,d);vec3 perp=cross(o,d);float h=r*r-dot(perp,perp);
    return h>=0.0&&b<0.0?-b-sqrt(max(0.0,h)):-1.0;
@@ -40,26 +53,42 @@ export function createOrbitSky(root){
  void main(){
    vec3 d=normalize(ray);vec3 sun=normalize(sunDir);vec3 col=stars(d);
    float sd=length(cross(d,sun));
-   if(dot(d,sun)>0.0){col+=vec3(1.,.96,.84)*(1.-smoothstep(sunRadius*.95,sunRadius+max(fwidth(sd),sunRadius*.05),sd))*1.5;
-    col+=vec3(.12,.15,.22)*exp(-sd*95.*.00465/sunRadius);}
+   // The Sun subtends about 0.53 degrees from Earth. Optical bloom and faint
+   // diffraction only on the visible side of the sky (no glow through Earth).
+   if(dot(d,sun)>0.0&&hit(originEarth,sun,1.0)<0.0){
+    float disk=1.-smoothstep(sunRadius*.94,sunRadius+max(fwidth(sd),sunRadius*.05),sd);
+    float halo=.75*exp(-sd/sunRadius*.8)+.085*exp(-sd*22.);
+    vec3 side=normalize(cross(sun,abs(sun.y)>.98?vec3(1.,0.,0.):vec3(0.,1.,0.)));
+    vec3 up=cross(side,sun);float angle=atan(dot(d,up),dot(d,side));
+    float spikes=pow(abs(cos(angle*4.)),36.)*.12*exp(-sd*42.);
+    col+=vec3(1.,.98,.92)*disk*5. + vec3(.72,.83,1.)*(halo+spikes);
+   }
    float t=hit(originEarth,d,1.0);float ta=hit(originEarth,d,1.0125);
    if(t>=0.0){
     vec3 n=normalize(originEarth+d*t);vec2 uv=uvEarth(n);
-    float light=dot(n,sun);float lit=smoothstep(-.015,.035,light);
-    vec3 surface=texture2D(dayMap,uv).rgb;
+    float light=dot(n,sun),lit=smoothstep(-.015,.036,light);
+    vec3 raw=texture2D(dayMap,uv).rgb,surface=earthSurface(raw);
     vec3 night=texture2D(nightMap,uv).rgb;
-    float tc=hit(originEarth,d,1.0018);vec3 nc=normalize(originEarth+d*(tc>=0.0?tc:t));
-    float clouds=texture2D(cloudMap,uvEarth(nc)).r*.88;
-    vec3 day=mix(surface,vec3(.89,.94,1.),clouds);
-    float illumination=.18+.82*sqrt(max(0.0,light));
-    col=mix(night*.68+surface*.007,day*illumination,lit);
-    float limb=pow(1.-max(0.,dot(-d,n)),5.);
-    col+=vec3(.025,.18,.52)*limb*lit*.65;
+    float tc=hit(originEarth,d,1.0015);vec3 nc=normalize(originEarth+d*(tc>=0.0?tc:t));
+    float clouds=smoothstep(.12,.88,texture2D(cloudMap,uvEarth(nc)).r)*.93;
+    vec3 day=mix(surface,vec3(.88,.93,.98),clouds);
+    float illumination=.16+.84*sqrt(max(0.0,light));
+    float waterGlint=earthWater(raw)*earthGlint(n,-d,sun)*(1.-clouds);
+    day=day*illumination+vec3(.66,.78,.89)*waterGlint*.65;
+    col=mix(night*.60+surface*.006,day,lit);
+    // Rayleigh haze along oblique rays grows naturally towards the limb;
+    // near nadir stays transparent so the continental detail is preserved.
+    float mu=max(0.,dot(-d,n));
+    float haze=1.-exp(-.075/max(.035,mu));
+    col=mix(col,vec3(.12,.30,.57)*(.46+.54*max(0.,light)),haze*.77*lit);
    }else if(ta>=0.0){
-    vec3 n=normalize(originEarth+d*ta);
-    float height=length(cross(originEarth,d))-1.;
-    float glow=exp(-max(0.,height)*580.)*smoothstep(-.14,.16,dot(n,sun));
-    col+=glow*vec3(.045,.28,.8);
+    // Outside the solid limb: exponentially decreasing air density, ~8 km
+    // scale height. The visible blue layer is thin, not a thick neon ring.
+    float h=max(0.,length(cross(originEarth,d))-1.);
+    vec3 tangent=normalize(originEarth-d*dot(originEarth,d));
+    float lit=smoothstep(-.15,.08,dot(tangent,sun));
+    float glow=1.-exp(-2.1*exp(-h*795.));
+    col=mix(col,vec3(.095,.32,.72),glow*lit);
    }
    gl_FragColor=vec4(col,1.);
    #include <colorspace_fragment>
@@ -69,6 +98,7 @@ export function createOrbitSky(root){
   const f=orbitFrame(site,t);sky.position.copy(camera.position);
   u.originEarth.value.copy(camera.position).divideScalar(EARTH_RADIUS).y+=f.distance/EARTH_RADIUS;
   u.basis.value.set(f.x[0],f.y[0],f.z[0],f.x[1],f.y[1],f.z[1],f.x[2],f.y[2],f.z[2]);
+  u.dayMap.value=earthTextures.get(new Date(+startDate+t*1000));
   u.sunDir.value.fromArray(f.sun);u.spin.value=f.rotation;u.sunRadius.value=f.sunRadius??.00465;return f;
- },dispose(){alive=false;texs.forEach(t=>t.dispose());}};
+ },dispose(){alive=false;earthTextures.dispose();texs.forEach(t=>t.dispose());}};
 }

@@ -1,7 +1,15 @@
-# Astronomie-Escape-Room V1.62
+# Astronomie-Escape-Room V1.63
 
-## Installation V1.62
-ZIP in das vorhandene Projekt V1.61 entpacken. Die Dateien samt Ordnerstruktur ins GitHub-Repository übernehmen und vorhandene Dateien ersetzen. Alle bisherigen GLB-, Bild-, Hörtext- und Videodateien behalten. Die neue Datei assets/kennedy/launch-smoke162.webp muss am angegebenen Pfad bleiben. Keine Build-Schritte, keine zusätzliche Software, keine weiteren Downloads. Nach Veröffentlichung Ctrl+F5.
+## Installation V1.63
+ZIP über das bestehende Projekt V1.62 entpacken. Die enthaltenen Dateien und Ordner ins GitHub-Repository übernehmen, bestehende Dateien ersetzen, **alle übrigen Assets und GLB-Modelle behalten**. Die vier neuen Dateien in assets/earth/ und die beiden korrigierten Materialtexturen in assets/models/orbit/materials/ gehören zwingend zum Update. Kein Build-Schritt. Nach Veröffentlichung Ctrl+F5.
+
+## V1.63 – Jahreszeitliche Erde und orbitales Licht
+- Alle intern gerenderten Erdgloben (Level 0, 1, 2, 3, Erde am Mondhorizont in Level 4, Orbit Level 7) verwenden die gelieferten vier Original-WebP-Dateien, unveränderte Bytes. Tatsächliche Bildgrösse 2048 × 1024 je Karte. Dateiname liefert den Aufnahmemonat: Winter Dezember–Februar: Januar; Frühling März–Mai: April; Sommer Juni–August: Juni; Herbst September–November: September. März und Dezember wurden nicht als separate Dateien geliefert. Keine Live-Satellitenbilder.
+- Datumswahl: Browserdatum bei statischen Exponaten, simuliertes Datum bei den Zeitsteuerungen in Level 1 und 3 sowie Bahnjahreszeit in Level 2; Erdtagmodell am Frühlingsäquinoktium. Bei Wechsel im Level 2 wird dieselbe Canvas-Textur nur einmal aktualisiert, dadurch keine dauernden GPU-Uploads.
+- Wasserflächen nutzen einen farbbasierten Ozeanmaskierungs- und Blickwinkelshader. Meere wirken unter Sonnenlicht blau und erhalten ein dezentes gerichtetes Glanzlicht, während Land und Eis ihre fotografischen Farb- und Jahreszeitendetails behalten. Im Orbit zusätzlich Wolkenschicht (bestehende Wolkenkarte, JPEG-Fallback), dünner exponentiell abfallender Atmosphärensaum und perspektivische Rayleigh-Näherung, blendende Sonnenscheibe mit atmosphärenfreier Optik. Umlaufbahn und Missionsorte bleiben Referenzmodelle, kein aktuelles ISS-Tracking.
+- Hubble: die ungenutzten originalen Specular-Atlanten werden mit der ursprünglichen Grundfarbe und Metallmaske zu zwei neuen PBR-Albedotexturen kombiniert. UVs, Original-GLB, Struktur, Normalmaps und Beschriftungen bleiben erhalten; schwarze nichtmetallische Flächen werden nicht pauschal aufgehellt. Zwei wiederverwendete HDR-Reflexionsumgebungen und dezentes virtuelles kamerabezogenes Inspektionslicht machen Hubble, Webb, Satelliten und Voyager auch gegen schwarzes All sichtbar. Sonnen- und Erdschatten bleiben bestehen; Inspektionslicht ist eine didaktische Hilfe, kein reales Licht im Weltraum.
+- Tests: 12 Monate, alle vier Jahreszeitenpositionen, exakte hochgeladene Kartenbytes, Materialsatz am originalen Hubble-GLB, beide HDR-Umgebungen, alle sechs Inspektionen mit Rückkehr zur Dragon, GLSL-Compile/Link der fünf neuen Shader mit echten Three.js r170 Shaderchunks in OpenGL ES 3. Vollständiger visueller Browsertest nicht möglich (Chromium-Binärdatei fehlt). Älterer V1.27-Test enthält eine inzwischen absichtlich überholte Raumgrössenannahme.
+- Vorgefertigte Videos, irdische Landschaftspanoramen und die externe SolarSystemScope-App bleiben unverändert.
 
 ## V1.62 – Planetenraum, Mars und Raketenstart
 - Level 3: Asteroidengürtel (Gesteinsdurchmesser ca. 1,2–4,6 cm im Raummodell) auf 2 m Höhe. Kein Erdtag-Schild am Tisch mehr; ein kleiner runder Startknopf ersetzt es. Quiz und Erdtag-Zeitsteuerung unverändert.
