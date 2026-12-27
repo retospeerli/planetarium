@@ -1,9 +1,9 @@
 import {buildCometExhibit} from './comet-exhibit183.js';
 import {BENNU_FILE} from './asteroid-model182.js';
 import {tableQuestionButton} from './table-buttons182.js';
-import {buildMiniSystem,buildObjectStations} from './level1-stations182.js';
+import {buildMiniSystem,buildObjectStations} from './level1-stations182.js?v=1.84';
 import {createEarthTextures,EARTH_TEXTURES,EARTH_CLOUDS} from './earth-textures-v168.js';
-import {nearestTask,observationTasks} from './task-guidance.js?v=1.29';
+import {stationTitle,approachPoint,createStationGuide} from './station-guide184.js';
 import {tableFrame} from './lab-furniture.js?v=1.27';
 import {installWallVideo} from './wall-video.js?v=1.25';
 import {THREE,box} from './engine.js?v=5.25';
@@ -12,9 +12,9 @@ import {V,texture,mat,room,panel,button,litMaterial,orientBody,changeDate} from 
 import {EARTH_RADIUS,EARTH_CENTER_Y,SUN_DISPLAY,MOON_DISPLAY,NIGHT_IMAGE,preloadNightImage,nightTexture,softenTerminator,swissParts,installSwissClocks,buildObservationWalls,buildCityPins,buildMoonExhibit,buildTimeConsole} from './level1-exhibit169.js?v=1.79';
 import {exhibitTable as makeTable,exhibitLabel,singleQuiz} from './exhibit-controls174.js?v=1.74';
 import {buildStandingSolarFilter,FILTER} from './solar-filter177.js?v=1.79';
-import {buildDobsonian,buildStarsExhibit,DOBSONIAN_SITE} from './level1-extras178.js?v=1.82';
+import {buildDobsonian,buildStarsExhibit,DOBSONIAN_SITE} from './level1-extras178.js?v=1.84';
 import {createFlightCollision,installJetpack} from './planet-jetpack175.js?v=1.82';
-export const INSTRUCTIONS='Erkunde die sechs Beobachtungsstationen. Mit dem Jetpack kannst du die Erde aus der Luft betrachten (F: zurück zur Ablage). Vier Uhren zeigen die simulierte Ortszeit in Bern, Sydney, Rio de Janeiro und San Francisco. Die Sonne ist eine feste Lichtquelle in der Raumecke. Betrachte sie durch den Sonnenfilter. Das Mondfernrohr zeigt die Apollo-11-Aufnahme. Das Sternenquiz führt von Sternen allgemein zur Sonne. Nach den sechs Beobachtungen öffnet sich der Ausgang automatisch, sobald du dich ihm näherst.';
+export const INSTRUCTIONS='Löse die Aufgaben an allen Stationen in beliebiger Reihenfolge. Oben siehst du stets die nächstgelegene noch ungelöste Station. Vier Uhren zeigen die simulierte Ortszeit. Mit dem Jetpack kannst du die Erde aus der Luft betrachten (F: zurück zur Ablage). Nach allen Aufgaben öffnet sich der Ausgang, sobald du dich ihm näherst.';
 export const PLACEHOLDER=false;
 const R=EARTH_RADIUS,KM=R/EARTH_KM;
 export const preloadLevel=preloadNightImage;
@@ -69,14 +69,30 @@ export function buildLevel(engine,{loadModels}={}){
  const fixedDir=sunPos.clone().sub(earthCenter).normalize();
  const align=new THREE.Quaternion();
  const light=new THREE.DirectionalLight(0xfff2dd,1.45);root.add(light,light.target);light.target.position.copy(earthCenter);light.position.copy(sunPos);
- const observations=observationTasks(engine,[{x:7.85,z:-1.25,action:true,text:"Verändere an der Zeitkonsole die Zeit und beobachte die Erdrotation."},{x:FILTER.x,z:FILTER.z,action:true,text:"Betrachte die Sonne durch den freistehenden Filter."},{x:-7.56,z:-7.30,action:true,text:"Klicke auf das Fernrohr und betrachte die Apollo-11-Aufnahme."},{x:-7.68,z:4.05,text:"Betrachte Komet und Meteor am Ausstellungstisch sowie Bennu und Hraschina daneben."},{x:-4.5,z:-7.70,text:"Betrachte die Erde und ihre Tag- und Nachtseite."},{x:3.05,z:-7.70,action:true,text:"Löse das Quiz über Sterne und unsere Sonne."}]);
- const solar=buildStandingSolarFilter(root,engine,SUN_DISPLAY.radius,sunPos,sunTex,()=>observations.visit(1));
- const refresh=()=>{observations.visit(0);apply();};
- const control=buildTimeConsole(engine,state,refresh,ms=>{state.live=false;changeDate(state,ms);});
- const scope=buildDobsonian(engine,{onOpen:()=>observations.visit(2),loadModels,table:moonTable,localX:.85});
+ const guide=createStationGuide(),byTable=new Map();
+ function stationFor(table){
+  if(byTable.has(table))return byTable.get(table);
+  const title=table.name.startsWith('Ausstellungstisch')?'Komet & Meteor':table.name==='Sonnensystem · Tischmodell'?'Sonnensystem':table.name;
+  const front=table.name==='Sonnensystem · Tischmodell'?2.80:1.15;
+  const width=table.name==='Sonnensystem · Tischmodell'?3.7:table===moonTable?3.24:table.name.startsWith('Ausstellungstisch')?2.75:table.name==='Erde · Tag und Nacht'?2.36:table.name==='Sterne · unsere Sonne'?1.72:2.00;
+  stationTitle(table,title,{width,y:table.name.startsWith('Ausstellungstisch')?3.02:2.77});
+  const station=guide.add(table,{...approachPoint(table,front),title});byTable.set(table,station);return station;
+ }
+ const timeStation=guide.add('zeit',{x:7.0,z:-1.25,title:'Erdrotation & Ortszeit'});
+ const setTimeDone=guide.task(timeStation,'Verändere an der Zeitkonsole die Zeit und beobachte die Erdrotation.');
+ const filterStation=guide.add('filter',{x:FILTER.x-.7,z:FILTER.z+.7,title:'Sonnenfilter'});
+ const setFilterDone=guide.task(filterStation,'Betrachte die Sonne durch den freistehenden Filter.');
+ const solar=buildStandingSolarFilter(root,engine,SUN_DISPLAY.radius,sunPos,sunTex,setFilterDone);
+ const refresh=()=>{setTimeDone();apply();};
+ const control=buildTimeConsole(engine,state,refresh,ms=>{state.live=false;changeDate(state,ms);});stationTitle(control.root,'Erdrotation & Ortszeit',{width:3.42});
+ const moonStation=stationFor(moonTable);
+ const markScope=guide.task(moonStation,'Betrachte die Apollo-11-Aufnahme durch das Mondfernrohr.');
+ const scope=buildDobsonian(engine,{onOpen:markScope,loadModels,table:moonTable,localX:.85});
  const quizzes=[];
  function questionAt(table,x,z,title,prompt,options,correct,explain,onCorrect){
-  quizzes.push(tableQuestionButton(engine,table,{x,y:.805,z,title,action:(source,mark)=>singleQuiz(engine,source,mark,title,prompt,options,correct,explain,onCorrect)}));
+  const station=stationFor(table),solved=guide.task(station,'Löse das Quiz: '+title+'.');
+  const q=tableQuestionButton(engine,table,{x,y:.805,z,title,action:(source,mark)=>singleQuiz(engine,source,mark,title,prompt,options,correct,explain,()=>{solved();onCorrect?.();})});
+  quizzes.push(q);return q;
  }
  questionAt(moonTable,-.17,.45,'Mond','Wie gross ist der Mond im Vergleich zur Erde?',['Durchmesser etwa halb so gross wie die Erde','Durchmesser etwa ein Viertel der Erde','Durchmesser etwa ein Zehntel der Erde'],1,'Der Mond hat rund 27 % des Erddurchmessers.');
  // The freestanding physical filter remains; its redundant furniture is removed.
@@ -92,9 +108,11 @@ export function buildLevel(engine,{loadModels}={}){
  const comet=buildCometExhibit(engine,table,{loadModels});
  questionAt(table,0,.36,'Kleinkörper','Was ist eine Sternschnuppe?',['Ein kleiner Asteroid, der Sonnenlicht reflektiert','Eine Lichtspur beim Eintritt eines Körpers in die Erdatmosphäre','Ein Meteorit, der bereits auf der Erde liegt'],1,'Ein Meteoroid erhitzt beim Atmosphäreneintritt seine Umgebung und erzeugt eine leuchtende Spur.');
  questionAt(moonTable,1.47,.45,'Fernrohr','Was erkennst du auf dem Apollo-Foto?',['Wolken und Meere aus Wasser','Krater und dunkle erstarrte Lavaebenen','Dunkle Waldgebiete und Gebirge'],1,'Die Mondmeere sind grosse dunkle Basaltebenen.');
- const stars=buildStarsExhibit(engine,sunTex,()=>observations.visit(5));
- const miniSystem=buildMiniSystem(engine,earthTextures,sunTex);
- questionAt(miniSystem.table,1.50,1.62,'Sonnensystem','Was gehört zu unserem Sonnensystem?',['Die Sonne, acht Planeten, ihre Monde und weitere kleine Körper','Alle Sterne, die wir am Nachthimmel sehen','Alle Galaxien, die um die Sonne kreisen'],0,'Das Sonnensystem ist die Sonne mit den Körpern, die sie durch ihre Schwerkraft bindet.');
+ let markStars=()=>{};const stars=buildStarsExhibit(engine,sunTex,()=>markStars());
+ markStars=guide.task(stationFor(stars.table),'Löse das Quiz über Sterne und unsere Sonne.');
+ let markSwitch=()=>{};const miniSystem=buildMiniSystem(engine,earthTextures,sunTex,{onSwitch:()=>markSwitch()});
+ markSwitch=guide.task(stationFor(miniSystem.table),'Schalte beim Sonnensystem auf «Planeten & Bewegung» um.');
+ questionAt(miniSystem.table,1.67,2.13,'Sonnensystem','Was gehört zu unserem Sonnensystem?',['Die Sonne, acht Planeten, ihre Monde und weitere kleine Körper','Alle Sterne, die wir am Nachthimmel sehen','Alle Galaxien, die um die Sonne kreisen'],0,'Das Sonnensystem ist die Sonne mit den Körpern, die sie durch ihre Schwerkraft bindet.');
  const objects=buildObjectStations(engine,questionAt,loadModels);
  function updateMiniEarth(){const actual=new Date();miniMat.uniforms.day.value=earthTextures.get(actual);orientBody(miniEarth,'Earth',actual);miniMat.uniforms.sunDir.value.copy(V(...eclToWorld(ephemeris(actual).sun)).normalize());}
  updateMiniEarth();
@@ -114,8 +132,8 @@ export function buildLevel(engine,{loadModels}={}){
   for(const material of [earthMat,cloudMat]){material.uniforms.sunCenter.value.copy(solar.root.position);material.uniforms.sunRadius.value=0;material.uniforms.occRadius.value=0;}
   const swiss=swissParts(state.date);clocks.update(state.date);control.refresh(swiss);
  }
- engine.setTaskProvider(p=>{observations.update();if(jetpack.mode!=='docked')return "Erkunde die Erde und den Mond mit dem Jetpack. F: zurück zur Ablage.";if(observations.complete&&Math.abs(p.x)<1.65&&p.z<-6.55){engine.completeLevel();return null;}return nearestTask(p,observations.tasks,"Gehe zur Ausgangstür. Sie öffnet sich automatisch.");});
+ engine.setTaskProvider(p=>{if(guide.complete&&jetpack.mode==='docked'&&Math.abs(p.x)<1.65&&p.z<-6.55){engine.completeLevel();return null;}return guide.summary(p,jetpack.mode==='docked'?'Gehe zur Ausgangstür. Sie öffnet sich automatisch.':'F: Lege das Jetpack ab, dann gehe zur Ausgangstür.');});
  apply();engine.setUpdate(dt=>{pinTime+=dt;miniClock+=dt;if(miniClock>.5){miniClock=0;updateMiniEarth();}miniSystem.update(dt);objects.update(dt);comet.update(dt);pins.forEach(pin=>pin.update(pinTime));solar.update();scope.update(dt);stars.update(dt,pinTime);quizzes.forEach(q=>q.update(pinTime));moonExhibit.rotation.y+=dt*.06;if(state.running){const elapsed=Number.isFinite(engine.lastFrame)&&previousFrameStamp!==null?Math.max(0,(engine.lastFrame-previousFrameStamp)/1000):dt;state.date=state.live?new Date():advance(state.date,elapsed,state.speed);if(+state.date>=MAX_DATE)state.running=false;apply();}});
  engine.setCleanup(()=>{engine.surfaceFrame=previousFrame;jetpack.dispose();media.dispose();scope.dispose();miniSystem.dispose();objects.dispose();comet.dispose();alive=false;abort.abort();earthTextures.dispose();[moonTex,sunTex,night].forEach(t=>t.dispose());restore();});
- return {earth,moonTable,scope,miniEarth,miniSystem,objects,comet,quizzes,jetpack,collision,observations,earthSign};
+ return {earth,moonTable,scope,miniEarth,miniSystem,objects,comet,quizzes,jetpack,collision,guide,earthSign};
 }

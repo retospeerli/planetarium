@@ -1,4 +1,4 @@
-// Level 1 only: supplied Dobsonian model and informative solar exhibit.
+// Shared Dobsonian model for Levels 1 and 2; Level 1 solar exhibit.
 // The existing Apollo viewer, zoom and panning UI are kept unchanged.
 import {THREE,box} from './engine.js?v=5.25';
 import {V,mat} from './astro-room.js?v=1.68';
@@ -8,16 +8,16 @@ import {startModelLoading} from './model-loader.js?v=1.54';
 export const DOBSONIAN_FILE='./assets/level1/dobsonian-telescope.glb';
 export const DOBSONIAN_SITE=Object.freeze({x:-7.46,z:-5.80,yaw:Math.PI/2});
 const STEEL=0x65747b,TAU=Math.PI*2;
-export function buildDobsonian(engine,{onOpen=()=>{},loadModels=startModelLoading,table:sharedTable=null,localX=0}={}){
- const {x,z,yaw}=DOBSONIAN_SITE;
+export function buildDobsonian(engine,{onOpen=()=>{},loadModels=startModelLoading,table:sharedTable=null,localX=0,site=DOBSONIAN_SITE,viewer=openMoonViewer,phases=false}={}){
+ const {x,z,yaw}=site;
  const table=sharedTable??exhibitTable(engine,x,z,yaw,1.94,1.30);if(!sharedTable)table.name='Mondfernrohr';
- const label=exhibitLabel(table,'MONDFERNROHR · Apollo 11',localX-.23,.812,.49,1.24,.20);
+ const label=exhibitLabel(table,phases?'MONDFERNROHR · Mondphasen':'MONDFERNROHR · Apollo 11',localX-.23,.812,.49,1.24,.20);
  const root=new THREE.Group();root.position.set(localX,.80,-.08);root.name='Optisches Fernrohr';table.add(root);
  const pedestal=new THREE.Mesh(new THREE.CylinderGeometry(.43,.46,.040,64),mat(0x485762,{metalness:.38,roughness:.46}));pedestal.position.y=.020;root.add(pedestal);
  const pivot=new THREE.Group();pivot.position.y=.04;root.add(pivot);
  let alive=true,pending=0,loaded=false,t=0;
  const ex={pivot,meta:{name:'Dobson-Mondfernrohr',file:DOBSONIAN_FILE,size:1.28,width:1.53,depth:1.16,height:.84,miniature:true,credit:'Originalmodell · Benutzerupload'},status:{
-  refresh(message,failed){if(failed){console.warn('Level 1: Dobson-Mondfernrohr',message);label.name='Mondfernrohr · Foto öffnen (Modell fehlt)';}}
+  refresh(message,failed){if(failed){console.warn('Dobson-Mondfernrohr',message);label.name='Mondfernrohr · Foto öffnen (Modell fehlt)';}}
  },onModelLoaded(gltf){
   // The uploaded model is a single, correctly Y-up, textured object. Retain
   // all encoded material maps; re-enable picking disabled by the generic GLB loader.
@@ -25,8 +25,8 @@ export function buildDobsonian(engine,{onOpen=()=>{},loadModels=startModelLoadin
   loaded=true;
  }};
  const open=()=>{if(!pending)pending=.001;};
- engine.register(root,{solid:false,interactive:true,hoverHint:'Durch das Dobson-Mondfernrohr schauen',onClick:open});
- engine.register(label,{solid:false,interactive:true,hoverHint:'Apollo-11-Mondaufnahme betrachten',onClick:open});
+ engine.register(root,{solid:false,interactive:true,hoverHint:phases?'Mondphasen im Fernrohr beobachten':'Durch das Dobson-Mondfernrohr schauen',onClick:open});
+ engine.register(label,{solid:false,interactive:true,hoverHint:phases?'Mondphasen beobachten':'Apollo-11-Mondaufnahme betrachten',onClick:open});
  // A dedicated soft reading light improves the real texture, without replacing it.
  const lamp=new THREE.SpotLight(0xfff7e9,28,4,.64,.4,1.6);
  lamp.position.set(localX+.15,2.55,1.05);lamp.target.position.set(localX,1.30,-.08);table.add(lamp,lamp.target);
@@ -34,7 +34,7 @@ export function buildDobsonian(engine,{onOpen=()=>{},loadModels=startModelLoadin
  return {root,table,ex,get loaded(){return loaded;},update(dt){
   if(!alive)return;t+=dt;
   pivot.rotation.y=THREE.MathUtils.damp(pivot.rotation.y,pending?.12:.08*Math.sin(t*.45),5,dt);
-  if(pending){pending+=dt;if(pending>=.45){pending=0;if(engine.withinReach(root)||engine.withinReach(label))openMoonViewer(engine,{onOpen});}}
+  if(pending){pending+=dt;if(pending>=.45){pending=0;if(engine.withinReach(root)||engine.withinReach(label))viewer(engine,{phases,onOpen});}}
  },dispose(){alive=false;pending=0;loading?.stop();}};
 }
 export const STAR_QUESTIONS=[

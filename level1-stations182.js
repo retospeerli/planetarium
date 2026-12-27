@@ -8,36 +8,69 @@ import {exhibitTable,exhibitLabel} from './exhibit-controls174.js?v=1.74';
 import {BENNU_FILE,HRASCHINA_FILE,loadBennu} from './asteroid-model182.js';
 import {startModelLoading} from './model-loader.js?v=1.54';
 export const GALAXY_FILE='./assets/models/finale/need_some_space.glb';
-export const STATION_SITES=Object.freeze({system:[4.85,3.85,0],galaxy:[-7.58,6.85,Math.PI/2],hraschina:[-7.58,-2.55,Math.PI/2],bennu:[-7.58,.45,Math.PI/2]});
+export const STATION_SITES=Object.freeze({system:[5.94,3.48,-Math.PI/2],galaxy:[-7.58,6.85,Math.PI/2],hraschina:[-7.58,-2.55,Math.PI/2],bennu:[-7.58,.45,Math.PI/2]});
 function desk(engine,site,w,d,name){
  const t=exhibitTable(engine,...site,w,d);t.name=name;return t;
 }
 function lamp(table,x=0){const l=new THREE.SpotLight(0xfff4e6,32,4,.55,.6,1.8);l.position.set(x,2.45,.8);l.target.position.set(x,1.05,-.1);table.add(l,l.target);}
-export function buildMiniSystem(engine,earthTextures,sunTex){
- // Exact same planets, maps, asteroid belt and AU ratios as Level 3.
- const table=desk(engine,STATION_SITES.system,3.65,3.65,'Sonnensystem · Tischmodell'),group=new THREE.Group();group.position.set(0,1.04,-.10);table.add(group);
- const k=.089,owned=[],now=new Date(),images=Object.fromEntries(PLANETS.map(key=>{
+export const MINI_ORBIT_MODES=Object.freeze({scale:0,view:1});
+export const MINI_COMPRESSED_RADII=Object.freeze([.24,.45,.66,.86,1.11,1.40,1.67,1.90]);
+const MINI_VIEW_RADII=[.027,.040,.045,.035,.085,.078,.054,.054];
+export function buildMiniSystem(engine,earthTextures,sunTex,{onSwitch=()=>{}}={}){
+ // Same planet assets, orbital epochs and periods as Level 3. Mode 1 has
+ // exact relative AU distances; mode 2 expands the inner orbits for inspection.
+ const table=desk(engine,STATION_SITES.system,4.32,4.68,'Sonnensystem · Tischmodell'),group=new THREE.Group();group.position.set(0,.95,-.235);table.add(group);
+ const k=1.90/ORBIT_RADII.at(-1),owned=[],now=new Date(),images=Object.fromEntries(PLANETS.map(key=>{
   const info=PLANET_INFO[key],load=url=>{const t=texture(url);owned.push(t);return t;};
   return [key,{day:key==='Earth'?earthTextures.get(now):load(info.texture),...(key==='Earth'?{seasons:earthTextures,cloud:earthTextures.clouds()}:{}),...(key==='Venus'?{atmosphere:load(info.atmosphere)}:{}),...(key==='Saturn'?{ring:load(info.ring)}:{})}];
  }));
- const base=new THREE.Mesh(new THREE.CylinderGeometry(1.60,1.60,.035,128),mat(0x17232d,{roughness:.9,metalness:.15}));base.position.y=-.207;group.add(base);
+ const base=new THREE.Mesh(new THREE.CylinderGeometry(2.015,2.015,.035,128),mat(0x17232d,{roughness:.9,metalness:.15}));base.position.y=-.134;group.add(base);
  const sun=solarVisual(.105*k,sunTex);sun.filter(true);group.add(sun.root);
+ let mode=0;
  const bodies=PLANETS.map((key,i)=>{
-  const p=buildPlanet(group,key,ORBIT_MODEL_RADII[i]*k,images[key]);const factor=ORBIT_RADII[i]/AXES[key]*k;
-  const points=Array.from({length:129},(_,j)=>{const q=longPlanetPosition(key,now,TAU*j/128);return V(q.x*factor,-.183,-q.y*factor);});
-  const track=new THREE.Line(new THREE.BufferGeometry().setFromPoints(points),new THREE.LineBasicMaterial({color:0x90afc7,transparent:true,opacity:.8}));group.add(track);
-  // Fine marker at the orbit plane for the tiny inner bodies.
+  const r=ORBIT_MODEL_RADII[i]*k,p=buildPlanet(group,key,r,images[key]),factor=ORBIT_RADII[i]/AXES[key]*k;
+  const points=Array.from({length:129},(_,j)=>{const q=longPlanetPosition(key,now,TAU*j/128);return V(q.x*factor,-.112,-q.y*factor);});
+  const track=new THREE.Line(new THREE.BufferGeometry().setFromPoints(points),new THREE.LineBasicMaterial({color:0x90afc7,transparent:true,opacity:.78}));group.add(track);
   const marker=new THREE.Mesh(new THREE.RingGeometry(.006,.011,24),new THREE.MeshBasicMaterial({color:0xb2e8ff,side:THREE.DoubleSide,toneMapped:false}));marker.rotation.x=-Math.PI/2;group.add(marker);
   const connector=new THREE.Line(new THREE.BufferGeometry().setFromPoints([V(),V()]),new THREE.LineBasicMaterial({color:0xa3bdd2,transparent:true,opacity:.5}));group.add(connector);
-  return {...p,factor,marker,connector};
+  return {...p,factor,scaleFactor:factor,viewFactor:MINI_COMPRESSED_RADII[i]/AXES[key],viewRadius:MINI_VIEW_RADII[i],originalRadius:r,track,marker,connector};
  });
- const belt=buildAsteroidBelt(group,{scaleFactor:k,count:130});let clock=+now,throttle=0;
- exhibitLabel(table,'SONNENSYSTEM · Bahnabstände im Massstab',-.27,.81,1.65,2.65,.19);
- function update(dt){clock+=dt*DAY*3;throttle+=dt;if(throttle<.05&&dt!==0)return;throttle=0;const date=new Date(clock),season=new Date();
-  for(const b of bodies){const q=longPlanetPosition(b.key,date);b.anchor.position.set(q.x*b.factor,0,-q.y*b.factor);b.marker.position.set(b.anchor.position.x,-.18,b.anchor.position.z);const a=b.connector.geometry.attributes.position;a.setXYZ(0,b.anchor.position.x,-.18,b.anchor.position.z);a.setXYZ(1,b.anchor.position.x,0,b.anchor.position.z);a.needsUpdate=true;b.connector.geometry.computeBoundingSphere();b.update(date,b.anchor.position.clone().negate().normalize(),engine.camera.position,season);}
-  belt.update(date,date);orientBody(sun.surface,'Sun',date);
+ const belts=[new THREE.Group(),new THREE.Group()];group.add(...belts);
+ const actualBelt=buildAsteroidBelt(belts[0],{scaleFactor:k,count:88});
+ // In the compressed view the belt must stay BETWEEN the new Mars/Jupiter
+ // paths, not cover either orbit. Independent instanced rocks and real periods.
+ const dust=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,0),mat(0x898176,{roughness:1,flatShading:true}),280);
+ dust.name='Asteroidengürtel · vergrösserte Ansicht';dust.frustumCulled=false;dust.raycast=()=>{};belts[1].add(dust);
+ const seed=(i)=>{let x=Math.imul(i+3,1664525)+1013904223;return ((x^(x>>>15))>>>0)/4294967295;};
+ const asteroids=Array.from({length:280},(_,i)=>({r:.969+.044*seed(i*193),a:TAU*seed(i*971),period:1050+1050*seed(i*2077),size:.002+seed(i*435)**2*.004}));
+ const dummy=new THREE.Object3D();const viewBelt={update(date){const days=(+date-Date.UTC(2000,0,1,12))/DAY;asteroids.forEach((p,i)=>{const a=p.a+TAU*(days%p.period)/p.period;dummy.position.set(Math.cos(a)*p.r,0,-Math.sin(a)*p.r);dummy.rotation.set(a*1.6,a,0);dummy.scale.set(p.size,p.size*.72,p.size*1.2);dummy.updateMatrix();dust.setMatrixAt(i,dummy.matrix);});dust.instanceMatrix.needsUpdate=true;}};
+ const beltModels=[actualBelt,viewBelt];belts[1].visible=false;
+ let clock=+now,throttle=0;
+ const keys=[];
+ function modeKey(x,title,subtitle,index){
+  const g=new THREE.Group();g.name=title;g.position.set(x,.806,2.13);table.add(g);
+  const body=new THREE.Mesh(new THREE.BoxGeometry(1.25,.036,.30),mat(0x263c4b,{metalness:.38,roughness:.50}));body.position.y=.018;g.add(body);
+  const c=document.createElement('canvas');c.width=768;c.height=184;const ctx=c.getContext('2d'),t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;owned.push(t);
+  const face=new THREE.Mesh(new THREE.PlaneGeometry(1.20,.263),new THREE.MeshBasicMaterial({map:t,toneMapped:false}));face.rotation.x=-Math.PI/2;face.position.y=.038;g.add(face);
+  const sync=()=>{ctx.fillStyle=mode===index?'#245579':'#162a37';ctx.fillRect(0,0,768,184);ctx.fillStyle=mode===index?'#75caff':'#647c8b';ctx.fillRect(0,0,768,6);ctx.fillStyle='#f3f9fe';ctx.font='650 53px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(title,384,65,720);ctx.fillStyle='#b0ccde';ctx.font='500 31px system-ui';ctx.fillText(subtitle,384,128,720);t.needsUpdate=true;};
+  engine.register(g,{solid:false,interactive:true,hoverHint:title,onClick:()=>setMode(index)});keys.push({g,sync});return g;
  }
- update(0);return {table,group,bodies,update,dispose(){owned.forEach(t=>t.dispose());}};
+ function setMode(index){
+  if(index!==0&&index!==1)return;
+  mode=index;sun.root.scale.setScalar(mode?6.5:1);
+  for(const b of bodies){
+   b.factor=mode?b.viewFactor:b.scaleFactor;b.anchor.scale.setScalar(mode?b.viewRadius/b.originalRadius:1);
+   const s=b.factor/b.scaleFactor;b.track.scale.set(s,1,s);b.marker.scale.setScalar(mode?1.8:1);
+  }
+  belts.forEach((g,i)=>g.visible=i===mode);keys.forEach(k=>k.sync());update(0);if(mode===1)onSwitch();
+ }
+ modeKey(-1.38,'Massstäbliche Bahnen','Relative Abstände zur Sonne',0);
+ modeKey(.02,'Planeten & Bewegung','Abstände verkürzt · Planeten grösser',1);
+ function update(dt){clock+=dt*DAY*(mode===1?12:3);throttle+=dt;if(throttle<.05&&dt!==0)return;throttle=0;const date=new Date(clock),season=new Date();
+  for(const b of bodies){const q=longPlanetPosition(b.key,date);b.anchor.position.set(q.x*b.factor,0,-q.y*b.factor);b.marker.position.set(b.anchor.position.x,-.111,b.anchor.position.z);const a=b.connector.geometry.attributes.position;a.setXYZ(0,b.anchor.position.x,-.111,b.anchor.position.z);a.setXYZ(1,b.anchor.position.x,0,b.anchor.position.z);a.needsUpdate=true;b.connector.geometry.computeBoundingSphere();b.update(date,b.anchor.position.clone().negate().applyAxisAngle(V(0,1,0),table.rotation.y).normalize(),engine.camera.position,season);}
+  beltModels[mode].update(date,date);orientBody(sun.surface,'Sun',date);
+ }
+ setMode(0);return {table,group,bodies,keys,setMode,get mode(){return mode;},update,dispose(){owned.forEach(t=>t.dispose());}};
 }
 export function buildObjectStations(engine,quiz,loadModels=startModelLoading){
  let alive=true;const abort=new AbortController();
