@@ -6,8 +6,11 @@ import {EARTH_TRACK_X,EARTH_TRACK_Y,EARTH_TRACK_Z} from './level3-layout.js?v=1.
 
 // One freely moving 10 cm globe. Neither a tabletop nor a compressed orbit.
 // True circular mean orbit: the unseen Sun is more than 1 km away in this scale.
-export function buildEarthDayModel(root,images){
- const group=new THREE.Group();group.name='Erdtag · Bahn im Massstab';group.position.set(EARTH_TRACK_X,EARTH_TRACK_Y,EARTH_TRACK_Z);root.add(group);
+export function buildEarthDayModel(root,images,{x=EARTH_TRACK_X,y=EARTH_TRACK_Y,z=EARTH_TRACK_Z,yaw=0}={}){
+ const group=new THREE.Group();group.name='Erdtag · Bahn im Massstab';group.position.set(x,y,z);group.rotation.y=yaw;root.add(group);
+ // The lighting shader uses world-space normals. Rotate only its light vector;
+ // the reference rays, ghosts, trajectory and Earth spin remain in local space.
+ const worldSun=dir=>dir.clone().applyAxisAngle(V(0,1,0),yaw);
  const r=MODEL_EARTH_DIAMETER/2,earth=new THREE.Group();earth.name='Erde · Ø 10 cm';group.add(earth);
  const tilt=new THREE.Group();tilt.quaternion.setFromAxisAngle(V(0,1,0),EARTH_AXIS_AZIMUTH).multiply(new THREE.Quaternion().setFromAxisAngle(V(1,0,0),EARTH_OBLIQUITY));earth.add(tilt);
  const spin=new THREE.Group();tilt.add(spin);
@@ -78,7 +81,7 @@ export function buildEarthDayModel(root,images){
    ghost.getObjectByName(referenceRay.name)?.removeFromParent();
    const ghostTilt=ghost.children[0],ghostSpin=ghostTilt.children[0];ghostSpin.rotation.y=pose.spinAngle;
    ghost.traverse(o=>{o.raycast=()=>{};if(!o.isMesh)return;
-    if(o.geometry===globe.geometry){o.material=litMaterial(images.day,{cloud:images.cloud,earth:true});o.material.transparent=true;o.material.depthWrite=false;o.material.uniforms.alpha.value=.53;o.material.uniforms.sunDir.value.copy(sun);}
+    if(o.geometry===globe.geometry){o.material=litMaterial(images.day,{cloud:images.cloud,earth:true});o.material.transparent=true;o.material.depthWrite=false;o.material.uniforms.alpha.value=.53;o.material.uniforms.sunDir.value.copy(worldSun(sun));}
     else{ o.material=o.material.clone();o.material.transparent=true;o.material.opacity=.78;o.material.depthWrite=false; }
    });
    holder.add(ghost);
@@ -103,7 +106,7 @@ export function buildEarthDayModel(root,images){
  let elapsed=0,phase='idle',started=false,lastAudioTime=0;
  function sync(){
   const st=earthDayState(elapsed),p=earthTrack(st.orbit),sunDirection=V(Math.cos(st.orbit),0,-Math.sin(st.orbit));earth.position.set(p.x,0,p.z);
-  spin.rotation.y=st.spinAngle;material.uniforms.sunDir.value.copy(sunDirection);
+  spin.rotation.y=st.spinAngle;material.uniforms.sunDir.value.copy(worldSun(sunDirection));
   const side=V(Math.sin(st.orbit),0,Math.cos(st.orbit)),up=V(0,1,0),a=earth.position;let i=0;
   const put=v=>{arr[i++]=v.x;arr[i++]=v.y;arr[i++]=v.z;};
   for(const h of offsets)for(const w of offsets){
