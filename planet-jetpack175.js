@@ -198,12 +198,13 @@ export function installJetpack(engine,root,collision,{halfX,halfZ,dock=JETPACK_D
    camera.updateMatrixWorld(true);
   };
   engine.surfaceJump=()=>{};engine.surfaceAirborne=()=>false;
-  // In-flight exploration is separate from floor-label dragging and puzzles.
-  engine.levelInput=()=>true;
+  // Use the normal reach, picking, quiz and drag handlers while piloting.
+  // Only the automatic return manoeuvre blocks further interaction.
+  engine.levelInput=e=>mode==='returning'||!!previous?.levelInput?.(e);
   return true;
  }
  function beginReturn(){
-  if(mode!=='flying')return false;mode='returning';engine.keys.clear();waypoints=plan();lastPlan=0;hud.textContent='JETPACK · Autopilot kehrt zur Ablage zurück …';return true;
+  if(mode!=='flying')return false;if(engine.held){engine.showInteractionNotice?.('Lege zuerst den Gegenstand ab.');return false;}mode='returning';engine.keys.clear();waypoints=plan();lastPlan=0;hud.textContent='JETPACK · Autopilot kehrt zur Ablage zurück …';return true;
  }
  function finishReturn(){
   camera.position.copy(landing);camera.rotation.set(0,Math.PI,0,'YXZ');engine.yaw=Math.PI;engine.pitch=0;

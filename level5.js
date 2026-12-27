@@ -1,25 +1,26 @@
+import {BENNU_FILE,HRASCHINA_FILE,loadBennu} from './asteroid-model182.js';
 // Level 5: Meteorites and impact geology. Old Mars level is now Level 6.
 import {THREE,box,EYE} from './engine.js?v=5.25';
 import {room,V,mat,panel,question} from './astro-room.js?v=1.68';
 import {tableFrame,roundedSlab} from './lab-furniture.js?v=1.27';
 import {startModelLoading} from './model-loader.js?v=1.54';
 import {buildImpactWorld} from './impact-world.js?v=1.79';
-import {createImpactMission,random} from './impact-physics.js?v=1.70';
+import {createImpactMission} from './impact-physics.js?v=1.70';
 import {buildBarringerRelief,BARRINGER_RELIEF,reliefElevation} from './barringer-relief170.js?v=1.70';
 export const PLACEHOLDER=false;
 export const INSTRUCTIONS='Untersuche die Meteoriten und Asteroiden. Starte je einen Einschlag auf der Erde und auf dem Mond und anschliessend den Zeitverlauf an beiden Modellen. Beobachte die Unterschiede. Am Fragezeichen neben der Ausgangstür kannst du danach dein Wissen prüfen.';
 const HALF=14.4,HALFX=15,DIR='./assets/models/meteorites/';
 const EXHIBITS=[
- {name:'Eros (433)',file:DIR+'asteroid-433-eros.glb',size:1.85,x:-13.8,z:-4.3,face:Math.PI/2,width:2.9,depth:2.0,preload:true,credit:'Original-STL · Benutzerupload',info:'Eros ist ein länglicher erdnaher Asteroid. Die Raumsonde NEAR Shoemaker umkreiste ihn und landete 2001 auf seiner Oberfläche. Das Modell zeigt seine unregelmässige Form und Krater.'},
- {name:'Vesta (4)',file:DIR+'asteroid-4-vesta.glb',size:1.85,x:13.8,z:-4.3,face:-Math.PI/2,width:2.9,depth:2.0,preload:true,credit:'Original-STL · Benutzerupload',info:'Vesta ist einer der grössten Körper im Hauptasteroidengürtel. Die Raumsonde Dawn untersuchte seine Oberfläche. Ein gewaltiger Einschlag am Südpol erzeugte das Rheasilvia-Becken.'},
- {name:'Kleopatra (216)',file:'./assets/models/mars/kleopatra.glb',size:1.9,x:-13.8,z:1,face:Math.PI/2,width:2.9,depth:2.0,credit:'Vorhandenes Asteroidenmodell',info:'Kleopatra ist ein länglicher Asteroid des Hauptgürtels, dessen Form an einen Knochen erinnert. Zwei kleine Monde kreisen um ihn.'},
- {name:'Geographos (1620)',file:'./assets/models/mars/geographos.glb',size:1.9,x:13.8,z:1,face:-Math.PI/2,width:2.9,depth:2.0,credit:'Vorhandenes Asteroidenmodell',info:'Geographos ist ein länglicher erdnaher Asteroid. Asteroiden unterscheiden sich stark in Form und Oberfläche.'},
- {name:'Barringer-Krater',file:DIR+'meteor_crater__winslow_arizona.glb',size:BARRINGER_RELIEF.diameter,x:BARRINGER_RELIEF.x,z:BARRINGER_RELIEF.z,relief:true,face:0,credit:'Nate Loper · CC BY 4.0; Höhenprofil und Foto aus dem Originalmodell',info:'Der Barringer-Krater in Arizona entstand vor rund 50’000 Jahren durch den Einschlag eines Eisenmeteoriten. Der Durchmesser beträgt etwa 1,2 km. Die trockene Umgebung hat den Krater gut erhalten; dennoch verändern Verwitterung und Erosion das Gelände.'},
- {name:'Copernicus · Mond',file:DIR+'copernicus_crater_on_the_moon_ca_100_km_diam..glb',size:3.7,x:8,z:-11.8,depth:4.0,width:4.1,face:0,credit:'SebastianSosnowski · CC BY 4.0',info:'Copernicus ist ein grosser Mondkrater mit Terrassen, Zentralbergen und Auswurfstrahlen. Das ist ein anderer Krater als Linné: Am Einschlagmodell wird die Entstehung eines kleineren, einfachen Kraters veranschaulicht.'},
- {name:'Bennu (101955)',file:'./assets/models/mars/bennu.glb',size:1.55,x:-10.65,z:12.6,face:Math.PI,credit:'Bennu · Asteroidenmodell',info:'Bennu ist ein erdnaher, rund 500 m grosser Trümmerhaufen-Asteroid. Seine Form erinnert an einen Kreisel. OSIRIS-REx brachte 2023 Proben zur Erde. Ein Asteroid ist ein Körper im Weltraum, ein Meteorit ein Rest, der eine Oberfläche erreicht.'},
- {name:'Hraschina',file:DIR+'hraschina_meteorite_nhmw-min-a2.glb',size:.88,x:-3.55,z:12.6,face:Math.PI,credit:'Naturhistorisches Museum Wien · CC BY-NC 4.0',info:'Der Eisenmeteorit Hraschina fiel 1751 in Kroatien. Eisenmeteoriten bestehen vor allem aus Eisen und Nickel. Ihre Oberfläche kann Spuren der Ablation beim schnellen Atmosphäreneintritt tragen.'},
- {name:'Juncal',file:DIR+'juncal_meteorite.glb',size:.98,x:3.55,z:12.6,face:Math.PI,credit:'Sara Carena · CC BY-NC 4.0',info:'Betrachte die Form und Oberfläche des eingescannten Meteoriten Juncal. Meteoriten können steinig, metallisch oder eine Mischung aus beidem sein. Sie liefern Informationen über frühe Körper des Sonnensystems.'},
- {name:'Meteoriten-Sammlung',file:DIR+'meteorites.glb',size:2.55,x:10.65,z:12.6,face:Math.PI,width:4.1,credit:'George Hager · CC BY 4.0',info:'Vergleiche die unterschiedlich geformten Meteoriten. Eine dunkle Schmelzkruste kann beim Eintritt entstehen. Nicht jeder dunkle Stein ist jedoch ein Meteorit: Fachleute untersuchen unter anderem Zusammensetzung und innere Struktur.'}
+ {name:'Eros (433)',category:'Asteroid',file:DIR+'asteroid-433-eros.glb',size:1.85,x:-13.8,z:-4.3,face:Math.PI/2,width:2.9,depth:2.0,preload:true,credit:'Original-STL · Benutzerupload; zwei Druckhälften rekonstruiert',info:'Eros ist ein länglicher erdnaher Asteroid. Die Raumsonde NEAR Shoemaker umkreiste ihn und landete 2001 auf seiner Oberfläche. Das Modell zeigt seine unregelmässige Form und Krater.'},
+ {name:'Vesta (4)',category:'Asteroid',file:DIR+'asteroid-4-vesta.glb',size:1.85,x:13.8,z:-4.3,face:-Math.PI/2,width:2.9,depth:2.0,preload:true,credit:'Original-STL · Benutzerupload',info:'Vesta ist einer der grössten Körper im Hauptasteroidengürtel. Die Raumsonde Dawn untersuchte seine Oberfläche. Ein gewaltiger Einschlag am Südpol erzeugte das Rheasilvia-Becken.'},
+ {name:'Kleopatra (216)',category:'Asteroid',file:'./assets/models/mars/kleopatra.glb',size:1.9,x:-13.8,z:1,face:Math.PI/2,width:2.9,depth:2.0,credit:'Vorhandenes Asteroidenmodell',info:'Kleopatra ist ein länglicher Asteroid des Hauptgürtels, dessen Form an einen Knochen erinnert. Zwei kleine Monde kreisen um ihn.'},
+ {name:'Geographos (1620)',category:'Asteroid',file:'./assets/models/mars/geographos.glb',size:1.9,x:13.8,z:1,face:-Math.PI/2,width:2.9,depth:2.0,credit:'Vorhandenes Asteroidenmodell',info:'Geographos ist ein länglicher erdnaher Asteroid. Asteroiden unterscheiden sich stark in Form und Oberfläche.'},
+ {name:'Barringer-Krater',category:'Einschlagkrater · Erde',file:DIR+'meteor_crater__winslow_arizona.glb',size:BARRINGER_RELIEF.diameter,x:BARRINGER_RELIEF.x,z:BARRINGER_RELIEF.z,relief:true,face:0,credit:'Nate Loper · CC BY 4.0; Höhenprofil und Foto aus dem Originalmodell',info:'Der Barringer-Krater in Arizona entstand vor rund 50’000 Jahren durch den Einschlag eines Eisenmeteoriten. Der Durchmesser beträgt etwa 1,2 km. Die trockene Umgebung hat den Krater gut erhalten; dennoch verändern Verwitterung und Erosion das Gelände.'},
+ {name:'Copernicus · Mond',category:'Einschlagkrater · Mond',file:DIR+'copernicus_crater_on_the_moon_ca_100_km_diam..glb',size:3.7,x:8,z:-11.8,depth:4.0,width:4.1,face:0,credit:'SebastianSosnowski · CC BY 4.0',info:'Copernicus ist ein grosser Mondkrater mit Terrassen, Zentralbergen und Auswurfstrahlen. Das ist ein anderer Krater als Linné: Am Einschlagmodell wird die Entstehung eines kleineren, einfachen Kraters veranschaulicht.'},
+ {name:'Bennu (101955)',category:'Asteroid',file:BENNU_FILE,stl:true,preload:true,size:1.55,x:-10.65,z:12.6,face:Math.PI,credit:'Bennu · Original-STL wie in Level 1',info:'Bennu ist ein erdnaher, rund 500 m grosser Trümmerhaufen-Asteroid. Seine Form erinnert an einen Kreisel. OSIRIS-REx brachte 2023 Proben zur Erde. Ein Asteroid ist ein Körper im Weltraum, ein Meteorit ein Rest, der eine Oberfläche erreicht.'},
+ {name:'Hraschina',category:'Eisenmeteorit',file:HRASCHINA_FILE,size:.88,x:-3.55,z:12.6,face:Math.PI,credit:'Naturhistorisches Museum Wien · CC BY-NC 4.0',info:'Der Eisenmeteorit Hraschina fiel 1751 in Kroatien. Eisenmeteoriten bestehen vor allem aus Eisen und Nickel. Ihre Oberfläche kann Spuren der Ablation beim schnellen Atmosphäreneintritt tragen.'},
+ {name:'Juncal',category:'Meteorit',file:DIR+'juncal_meteorite.glb',size:.98,x:3.55,z:12.6,face:Math.PI,credit:'Sara Carena · CC BY-NC 4.0',info:'Betrachte die Form und Oberfläche des eingescannten Meteoriten Juncal. Meteoriten können steinig, metallisch oder eine Mischung aus beidem sein. Sie liefern Informationen über frühe Körper des Sonnensystems.'},
+ {name:'Meteoriten-Sammlung',category:'Meteoriten',file:DIR+'meteorites.glb',size:2.55,x:10.65,z:12.6,face:Math.PI,width:4.1,credit:'George Hager · CC BY 4.0',info:'Vergleiche die unterschiedlich geformten Meteoriten. Eine dunkle Schmelzkruste kann beim Eintritt entstehen. Nicht jeder dunkle Stein ist jedoch ein Meteorit: Fachleute untersuchen unter anderem Zusammensetzung und innere Struktur.'}
 ];
 const ITEMS=[
  question('Wo liegt der Hauptasteroidengürtel?',['Zwischen Venus und Erde','Zwischen Mars und Jupiter','Zwischen Jupiter und Saturn','Jenseits der Neptunbahn'],1),
@@ -29,12 +30,6 @@ const ITEMS=[
  question('Was bezeichnet man als Meteoriten?',['Einen glühenden Lichtstreifen der Atmosphäre','Den ursprünglichen Himmelskörper vor dem Eintritt','Einen Rest eines natürlichen Weltraumkörpers, der die Oberfläche erreicht','Die ringförmige Aufwölbung um einen Einschlagkrater'],2)
 ];
 function shuffled(o){const a=[...o.options];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return {...o,options:a};}
-function fallbackBennu(pivot){
- const g=new THREE.SphereGeometry(1,56,32),p=g.attributes.position,r=random(159);
- for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i),a=Math.atan2(z,x),lat=Math.asin(Math.max(-1,Math.min(1,y)));const rad=(1.04-.28*Math.abs(Math.sin(lat)))*(1+.047*Math.sin(a*9+lat*12)+.025*Math.cos(a*17-lat*13));p.setXYZ(i,x*rad,y*.76*rad,z*rad);}
- g.computeVertexNormals();g.computeBoundingBox();const t=new THREE.TextureLoader().load('./assets/impact/moon-soil.webp');t.colorSpace=THREE.SRGBColorSpace;const m=new THREE.MeshStandardMaterial({map:t,color:0x8b8881,roughness:.98});const mesh=new THREE.Mesh(g,m);mesh.scale.setScalar(.72);mesh.position.y=-g.boundingBox.min.y*.72;mesh.castShadow=mesh.receiveShadow=true;pivot.add(mesh);
- const rock=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,0),m,190),dummy=new THREE.Object3D();for(let i=0;i<rock.count;i++){const a=r()*Math.PI*2,lat=Math.asin(r()*2-1),rad=(1.04-.28*Math.abs(Math.sin(lat)))*(1+.047*Math.sin(a*9+lat*12)+.025*Math.cos(a*17-lat*13));dummy.position.set(.72*rad*Math.cos(lat)*Math.cos(a),mesh.position.y+.72*.76*rad*Math.sin(lat),.72*rad*Math.cos(lat)*Math.sin(a));dummy.rotation.set(r()*6,r()*6,r()*6);dummy.scale.setScalar(.012+.04*r()**3);dummy.updateMatrix();rock.setMatrixAt(i,dummy.matrix);}rock.castShadow=true;pivot.add(rock);return [mesh,rock];
-}
 // A large readable exhibition card, not the tiny generic error popup.
 // Pause player controls while reading and restore pointer lock on closing.
 function openExhibitInfo(engine,meta,loaded){
@@ -43,7 +38,7 @@ function openExhibitInfo(engine,meta,loaded){
  const dialog=document.createElement('dialog');
  dialog.setAttribute('aria-label',meta.name);
  Object.assign(dialog.style,{boxSizing:'border-box',width:'min(790px, 91vw)',maxWidth:'91vw',maxHeight:'86vh',padding:'clamp(24px, 4vw, 46px)',background:'#edf0ec',color:'#19252c',border:'1px solid #8f9ca1',borderRadius:'12px',boxShadow:'0 18px 70px #0009',overflow:'auto',fontFamily:'system-ui, sans-serif'});
- const title=document.createElement('h1');title.textContent=meta.name;Object.assign(title.style,{fontSize:'clamp(26px, 3.3vw, 40px)',margin:'0 0 24px',lineHeight:'1.13',fontWeight:'650'});
+ const title=document.createElement('h1');title.textContent=meta.category+' · '+meta.name;Object.assign(title.style,{fontSize:'clamp(26px, 3.3vw, 40px)',margin:'0 0 24px',lineHeight:'1.13',fontWeight:'650'});
  const copy=document.createElement('p');copy.textContent=meta.info;Object.assign(copy.style,{fontSize:'clamp(19px, 2vw, 24px)',lineHeight:'1.65',margin:'0 0 26px'});
  const credit=document.createElement('p');credit.textContent='3D-Modell: '+meta.credit+(loaded?'':' · Originalmodell wird geladen oder ist nicht verfügbar');Object.assign(credit.style,{fontSize:'14px',color:'#647177',margin:'0 0 24px',lineHeight:'1.5'});
  const closeButton=document.createElement('button');closeButton.type='button';closeButton.textContent='Schliessen';Object.assign(closeButton.style,{background:'#203b46',color:'#fff',border:'none',borderRadius:'6px',padding:'12px 25px',fontSize:'17px',cursor:'pointer'});
@@ -54,7 +49,7 @@ function openExhibitInfo(engine,meta,loaded){
 }
 function makeRelief(engine,root,meta){
  const relief=buildBarringerRelief(root),group=relief.root,r=relief.radius;
- const label=panel(1.20,.22,meta.name);label.refresh(meta.name,'#e7e2d5','#20313a');
+ const label=panel(1.20,.22,meta.name);label.refresh([meta.category,meta.name],'#e7e2d5','#20313a');
  label.mesh.rotation.x=-Math.PI/2;label.mesh.position.set(0,Math.max(reliefElevation(-.60,r-.36),reliefElevation(0,r-.36),reliefElevation(.60,r-.36))+.03,r-.36);group.add(label.mesh);
  const l=new THREE.SpotLight(0xfff4df,175,12,.72,.30,1.6);l.position.set(1.0,5.8,1.9);l.target.position.set(0,.65,0);group.add(l,l.target);
  const show=()=>openExhibitInfo(engine,meta,true);
@@ -81,7 +76,7 @@ function makeExhibit(engine,root,meta){
  const pivot=new THREE.Group();pivot.name=meta.name+' · drehbares 3D-Modell';pivot.position.y=.054;stage.add(pivot);
  // Single flat placard. Both the model and the card open the same large text.
  const labelW=Math.min(1.73,w-.66),label=panel(labelW,.30,meta.name);
- label.refresh(meta.name,'#e7e2d5','#20313a');label.mesh.rotation.x=-Math.PI/2;label.mesh.position.set(-.11,h+.010,d/2-.175);group.add(label.mesh);
+ label.refresh([meta.category,meta.name],'#e7e2d5','#20313a');label.mesh.rotation.x=-Math.PI/2;label.mesh.position.set(-.11,h+.010,d/2-.175);group.add(label.mesh);
  const labelBack=roundedSlab(labelW+.018,.012,.315,mat(0x6a716f,{roughness:.7}),.018);labelBack.position.set(-.11,h+.002,d/2-.175);group.add(labelBack);
  let rotating=false;
  const red=mat(0xb82125,{roughness:.33,metalness:.06,emissive:0x450704,emissiveIntensity:.12});
@@ -90,9 +85,8 @@ function makeExhibit(engine,root,meta){
  const knob=new THREE.Mesh(new THREE.CylinderGeometry(.075,.078,.042,40),red);knob.position.y=.036;key.add(knob);
  const icon=panel(.102,.102,'↻');icon.refresh('↻','#b82125','#ffffff');icon.mesh.rotation.x=-Math.PI/2;icon.mesh.position.y=.058;key.add(icon.mesh);
  const light=new THREE.SpotLight(0xfff7e7,38,5.7,.67,.35,1.8);light.position.set(0,3.35,1.22);light.target.position.set(0,1.05,-.16);group.add(light,light.target);
- let fallback=null;
- const ex={meta:{...meta,fit:'horizontal',lifeSize:true,groundModel:true},pivot,group,key,label:label.mesh,stageRadius:r,started:false,loaded:false,rotating:false,status:{refresh(message,error){if(error)label.refresh([meta.name,fallback?'Formmodell':'Originalmodell fehlt'],'#eee8db','#382c29');else label.refresh(meta.name,'#e7e2d5','#20313a');}},onModelLoaded(gltf){
-  if(fallback){fallback.forEach(o=>{o.removeFromParent();o.geometry.dispose();});fallback[0].material.map.dispose();fallback[0].material.dispose();fallback=null;}
+
+ const ex={meta:{...meta,fit:'horizontal',lifeSize:true,groundModel:true},pivot,group,key,label:label.mesh,stageRadius:r,started:false,loaded:false,rotating:false,status:{refresh(message,error){if(error)label.refresh([meta.category,meta.name,'Originalmodell fehlt'],'#eee8db','#382c29');else label.refresh([meta.category,meta.name],'#e7e2d5','#20313a');}},onModelLoaded(gltf){
   // A rotating rectangular GLB must also fit diagonally. The actual bound,
   // not the filename or a fixed guessed scale, determines safe clearance.
   const holder=ex.modelHolder;holder.updateWorldMatrix(true,true);pivot.updateWorldMatrix(true,true);
@@ -101,16 +95,10 @@ function makeExhibit(engine,root,meta){
   holder.scale.multiplyScalar(k);holder.position.multiplyScalar(k);ex.modelScale*=k;
   gltf.scene.traverse(o=>{if(o.isMesh){o.raycast=THREE.Mesh.prototype.raycast;o.castShadow=true;o.receiveShadow=true;for(const m of Array.isArray(o.material)?o.material:[o.material])if(m?.isMeshStandardMaterial){m.envMapIntensity=1.20;if(m.metalness>.5)m.roughness=Math.max(m.roughness,.21);}}});
  },toggle(){rotating=!rotating;ex.rotating=rotating;red.emissiveIntensity=rotating?.85:.12;knob.position.y=rotating?.031:.036;},update(dt){if(rotating)pivot.rotation.y=(pivot.rotation.y+dt*.48)%(Math.PI*2);}};
- const show=()=>openExhibitInfo(engine,meta,ex.loaded||!!fallback);
+ const show=()=>openExhibitInfo(engine,meta,ex.loaded);
  engine.register(pivot,{solid:false,interactive:true,hoverHint:meta.name+' · Informationen',onClick:show,interactionReach:2.7});
  engine.register(label.mesh,{solid:false,interactive:true,hoverHint:meta.name+' · Informationen',onClick:show});
  engine.register(key,{solid:false,interactive:true,hoverHint:'Exponat drehen / anhalten',onClick:()=>ex.toggle()});
- // If the Bennu download is unavailable, use a clearly identified form model.
- if(meta.name.startsWith('Bennu')){
-  fallback=fallbackBennu(pivot);const k=Math.min(1,(r-.055)/.81);
-  fallback[0].scale.multiplyScalar(k);fallback[0].position.multiplyScalar(k);
-  const d=new THREE.Object3D();for(let i=0;i<fallback[1].count;i++){const m=new THREE.Matrix4();fallback[1].getMatrixAt(i,m);m.decompose(d.position,d.quaternion,d.scale);d.position.multiplyScalar(k);d.scale.multiplyScalar(k);d.updateMatrix();fallback[1].setMatrixAt(i,d.matrix);}fallback[1].instanceMatrix.needsUpdate=true;
- }
  // Only the furniture itself collides. Lamps/model bounding boxes must not
  // create oversized invisible obstacles in the aisle.
  group.updateWorldMatrix(true,true);const bound=new THREE.Box3(new THREE.Vector3(-w/2,0,-d/2),new THREE.Vector3(w/2,h,d/2));bound.applyMatrix4(group.matrixWorld);engine.furniture.push(bound);
@@ -161,7 +149,7 @@ export function buildLevel(engine){
  const mission=createImpactMission();
  const worlds=['earth','moon'].map((kind,i)=>buildImpactWorld(engine,root,kind,{x:i?6.35:-6.35,z:0,onObserved:k=>mission.mark(k),onWeathered:k=>mission.weather(k)}));
  const exhibits=EXHIBITS.map(m=>m.relief?makeRelief(engine,root,m):makeExhibit(engine,root,m));
- let pending=null,disposed=false,passed=false,clock=0;
+ let pending=null,disposed=false,passed=false,clock=0;const stlAbort=new AbortController();
  const terminal=new THREE.Group();terminal.position.set(2.45,1.50,-HALF+.20);root.add(terminal);
  terminal.add(box(.62,.64,.10,mat(0x263842),0,0,-.045));
  const quizFace=panel(.48,.48,'?');quizFace.mesh.position.z=.025;terminal.add(quizFace.mesh);
@@ -190,9 +178,16 @@ export function buildLevel(engine){
   if(!passed)quizColor.color.setRGB(.35+.15*Math.sin(clock*3),.64+.20*Math.sin(clock*3),1);
   if(disposed||pending)return;const p=engine.camera.position;
   const next=exhibits.filter(e=>!e.started&&(e.meta.preload||Math.hypot(p.x-e.meta.x,p.z-e.meta.z)<6.5)).sort((a,b)=>Math.hypot(p.x-a.meta.x,p.z-a.meta.z)-Math.hypot(p.x-b.meta.x,p.z-b.meta.z))[0];
-  if(next){next.started=true;const loading=startModelLoading([next],{concurrency:1,decoderWorkers:1});pending=loading;loading.settled.finally(()=>{if(pending===loading)pending=null;});}
+  if(next){next.started=true;
+   if(next.meta.stl){
+    const loading={stop:()=>stlAbort.abort()};pending=loading;
+    loadBennu(next.pivot,{size:next.meta.size,maxDiameter:2*(next.stageRadius-.055),maxHeight:1.95,signal:stlAbort.signal,alive:()=>!disposed}).then(mesh=>{
+     if(mesh&&!disposed){next.loaded=true;next.status.refresh(next.meta.credit);}
+    }).catch(error=>{if(!disposed){next.status.refresh(error.message,true);console.error(error);}}).finally(()=>{if(pending===loading)pending=null;});
+   }else{const loading=startModelLoading([next],{concurrency:1,decoderWorkers:1});pending=loading;loading.settled.finally(()=>{if(pending===loading)pending=null;});}
+  }
  }
  const previousFrame=engine.surfaceFrame;engine.surfaceFrame=dt=>{previousFrame?.(dt);if(engine.dialogOpen||engine.state!=='playing')worlds.forEach(w=>w.pauseAudio(true));};
- engine.setUpdate(update);engine.setCleanup(()=>{disposed=true;pending?.stop();worlds.forEach(w=>w.dispose());exhibits.forEach(e=>e.dispose?.());restoreReflections();restore();});
+ engine.setUpdate(update);engine.setCleanup(()=>{disposed=true;stlAbort.abort();pending?.stop();worlds.forEach(w=>w.dispose());exhibits.forEach(e=>e.dispose?.());restoreReflections();restore();});
  return {root,mission,worlds,exhibits,update};
 }

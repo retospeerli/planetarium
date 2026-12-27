@@ -1,6 +1,6 @@
 // Model dimensions in metres. The two table families use separate scales;
 // within each family, mean planetary diameters retain their true proportions.
-import {RADII,SIZE_SCALE,HALF,ROW_Y,ROW_Z} from './solar-mission.js?v=1.59';
+import {RADII,SIZE_SCALE,HALF,ROW_Y,ROW_Z} from './solar-mission.js?v=1.82';
 export const ROCKY_EARTH_DIAMETER=.30;
 export const GIANT_JUPITER_DIAMETER=1.05;
 const rocky=new Set(['Mercury','Venus','Earth','Mars']);

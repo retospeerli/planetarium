@@ -1,7 +1,7 @@
 // Shared room architecture. The left-hand station remains the original Earth-day
 // experiment; the full listening/quiz row now includes Earth in its true order.
 import {MODEL_ORBIT_LENGTH} from './earth-day-physics.js?v=1.44';
-import {STATION_KEYS,HALF,HALF_DEPTH} from './solar-mission.js?v=1.59';
+import {STATION_KEYS,HALF,HALF_DEPTH} from './solar-mission.js?v=1.82';
 export const EARTH_TRACK_X=-HALF+.54,EARTH_TRACK_Y=1.52,EARTH_TRACK_Z=-MODEL_ORBIT_LENGTH/2;
 export const EARTH_DESK=Object.freeze({key:"Earth",x:-HALF+1.10,z:EARTH_TRACK_Z-2.0,yaw:Math.PI/2});
 export const QUIZ_WALL_X=HALF-1.10,QUIZ_TABLE_Z=Object.freeze([-14.4,-10.8,-7.2,-3.6,0,3.6,7.2,10.8,14.4]);
