@@ -1,20 +1,22 @@
 import {EARTH_WATER_GLSL} from './earth-textures-v168.js';
-import {createISSTextures} from './iss-earth171.js?v=1.71';
+import {createISSTextures} from './iss-earth172.js?v=1.72';
 import {THREE} from './engine.js?v=5.25';
 import {EARTH_RADIUS,orbitFrame} from './orbit-physics.js?v=1.60';
 
 // Ray-traced Earth in Earth radii, independent of the metre-scale spacecraft.
 // True apparent angular size and moving LVLH orbit frame, without depth precision loss.
-export function createOrbitSky(root,renderer){
- const earthTextures=createISSTextures(renderer);
- const {day,cloud}=earthTextures;
- const u={dayMap:{value:day},cloudMap:{value:cloud},originEarth:{value:new THREE.Vector3(0,1.066,0)},basis:{value:new THREE.Matrix3()},sunDir:{value:new THREE.Vector3(1,0,0)},spin:{value:0},sunRadius:{value:.00465}};
+export function createOrbitSky(root,renderer,streamOptions){
+ const earthTextures=createISSTextures(renderer,streamOptions);
+ const {day,cloud,stream}=earthTextures;
+ const u={dayMap:{value:day},cloudMap:{value:cloud},hiTiles:{value:stream.array},tileLookup:{value:stream.lookup},originEarth:{value:new THREE.Vector3(0,1.066,0)},basis:{value:new THREE.Matrix3()},sunDir:{value:new THREE.Vector3(1,0,0)},spin:{value:0},sunRadius:{value:.00465}};
  const material=new THREE.ShaderMaterial({uniforms:u,side:THREE.BackSide,depthWrite:false,depthTest:false,toneMapped:false,
  vertexShader:`varying vec3 ray;void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
  fragmentShader:`
  precision highp float;
  varying vec3 ray;
- uniform sampler2D dayMap,cloudMap;
+ uniform sampler2D dayMap,cloudMap,tileLookup;
+ precision highp sampler2DArray;
+ uniform sampler2DArray hiTiles;
  uniform vec3 originEarth,sunDir;
  uniform mat3 basis;
  uniform float spin,sunRadius;
@@ -34,7 +36,21 @@ export function createOrbitSky(root,renderer){
  vec3 sampleSurface(vec2 uv){
    vec2 dx=dFdx(uv),dy=dFdy(uv);
    dx.x-=floor(dx.x+.5);dy.x-=floor(dy.x+.5);
-   return textureGrad(dayMap,uv,dx,dy).rgb;
+   vec3 overview=textureGrad(dayMap,uv,dx,dy).rgb;
+   vec2 pix=clamp(vec2(uv.x,1.-uv.y)*vec2(21600.,10800.),vec2(0.),vec2(21599.998,10799.998));
+   ivec2 tile=ivec2(floor(pix/1200.));
+   vec4 info=texelFetch(tileLookup,tile,0);
+   float layer=floor(info.r*255.+.5)-1.;
+   // At high minification the lower, whole-world mipmapped overview is
+   // correct; native-resolution tiles are for the magnified surface.
+   float footprint=max(length(dx*vec2(21600.,10800.)),length(dy*vec2(21600.,10800.)));
+   float hiWeight=(1.-smoothstep(1.0,3.0,footprint))*info.g;
+   if(layer>=0.&&hiWeight>.001){
+     vec2 tileUV=(pix-vec2(tile)*1200.+8.)/1216.;
+     vec3 detail=texture(hiTiles,vec3(tileUV,layer)).rgb;
+     return mix(overview,detail,hiWeight);
+   }
+   return overview;
  }
  float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453123);}
  vec3 stars(vec3 dir){
@@ -86,10 +102,10 @@ export function createOrbitSky(root,renderer){
    #include <colorspace_fragment>
  }`});
  const sky=new THREE.Mesh(new THREE.SphereGeometry(1400,48,32),material);sky.frustumCulled=false;sky.renderOrder=-10000;root.add(sky);
- return {update(site,t,camera){
+ return {stream,update(site,t,camera){
   const f=orbitFrame(site,t);sky.position.copy(camera.position);
   u.originEarth.value.copy(camera.position).divideScalar(EARTH_RADIUS).y+=f.distance/EARTH_RADIUS;
   u.basis.value.set(f.x[0],f.y[0],f.z[0],f.x[1],f.y[1],f.z[1],f.x[2],f.y[2],f.z[2]);
-  u.sunDir.value.fromArray(f.sun);u.spin.value=f.rotation;u.sunRadius.value=f.sunRadius??.00465;return f;
+  u.sunDir.value.fromArray(f.sun);u.spin.value=f.rotation;u.sunRadius.value=f.sunRadius??.00465;stream.update(u.originEarth.value,u.basis.value,u.spin.value,camera);return f;
  },dispose(){earthTextures.dispose();material.dispose();sky.geometry.dispose();}};
 }

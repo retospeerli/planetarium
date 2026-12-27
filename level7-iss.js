@@ -2,9 +2,9 @@ import {createOrbitLighting} from './orbit-lighting.js?v=1.63';
 import {THREE} from './engine.js?v=5.25';
 import {startModelLoading} from './model-loader.js?v=1.15';
 import {ORBITS,angularEarthDiameter} from './orbit-physics.js?v=1.60';
-import {createOrbitSky} from './orbit-sky.js?v=1.71';
+import {createOrbitSky} from './orbit-sky.js?v=1.72';
 
-export {preloadISSImages as preloadLevel} from './iss-earth171.js?v=1.71';
+export {preloadISSImages as preloadLevel} from './iss-earth172.js?v=1.72';
 
 export const INSTRUCTIONS='Du erreichst die ISS in einer Dragon-Kapsel. Im All fliegst du mit W genau in Blickrichtung, mit A/D und R/F seitlich bzw. auf und ab; S rückwärts. Q/E rollen um deine Längsachse. Untersuche sechs Raumfahrzeuge: ausrichten, bis auf 13 m heranfliegen, anklicken. N führt zum nächsten Ziel, 1–6 wählen direkt. Kehre anschliessend zur Dragon zurück. Alle Informationen stehen im blauen Helm-HUD.';
 export const PLACEHOLDER=false;

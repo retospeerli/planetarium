@@ -139,7 +139,7 @@
         <h2>Entwicklermodus · Levelwahl</h2>
         <label for="masterLevel">Raum</label>
         <select id="masterLevel" style="width:100%;padding:10px;font:inherit;background:#20333e;color:white;border:1px solid #657b83;border-radius:8px">
-          <option value="0">0 · Tutorial und Ausstellung</option><option value="1">1 · Erde, Sonne und Mond</option><option value="2">2 · Planetarium</option><option value="3">3 · Sonnensystem</option><option value="4">4 · Mond / Apollo</option><option value="5">5 · Meteoriten und Asteroiden</option><option value="6">6 · Mars</option><option value="7">7 · ISS</option><option value="8">Finale · Schwarzes Loch</option>
+          <option value="0">0 · Tutorial und Ausstellung</option><option value="1">1 · Erde, Sonne und Mond</option><option value="2">2 · Planetarium</option><option value="3">3 · Sonnensystem</option><option value="4">4 · Mond / Apollo</option><option value="5">5 · Meteoriten und Asteroiden</option><option value="6">6 · Mars</option><option value="7">7 · ISS</option><option value="8">Finale · Galaxie, Schwarzes Loch und Kollision</option>
         </select>
         <button type="submit">Raum direkt betreten</button>
         <button type="button" class="secondary" id="masterLogout">Entwicklermodus beenden</button>
@@ -258,7 +258,7 @@
       preloadEarthImages().catch(()=>{});
       const levelResults = await Promise.allSettled([
         import('./level0.js?v=1.68'), import('./level1.js?v=1.69'), import('./level2.js?v=1.68'),
-        import('./level3.js?v=1.68'), import('./level4.js?v=1.70'), import('./level5.js?v=1.70'), import('./level6.js?v=1.68'), import('./level7-iss.js?v=1.71'), import('./level8.js?v=1.59')
+        import('./level3.js?v=1.68'), import('./level4.js?v=1.70'), import('./level5.js?v=1.70'), import('./level6.js?v=1.68'), import('./level7-iss.js?v=1.72'), import('./level8.js?v=1.72')
       ]);
       const levelModules = levelResults.map(result=>result.status==='fulfilled'?result.value:null);
       const LEVEL_BUILDERS = Object.freeze(levelModules.map((module, number) => {
@@ -477,7 +477,7 @@
         const revisiting=level===LEVEL_COUNT&&!reward;
         $('successTag').textContent=reward?'Alle acht Level bestanden':level===0?'Ausstellung besucht':`Labor ${level} von ${LEVEL_COUNT} geschafft`;
         $('successTitle').textContent=reward?'Du hast alle Labore geschafft!':'Du hast das Labor verlassen!';
-        $('successText').textContent=reward?'Deine Belohnung wartet: Betritt das Finale und erkunde das Schwarze Loch.':revisiting?`Noch nicht abgeschlossen: Level ${progress.missing.join(', ')}. Hole diese Räume nach, um die Belohnung freizuschalten.`:`Dein Zugangscode für Labor ${successor}:`;
+        $('successText').textContent=reward?'Deine Belohnung wartet: Betritt das Finale und erkunde die Galaxie, das Schwarze Loch und die Galaxienkollision.':revisiting?`Noch nicht abgeschlossen: Level ${progress.missing.join(', ')}. Hole diese Räume nach, um die Belohnung freizuschalten.`:`Dein Zugangscode für Labor ${successor}:`;
         const showCode=!reward&&successor>0;
         $('codeBlock').hidden=!showCode;
         $('nextCode').textContent=showCode?codeForLevel(successor,player):'';

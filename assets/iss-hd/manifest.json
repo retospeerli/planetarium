@@ -1,0 +1,13 @@
+{
+  "source": "world.200405.3x21600x10800.jpg",
+  "sha256": "0de40c868680ab9e86fef42406d76386b243b32444ff50edfd406b296638c206",
+  "width": 21600,
+  "height": 10800,
+  "tile": 1200,
+  "gutter": 8,
+  "cols": 18,
+  "rows": 9,
+  "count": 162,
+  "lossless": true,
+  "tileBytes": 69452808
+}
