@@ -281,7 +281,7 @@ export function buildCobot(k,bench,status){
  // The initial rest pose is the same as the first planned pose; no jump
  // when the student starts the programme.
  pose(solve(park),park);
- return {root,joints,tip,get panels(){return panels;},get angles(){return lastPose.slice();},get target(){return lastTarget.clone();},start,update(dt){
+ return {root,joints,tip,get panels(){return panels;},get angles(){return lastPose.slice();},get actuatorPose(){return [...lastPose,jaws[0].position.x*20,socketCap.rotation.y];},get target(){return lastTarget.clone();},start,update(dt){
   if(!job)return;
   // Advance in small time slices, keeping the actual six-axis FK and IK
   // consistent at every displayed frame. 

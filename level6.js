@@ -1,8 +1,8 @@
 import {marsSoilType,marsDuneHeight} from './mars-geology.js?v=1.67';
 import {createMarsLightBudget,createMarsColliderIndex,createMarsHoverBudget} from './mars-performance.js?v=1.67';
-import {createMarsSound} from './mars-sound.js?v=1.67';
+import {createMarsSound} from './mars-sound.js?v=1.74';
 import {CABIN,atmosphereRows,createMarsAtmosphere} from './mars-atmosphere.js?v=1.46';
-import {buildCobot,openProgram} from './mars-cobot.js?v=1.67';
+import {buildCobot,openProgram} from './mars-cobot.js?v=1.74';
 import {THREE,EYE} from './engine.js?v=5.25';
 import {createMastAnimation,MAST_END} from './perseverance-mast.js?v=1.43';
 import {MARS_EXHIBITS} from './exhibits.js?v=1.09';
@@ -173,9 +173,9 @@ export function buildLevel(engine){
   if(layout.name==='Sojourner')sojournerEx=ex;if(layout.name==='Perseverance')mastEx=ex;
   ex.deferred=true;ex.pivot.visible=false;ex.status.message='Rover wird während des Aufenthalts im Schutzraum vorbereitet.';deferredRovers.push(ex);objects.push(ex);
  }
- let cobotMoving=false;
+ let cobotMoving=false,cobotSpeed=0;
  function updateSojourner(dt){
-  cobotMoving=false;
+  cobotMoving=false;cobotSpeed=0;
   if(!sojournerEx?.loaded)return;const rover=sojournerEx.pivot;
   if(groundDrop){groundDrop.t+=dt;rover.position.copy(groundDrop.from).lerp(groundDrop.to,THREE.MathUtils.smoothstep(groundDrop.t,0,.55));if(groundDrop.t>=.55){sound.contact('drop');groundDrop=null;restoreCollider(sojournerEx);mission.roverPosition={x:rover.position.x,z:rover.position.z};}return;}
   if(programClose&&!engine.dialogOpen)programClose=null;
@@ -187,7 +187,7 @@ export function buildLevel(engine){
    dropTime=Math.min(.55,dropTime+dt);rover.position.copy(dropStart).lerp(dock,THREE.MathUtils.smoothstep(dropTime,0,.55));rover.rotation.y=PI;
    if(dropTime>=.55){sound.contact('drop');dropStart=null;if(sojournerEx.proxy?.userData.savedRaycast)sojournerEx.proxy.raycast=sojournerEx.proxy.userData.savedRaycast;}
   }
-  if(mission.sojourner==='repairing'){const before=cobot.angles;cobot.update(dt);cobotMoving=cobot.angles.some((a,i)=>Math.abs(a-before[i])>1e-5);lampMat.emissiveIntensity=1.0+.6*Math.sin(performance.now()/100);}
+  if(mission.sojourner==='repairing'){const before=cobot.actuatorPose;cobot.update(dt);const change=cobot.actuatorPose.map((a,i)=>Math.abs(a-before[i]));cobotSpeed=Math.max(...change)/Math.max(.001,dt);cobotMoving=change.some(a=>a>1e-5);lampMat.emissiveIntensity=1.0+.6*Math.sin(performance.now()/100);}
   else if(mission.sojourner!=='repaired')status.set('ROVER · SERVICE',[mission.sojourner==='bench'?'COBOT PROGRAMMIEREN':'SOJOURNER','SERVICEBEREITSCHAFT']);
 
  }
@@ -243,7 +243,7 @@ export function buildLevel(engine){
   },
   doors:()=>[...base.air.doors.map((door,i)=>({door,position:V(0,FLOOR+1.35,i?LOCK.inner:LOCK.outer),inner:!!i,cycle:base.air.cycle})),...greenhouses.access.flatMap(a=>a.air.doors.map((door,i)=>({door,position:a.doorPositions[i],inner:!!i,cycle:a.air.cycle})))],
   motors:()=>[
-   {id:'cobot',type:'cobot',moving:cobotMoving,position:V(station.x,FLOOR+1.0,station.z)},
+   {id:'cobot',type:'cobot',moving:cobotMoving,strength:cobotSpeed,position:V(station.x,FLOOR+1.0,station.z)},
    ...solar.motorStates(),radio.motorState(),...launch.motorStates(),...greenhouses.access.map(a=>a.motorState()),
    {id:'perseverance-mast',type:'mast',moving:!!mastEx?.animation&&Math.abs(mastEx.animation.target-mastEx.animation.time)>1e-6,position:mastEx?.pivot.position.clone().add(V(0,1.6,0))??V()},
    {id:'base-pressure-pump',type:'pump',moving:!!base.air.cycle,position:V(0,FLOOR+1,12)},

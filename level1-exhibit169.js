@@ -4,8 +4,8 @@ import {V,mat} from './astro-room.js?v=1.68';
 import {tableFrame,roundedSlab} from './lab-furniture.js?v=1.27';
 import {MIN_DATE,MAX_DATE} from './ephemeris.js';
 export const EARTH_RADIUS=1.45,EARTH_CENTER_Y=1.80;
-export const MOON_DISPLAY=Object.freeze({x:-4.1,y:1.62,z:-.55});
-export const SUN_DISPLAY=Object.freeze({radius:EARTH_RADIUS,orbit:5.55,y:3.85});
+export const MOON_DISPLAY=Object.freeze({x:-6.90,y:1.30,z:-6.82});
+export const SUN_DISPLAY=Object.freeze({radius:EARTH_RADIUS,x:6.25,y:3.85,z:-6.25});
 export const STEP=Object.freeze({inner:1.76,outer:3.12,height:.30});
 export const BERN=Object.freeze({latitude:46.9480,longitude:7.4474});
 export const NIGHT_IMAGE='./assets/level1/BlackMarble_2016_01deg.webp';
@@ -105,7 +105,7 @@ export function buildObservationWalls(root){
  return g;
 }
 export function platformHeight(x,z){const r=Math.hypot(x,z);return z>=0&&r>=STEP.inner&&r<=STEP.outer?STEP.height:0;}
-export function platformBlocked(x,z){return Math.hypot(x,z)<EARTH_RADIUS+.225||Math.hypot(x-MOON_DISPLAY.x,z-MOON_DISPLAY.z)<.69;}
+export function platformBlocked(x,z){return Math.hypot(x,z)<EARTH_RADIUS+.225;}
 export function buildObservationPlatform(root,engine){
  const g=new THREE.Group();g.name='Halbrunder Beobachtungstritt';root.add(g);
  const s=new THREE.Shape();s.moveTo(STEP.outer,0);const N=120;
@@ -135,11 +135,12 @@ export function buildBernPin(earth){
  return {pin,update(t){ball.scale.setScalar(1+.045*Math.sin(t*2.6));}};
 }
 export function buildMoonExhibit(root,moon,diameter){
- const g=new THREE.Group();g.name='Mond · massstäblicher Globus';g.position.set(MOON_DISPLAY.x,0,MOON_DISPLAY.z);root.add(g);
+ const g=new THREE.Group();g.name='Mond · massstäblicher Globus';root.add(g);
  const floor=mat(0x2e3b45,{metalness:.50,roughness:.52}),steel=mat(0x84949b,{metalness:.62,roughness:.32});
- const radius=diameter/2,bottom=MOON_DISPLAY.y-radius;
- const base=new THREE.Mesh(new THREE.CylinderGeometry(.37,.45,.10,64),floor);base.position.y=.05;const stem=new THREE.Mesh(new THREE.CylinderGeometry(.055,.082,bottom-.10,40),steel);stem.position.y=(bottom+.10)/2;
- g.add(base,stem);moon.position.set(0,MOON_DISPLAY.y,0);g.add(moon);return g;
+ const radius=diameter/2;
+ const base=new THREE.Mesh(new THREE.CylinderGeometry(.24,.29,.045,64),floor);base.position.y=.8225;
+ const stem=new THREE.Mesh(new THREE.CylinderGeometry(.036,.05,.085,40),steel);stem.position.y=.8875;
+ g.add(base,stem);moon.position.set(0,.93+radius,0);g.add(moon);return g;
 }
 function dateMenu(engine,state,refresh){
  if(engine.dialogOpen||engine.state!=='playing')return;engine.dialogOpen=true;engine.releaseMouse();engine.syncHUD();

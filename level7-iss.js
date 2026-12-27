@@ -1,3 +1,4 @@
+import {createSputnikRadio} from './recorded-audio174.js?v=1.74';
 import {createOrbitLighting} from './orbit-lighting.js?v=1.63';
 import {THREE} from './engine.js?v=5.25';
 import {startModelLoading} from './model-loader.js?v=1.15';
@@ -24,7 +25,7 @@ const facts=[
  'Hubble · beobachtet Licht aus dem Universum über der dichten Erdatmosphäre.',
  'James Webb · Infrarotteleskop in einer Umlaufbahn um den Sonne-Erde-Lagrangepunkt L2.',
  'Satellit · Solarpaneele liefern Strom; Antennen übertragen Daten. Beispielumlaufbahn.',
- 'Sputnik 1 · erster künstlicher Erdsatellit (1957). Historische Rekonstruktion: Sputnik ist nicht mehr im Orbit.',
+ 'Sputnik 1 · erster künstlicher Erdsatellit (1957). Historische Rekonstruktion: Sputnik ist nicht mehr im Orbit. Das Piepen ist eine hörbar gemachte Funkübertragung, kein Schall im Vakuum.',
  'Voyager · Raumsonden zur Erforschung der äusseren Planeten und des interstellaren Raums. Modellansicht, keine aktuelle Telemetrie.'
 ];
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
@@ -79,7 +80,7 @@ export function buildLevel(engine,{loadModels=startModelLoading}={}){
  scene.background=new THREE.Color(0);scene.fog=null;camera.near=.055;camera.far=2200;camera.updateProjectionMatrix();
  engine.ambientLight.intensity=engine.mainLight.intensity=engine.fillLight.intensity=0;
  const root=new THREE.Group();root.name='Orbitalmission';engine.add(root,{solid:false});
- const sky=createOrbitSky(root,engine.renderer),hud=showHUD();
+ const sky=createOrbitSky(root,engine.renderer),hud=showHUD(),sputnikRadio=createSputnikRadio(engine);
  const lighting=createOrbitLighting(engine.renderer,scene,root);
  const sun=new THREE.DirectionalLight(0xfff8ee,4.5),earthshine=new THREE.DirectionalLight(0xa9c9eb,.85),ambient=new THREE.AmbientLight(0xe9f1ff,.32);
  earthshine.position.set(0,-1,0);root.add(sun,earthshine,ambient,sun.target);
@@ -202,6 +203,7 @@ export function buildLevel(engine,{loadModels=startModelLoading}={}){
   }
  }
  engine.surfaceFrame=dt=>{
+  sputnikRadio.update(site===4&&!transit&&['playing','escaping'].includes(engine.state));
   if(!['playing','escaping'].includes(engine.state))return;
   seconds+=dt*rate;noticeTime=Math.max(0,noticeTime-dt);
   if(transit){transit.t+=dt;
@@ -220,6 +222,6 @@ export function buildLevel(engine,{loadModels=startModelLoading}={}){
   lastHud+=dt;if(lastHud>.13){target=inside||transit?null:aimed();updateHUD();lastHud=0;}
  };
  frameData=sky.update(ORBITS[0],0,camera);lighting.update(ORBITS[0],camera,siteEx(0).pivot.position);updateHUD();
- engine.setCleanup(()=>{loading.stop();sky.dispose();hud.dispose();engine.orbitAdminFinish=null;engine.spaceFlight=null;scene.environment=old.environment;scene.environmentIntensity=old.environmentIntensity;lighting.dispose();scene.background=old.bg;scene.fog=old.fog;camera.far=old.far;camera.near=old.near;camera.updateProjectionMatrix();engine.ambientLight.intensity=old.a;engine.mainLight.intensity=old.m;engine.fillLight.intensity=old.f;engine.portalParts.forEach(({object})=>object.visible=true);});
+ engine.setCleanup(()=>{sputnikRadio.dispose();loading.stop();sky.dispose();hud.dispose();engine.orbitAdminFinish=null;engine.spaceFlight=null;scene.environment=old.environment;scene.environmentIntensity=old.environmentIntensity;lighting.dispose();scene.background=old.bg;scene.fog=old.fog;camera.far=old.far;camera.near=old.near;camera.updateProjectionMatrix();engine.ambientLight.intensity=old.a;engine.mainLight.intensity=old.m;engine.fillLight.intensity=old.f;engine.portalParts.forEach(({object})=>object.visible=true);});
  return {get site(){return site;},get inside(){return inside;},get inspected(){return [...inspected];}};
 }

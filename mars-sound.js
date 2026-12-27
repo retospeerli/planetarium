@@ -1,10 +1,11 @@
+import {createRecordedServo} from './recorded-audio174.js?v=1.74';
 // Die Marsatmosphäre ist dünn, aber nicht leer. Live WebAudio Foley:
 // cabin surfaces / suit-conducted sand / wind / mechanical servomotors.
 // No external requests, music, or per-frame creation of audio buffers.
 const clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v));
 export function createMarsSound(engine,{pressure,grounded,doors,motor,motors=()=>[],storm=()=>0,surface=()=>'sand'}){
  const ctx=()=>engine.audio.ctx;let c=null,noise=null,bed=null,servo=null,previous=null,stepClock=0,foot=0,wasGrounded=true,elapsed=0,disposed=false;const lastDoors=new Map(),tails=new Set(),motorVoices=new Map();
- const old=engine.audio.contactOverride;
+ const old=engine.audio.contactOverride,recordedServo=createRecordedServo(engine);
  function active(){return engine.state==='playing'||engine.state==='escaping';}
  function gap(p){const q=engine.camera.position;return Math.hypot(q.x-p.x,q.y-p.y,q.z-p.z);}
  function init(){const ac=ctx();if(disposed||!ac||ac.state!=='running')return false;if(c===ac&&noise)return true;
@@ -50,9 +51,16 @@ export function createMarsSound(engine,{pressure,grounded,doors,motor,motors=()=
   return {src,filter,ng,o,og,h,hg,hz,band,amplitude,range,moving:false,nodes:[src,filter,ng,o,og,h,hg]};
  }
  function updateMotors(on,press,now){
-  const seen=new Set();
+  const seen=new Set();let cobotSeen=false;
   for(const m of motors()??[]){
    if(!m?.position||m.id==null)continue;seen.add(m.id);
+   if(m.type==='cobot'){
+    cobotSeen=true;
+    const att=1/(1+(gap(m.position)/4)**2);
+    const recorded=recordedServo.update(!!m.moving&&on,m.strength??1,.42*att*(.45+.55*press),press);
+    // Suppress the old synthetic motor once the original recording is decoded.
+    if(recorded){const oldVoice=motorVoices.get(m.id);if(oldVoice){oldVoice.ng.gain.setTargetAtTime(0,now,.04);oldVoice.og.gain.setTargetAtTime(0,now,.04);oldVoice.hg.gain.setTargetAtTime(0,now,.04);oldVoice.moving=false;}continue;}
+   }
    let v=motorVoices.get(m.id);if(!v&&!m.moving)continue;if(!v){v=voice(m);motorVoices.set(m.id,v);}
    const att=1/(1+(gap(m.position)/v.range)**2),moving=!!m.moving&&on;
    // In the suit, conduction/low frequencies dominate. Distant machinery
@@ -66,6 +74,7 @@ export function createMarsSound(engine,{pressure,grounded,doors,motor,motors=()=
    if(on&&v.moving&&!moving&&att>.035)contact(m.type==='dish'?'heavyClonk':'clonk',{spacePressure:press,volume:att*(m.type==='dish'?1.10:.78)});
    v.moving=moving;v.last=m;
   }
+  if(!cobotSeen)recordedServo.update(false,0,0,press);
   for(const [id,v] of motorVoices)if(!seen.has(id)){v.ng.gain.setTargetAtTime(0,now,.06);v.og.gain.setTargetAtTime(0,now,.06);v.hg.gain.setTargetAtTime(0,now,.06);v.moving=false;}
  }
  function typing(){for(let i=0;i<5;i++)contact('key',{delay:i*.047+Math.random()*.024,volume:.73});}
@@ -105,5 +114,5 @@ export function createMarsSound(engine,{pressure,grounded,doors,motor,motors=()=
   }
   previous=p.clone();wasGrounded=floor;
  }
- return {contact,typing,update,dispose(){disposed=true;if(engine.audio.contactOverride!==old)engine.audio.contactOverride=old;for(const t of tails){try{t.src.stop();t.osc.stop();}catch{}t.nodes.forEach(n=>n.disconnect());}tails.clear();for(const v of motorVoices.values()){try{v.src.stop();v.o.stop();v.h.stop();}catch{}v.nodes.forEach(n=>n.disconnect());}motorVoices.clear();if(bed){try{bed.src.stop();servo.src.stop();servo.osc.stop();servo.osc2.stop();}catch{}for(const n of [bed.src,bed.filter,bed.g,servo.src,servo.filter,servo.g,servo.osc,servo.oscGain,servo.osc2,servo.gain2])n.disconnect();}noise=null;previous=null;}};
+ return {contact,typing,update,dispose(){disposed=true;recordedServo.dispose();if(engine.audio.contactOverride!==old)engine.audio.contactOverride=old;for(const t of tails){try{t.src.stop();t.osc.stop();}catch{}t.nodes.forEach(n=>n.disconnect());}tails.clear();for(const v of motorVoices.values()){try{v.src.stop();v.o.stop();v.h.stop();}catch{}v.nodes.forEach(n=>n.disconnect());}motorVoices.clear();if(bed){try{bed.src.stop();servo.src.stop();servo.osc.stop();servo.osc2.stop();}catch{}for(const n of [bed.src,bed.filter,bed.g,servo.src,servo.filter,servo.g,servo.osc,servo.oscGain,servo.osc2,servo.gain2])n.disconnect();}noise=null;previous=null;}};
 }
