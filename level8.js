@@ -6,8 +6,8 @@ import {THREE} from './engine.js?v=5.25';
 import {sky} from './astro-room.js?v=1.68';
 import {createBlackHoleReward,rewardSkyMaterial} from './black-hole-reward.js?v=1.76';
 import {startModelLoading} from './model-loader.js?v=1.54';
-import {buildCinematic,FLIGHT_SECONDS,GALAXY_REVEAL,GALAXY_OFFSET,preloadLevel} from './finale-flight177.js?v=1.77';
-import {finalePresentation,COUNTER_SECONDS} from './finale-presentation177.js?v=1.79';
+import {buildCinematic,FLIGHT_SECONDS,GALAXY_REVEAL,GALAXY_OFFSET,preloadLevel,cinematicPose,cinematicOrientation} from './finale-flight177.js?v=1.81';
+import {finalePresentation,COUNTER_SECONDS} from './finale-presentation177.js?v=1.81';
 export {preloadLevel};
 export const INSTRUCTIONS='Schau dir zuerst die einminütige Reise aus dem Sonnensystem an. Fliege dann frei ins Zentrum der Galaxie und zum Ereignishorizont des Schwarzen Lochs. Nach dem fiktiven Zeitsprung beobachtest du die Galaxienkollision. W/S vor und zurück, A/D seitlich, R/F auf und ab, Q/E rollen, Shift beschleunigen.';
 export const PLACEHOLDER=false;
@@ -19,6 +19,38 @@ const CENTER=new THREE.Vector3();
 export const BLACK_HOLE_RADIUS=520;
 export const HORIZON_RADIUS=BLACK_HOLE_RADIUS*.105;
 export const GALAXY_CORE=92;
+export const MARKER_PROXY_RADIUS=1.8; // 0.20% of the galaxy's diameter
+export const MARKER_VISIBLE_DIAMETER=2*.83*MARKER_PROXY_RADIUS;
+export const BLACK_HOLE_SCALE=BLACK_HOLE_RADIUS/MARKER_PROXY_RADIUS;
+export const MARKER_FILE='./assets/models/finale/black_hole.glb';
+export const BLACK_HOLE_ENTRY=GALAXY_CORE*BLACK_HOLE_SCALE;
+export function galaxyFlightSpeed(distance,boost=false){
+ return (10+170*THREE.MathUtils.smoothstep(distance,GALAXY_CORE,1200))*(boost?3.25:1);
+}
+export function blackHoleFlightSpeed(distance,boost=false){
+ const u=THREE.MathUtils.clamp((distance-BLACK_HOLE_RADIUS*1.25)/(BLACK_HOLE_ENTRY-BLACK_HOLE_RADIUS*1.25),0,1);
+ return (55+(galaxyFlightSpeed(GALAXY_CORE)*BLACK_HOLE_SCALE-55)*u)*(boost?3.25:1);
+}
+export function rebaseBlackHole(position){return position.clone().multiplyScalar(BLACK_HOLE_SCALE);}
+export function sphereEntry(from,to,radius){
+ if(from.lengthSq()<=radius*radius)return from.clone();
+ const d=to.clone().sub(from),a=d.lengthSq(),b=from.dot(d),c=from.lengthSq()-radius*radius,disc=b*b-a*c;
+ if(a===0||disc<0)return null;const t=(-b-Math.sqrt(disc))/a;
+ return t>=0&&t<=1?from.clone().addScaledVector(d,t):null;
+}
+export function fitMarker(ex,gltf){
+ const h=ex.modelHolder;h.position.set(0,0,0);h.scale.setScalar(1);h.updateWorldMatrix(true,true);
+ const bounds=originalPointBounds(h),c=bounds.getCenter(new THREE.Vector3()),size=bounds.getSize(new THREE.Vector3());
+ const k=MARKER_VISIBLE_DIAMETER/Math.max(size.x,size.y,size.z);
+ if(!Number.isFinite(k)||k<=0)throw new Error('Ungültiges Schwarzes-Loch-Modell');
+ h.scale.setScalar(k);h.position.copy(c).multiplyScalar(-k);h.updateMatrixWorld(true);
+ ex.modelScale=k;ex.originalBounds=bounds;
+ // All original emissive layers remain intact. The actual accretion plane
+ // has the same 20-degree tilt as the existing ray-traced black hole.
+ ex.pivot.rotation.x=-20*Math.PI/180;
+ gltf.scene.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=false;o.renderOrder=3;}});
+}
+
 const MOVEMENT_KEYS=new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyR','KeyF','KeyC','Space','KeyQ','KeyE','ShiftLeft','ShiftRight']);
 function makeStarSprite(){
  const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');
@@ -107,16 +139,35 @@ export function buildLevel(engine,{loadModels=startModelLoading,createCinematic=
    onModelLoaded(gltf){if(disposed)return;fitFinaleModel(ex,gltf,sprite);ex.loaded=true;if(phase==='collision'&&index===1)restartCollision();}};
   stageModels.set(index,ex);
  }
+ const marker={index:2,spec:{title:'Schwarzes Loch · Orientierungspunkt',file:MARKER_FILE,size:MARKER_VISIBLE_DIAMETER},pivot:new THREE.Group(),loaded:false,failed:false,
+  meta:{name:'Schwarzes Loch · Orientierungspunkt',file:MARKER_FILE,size:MARKER_VISIBLE_DIAMETER,lifeSize:true,miniature:true},
+  status:{refresh(message,failed){if(failed){marker.failed=true;marker.error=message;}}},
+  onModelLoaded(gltf){if(disposed)return;fitMarker(marker,gltf);marker.loaded=true;if(phase==='galaxy')marker.pivot.visible=true;}};
+ marker.pivot.name=marker.spec.title;marker.pivot.visible=false;root.add(marker.pivot);
  function restartCollision(){const ex=stageModels.get(1);collisionWatch=0;if(ex?.action){ex.mixer.stopAllAction();ex.action.reset();ex.action.play();ex.mixer.update(0);}}
  function resetInput(){engine.keys.clear();}
- function show(next){
+ function show(next,{continuous=false,entry=null}={}){
   if(disposed)return;
-  phase=next;elapsed=0;stamp=null;resetInput();presentation.clear();
+  const previous=phase,previousPosition=camera.position.clone(),previousHeading=camera.quaternion.clone(),rot=stageModels.get(0).pivot.rotation.y;
+  phase=next;elapsed=0;stamp=null;if(!continuous||previous==='transfer')resetInput();presentation.clear();
   cinematic.group.visible=phase==='transfer';reward.mesh.visible=phase==='blackhole';
   for(const [i,ex] of stageModels){ex.pivot.visible=(phase==='galaxy'&&i===0)||(phase==='collision'&&i===1);ex.pivot.position.copy(CENTER);if(i!==1||phase!=='collision')ex.mixer?.stopAllAction();}
+  marker.pivot.visible=phase==='galaxy'&&marker.loaded;marker.pivot.position.copy(CENTER);
   if(phase==='transfer'){camera.position.copy(CENTER);cinematic.update(0);setTask('Reise ins Universum · 60 Sekunden · nur zuschauen');}
-  if(phase==='galaxy'){camera.position.set(0,780,1700);camera.lookAt(CENTER);setTask('Fliege ins Zentrum der Galaxie · '+controls);}
-  if(phase==='blackhole'){camera.position.set(0,130,1040);camera.lookAt(CENTER);reward.reveal();reward.update(0);setTask('Das Schwarze Loch · nähere dich dem Ereignishorizont · '+controls);}
+  if(phase==='galaxy'){
+   // Floating origin only: shift camera and galaxy by the same vector. No
+   // camera cut, rotation or change of the apparent size of the galaxy.
+   camera.position.copy(continuous&&previous==='transfer'?previousPosition:cinematicPose(FLIGHT_SECONDS));camera.position.z-=GALAXY_OFFSET;
+   camera.quaternion.copy(continuous&&previous==='transfer'?previousHeading:cinematicOrientation(FLIGHT_SECONDS));
+   stageModels.get(0).pivot.rotation.y=rot;setTask('Fliege ins Zentrum der Galaxie · '+controls);
+  }
+  if(phase==='blackhole'){
+   // An exact change of scale, not a camera teleport: angular coordinates
+   // and projected diameter stay identical to the tiny reference model.
+   if(continuous&&previous==='galaxy'){camera.position.copy(rebaseBlackHole(entry||previousPosition));camera.quaternion.copy(previousHeading);}
+   else {camera.position.set(0,BLACK_HOLE_ENTRY*.22,BLACK_HOLE_ENTRY*Math.sqrt(1-.22*.22));camera.lookAt(CENTER);}
+   reward.reveal();reward.update(0);setTask('Das Schwarze Loch · nähere dich dem Ereignishorizont · '+controls);
+  }
   if(phase==='counter'){presentation.startCounter();presentation.updateCounter(0);setTask('Zeitsprung in die Zukunft');}
   if(phase==='collision'){camera.position.set(0,950,2350);camera.lookAt(CENTER);restartCollision();setTask('Galaxienkollision · Milchstrasse und Andromeda · '+controls);}
   if(phase==='credits'){task='';engine.setTask(null,'');presentation.startCredits();engine.releaseMouse?.();}
@@ -143,9 +194,9 @@ export function buildLevel(engine,{loadModels=startModelLoading,createCinematic=
   const f=Number(k('KeyW','ArrowUp'))-Number(k('KeyS','ArrowDown')),r=Number(k('KeyD','ArrowRight'))-Number(k('KeyA','ArrowLeft')),u=Number(k('KeyR','Space'))-Number(k('KeyF','KeyC'));
   velocity.set(r,u,-f);
   if(velocity.lengthSq()){
-   const boost=k('ShiftLeft','ShiftRight'),speed=phase==='blackhole'?(camera.position.length()<BLACK_HOLE_RADIUS*1.25?(boost?150:55):(boost?260:95)):(boost?520:160);
+   const boost=k('ShiftLeft','ShiftRight'),distance=camera.position.length(),speed=phase==='galaxy'?galaxyFlightSpeed(distance,boost):phase==='blackhole'?blackHoleFlightSpeed(distance,boost):(boost?520:160);
    velocity.normalize().applyQuaternion(camera.quaternion).multiplyScalar(dt*speed);proposed.copy(camera.position).add(velocity);
-   if(phase==='galaxy'&&segmentTouchesSphere(camera.position,proposed,GALAXY_CORE)){show('blackhole');return;}
+   if(phase==='galaxy'){const entry=sphereEntry(camera.position,proposed,GALAXY_CORE);if(entry){show('blackhole',{continuous:true,entry});return;}}
    if(phase==='blackhole'&&segmentTouchesSphere(camera.position,proposed,HORIZON_RADIUS)){show('counter');return;}
    camera.position.copy(proposed);
   }
@@ -154,7 +205,7 @@ export function buildLevel(engine,{loadModels=startModelLoading,createCinematic=
  engine.surfaceJump=()=>{};engine.surfaceAirborne=()=>false;engine.surfaceFrame=()=>{const active=engine.state==='playing';presentation.updateAudio(active);if(!active)stamp=null;};
  const visibilityChanged=()=>{stamp=null;};document.addEventListener?.('visibilitychange',visibilityChanged);
  window.addEventListener('keydown',keydown);show('transfer');
- loading=loadModels([...stageModels.values()],{concurrency:1,decoderWorkers:1});
+ loading=loadModels([stageModels.get(0),marker,stageModels.get(1)],{concurrency:1,decoderWorkers:1});
  engine.setUpdate(dt=>{
   // Use true elapsed frame time for the cinematic/counter, not the engine's
   // 50 ms movement cap. Freeze when the tab is hidden.
@@ -164,9 +215,13 @@ export function buildLevel(engine,{loadModels=startModelLoading,createCinematic=
   const step=Number.isFinite(delta)?delta:dt;elapsed+=step;
   if(phase==='transfer'){
    const t=Math.min(FLIGHT_SECONDS,elapsed),label=cinematic.update(t),ex=stageModels.get(0);
-   if(t>=GALAXY_REVEAL){ex.pivot.position.set(0,0,GALAXY_OFFSET);ex.pivot.visible=ex.loaded;ex.pivot.rotation.y=t*.018;}
-   setTask(label+' · '+Math.floor(t)+' / '+FLIGHT_SECONDS+' s'+(t===FLIGHT_SECONDS&&!ex.loaded?(ex.failed?' · Galaxie konnte nicht geladen werden · N: weiter':' · Galaxie wird geladen …'):''));
-   if(t>=FLIGHT_SECONDS&&ex.loaded){const rotation=ex.pivot.rotation.y;show('galaxy');ex.pivot.rotation.y=rotation;}
+   if(t>=GALAXY_REVEAL){
+    ex.pivot.position.set(0,0,GALAXY_OFFSET);ex.pivot.visible=ex.loaded;ex.pivot.rotation.y=t*.018;
+    marker.pivot.position.copy(ex.pivot.position);marker.pivot.visible=ex.loaded&&marker.loaded;
+   }
+   const ready=ex.loaded&&(marker.loaded||marker.failed);
+   setTask(label+' · '+Math.floor(t)+' / '+FLIGHT_SECONDS+' s'+(t===FLIGHT_SECONDS&&!ready?(ex.failed?' · Galaxie konnte nicht geladen werden · N: weiter':' · Galaxie wird geladen …'):''));
+   if(t>=FLIGHT_SECONDS&&ready)show('galaxy',{continuous:true});
   }else if(phase==='galaxy'){stageModels.get(0).pivot.rotation.y+=step*.035;}
   else if(phase==='blackhole')reward.update(elapsed);
   else if(phase==='counter'){presentation.updateCounter(Math.min(elapsed,COUNTER_SECONDS));if(elapsed>=COUNTER_SECONDS+.65)show('collision');}
@@ -187,5 +242,5 @@ export function buildLevel(engine,{loadModels=startModelLoading,createCinematic=
   engine.ambientLight.intensity=old.a;engine.mainLight.intensity=old.m;engine.fillLight.intensity=old.f;
   engine.setPlanetariumMode(false);engine.setMainTableVisible(true);
  });
- return {root,reward,stageModels,next,show,get stage(){return phase;},get elapsed(){return elapsed;},get collisionWatch(){return collisionWatch;}};
+ return {root,reward,marker,stageModels,next,show,get stage(){return phase;},get elapsed(){return elapsed;},get collisionWatch(){return collisionWatch;}};
 }

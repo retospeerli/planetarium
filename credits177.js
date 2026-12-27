@@ -1,5 +1,6 @@
 // Original model credits extracted from project metadata; missing author names explicitly marked.
 export const MODEL_CREDITS=[
+ {"title":"Black hole · galaktischer Orientierungspunkt","by":"Clockman (1266shin)","source":"https://sketchfab.com/3d-models/black-hole-e3399a5b2c6e4545bb229daa72e8b549","license":"CC BY 4.0","modifications":"Original-GLB unverändert; im Spiel verkleinert, ausgerichtet und platziert."},
  {"title":"Asteroid 433 Eros · STL","by":"Benutzerupload; Urheber nicht angegeben","source":"","license":""},
  {"title":"Asteroid 4 Vesta · STL","by":"Benutzerupload; Urheber nicht angegeben","source":"","license":""},
  {"title":"Dobson-Mondfernrohr","by":"Benutzerupload · Urheber und Originallizenz nicht ausgewiesen","modifications":"Originale GLB-Datei unverändert, für die Ausstellung skaliert und positioniert."},
