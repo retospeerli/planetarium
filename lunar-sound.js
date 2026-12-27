@@ -8,6 +8,8 @@ function noiseBuffer(ctx){
 export function createLunarSound(engine,{isVacuum,isGrounded}){
  const ctx=()=>engine.audio.ctx;let noise=null,previous=null,walkingTime=0,foot=0;
  function contact(kind='step',muffled=isVacuum()){
+  // All footsteps in vacuum (including ladder motion) are silent.
+  if(kind==='step'&&(muffled||isVacuum()))return;
   const c=ctx();if(!c||c.state!=='running')return;
   if(!noise||noise.sampleRate!==c.sampleRate)noise=noiseBuffer(c);
   const now=c.currentTime,src=c.createBufferSource();src.buffer=noise;
@@ -21,18 +23,18 @@ export function createLunarSound(engine,{isVacuum,isGrounded}){
  }
  const old=engine.audio.contactOverride;
  engine.audio.contactOverride=name=>{if(isVacuum()&&(name==='click'||name==='drop'||name==='key')){contact('touch',true);return true;}return old?.(name)===true;};
- // Preserve the V1.27 cadence (0.69/1.55 s inside, 0.75/1.55 s outside),
+ // Preserve the pressurised cabin cadence (0.69/1.55 s),
  // independently of the player's actual walking speed. The distance check
  // only detects real movement, not cadence: no steps at a wall or in a jump.
  return {contact,update(active,climbing=false,dt=0){
   const p=engine.camera.position;
-  if(!active||engine.labWork||climbing){previous=p.clone();walkingTime=0;return;}
+  if(!active||engine.labWork||climbing||isVacuum()){previous=p.clone();walkingTime=0;return;}
   if(previous){
    const delta=Math.hypot(p.x-previous.x,p.z-previous.z);
    if(delta>=.85||!isGrounded())walkingTime=0;
    else if(delta>1e-5){
     walkingTime+=dt;
-    const interval=(isVacuum()?.75:.69)/1.55;
+    const interval=.69/1.55;
     if(walkingTime>=interval){walkingTime%=interval;foot++;contact('step');}
    }
   }

@@ -1,6 +1,23 @@
-# Astronomie-Escape-Room V1.64
+# Astronomie-Escape-Room V1.66
 
-## Installation V1.64
+## V1.66 – Mondfähre und geräuschlose Schritte
+- Update über V1.65 entpacken und enthaltene Dateien in GitHub ersetzen/ergänzen. Alle anderen Modelle, Texturen und Videos behalten. Nach Veröffentlichung Ctrl+F5.
+- Nur die PBR-Materialien der Mondfähre erhalten eine gemeinsame Reflexionskarte mit einem dunklen Himmel und schwachem vom Regolith reflektiertem Sonnenlicht. Die Originaltexturen, das Direktlicht, die scharfen Bodenschatten und der übrige Mond bleiben unverändert. Keine weitere Schattenpassage und keine laufende Berechnung des indirekten Lichts. Die Reflexionskarte ist eine angenäherte Lichtverteilung, keine vollständige Mehrfachreflexionssimulation.
+- Fuss- und Leiterschritte im Vakuum stumm (auch in evakuierter Luftschleuse). In der druckbeaufschlagten Basis unverändert hörbar. Die sichtbaren Fussabdrücke bleiben unverändert.
+- Tests: Reflexionskarte und Materialzuweisung mit Original-Three.js r170, ursprüngliche Texturen und Schattenflags, Freigabe der Ressourcen sowie Schrittgeräusche in und ausserhalb der Basis bei 30/60/120 Hz. Die tatsächliche Mondfähren-GLB war lokal nicht vorhanden; die Browseransicht mit dem Originalmodell wurde nicht visuell verifiziert.
+
+## Installation V1.65
+Update über V1.64 entpacken, alle Dateien unter ihrem relativen Pfad hochladen bzw. ersetzen. Alle fünf Dateien in assets/earth/ werden erneut vollständig mitgeliefert. Nicht mehr benötigte Erdkugeldateien gemäss ALTE-ERDTEXTUREN-LOESCHEN.txt im GitHub-Repository entfernen. Alternativ das beiliegende PowerShell-Skript in einem lokalen Checkout ausführen. Alle übrigen Modelle, Videos und Landschaftstexturen behalten. Nach Veröffentlichung Ctrl+F5.
+
+## V1.65 – Ausschliesslich die fünf Originalbilder für die Erde
+- Vier unveränderte saisonale Fotos plus die neue unveränderte Wolkenkarte im zentralen Ordner assets/earth/. Keine anderen Tages-, Nacht-, Normalen- oder Wolkenkarten für die Erdkugel. Alle fünf Dateien werden vor einem Level mit Erde vollständig dekodiert; jede GPU-Textur wird erst mit dem realen Foto initialisiert. Kein nachträgliches Vergrössern eines 2×1-Platzhalters (WebGL2-Texturspeicher).
+- Level 3: Grössenvergleich, Umlaufmodell, Hörstation und Erdtagmodell verwenden dieselbe Bildbank. Wolken werden als Graustufen-Deckkraft mit transparentem Hintergrund eingerechnet; kein abdunkelnder oder undurchsichtiger Wolkenglobus.
+- Auch Level 0, 1, 2, Mondhorizont in Level 4 und ISS in Level 7 verwenden ausschliesslich diese Bilder. Die vorhandenen Datumssteuerungen bleiben erhalten. Die Nachtseite wird durch die Beleuchtung der Tageskarte dunkel (keine alte Nachtkarte oder künstliche Stadtlichter). Auf dem Mondhorizont, an kleinen Exponaten und am Erdtagmodell wird die Wolkenkarte leicht transparent mit der Oberfläche kombiniert; im Finsternismodell und im Orbit bleiben die bestehenden Beleuchtungsberechnungen bestehen.
+- Bei einer fehlenden Bilddatei wird der betreffende Raum nicht mit einer falschen Kugel geöffnet; stattdessen erscheint eine konkrete Fehlermeldung. Alle anderen Level bleiben erreichbar.
+- Tests: fünf eindeutige Ressourcen, alle zwölf Monate, vier Jahreszeitenpositionen, fehlendes Bild und erneuter Ladeversuch, alle drei Level-3-Globusvarianten (Reihe, Umlauf, Quiz), Orbit-Sky, keine alten Bildpfade im aktiven JS/HTML. Neun Shader mit realen Three.js r170-Shaderchunks unter OpenGL ES 3 kompiliert und gelinkt. Die Level-3-Erdkugel mit jedem Originalfoto und der originalen Wolkenkarte tatsächlich auf 512×512 Pixel gerendert; vier unterschiedliche Ergebnisse mit sichtbarem Land und Wolken. Kein vollständiger interaktiver Browsertest (Chromium-Binary fehlt).
+- Die bereits zuvor hochgeladenen saisonalen Bilder sind tatsächlich 2048×1024 Pixel (trotz Dateinamen); die neue Wolkenmap ebenfalls 2048×1024. Bytes bleiben exakt erhalten. Keine Live-Wetterdaten.
+
+## Installation V1.64 (historisch)
 ZIP über das bestehende Projekt V1.63 entpacken. Enthaltene Dateien und Verzeichnisse in GitHub übernehmen bzw. ersetzen. Alle übrigen GLB-Modelle und Assets behalten. Kein Build nötig. Cache nach Veröffentlichung mit Ctrl+F5 leeren.
 
 ## V1.64 – Einschlaglabor und Artemis-Startton

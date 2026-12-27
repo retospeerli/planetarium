@@ -1,5 +1,6 @@
 import {APOLLO_EXHIBITS} from './exhibits.js?v=1.09';
-import {buildHabitatLevel} from './habitat-level.js?v=1.63';
+import {buildHabitatLevel} from './habitat-level.js?v=1.66';
+import {createLemGroundReflection} from './lunar-lem-light.js?v=1.66';
 import {installLunarFootprints} from './lunar-footprints.js?v=1.53';
 import {BASE} from './habitat-base.js?v=1.48';
 import {createMoonNarration,createArrivalNarration,touchesMoonSoil} from './moon-audio.js?v=1.53';
@@ -12,8 +13,9 @@ export const LUNAR_MODULE_HEIGHT=22*.3048+11*.0254;
 const lander=APOLLO_EXHIBITS.find(m=>m.name==='Apollo-Mondlandefähre');
 const secondary=APOLLO_EXHIBITS.filter(m=>m!==lander);
 export function buildLevel(engine){
+ const reflection=createLemGroundReflection();
  const level=buildHabitatLevel(engine,{kind:'moon',half:MOON_HALF,
-  ground:[{...lander,x:0,z:0,yaw:0,lifeSize:true,fit:'height',size:LUNAR_MODULE_HEIGHT,clearRadius:5.2,collisionCore:[4.6,4.6],kind:'Apollo-Mondlandefähre · Originalgrösse nach Höhe',credit:'Courtesy: NASA · Höhe rund 7 m'}],
+  ground:[{...lander,x:0,z:0,yaw:0,lifeSize:true,fit:'height',size:LUNAR_MODULE_HEIGHT,clearRadius:5.2,onLoaded:(ex,gltf,world)=>reflection.attach(gltf.scene,{sunDirection:world.sunDirection,sunIntensity:world.sun.intensity}),collisionCore:[4.6,4.6],kind:'Apollo-Mondlandefähre · Originalgrösse nach Höhe',credit:'Courtesy: NASA · Höhe rund 7 m'}],
   secondary,
   excluded:(x,z)=>z>3.5&&z<14&&Math.abs(x)<4});
  // Armstrong is heard only on first contact with lunar soil. Preserve the habitat's
@@ -29,6 +31,6 @@ export function buildLevel(engine){
   arrival.update(active,active);
   narration.update(active,active&&touchesMoonSoil(p,level.physics.feet,level.world.height(p.x,p.z),BASE.airlock));
  };
- engine.setCleanup(()=>{footprints.dispose();arrival.dispose();narration.dispose();habitatCleanup?.();});
+ engine.setCleanup(()=>{reflection.dispose();footprints.dispose();arrival.dispose();narration.dispose();habitatCleanup?.();});
  return level;
 }
