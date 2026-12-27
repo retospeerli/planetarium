@@ -44,6 +44,9 @@ export function createExteriorFinish(){
   }
   return m;
  }
- function group(root,mode='auto'){root?.traverse(o=>{if(o.isMesh||o.isLine||o.isPoints)o.material=material(o.material,mode);});}
+ function group(root,mode='auto'){
+  function visit(o,inheritedMode){const current=o.userData.noMarsWeathering?'clean':inheritedMode;if(o.isMesh||o.isLine||o.isPoints)o.material=material(o.material,current);o.children.forEach(child=>visit(child,current));}
+  if(root)visit(root,mode);
+ }
  return {material,group,dispose(){mask.dispose();materials.forEach(m=>m.dispose());}};
 }

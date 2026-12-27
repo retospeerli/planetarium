@@ -4,8 +4,8 @@ import {V,mat} from './astro-room.js?v=1.68';
 import {tableFrame,roundedSlab} from './lab-furniture.js?v=1.27';
 import {MIN_DATE,MAX_DATE} from './ephemeris.js';
 export const EARTH_RADIUS=1.45,EARTH_CENTER_Y=1.80;
-export const MOON_DISPLAY=Object.freeze({x:-6.90,y:1.30,z:-6.82});
-export const SUN_DISPLAY=Object.freeze({radius:EARTH_RADIUS,x:6.25,y:3.85,z:-6.25});
+export const MOON_DISPLAY=Object.freeze({x:-7.55,y:1.30,z:-7.76});
+export const SUN_DISPLAY=Object.freeze({radius:EARTH_RADIUS,x:6.25,y:EARTH_CENTER_Y,z:-6.25});
 export const STEP=Object.freeze({inner:1.76,outer:3.12,height:.30});
 export const BERN=Object.freeze({latitude:46.9480,longitude:7.4474});
 export const NIGHT_IMAGE='./assets/level1/BlackMarble_2016_01deg.webp';
@@ -31,12 +31,20 @@ export function softenTerminator(m){
   .replace('(.32+.68*sqrt(max(d,0.)))','(.14+.86*sqrt(max(d,0.)))');
  return m;
 }
-const swissFmt=new Intl.DateTimeFormat('de-CH',{timeZone:'Europe/Zurich',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23',timeZoneName:'short'});
-export const MONTHS=Object.freeze(['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember']);
-export function swissParts(date){
- const p={};for(const a of swissFmt.formatToParts(date)){if(a.type!=='literal')p[a.type]=a.value;}
+export const CLOCK_CITIES=Object.freeze([
+ {name:'Bern',latitude:46.948,longitude:7.4474,zone:'Europe/Zurich',color:0xd62232},
+ {name:'Sydney',latitude:-33.8688,longitude:151.2093,zone:'Australia/Sydney',color:0x20a34b},
+ {name:'Rio de Janeiro',latitude:-22.9068,longitude:-43.1729,zone:'America/Sao_Paulo',color:0x2364d9},
+ {name:'San Francisco',latitude:37.7749,longitude:-122.4194,zone:'America/Los_Angeles',color:0xf3c42b}
+]);
+const formatters=new Map();
+export function cityParts(date,zone='Europe/Zurich'){
+ if(!formatters.has(zone))formatters.set(zone,new Intl.DateTimeFormat('de-CH',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23',timeZoneName:'short'}));
+ const p={};for(const a of formatters.get(zone).formatToParts(date)){if(a.type!=='literal')p[a.type]=a.value;}
  return {year:+p.year,month:+p.month,day:+p.day,hour:+p.hour,minute:+p.minute,second:+p.second+date.getUTCMilliseconds()/1000,zone:p.timeZoneName};
 }
+export const MONTHS=Object.freeze(['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember']);
+export function swissParts(date){return cityParts(date);}
 export function swissDateText(p){return `${p.day}. ${MONTHS[p.month-1]} ${p.year}`;}
 const two=n=>String(n).padStart(2,'0');
 export function swissTimeText(p){return `${two(p.hour)}:${two(p.minute)}`;}
@@ -57,7 +65,8 @@ export function clockAngles(p){
  const s=p.second,m=p.minute+s/60,h=p.hour%12+m/60;
  return [-h*Math.PI/6,-m*Math.PI/30,-s*Math.PI/30];
 }
-export function bernSurfaceNormal(){const lat=BERN.latitude*Math.PI/180,lon=BERN.longitude*Math.PI/180;return V(Math.cos(lat)*Math.cos(lon),Math.sin(lat),-Math.cos(lat)*Math.sin(lon));}
+export function citySurfaceNormal(city){const lat=city.latitude*Math.PI/180,lon=city.longitude*Math.PI/180;return V(Math.cos(lat)*Math.cos(lon),Math.sin(lat),-Math.cos(lat)*Math.sin(lon));}
+export function bernSurfaceNormal(){return citySurfaceNormal(BERN);}
 function canvasTexture(w,h,paint){const c=document.createElement('canvas');c.width=w;c.height=h;paint(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t;}
 function disk(radius,depth,material,z=0){const m=new THREE.Mesh(new THREE.CylinderGeometry(radius,radius,depth,96),material);m.rotation.x=Math.PI/2;m.position.z=z;return m;}
 function torus(r,thickness,material,z=0){const m=new THREE.Mesh(new THREE.TorusGeometry(r,thickness,12,96),material);m.position.z=z;return m;}
@@ -71,7 +80,7 @@ export function installSwissClocks(root){
   c.save();c.translate(512,512);for(let i=0;i<60;i++){const a=i*Math.PI/30,major=i%5===0,outer=472,inner=major?428:451;c.strokeStyle='#171c22';c.lineWidth=major?9.5:4.5;c.beginPath();c.moveTo(Math.sin(a)*inner,-Math.cos(a)*inner);c.lineTo(Math.sin(a)*outer,-Math.cos(a)*outer);c.stroke();}
   c.fillStyle='#171a21';c.font='600 116px Arial, sans-serif';c.textAlign='center';c.textBaseline='middle';
   for(let n=1;n<=12;n++){const a=n*Math.PI/6;c.fillText(String(n),Math.sin(a)*351,-Math.cos(a)*351+7);}
-  c.font='600 24px Arial, sans-serif';c.fillStyle='#69727a';c.fillText('SCHWEIZ',0,-181);c.restore();
+  c.restore();
  });
  const dial=new THREE.MeshBasicMaterial({map:tex,toneMapped:false}),bezel=mat(0x141a20,{metalness:.72,roughness:.24}),caseM=mat(0x272e34,{metalness:.32,roughness:.44}),silver=mat(0x69747a,{metalness:.8,roughness:.26}),black=new THREE.MeshBasicMaterial({color:0x111319,toneMapped:false}),red=new THREE.MeshBasicMaterial({color:0xba1825,toneMapped:false}),brass=mat(0xbd9a52,{metalness:.8,roughness:.22});
  const hourG=handGeometry(.43,.077,.09,.034),minG=handGeometry(.65,.047,.12,.021),secG=handGeometry(.72,.014,.17,.009);
@@ -80,14 +89,16 @@ export function installSwissClocks(root){
  // board and south clock well above the existing projector and screen.
  const poses=[[0,4.88,8.32,Math.PI],[4.40,4.88,-8.32,0],[8.32,4.88,.65,-Math.PI/2],[-8.32,4.88,.65,Math.PI/2]];
  for(let i=0;i<poses.length;i++){
-  const [x,y,z,yaw]=poses[i],g=new THREE.Group();g.name='Schweizer Analoguhr '+(i+1);g.position.set(x,y,z);g.rotation.y=yaw;
+  const [x,y,z,yaw]=poses[i],g=new THREE.Group();const city=CLOCK_CITIES[i];g.name='Analoguhr · '+city.name;g.position.set(x,y,z);g.rotation.y=yaw;
   g.add(disk(R,.115,caseM,.025),torus(R-.029,.032,bezel,.089),torus(R-.063,.011,silver,.086));
   const face=new THREE.Mesh(new THREE.CircleGeometry(R-.058,96),dial);face.position.z=.083;g.add(face);
   const hands=[new THREE.Mesh(hourG,black),new THREE.Mesh(minG,black),new THREE.Mesh(secG,red)];hands.forEach((o,j)=>{o.position.z=.105+j*.023;g.add(o);});
   const counter=box(.035,.12,.014,red,0,-.115,.015);hands[2].add(counter);
-  g.add(disk(.035,.026,brass,.181));root.add(g);clocks.push({root:g,hands});
+  g.add(disk(.035,.026,brass,.181));
+  const label=canvasTexture(900,180,(c,w,h)=>{c.fillStyle='#ffffff';c.fillRect(0,0,w,h);c.strokeStyle='#'+city.color.toString(16).padStart(6,'0');c.lineWidth=24;c.strokeRect(12,12,w-24,h-24);c.fillStyle='#19232c';c.font='600 87px Arial,sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(city.name,w/2,h/2,w-60);});
+  const tag=new THREE.Mesh(new THREE.PlaneGeometry(1.7,.34),new THREE.MeshBasicMaterial({map:label,toneMapped:false}));tag.name='Uhrentafel · '+city.name;tag.position.set(0,-1.08,.04);g.add(tag);root.add(g);clocks.push({root:g,hands,city});
  }
- return {clocks,update(p){const a=clockAngles(p);for(const {hands} of clocks)hands.forEach((o,i)=>o.rotation.z=a[i]);}};
+ return {clocks,update(date){for(const {hands,city} of clocks){const a=clockAngles(cityParts(date,city.zone));hands.forEach((o,i)=>o.rotation.z=a[i]);}}};
 }
 export function buildObservationWalls(root){
  const height=6.18,wall=mat(0x505e68,{roughness:.91,emissive:0x28333c,emissiveIntensity:.32}),trim=mat(0x242d34,{metalness:.34,roughness:.54}),edge=mat(0x667983,{metalness:.35,roughness:.6}),light=mat(0xc4d5dc,{emissive:0xb9d5e0,emissiveIntensity:.35,roughness:.65});
@@ -123,17 +134,16 @@ export function buildObservationPlatform(root,engine){
  engine.groundHeight=platformHeight;engine.walkBlocker=platformBlocked;
  return g;
 }
-export function buildBernPin(earth){
- const normal=bernSurfaceNormal(),pin=new THREE.Group();pin.name='Bern · 46.948° N, 7.4474° E';pin.position.copy(normal).multiplyScalar(EARTH_RADIUS*1.009);pin.quaternion.setFromUnitVectors(V(0,1,0),normal);earth.add(pin);
- const steel=mat(0xc2cbd0,{metalness:.75,roughness:.25}),red=mat(0xd62232,{metalness:.18,roughness:.23,emissive:0x7b1018,emissiveIntensity:.26});
- const foot=new THREE.Mesh(new THREE.ConeGeometry(.016,.095,20),steel);foot.rotation.z=Math.PI;foot.position.y=.047;
- const shaft=new THREE.Mesh(new THREE.CylinderGeometry(.013,.016,.20,20),steel);shaft.position.y=.151;
- const ball=new THREE.Mesh(new THREE.SphereGeometry(.079,32,24),red);ball.position.y=.271;
- pin.add(foot,shaft,ball);
- const labelTex=canvasTexture(384,128,(c,w,h)=>{c.fillStyle='rgba(245,247,245,.96)';c.beginPath();c.roundRect(12,10,w-24,h-20,24);c.fill();c.fillStyle='#b7212d';c.beginPath();c.arc(54,64,12,0,Math.PI*2);c.fill();c.fillStyle='#192632';c.font='bold 68px Arial';c.textAlign='center';c.textBaseline='middle';c.fillText('Bern',210,67);});
- const label=new THREE.Sprite(new THREE.SpriteMaterial({map:labelTex,transparent:true,depthTest:true,depthWrite:false,toneMapped:false}));label.position.y=.435;label.scale.set(.36,.12,1);pin.add(label);
- return {pin,update(t){ball.scale.setScalar(1+.045*Math.sin(t*2.6));}};
+export function buildCityPin(earth,city){
+ const normal=citySurfaceNormal(city),pin=new THREE.Group();pin.name='Stecknadel · '+city.name;pin.position.copy(normal).multiplyScalar(EARTH_RADIUS*1.009);pin.quaternion.setFromUnitVectors(V(0,1,0),normal);earth.add(pin);
+ const steel=mat(0xc2cbd0,{metalness:.75,roughness:.25}),color=mat(city.color,{metalness:.15,roughness:.25,emissive:city.color,emissiveIntensity:.12});
+ const foot=new THREE.Mesh(new THREE.ConeGeometry(.011,.065,20),steel);foot.rotation.z=Math.PI;foot.position.y=.0325;
+ const shaft=new THREE.Mesh(new THREE.CylinderGeometry(.009,.011,.15,20),steel);shaft.position.y=.14;
+ const ball=new THREE.Mesh(new THREE.SphereGeometry(.039,28,20),color);ball.position.y=.23;
+ pin.add(foot,shaft,ball);return {pin,ball,update(t){ball.scale.setScalar(1+.025*Math.sin(t*2.6));}};
 }
+export function buildBernPin(earth){return buildCityPin(earth,CLOCK_CITIES[0]);}
+export function buildCityPins(earth){return CLOCK_CITIES.map(city=>buildCityPin(earth,city));}
 export function buildMoonExhibit(root,moon,diameter){
  const g=new THREE.Group();g.name='Mond · massstäblicher Globus';root.add(g);
  const floor=mat(0x2e3b45,{metalness:.50,roughness:.52}),steel=mat(0x84949b,{metalness:.62,roughness:.32});

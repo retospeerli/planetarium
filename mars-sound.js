@@ -3,8 +3,17 @@ import {createRecordedServo} from './recorded-audio174.js?v=1.74';
 // cabin surfaces / suit-conducted sand / wind / mechanical servomotors.
 // No external requests, music, or per-frame creation of audio buffers.
 const clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v));
+export const COBOT_SOUND={burst:.40,gap:.92,gain:.155};
+export function createCobotSoundGate(){
+ let next=0,until=0,was=false;
+ return (moving,t)=>{
+  if(!moving){if(was){until=t;next=Math.max(next,t+COBOT_SOUND.gap);}was=false;return false;}
+  if(t>=next){until=t+COBOT_SOUND.burst;next=until+COBOT_SOUND.gap;}
+  return was=t<until;
+ };
+}
 export function createMarsSound(engine,{pressure,grounded,doors,motor,motors=()=>[],storm=()=>0,surface=()=>'sand'}){
- const ctx=()=>engine.audio.ctx;let c=null,noise=null,bed=null,servo=null,previous=null,stepClock=0,foot=0,wasGrounded=true,elapsed=0,disposed=false;const lastDoors=new Map(),tails=new Set(),motorVoices=new Map();
+ const ctx=()=>engine.audio.ctx;let c=null,noise=null,bed=null,servo=null,previous=null,stepClock=0,foot=0,wasGrounded=true,elapsed=0,disposed=false;const cobotGate=createCobotSoundGate(),lastDoors=new Map(),tails=new Set(),motorVoices=new Map();
  const old=engine.audio.contactOverride,recordedServo=createRecordedServo(engine);
  function active(){return engine.state==='playing'||engine.state==='escaping';}
  function gap(p){const q=engine.camera.position;return Math.hypot(q.x-p.x,q.y-p.y,q.z-p.z);}
@@ -41,7 +50,7 @@ export function createMarsSound(engine,{pressure,grounded,doors,motor,motors=()=
  }
  // Independent persistent voices, not one oscillator per animation frame.
  // Distinct geared drives have low electrical hum plus broadband motor load.
- const profiles={solar:[65,340,.068,7],mast:[94,550,.070,6],dish:[39,250,.12,22],lift:[49,360,.091,10],door:[66,480,.060,5],pump:[82,430,.065,5],cobot:[112,820,.056,4]};
+ const profiles={solar:[65,340,.068,7],mast:[94,550,.070,6],dish:[39,250,.12,22],lift:[49,360,.091,10],door:[66,480,.060,5],pump:[82,430,.065,5],cobot:[112,820,.023,4]};
  function voice(m){
   const [hz,band,amplitude,range]=profiles[m.type]??profiles.solar;
   const src=c.createBufferSource(),filter=c.createBiquadFilter(),ng=c.createGain(),o=c.createOscillator(),og=c.createGain(),h=c.createOscillator(),hg=c.createGain();
@@ -50,14 +59,17 @@ export function createMarsSound(engine,{pressure,grounded,doors,motor,motors=()=
   h.type='sine';h.frequency.value=hz*2.04;hg.gain.value=0;h.connect(hg).connect(c.destination);h.start();
   return {src,filter,ng,o,og,h,hg,hz,band,amplitude,range,moving:false,nodes:[src,filter,ng,o,og,h,hg]};
  }
- function updateMotors(on,press,now){
+ function updateMotors(on,press,now,dt){
   const seen=new Set();let cobotSeen=false;
-  for(const m of motors()??[]){
+  for(let m of motors()??[]){
    if(!m?.position||m.id==null)continue;seen.add(m.id);
    if(m.type==='cobot'){
     cobotSeen=true;
     const att=1/(1+(gap(m.position)/4)**2);
-    const recorded=recordedServo.update(!!m.moving&&on,m.strength??1,.42*att*(.45+.55*press),press);
+    const moving=!!m.moving&&on;
+    const audible=cobotGate(moving,elapsed);
+    const recorded=recordedServo.update(audible,m.strength??1,COBOT_SOUND.gain*att*(.45+.55*press),press);
+    m={...m,moving:audible};
     // Suppress the old synthetic motor once the original recording is decoded.
     if(recorded){const oldVoice=motorVoices.get(m.id);if(oldVoice){oldVoice.ng.gain.setTargetAtTime(0,now,.04);oldVoice.og.gain.setTargetAtTime(0,now,.04);oldVoice.hg.gain.setTargetAtTime(0,now,.04);oldVoice.moving=false;}continue;}
    }
@@ -71,10 +83,10 @@ export function createMarsSound(engine,{pressure,grounded,doors,motor,motors=()=
    const wobble=1+.018*Math.sin(elapsed*9+m.id.toString().length);
    v.o.frequency.setTargetAtTime(v.hz*wobble,now,.055);v.h.frequency.setTargetAtTime(v.hz*2.04*wobble,now,.055);
    v.og.gain.setTargetAtTime(gain*.55,now,.055);v.hg.gain.setTargetAtTime(gain*.21,now,.055);
-   if(on&&v.moving&&!moving&&att>.035)contact(m.type==='dish'?'heavyClonk':'clonk',{spacePressure:press,volume:att*(m.type==='dish'?1.10:.78)});
+   if(on&&v.moving&&!moving&&att>.035&&m.type!=='cobot')contact(m.type==='dish'?'heavyClonk':'clonk',{spacePressure:press,volume:att*(m.type==='dish'?1.10:.78)});
    v.moving=moving;v.last=m;
   }
-  if(!cobotSeen)recordedServo.update(false,0,0,press);
+  if(!cobotSeen){cobotGate(false,elapsed);recordedServo.update(false,0,0,press);}
   for(const [id,v] of motorVoices)if(!seen.has(id)){v.ng.gain.setTargetAtTime(0,now,.06);v.og.gain.setTargetAtTime(0,now,.06);v.hg.gain.setTargetAtTime(0,now,.06);v.moving=false;}
  }
  function typing(){for(let i=0;i<5;i++)contact('key',{delay:i*.047+Math.random()*.024,volume:.73});}
@@ -98,7 +110,7 @@ export function createMarsSound(engine,{pressure,grounded,doors,motor,motors=()=
    if(d.cycle)vent=Math.max(vent,atten*(d.inner?.15:.3));
    lastDoors.set(key,{open:cur,moving});
   }
-  updateMotors(on,press,now);
+  updateMotors(on,press,now,dt);
   const m=motor?.();if(on&&m?.moving)joint=1/(1+(gap(m.position)/3.3)**2);
   const motorLevel=on?Math.max(drive*.037,joint*.051,vent*.027):0;
   servo.g.gain.setTargetAtTime(motorLevel,now,.065);servo.filter.frequency.setTargetAtTime(press<.45?420:vent>drive?1800:1100,now,.06);

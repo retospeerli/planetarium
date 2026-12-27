@@ -1,0 +1,501 @@
+// Original model credits extracted from project metadata; missing author names explicitly marked.
+export const MODEL_CREDITS=[
+ {
+  "title": "Animated Astronaut in Space Suit Loop",
+  "by": "LasquetiSpice (https://sketchfab.com/LasquetiSpice)",
+  "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+  "source": "https://sketchfab.com/3d-models/animated-astronaut-in-space-suit-loop-137d62cd820a4a6eba75304a11fb6f81"
+ },
+ {
+  "title": "Cassini-Huygens (A)",
+  "by": "NASA / Brian E. Kumanchik · AiZity",
+  "source": "https://science.nasa.gov/3d-resources/cassini-huygens-a/",
+  "license": "Public Domain Mark 1.0 (gemäss Projektquellen)"
+ },
+ {
+  "title": "Copernicus crater on the Moon (ca 100 km diam.)",
+  "by": "SebastianSosnowski (https://sketchfab.com/SebastianSosnowski)",
+  "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+  "source": "https://sketchfab.com/3d-models/copernicus-crater-on-the-moon-ca-100-km-diam-0bc502fced134c39b1b50075bb05e654"
+ },
+ {
+  "title": "Discovery Space Shuttle",
+  "by": "rsatenza (https://sketchfab.com/rsatenza)",
+  "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+  "source": "https://sketchfab.com/3d-models/discovery-space-shuttle-23c579b845e841c9b6c6d59bd5725bb6"
+ },
+ {
+  "title": "Falcon 9 & Launching Pad",
+  "modifications": "Für das Spiel: optimierte GLB-Datei, getrennte Rakete und Startrampe, Massstab und Startanimation angepasst.",
+  "by": "Aashish_3D (https://sketchfab.com/Aashish_3D)",
+  "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+  "source": "https://sketchfab.com/3d-models/falcon-9-launching-pad-e957a9dbb45146e0946e16f2cb12c827"
+ },
+ {
+  "title": "Galaxy Collision 1- Milky Way x Andromeda",
+  "by": "aditya299792 (https://sketchfab.com/aditya299792)",
+  "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+  "source": "https://sketchfab.com/3d-models/galaxy-collision-1-milky-way-x-andromeda-0ec6b1f811684bfca7abe3ea78221fe5"
+ },
+ {
+  "title": "Hraschina Meteorite (NHMW-MIN-A2)",
+  "by": "Natural History Museum Vienna (https://sketchfab.com/NHMWien)",
+  "license": "CC-BY-NC-4.0 (http://creativecommons.org/licenses/by-nc/4.0/)",
+  "source": "https://sketchfab.com/3d-models/hraschina-meteorite-nhmw-min-a2-52bbf1933af444d4adb2478d1bfafe0f"
+ },
+ {
+  "title": "Juncal meteorite",
+  "by": "Sara Carena (https://sketchfab.com/saracarena1)",
+  "license": "CC-BY-NC-4.0 (http://creativecommons.org/licenses/by-nc/4.0/)",
+  "source": "https://sketchfab.com/3d-models/juncal-meteorite-373c911153164c148aeaa0e1ce027d95"
+ },
+ {
+  "title": "JWST (james webb space telescope)",
+  "by": "Paul (Sketchfab) (https://sketchfab.com/paul_sketch)",
+  "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+  "source": "https://sketchfab.com/3d-models/jwst-james-webb-space-telescope-6c92c08a672640afb58ee44d248fd0fe"
+ },
+ {
+  "title": "Mars 2020 Perseverance Rover",
+  "by": "NASA / Jet Propulsion Laboratory · AiZity",
+  "source": "https://science.nasa.gov/3d-resources/mars-2020-perseverance-rover/",
+  "license": "Public Domain Mark 1.0 (gemäss Projektquellen)"
+ },
+ {
+  "title": "Mars Exploration Rover – Spirit and Opportunity",
+  "by": "NASA · AiZity",
+  "source": "https://science.nasa.gov/3d-resources/mars-exploration-rover-spirit-and-opportunity/",
+  "license": "Public Domain Mark 1.0 (gemäss Projektquellen)"
+ },
+ {
+  "title": "Mars Sojourner Rover Model",
+  "by": "Dan (https://sketchfab.com/danthemodeler)",
+  "license": "CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)",
+  "source": "https://sketchfab.com/3d-models/mars-sojourner-rover-model-8b3810e7cd804bd6b0009520c67984c6",
+  "changes": "Cleaned up (centered, grounded, renamed), converted to GLB/FBX/OBJ/BLEND",
+  "distributor": "AiZity (https://aizity.com)"
+ },
+ {
+  "title": "Meteor Crater – Winslow, Arizona",
+  "by": "Nate Loper   🗺️ ⛏🏺 (https://sketchfab.com/arizonaguide)",
+  "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+  "source": "https://sketchfab.com/3d-models/meteor-crater-winslow-arizona-52d34cf590ff4ad3a0c2b4e197ec09fb"
+ },
+ {
+  "title": "Meteorites",
+  "by": "George Hager (https://sketchfab.com/adjective.george)",
+  "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+  "source": "https://sketchfab.com/3d-models/meteorites-7684d220b9cf49c9ba1bd6256aa0416f"
+ },
+ {
+  "title": "Need some space?",
+  "by": "Loïc Norgeot (https://sketchfab.com/norgeotloic)",
+  "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+  "source": "https://sketchfab.com/3d-models/need-some-space-d6521362b37b48e3a82bce4911409303"
+ },
+ {
+  "title": "Satellite",
+  "by": "Daan van Leeuwen (https://sketchfab.com/superwortel)",
+  "license": "CC-BY-NC-4.0 (http://creativecommons.org/licenses/by-nc/4.0/)",
+  "source": "https://sketchfab.com/3d-models/satellite-d232fe608c874009bad9613c8093a972"
+ },
+ {
+  "title": "Saturn V - NASA",
+  "by": "Stanley Creative (https://sketchfab.com/Stanley_Creative)",
+  "license": "CC-BY-ND-4.0 (http://creativecommons.org/licenses/by-nd/4.0/)",
+  "source": "https://sketchfab.com/3d-models/saturn-v-nasa-7a2c9709ff8144c8b3b18ec84b5e112e"
+ },
+ {
+  "title": "Space Shuttle",
+  "by": "Michél (https://sketchfab.com/Michel.Laborda.Gonzalez)",
+  "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+  "source": "https://sketchfab.com/3d-models/space-shuttle-69cba9fe15ff428eaaba57bf61941109"
+ },
+ {
+  "title": "Spacesuit A7-L Apollo 11",
+  "by": "Andriano Milanovic · Sketchfab",
+  "source": "https://sketchfab.com/3d-models/spacesuit-a7-l-apollo-11-355750b2ce914f08bd4f751f55ad0cfb",
+  "license": "Externer Viewer"
+ },
+ {
+  "title": "Sputnik 1",
+  "by": "uperesito (https://sketchfab.com/uperesito)",
+  "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+  "source": "https://sketchfab.com/3d-models/sputnik-1-a9ae7f57c7cf4c0ca9119cf3b6ef4c2f"
+ },
+ {
+  "title": "starship Rocket by Space X",
+  "by": "cgimoon (https://sketchfab.com/cgimoon)",
+  "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+  "source": "https://sketchfab.com/3d-models/starship-rocket-by-space-x-4f8488ad02144dda9fbecf4a483efd89",
+  "modifications": "Unused UV channels removed; indices narrowed losslessly to 16 bits. Original geometry, normals, UV0, materials and texture bytes retained."
+ },
+ {
+  "title": "Telescopio Espacial Hubble",
+  "by": "Roberto Domínguez (https://sketchfab.com/vmmaniac)",
+  "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+  "source": "https://sketchfab.com/3d-models/telescopio-espacial-hubble-86dc4aabd6254ae09b1ebbfec5b44e65"
+ },
+ {
+  "title": "Voyager Space Satellite | Draft",
+  "by": "Almaz (https://sketchfab.com/Almazmeteor)",
+  "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+  "source": "https://sketchfab.com/3d-models/voyager-space-satellite-draft-3ae2bb2b18784eb7987ad3d46b160f02"
+ },
+ {
+  "title": "24878_phobos_1_1000.glb",
+  "by": "Projektmodell / Upload · Urheber im Arbeitsstand nicht ausgewiesen",
+  "license": "",
+  "source": ""
+ },
+ {
+  "title": "24879_deimos_1_1000.glb",
+  "by": "Projektmodell / Upload · Urheber im Arbeitsstand nicht ausgewiesen",
+  "license": "",
+  "source": ""
+ },
+ {
+  "title": "24881_mars_1_6792.glb",
+  "by": "Projektmodell / Upload · Urheber im Arbeitsstand nicht ausgewiesen",
+  "license": "",
+  "source": ""
+ },
+ {
+  "title": "advanced crew escape suit.glb",
+  "by": "Courtesy: NASA",
+  "license": "",
+  "source": ""
+ },
+ {
+  "title": "ams.glb",
+  "by": "Courtesy: NASA",
+  "license": "",
+  "source": ""
+ },
+ {
+  "title": "apollo lunar module.glb",
+  "by": "Courtesy: NASA",
+  "license": "",
+  "source": ""
+ },
+ {
+  "title": "apollo_lunar_sample_1002253.glb",
+  "by": "Projektmodell / Upload · Urheber im Arbeitsstand nicht ausgewiesen",
+  "license": "",
+  "source": ""
+ },
+ {
+  "title": "apollo_lunar_sample_120387.glb",
+  "by": "Projektmodell / Upload · Urheber im Arbeitsstand nicht ausgewiesen",
+  "license": "",
+  "source": ""
+ },
+ {
+  "title": "asteroid 101955 bennu.stl",
+  "by": "Projektmodell / Upload · Urheber im Arbeitsstand nicht ausgewiesen",
+  "license": "",
+  "source": ""
+ },
+ {
+  "title": "astronaut.glb",
+  "by": "Courtesy: NASA",
+  "license": "",
+  "source": ""
+ },
+ {
+  "title": "atv.glb",
+  "by": "Courtesy: NASA",
+  "license": "",
+  "source": ""
+ },
+ {
+  "title": "bennu.glb",
+  "by": "Projektmodell / Upload · Urheber im Arbeitsstand nicht ausgewiesen",
+  "license": "",
+  "source": ""
+ },
+ {
+  "title": "bird_feathers_atlas.glb",
+  "by": "Projektmodell / Upload · Urheber im Arbeitsstand nicht ausgewiesen",
+  "license": "",
+  "source": ""
+ },
+ {
+  "title": "block_sand_rock.glb",
+  "by": "Projektmodell / Upload · Urheber im Arbeitsstand nicht ausgewiesen",
+  "license": "",
+  "source": ""
+ },
+ {
+  "title": "cloud-aerosol lidar and infrared pathfinder satellite (calipso).glb",
+  "by": "Courtesy: NASA",
+  "license": "",
+  "source": ""
+ },
+ {
+  "title": "columbus.glb",
+  "by": "Courtesy: NASA",
+  "license": "",
+  "source": ""
+ },
+ {
+  "title": "cupola.glb",
+  "by": "Courtesy: NASA",
+  "license": "",
+  "source": ""
+ },
+ {
+  "title": "curiosity_mars_rover.glb",
+  "by": "Projektmodell / Upload · Urheber im Arbeitsstand nicht ausgewiesen",
+  "license": "",
+  "source": ""
+ },
+ {
+  "title": "desert_rock_base.glb",
+  "by": "Projektmodell / Upload · Urheber im Arbeitsstand nicht ausgewiesen",
+  "license": "",
+  "source": ""
+ },
+ {
+  "title": "elc.glb",
+  "by": "Courtesy: NASA",
+  "license": "",
+  "source": ""
+ },
+ {
+  "title": "explorer.glb",
+  "by": "Courtesy: NASA",
+  "license": "",
+  "source": ""
+ },
+ {
+  "title": "geographos.glb",
+  "by": "Projektmodell / Upload · Urheber im Arbeitsstand nicht ausgewiesen",
+  "license": "",
+  "source": ""
+ },
+ {
+  "title": "glove.glb",
+  "by": "Courtesy: NASA",
+  "license": "",
+  "source": ""
+ },
+ {
+  "title": "habitat_lander_pod.glb",
+  "by": "Projektmodell / Upload · Urheber im Arbeitsstand nicht ausgewiesen",
+  "license": "",
+  "source": ""
+ },
+ {
+  "title": "hammer.glb",
+  "by": "Projektmodell / Upload · Urheber im Arbeitsstand nicht ausgewiesen",
+  "license": "",
+  "source": ""
+ },
+ {
+  "title": "htv.glb",
+  "by": "Courtesy: NASA",
+  "license": "",
+  "source": ""
+ },
+ {
+  "title": "hubble space telescope (b).glb",
+  "by": "Courtesy: NASA",
+  "license": "",
+  "source": ""
+ },
+ {
+  "title": "indoor_plant.glb",
+  "by": "Projektmodell / Upload · Urheber im Arbeitsstand nicht ausgewiesen",
+  "license": "",
+  "source": ""
+ },
+ {
+  "title": "ingenuity mars helicopter.glb",
+  "by": "Courtesy: NASA",
+  "license": "",
+  "source": ""
+ },
+ {
+  "title": "international space station (iss) (b).glb",
+  "by": "Courtesy: NASA",
+  "license": "",
+  "source": ""
+ },
+ {
+  "title": "iss_stationary.glb",
+  "by": "ISS-Modell · Quelle im Repository nicht ausgewiesen",
+  "license": "",
+  "source": ""
+ },
+ {
+  "title": "kleopatra.glb",
+  "by": "Projektmodell / Upload · Urheber im Arbeitsstand nicht ausgewiesen",
+  "license": "",
+  "source": ""
+ },
+ {
+  "title": "landing-site.glb",
+  "by": "Projektmodell / Upload · Urheber im Arbeitsstand nicht ausgewiesen",
+  "license": "",
+  "source": ""
+ },
+ {
+  "title": "large_solar_panel_array.glb",
+  "by": "Projektmodell / Upload · Urheber im Arbeitsstand nicht ausgewiesen",
+  "license": "",
+  "source": ""
+ },
+ {
+  "title": "long_march_5_rocket.glb",
+  "by": "Projektmodell / Upload · Urheber im Arbeitsstand nicht ausgewiesen",
+  "license": "",
+  "source": ""
+ },
+ {
+  "title": "lupine_plant.glb",
+  "by": "Projektmodell / Upload · Urheber im Arbeitsstand nicht ausgewiesen",
+  "license": "",
+  "source": ""
+ },
+ {
+  "title": "m2020_zcam_--_bettys_rock_sol_498.glb",
+  "by": "Projektmodell / Upload · Urheber im Arbeitsstand nicht ausgewiesen",
+  "license": "",
+  "source": ""
+ },
+ {
+  "title": "maize_corn_plant.glb",
+  "by": "Projektmodell / Upload · Urheber im Arbeitsstand nicht ausgewiesen",
+  "license": "",
+  "source": ""
+ },
+ {
+  "title": "moon.glb",
+  "by": "Projektmodell / Upload · Urheber im Arbeitsstand nicht ausgewiesen",
+  "license": "",
+  "source": ""
+ },
+ {
+  "title": "moon_rock_2 (1).glb",
+  "by": "Projektmodell / Upload · Urheber im Arbeitsstand nicht ausgewiesen",
+  "license": "",
+  "source": ""
+ },
+ {
+  "title": "moon_rock_2.glb",
+  "by": "Projektmodell / Upload · Urheber im Arbeitsstand nicht ausgewiesen",
+  "license": "",
+  "source": ""
+ },
+ {
+  "title": "nasa-opportunity-rover.glb",
+  "by": "Projektmodell / Upload · Urheber im Arbeitsstand nicht ausgewiesen",
+  "license": "",
+  "source": ""
+ },
+ {
+  "title": "nasa_artemis_ii_space_launch_system_sls.glb",
+  "by": "Projektmodell / Upload · Urheber im Arbeitsstand nicht ausgewiesen",
+  "license": "",
+  "source": ""
+ },
+ {
+  "title": "optimized_potted_plants.glb",
+  "by": "Projektmodell / Upload · Urheber im Arbeitsstand nicht ausgewiesen",
+  "license": "",
+  "source": ""
+ },
+ {
+  "title": "potato_plants_collection.glb",
+  "by": "Projektmodell / Upload · Urheber im Arbeitsstand nicht ausgewiesen",
+  "license": "",
+  "source": ""
+ },
+ {
+  "title": "potted_plant.glb",
+  "by": "Projektmodell / Upload · Urheber im Arbeitsstand nicht ausgewiesen",
+  "license": "",
+  "source": ""
+ },
+ {
+  "title": "quest.glb",
+  "by": "Courtesy: NASA",
+  "license": "",
+  "source": ""
+ },
+ {
+  "title": "rhyzome_plant.glb",
+  "by": "Projektmodell / Upload · Urheber im Arbeitsstand nicht ausgewiesen",
+  "license": "",
+  "source": ""
+ },
+ {
+  "title": "satellite__radio_telescope_from_votv.glb",
+  "by": "Projektmodell / Upload · Urheber im Arbeitsstand nicht ausgewiesen",
+  "license": "",
+  "source": ""
+ },
+ {
+  "title": "sls.glb",
+  "by": "Projektmodell / Upload · Urheber im Arbeitsstand nicht ausgewiesen",
+  "license": "",
+  "source": ""
+ },
+ {
+  "title": "solar_panels.glb",
+  "by": "Projektmodell / Upload · Urheber im Arbeitsstand nicht ausgewiesen",
+  "license": "",
+  "source": ""
+ },
+ {
+  "title": "spacex_falcon_heavy.glb",
+  "by": "Projektmodell / Upload · Urheber im Arbeitsstand nicht ausgewiesen",
+  "license": "",
+  "source": ""
+ },
+ {
+  "title": "tomato_plant.glb",
+  "by": "Projektmodell / Upload · Urheber im Arbeitsstand nicht ausgewiesen",
+  "license": "",
+  "source": ""
+ },
+ {
+  "title": "zarya.glb",
+  "by": "Courtesy: NASA",
+  "license": "",
+  "source": ""
+ }
+];
+export const MEDIA_CREDITS=[
+ {
+  "title": "Erdoberfläche · Blue Marble / Jahreszeiten",
+  "by": "NASA · vom Benutzer bereitgestellte Kartendateien",
+  "source": "",
+  "license": ""
+ },
+ {
+  "title": "Mondoberfläche · lroc_color_poles_2k.tif",
+  "by": "NASA / LROC · vom Benutzer bereitgestellt (verlustfreie WebP-Konvertierung)",
+  "source": "",
+  "license": ""
+ },
+ {
+  "title": "Apollo 11 · View of the Moon",
+  "by": "NASA · vom Benutzer bereitgestellte Aufnahme",
+  "source": "",
+  "license": ""
+ },
+ {
+  "title": "Planetenkarten, Wolken, weitere Bilder & Geräusche",
+  "by": "Originalprojekt und Benutzeruploads; Herkunft soweit in den Originaldateien dokumentiert",
+  "source": "",
+  "license": ""
+ },
+ {
+  "title": "Soundtrack / End Credits",
+  "by": "soundtrackendcredits.mp3 · Musikdatei aus dem Repository; Urheberangaben nicht bereitgestellt",
+  "source": "",
+  "license": ""
+ }
+];

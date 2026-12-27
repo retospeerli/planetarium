@@ -1,6 +1,6 @@
 import {marsSoilType,marsDuneHeight} from './mars-geology.js?v=1.67';
 import {createMarsLightBudget,createMarsColliderIndex,createMarsHoverBudget} from './mars-performance.js?v=1.67';
-import {createMarsSound} from './mars-sound.js?v=1.74';
+import {createMarsSound} from './mars-sound.js?v=1.77';
 import {CABIN,atmosphereRows,createMarsAtmosphere} from './mars-atmosphere.js?v=1.46';
 import {buildCobot,openProgram} from './mars-cobot.js?v=1.74';
 import {THREE,EYE} from './engine.js?v=5.25';
@@ -13,9 +13,9 @@ import {startModelLoading} from './model-loader.js?v=1.61';
 import {nearestTask} from './task-guidance.js?v=1.29';
 import {shuffledOptions} from './solar-mission.js?v=1.33';
 import {MARS_HALF,FLOOR,MARS_WORKBENCH,ROVER_LAYOUT,ROCKS,FACTS,SOLAR_SITES,DOMES,LAUNCH,LANDER,ROOMS,LOCK,indoors,inLock,inRamp,marsRelief,solarHillHeight,RADIO_SITE,MARS_PALETTE,ENERGY_ITEMS,SOJOURNER_RETURN,marsEntranceClear} from './mars-layout.js?v=1.67';
-import {createMarsKit,V,PI} from './mars-render.js?v=1.67';
+import {createMarsKit,V,PI} from './mars-render.js?v=1.77';
 import {buildMarsHabitat} from './mars-habitat.js?v=1.68';
-import {buildGreenhouses,buildMarsSolar,buildMarsLaunch} from './mars-field.js?v=1.68';
+import {buildGreenhouses,buildMarsSolar,buildMarsLaunch} from './mars-field.js?v=1.77';
 import {createMarsExpedition,STAGE} from './mars-mission.js?v=1.62';
 import {createMarsWeather} from './mars-weather.js?v=1.68';
 import {cartography} from './mars-map.js?v=1.62';
@@ -64,11 +64,11 @@ export function buildLevel(engine){
  engine.portalParts.forEach(({object})=>object.visible=false);engine.interactionReach=2.40;engine.exitInstruction='Gehe im Raumanzug zur Startrampe, fahre mit dem Aufzug zur Einstiegsebene.';engine.setTask(null,'');
  const kit=createMarsKit(engine,world);
  function makeModel(meta,{parent=world.root,position=V(meta.x,world.height(meta.x,meta.z),meta.z),onClick,onLoaded,solid=false,interactive=true}={}){
-  const pivot=new THREE.Group();pivot.name=meta.name;pivot.position.copy(position);pivot.rotation.y=meta.yaw??0;parent.add(pivot);
+  const pivot=new THREE.Group();pivot.name=meta.name;pivot.userData.noMarsWeathering=!!meta.noWeathering;pivot.position.copy(position);pivot.rotation.y=meta.yaw??0;parent.add(pivot);
   const ex={meta:{...meta,groundModel:true,height:0},pivot,loaded:false,status:{message:'Modell wird geladen …',failed:false,refresh(t,err=false){this.message=t;this.failed=err;if(err)notice(meta.name,t);}}};
   if(interactive)engine.register(pivot,{solid:false,interactive:true,hoverHint:'',allowAfterComplete:true,silentClick:true,onClick(){engine.audio.play('click');if(ex.loaded)onClick?.(ex);else notice(meta.name,ex.status.message);}});
   ex.onModelLoaded=gltf=>{
-   if(!indoors(meta.x,meta.z)&&!meta.name.startsWith('Biokultur')&&!ROCKS.some(r=>r.name===meta.name))kit.exterior.group(ex.modelHolder,'selective');
+   if(!meta.noWeathering&&!indoors(meta.x,meta.z)&&!meta.name.startsWith('Biokultur')&&!ROCKS.some(r=>r.name===meta.name))kit.exterior.group(ex.modelHolder,'selective');
    if(meta.terrainScan)seatScan(ex,world);else if(meta.embedGround)ex.pivot.position.y-=meta.embedGround;
    onLoaded?.(ex,gltf);pivot.updateWorldMatrix(true,true);
    const bounds=new THREE.Box3().setFromObject(ex.modelHolder);
@@ -206,7 +206,7 @@ export function buildLevel(engine){
   let i=0;for(const ex of samples){ex.pivot.position.copy(base.sampleTray.localToWorld(V(-.22+i*.44,.09,0)));ex.pivot.scale.setScalar(.28/ex.meta.size);ex.pivot.rotation.y=0;ex.pivot.visible=true;ex.state='lab';i++;}samples.clear();notice('Biolabor','Die Gesteinsproben befinden sich im geschlossenen Probenbehälter.');
  }});
  objects.push(makeModel({name:'Habitat-Landemodul',file:'./assets/models/mars-base/habitat_lander_pod.glb',x:LANDER.x,z:LANDER.z,lifeSize:true,fit:'height',size:10.08,yaw:.20},{solid:true,onClick(){notice('Habitat-Landemodul','Fiktives Landemodul für eine bemannte Marsmission.');}}));
- objects.push(makeModel({name:'Falcon Heavy',file:'./assets/models/mars-base/spacex_falcon_heavy.glb',x:LAUNCH.x,z:LAUNCH.z,lifeSize:true,fit:'height',size:LAUNCH.height},{position:launch.rocketPosition,solid:true,onClick(){notice('Falcon Heavy','Dieses hochgeladene Modell zeigt die Falcon Heavy (70 m), nicht die Falcon 9. Eine startbereite Falcon Heavy auf dem Mars ist hier ein fiktives Szenario.');}}));
+ objects.push(makeModel({name:'Falcon Heavy',noWeathering:true,file:'./assets/models/mars-base/spacex_falcon_heavy.glb',x:LAUNCH.x,z:LAUNCH.z,lifeSize:true,fit:'height',size:LAUNCH.height},{position:launch.rocketPosition,solid:true,onClick(){notice('Falcon Heavy','Dieses hochgeladene Modell zeigt die Falcon Heavy (70 m), nicht die Falcon 9. Eine startbereite Falcon Heavy auf dem Mars ist hier ein fiktives Szenario.');}}));
  // Outdoor material instances receive the atmospheric fog. Interior finishes
  // are shared by the kit; clone only exterior instances to keep cabins clear.
  // Weather & atmospheric attenuation on exterior infrastructure, not cabin furniture.

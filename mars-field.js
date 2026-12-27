@@ -3,7 +3,7 @@ import {shuffledOptions} from './solar-mission.js?v=1.33';
 import {greenhouseAccess} from './mars-greenhouse.js?v=1.68';
 import {THREE} from './engine.js?v=5.25';
 import {buildRoundPressureDoor} from './moon-airlock-hardware.js?v=1.68';
-import {V,PI,ease} from './mars-render.js?v=1.67';
+import {V,PI,ease} from './mars-render.js?v=1.77';
 import {DOMES,DOME_CROPS,SOLAR_SITES,LAUNCH,LANDER} from './mars-layout.js?v=1.67';
 export function buildGreenhouses(engine,world,k,mission,notice,wearing){
  const {mat,mesh,b,slab,cyl,ring,rod,tube,group,aabb,light}=k,plantSites=[],access=[];
@@ -68,7 +68,7 @@ export function buildMarsSolar(engine,world,k,mission,notice,wearing,canService=
   const foot=cyl(g,1.03,.25,mat.edge,0,.125,0);collider(foot);for(let j=0;j<12;j++){const a=j*PI/6;bolt(g,.90*Math.cos(a),.257,.90*Math.sin(a),'y',.036);}
   const turn=group(g,0,.25,0,site.yaw);cyl(turn,.83,.16,mat.steel,0,.08,0);cyl(turn,.145,1.89,mat.edge,0,1.105,0);ring(turn,.151,.035,mat.dark,0,.29,0,'y');
   // Axle and fixed mast stay BEHIND the entire panel plane, at every tilt.
-  const hinge=group(turn,0,2.10,0);hinge.rotation.x=.95;const frame=group(hinge,0,.34,0);
+  const hinge=group(turn,0,2.10,0);hinge.rotation.x=.95;const frame=group(hinge,0,.34,0);frame.name="Solarzellen · unverwittert";frame.userData.noMarsWeathering=true;
   cyl(turn,.10,.24,mat.steel,0,2.10,0,'x');
   cyl(hinge,.075,.76,mat.steel,0,0,0,'x');
   for(const x of [-.28,.28])rod(hinge,V(x,0,0),V(x,.23,0),.051,mat.steel);

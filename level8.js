@@ -1,18 +1,24 @@
-// Two-stage, optional reward after all eight game levels.
+// Cinematic and interactive finale. The stellar journey is a fictional
+// compression: the real planet separations and model scales are not represented.
 // All point positions, vertex colours and collision morph animation come
 // from the two supplied GLBs. The existing Schwarzschild model is preserved.
 import {THREE} from './engine.js?v=5.25';
 import {sky} from './astro-room.js?v=1.68';
 import {createBlackHoleReward,rewardSkyMaterial} from './black-hole-reward.js?v=1.76';
 import {startModelLoading} from './model-loader.js?v=1.54';
-export const INSTRUCTIONS='Deine Belohnung: Erkunde die Galaxie mit dem Schwarzen Loch in ihrem Zentrum und die Galaxienkollision. Fliege frei durch den Weltraum. W/S vor und zurück, A/D seitlich, R/F auf und ab, Q/E rollen, Shift beschleunigen. N wechselt zur nächsten Station.';
+import {buildCinematic,FLIGHT_SECONDS,GALAXY_REVEAL,GALAXY_OFFSET,preloadLevel} from './finale-flight177.js?v=1.77';
+import {finalePresentation,COUNTER_SECONDS} from './finale-presentation177.js?v=1.77';
+export {preloadLevel};
+export const INSTRUCTIONS='Schau dir zuerst die einminütige Reise aus dem Sonnensystem an. Fliege dann frei ins Zentrum der Galaxie und zum Ereignishorizont des Schwarzen Lochs. Nach dem fiktiven Zeitsprung beobachtest du die Galaxienkollision. W/S vor und zurück, A/D seitlich, R/F auf und ab, Q/E rollen, Shift beschleunigen.';
 export const PLACEHOLDER=false;
 export const FINALE_STAGES=Object.freeze([
- {title:'Galaxie mit zentralem Schwarzen Loch',file:'./assets/models/finale/need_some_space.glb',size:1800},
+ {title:'Milchstrasse · frei befliegbare Galaxie',file:'./assets/models/finale/need_some_space.glb',size:1800},
  {title:'Galaxienkollision · Milchstrasse und Andromeda',file:'./assets/models/finale/galaxy_collision_1-_milky_way_x_andromeda.glb',size:2400}
 ]);
 const CENTER=new THREE.Vector3();
-export const BLACK_HOLE_RADIUS=260;
+export const BLACK_HOLE_RADIUS=520;
+export const HORIZON_RADIUS=BLACK_HOLE_RADIUS*.105;
+export const GALAXY_CORE=92;
 const MOVEMENT_KEYS=new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyR','KeyF','KeyC','Space','KeyQ','KeyE','ShiftLeft','ShiftRight']);
 function makeStarSprite(){
  const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');
@@ -62,23 +68,7 @@ export function fitFinaleModel(ex,gltf,sprite){
     shader.vertexShader=shader.vertexShader.replace('#include <logdepthbuf_vertex>','gl_PointSize = clamp(gl_PointSize, 1.0, 24.0);\n#include <logdepthbuf_vertex>');
    };
    o.frustumCulled=false;old?.dispose?.();
-   if(ex.index===0){
-    const foreground=new THREE.Points(o.geometry,o.material.clone());foreground.name='Galaxie · Vordergrundsterne';foreground.frustumCulled=false;foreground.renderOrder=3;o.add(foreground);o.renderOrder=1;
-    for(const [obj,front] of [[o,false],[foreground,true]]){
-     obj.material.onBeforeCompile=shader=>{
-      shader.vertexShader='varying vec3 vGalaxyWorld;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvGalaxyWorld=(modelMatrix*vec4(position,1.0)).xyz;').replace('#include <logdepthbuf_vertex>','gl_PointSize=clamp(gl_PointSize,1.0,24.0);\n#include <logdepthbuf_vertex>');
-      shader.fragmentShader='varying vec3 vGalaxyWorld;\n'+shader.fragmentShader.replace('#include <alphatest_fragment>',`
-       vec3 d=normalize(vGalaxyWorld-cameraPosition);
-       float t=length(vGalaxyWorld-cameraPosition), b=dot(cameraPosition,d);
-       float disc=b*b-dot(cameraPosition,cameraPosition)+${BLACK_HOLE_RADIUS.toFixed(1)}*${BLACK_HOLE_RADIUS.toFixed(1)};
-       bool front=disc>0.0&&t<(-b-sqrt(max(disc,0.0)));
-       if(front!=${front?'true':'false'})discard;
-       diffuseColor.a*=smoothstep(${(BLACK_HOLE_RADIUS*.80).toFixed(1)},${(BLACK_HOLE_RADIUS*1.10).toFixed(1)},length(vGalaxyWorld));
-       #include <alphatest_fragment>`);
-     };
-     obj.material.customProgramCacheKey=()=>front?'galaxy-front-176':'galaxy-back-176';
-    }
-   }
+
   }
  }
  if(ex.index===1&&gltf.animations?.length){
@@ -87,97 +77,115 @@ export function fitFinaleModel(ex,gltf,sprite){
   ex.clip=clip;ex.action=ex.mixer.clipAction(clip);ex.action.setLoop(THREE.LoopOnce,1);ex.action.clampWhenFinished=true;
  }
 }
-export function buildLevel(engine,{loadModels=startModelLoading}={}){
+// Segment-sphere test detects entry even when a slow frame or boost crosses
+// the complete central trigger in one frame.
+export function segmentTouchesSphere(from,to,radius){
+ const d=to.clone().sub(from),l=d.lengthSq();const t=l?THREE.MathUtils.clamp(-from.dot(d)/l,0,1):0;
+ return from.clone().addScaledVector(d,t).lengthSq()<=radius*radius;
+}
+export function buildLevel(engine,{loadModels=startModelLoading,createCinematic=buildCinematic,createPresentation=finalePresentation}={}){
  const scene=engine.scene,camera=engine.camera,portal=engine.portalParts.map(({object})=>[object,object.visible]);
  const old={bg:scene.background,fog:scene.fog,near:camera.near,far:camera.far,a:engine.ambientLight.intensity,m:engine.mainLight.intensity,f:engine.fillLight.intensity};
  engine.setPlanetariumMode(true);engine.setMainTableVisible(false);portal.forEach(([o])=>o.visible=false);
- scene.background=new THREE.Color(0);scene.fog=null;
- camera.near=.12;camera.far=48000;camera.updateProjectionMatrix();
+ scene.background=new THREE.Color(0);scene.fog=null;camera.near=.12;camera.far=60000;camera.updateProjectionMatrix();
  engine.ambientLight.intensity=engine.mainLight.intensity=engine.fillLight.intensity=0;
- const root=new THREE.Group();root.name='Finale · freier Weltraumflug';engine.add(root,{solid:false});
+ const root=new THREE.Group();root.name='Finale · Reise durch Raum und Zeit';engine.add(root,{solid:false});
  const dome=sky(32000);root.add(dome);
- const oldMaterial=dome.material,skyTexture=oldMaterial.map;
- dome.material=rewardSkyMaterial(skyTexture);oldMaterial.dispose();
- const reward=createBlackHoleReward({skyTexture,radius:BLACK_HOLE_RADIUS,position:CENTER.clone(),embedded:true});root.add(reward.mesh);
+ const oldMaterial=dome.material,skyTexture=oldMaterial.map;dome.material=rewardSkyMaterial(skyTexture);oldMaterial.dispose();
+ const reward=createBlackHoleReward({skyTexture,radius:BLACK_HOLE_RADIUS,position:CENTER.clone()});root.add(reward.mesh);
  const sprite=makeStarSprite(),stageModels=new Map();
- let current=0,elapsed=0,disposed=false,loading=null;
+ const cinematic=createCinematic(root,engine,sprite),presentation=createPresentation(engine);
+ let phase='transfer',elapsed=0,disposed=false,loading=null,stamp=null,collisionWatch=0;
+ let task='';
+ function setTask(text){if(text!==task){task=text;engine.setTask('lab',text);}}
+ const free=()=>phase==='galaxy'||phase==='blackhole'||phase==='collision';
+ const controls='WASD / R/F · Q/E · Shift: schneller';
  for(const index of [0,1]){
-  const spec=FINALE_STAGES[index],pivot=new THREE.Group();pivot.name=spec.title;pivot.position.copy(CENTER);root.add(pivot);pivot.visible=false;
+  const spec=FINALE_STAGES[index],pivot=new THREE.Group();pivot.name=spec.title;root.add(pivot);pivot.visible=false;
   const ex={index,spec,pivot,loaded:false,failed:false,meta:{name:spec.title,file:spec.file,size:spec.size,lifeSize:true,miniature:true},
-   status:{refresh(message,failed){if(failed){ex.failed=true;ex.error=message;if(current===index)updateTask();}}},
-   onModelLoaded(gltf){fitFinaleModel(ex,gltf,sprite);ex.loaded=true;if(current===index){if(index===1)restartCollision();updateTask();}}};
+   status:{refresh(message,failed){if(failed){ex.failed=true;ex.error=message;}}},
+   onModelLoaded(gltf){if(disposed)return;fitFinaleModel(ex,gltf,sprite);ex.loaded=true;if(phase==='collision'&&index===1)restartCollision();}};
   stageModels.set(index,ex);
  }
- function restartCollision(){
-  const ex=stageModels.get(1);if(ex?.action){ex.mixer.stopAllAction();ex.action.reset();ex.action.play();ex.mixer.update(0);}
- }
- function updateTask(){
-  const ex=stageModels.get(current),spec=FINALE_STAGES[current],next=FINALE_STAGES[(current+1)%FINALE_STAGES.length].title;
-  const status=(ex&&!ex.loaded?(ex.failed?' · Modell nicht verfügbar':' · Modell wird geladen …'):'')+(current===0?' · Ereignishorizont nicht passierbar':'');
-  engine.setTask('lab',`${current+1}/${FINALE_STAGES.length} · ${spec.title}${status} · N: ${next} · WASD / R/F · Q/E · Shift: schneller`);
- }
- function show(index){
+ function restartCollision(){const ex=stageModels.get(1);collisionWatch=0;if(ex?.action){ex.mixer.stopAllAction();ex.action.reset();ex.action.play();ex.mixer.update(0);}}
+ function resetInput(){engine.keys.clear();}
+ function show(next){
   if(disposed)return;
-  current=(index+FINALE_STAGES.length)%FINALE_STAGES.length;elapsed=0;
-  for(const [i,ex] of stageModels){ex.pivot.visible=i===current;if(i!==current)ex.mixer?.stopAllAction();}
-  reward.mesh.visible=current===0;
-  if(current===0){reward.reveal();reward.update(0);}
-  if(current===0)stageModels.get(0).pivot.rotation.set(0,0,0);
-  if(current===1)restartCollision();
-  // Distant, oblique starting view; then unrestricted six-axis flight.
-  engine.keys.clear();
-  if(current===0)camera.position.set(0,780,1700);
-  else camera.position.set(0,950,2350);
-  camera.lookAt(CENTER);camera.updateMatrixWorld(true);dome.position.copy(camera.position);
-  updateTask();
+  phase=next;elapsed=0;stamp=null;resetInput();presentation.clear();
+  cinematic.group.visible=phase==='transfer';reward.mesh.visible=phase==='blackhole';
+  for(const [i,ex] of stageModels){ex.pivot.visible=(phase==='galaxy'&&i===0)||(phase==='collision'&&i===1);ex.pivot.position.copy(CENTER);if(i!==1||phase!=='collision')ex.mixer?.stopAllAction();}
+  if(phase==='transfer'){camera.position.copy(CENTER);cinematic.update(0);setTask('Reise ins Universum · 60 Sekunden · nur zuschauen');}
+  if(phase==='galaxy'){camera.position.set(0,780,1700);camera.lookAt(CENTER);setTask('Fliege ins Zentrum der Galaxie · '+controls);}
+  if(phase==='blackhole'){camera.position.set(0,130,1040);camera.lookAt(CENTER);reward.reveal();reward.update(0);setTask('Das Schwarze Loch · nähere dich dem Ereignishorizont · '+controls);}
+  if(phase==='counter'){presentation.startCounter();presentation.updateCounter(0);setTask('Zeitsprung in die Zukunft');}
+  if(phase==='collision'){camera.position.set(0,950,2350);camera.lookAt(CENTER);restartCollision();setTask('Galaxienkollision · Milchstrasse und Andromeda · '+controls);}
+  if(phase==='credits'){task='';engine.setTask(null,'');presentation.startCredits();engine.releaseMouse?.();}
+  camera.updateMatrixWorld(true);dome.position.copy(camera.position);
  }
- function next(){show(current+1);}
- function keydown(e){if(e.code==='KeyN'&&!e.repeat&&engine.state==='playing'&&!engine.dialogOpen){e.preventDefault();next();}}
- // Free flight uses the same quaternion camera convention as the ISS.
+ function next(){
+  const sequence=['transfer','galaxy','blackhole','counter','collision','credits'],i=sequence.indexOf(phase);if(i>=0&&i<sequence.length-1)show(sequence[i+1]);
+ }
+ function keydown(e){
+  if(e.code!=='KeyN'||e.repeat||engine.state!=='playing'||engine.dialogOpen)return;
+  // Existing developer shortcut, but pupils must actually fly to their goal.
+  if(phase==='transfer'&&stageModels.get(0).failed&&elapsed>=FLIGHT_SECONDS){e.preventDefault();show('blackhole');return;}
+  if(engine.finaleAdmin||phase==='collision'&&(collisionWatch>=(stageModels.get(1).clip?.duration??20)||stageModels.get(1).failed)){e.preventDefault();next();}
+ }
  engine.spaceFlight={
-  look(dx,dy){camera.rotateY(-dx*.0022);camera.rotateX(-dy*.0022);camera.quaternion.normalize();camera.updateMatrixWorld(true);},
-  keyDown(e){if(MOVEMENT_KEYS.has(e.code)){engine.keys.add(e.code);return true;}return false;}
+  look(dx,dy){if(!free())return;camera.rotateY(-dx*.0022);camera.rotateX(-dy*.0022);camera.quaternion.normalize();camera.updateMatrixWorld(true);},
+  keyDown(e){if(MOVEMENT_KEYS.has(e.code)){if(free())engine.keys.add(e.code);return true;}return false;}
  };
  const velocity=new THREE.Vector3(),proposed=new THREE.Vector3();
  engine.surfaceMovement=dt=>{
+  if(!free())return;
   const k=(...a)=>a.some(c=>engine.keys.has(c));
-  const roll=Number(k('KeyQ'))-Number(k('KeyE'));
-  if(roll)camera.rotateZ(roll*dt*1.25);
+  const roll=Number(k('KeyQ'))-Number(k('KeyE'));if(roll)camera.rotateZ(roll*dt*1.25);
   const f=Number(k('KeyW','ArrowUp'))-Number(k('KeyS','ArrowDown')),r=Number(k('KeyD','ArrowRight'))-Number(k('KeyA','ArrowLeft')),u=Number(k('KeyR','Space'))-Number(k('KeyF','KeyC'));
   velocity.set(r,u,-f);
   if(velocity.lengthSq()){
-   const boost=k('ShiftLeft','ShiftRight'),speed=current===0&&camera.position.length()<BLACK_HOLE_RADIUS*1.6?(boost?260:85):(boost?520:160);
-   velocity.normalize().applyQuaternion(camera.quaternion).multiplyScalar(dt*speed);
-   // Do not pass through the mathematical event horizon; galaxy stars have no collision.
-   proposed.copy(camera.position).add(velocity);
-   const safe=BLACK_HOLE_RADIUS*.12;
-   if(current===0){
-    const t=THREE.MathUtils.clamp(-camera.position.dot(velocity)/velocity.lengthSq(),0,1);
-    if(camera.position.clone().addScaledVector(velocity,t).length()<safe){
-     if(proposed.length()<safe)proposed.normalize().multiplyScalar(safe);
-     else proposed.copy(camera.position);
-    }
-   }
+   const boost=k('ShiftLeft','ShiftRight'),speed=phase==='blackhole'?(camera.position.length()<BLACK_HOLE_RADIUS*1.25?(boost?150:55):(boost?260:95)):(boost?520:160);
+   velocity.normalize().applyQuaternion(camera.quaternion).multiplyScalar(dt*speed);proposed.copy(camera.position).add(velocity);
+   if(phase==='galaxy'&&segmentTouchesSphere(camera.position,proposed,GALAXY_CORE)){show('blackhole');return;}
+   if(phase==='blackhole'&&segmentTouchesSphere(camera.position,proposed,HORIZON_RADIUS)){show('counter');return;}
    camera.position.copy(proposed);
   }
   camera.quaternion.normalize();camera.updateMatrixWorld(true);dome.position.copy(camera.position);
  };
- engine.surfaceJump=()=>{};engine.surfaceAirborne=()=>false;
- window.addEventListener('keydown',keydown);show(0);
+ engine.surfaceJump=()=>{};engine.surfaceAirborne=()=>false;engine.surfaceFrame=()=>{const active=engine.state==='playing';presentation.updateAudio(active);if(!active)stamp=null;};
+ const visibilityChanged=()=>{stamp=null;};document.addEventListener?.('visibilitychange',visibilityChanged);
+ window.addEventListener('keydown',keydown);show('transfer');
  loading=loadModels([...stageModels.values()],{concurrency:1,decoderWorkers:1});
  engine.setUpdate(dt=>{
-  elapsed+=dt;dome.position.copy(camera.position);
-  if(current===0){reward.update(elapsed);stageModels.get(0).pivot.rotation.y=elapsed*.045;}
-  else stageModels.get(1).mixer?.update(dt);
+  // Use true elapsed frame time for the cinematic/counter, not the engine's
+  // 50 ms movement cap. Freeze when the tab is hidden.
+  const now=engine.lastFrame,delta=Number.isFinite(now)&&stamp!==null?Math.max(0,(now-stamp)/1000):dt;
+  stamp=Number.isFinite(now)?now:null;
+  if(typeof document!=='undefined'&&document.hidden)return;
+  const step=Number.isFinite(delta)?delta:dt;elapsed+=step;
+  if(phase==='transfer'){
+   const t=Math.min(FLIGHT_SECONDS,elapsed),label=cinematic.update(t),ex=stageModels.get(0);
+   if(t>=GALAXY_REVEAL){ex.pivot.position.set(0,0,GALAXY_OFFSET);ex.pivot.visible=ex.loaded;ex.pivot.rotation.y=t*.018;}
+   setTask(label+' · '+Math.floor(t)+' / '+FLIGHT_SECONDS+' s'+(t===FLIGHT_SECONDS&&!ex.loaded?(ex.failed?' · Galaxie konnte nicht geladen werden · N: weiter':' · Galaxie wird geladen …'):''));
+   if(t>=FLIGHT_SECONDS&&ex.loaded){const rotation=ex.pivot.rotation.y;show('galaxy');ex.pivot.rotation.y=rotation;}
+  }else if(phase==='galaxy'){stageModels.get(0).pivot.rotation.y+=step*.035;}
+  else if(phase==='blackhole')reward.update(elapsed);
+  else if(phase==='counter'){presentation.updateCounter(Math.min(elapsed,COUNTER_SECONDS));if(elapsed>=COUNTER_SECONDS+.65)show('collision');}
+  else if(phase==='collision'){
+   const ex=stageModels.get(1);
+   if(ex.loaded){const duration=ex.clip?.duration??20;collisionWatch+=step;ex.mixer?.update(step);
+    if(collisionWatch>=duration){setTask('Galaxienkollision · weiter frei fliegen · N: Abspann');if(collisionWatch>=duration+14)show('credits');}
+   }else setTask(ex.failed?'Galaxienkollision nicht verfügbar · N: Abspann':'Galaxienkollision wird geladen …');
+  }else if(phase==='credits')presentation.updateCredits(elapsed,Math.min(step,.12));
+  dome.position.copy(camera.position);
  });
  engine.setCleanup(()=>{
-  disposed=true;window.removeEventListener('keydown',keydown);loading?.stop();
+  disposed=true;document.removeEventListener?.('visibilitychange',visibilityChanged);window.removeEventListener('keydown',keydown);loading?.stop();presentation.dispose();cinematic.dispose();
   for(const ex of stageModels.values()){ex.mixer?.stopAllAction();if(ex.clip)ex.mixer?.uncacheClip(ex.clip);}
   sprite.dispose();skyTexture.dispose();portal.forEach(([o,visible])=>o.visible=visible);
-  engine.spaceFlight=null;engine.surfaceMovement=null;engine.surfaceJump=null;engine.surfaceAirborne=null;
+  engine.spaceFlight=null;engine.surfaceMovement=null;engine.surfaceJump=null;engine.surfaceAirborne=null;engine.surfaceFrame=null;
   scene.background=old.bg;scene.fog=old.fog;camera.near=old.near;camera.far=old.far;camera.updateProjectionMatrix();
   engine.ambientLight.intensity=old.a;engine.mainLight.intensity=old.m;engine.fillLight.intensity=old.f;
   engine.setPlanetariumMode(false);engine.setMainTableVisible(true);
  });
- return {root,reward,stageModels,next,show,get stage(){return current;}};
+ return {root,reward,stageModels,next,show,get stage(){return phase;},get elapsed(){return elapsed;},get collisionWatch(){return collisionWatch;}};
 }

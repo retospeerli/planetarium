@@ -4,10 +4,11 @@ import {tableFrame} from './lab-furniture.js?v=1.27';
 import {installWallVideo} from './wall-video.js?v=1.25';
 import {THREE,box} from './engine.js?v=5.25';
 import {ephemeris,EARTH_KM,MOON_KM,eclToWorld,advance,MAX_DATE} from './ephemeris.js';
-import {V,texture,mat,room,panel,button,solarVisual,litMaterial,orientBody,changeDate} from './astro-room.js?v=1.68';
-import {EARTH_RADIUS,EARTH_CENTER_Y,SUN_DISPLAY,MOON_DISPLAY,NIGHT_IMAGE,preloadNightImage,nightTexture,softenTerminator,swissParts,installSwissClocks,buildObservationWalls,buildObservationPlatform,buildBernPin,buildMoonExhibit,buildTimeConsole} from './level1-exhibit169.js?v=1.74';
+import {V,texture,mat,room,panel,button,litMaterial,orientBody,changeDate} from './astro-room.js?v=1.68';
+import {EARTH_RADIUS,EARTH_CENTER_Y,SUN_DISPLAY,MOON_DISPLAY,NIGHT_IMAGE,preloadNightImage,nightTexture,softenTerminator,swissParts,installSwissClocks,buildObservationWalls,buildObservationPlatform,buildCityPins,buildMoonExhibit,buildTimeConsole} from './level1-exhibit169.js?v=1.77';
 import {buildTelescope,exhibitTable as makeTable,exhibitLabel,quizButton,singleQuiz} from './exhibit-controls174.js?v=1.74';
-export const INSTRUCTIONS='Erkunde die fünf Beobachtungsstationen. Betritt den Halbkreis-Tritt, um die Erde zu betrachten. Die vier Uhren zeigen die simulierte Schweizer Ortszeit. Die Sonne ist eine feste Lichtquelle in der Raumecke. Das Mondfernrohr zeigt die Apollo-11-Aufnahme. Die Fragezeichen starten kurze Quizfragen. Danach öffnest du die Tür mit dem Schalter.';
+import {buildStandingSolarFilter,FILTER} from './solar-filter177.js?v=1.77';
+export const INSTRUCTIONS='Erkunde die fünf Beobachtungsstationen. Betritt den Halbkreis-Tritt, um die Erde zu betrachten. Vier farblich zugeordnete Uhren zeigen die simulierte Ortszeit in Bern, Sydney, Rio de Janeiro und San Francisco. Die Sonne ist eine feste Lichtquelle in der Raumecke. Betrachte sie durch den freistehenden Sonnenfilter. Das Mondfernrohr zeigt die Apollo-11-Aufnahme. Die Fragezeichen starten kurze Quizfragen. Danach öffnest du die Tür mit dem Schalter.';
 export const PLACEHOLDER=false;
 const R=EARTH_RADIUS,KM=R/EARTH_KM;
 export const preloadLevel=preloadNightImage;
@@ -15,7 +16,7 @@ function meshSphere(r,m){return new THREE.Mesh(new THREE.SphereGeometry(r,128,96
 // Ausschliesslich die vorgeschriebenen Texturen; keine Ersatzkarten.
 export const LEVEL1_ASSETS=Object.freeze({
  day:EARTH_TEXTURES.winter,clouds:EARTH_CLOUDS,night:NIGHT_IMAGE,
- moon:'./assets/level3-moon.jpg',sun:'./assets/level3-sun.jpg',
+ moon:'./assets/level1/lroc_color_poles_2k.webp',sun:'./assets/level3-sun.jpg',
  bennu:'./assets/models/Asteroid 101955 Bennu.stl',comet:'./assets/kometen.jpg',meteor:'./assets/meteor.jpg'
 });
 function exhibitTable(engine){
@@ -57,7 +58,7 @@ async function addBennu(table,alive,signal,status){
 export function buildLevel(engine){
  const {root,restore}=room(engine,8.5,310);engine.interactionReach=1.8;engine.camera.position.set(0,1.7,6.8);engine.yaw=0;engine.pitch=.035;engine.applyView();
  buildObservationWalls(root);const clocks=installSwissClocks(root);buildObservationPlatform(root,engine);
- const earthCenter=V(0,EARTH_CENTER_Y,0);const state={date:new Date(),running:true,live:true,speed:1/86400,filter:false};
+ const earthCenter=V(0,EARTH_CENTER_Y,0);const state={date:new Date(),running:true,live:true,speed:1/86400};
  let alive=true;const abort=new AbortController();
  const earthTextures=createEarthTextures({renderer:engine.renderer,initialDate:state.date,preload:true});
  const earthDay=earthTextures.get(state.date),cloudMap=earthTextures.clouds(),moonTex=texture(LEVEL1_ASSETS.moon),sunTex=texture(LEVEL1_ASSETS.sun),night=nightTexture();
@@ -66,7 +67,7 @@ export function buildLevel(engine){
  const earthMat=softenTerminator(litMaterial(earthDay,{earth:true,night}));
  const cloudMat=softenTerminator(litMaterial(earthDay,{cloud:cloudMap,cloudOnly:true}));
  cloudMat.uniforms.alpha.value=.85;
- const globe=meshSphere(R,earthMat),clouds=meshSphere(R*1.007,cloudMat);clouds.renderOrder=1;globe.castShadow=true;earth.add(globe,clouds);const bern=buildBernPin(earth);
+ const globe=meshSphere(R,earthMat),clouds=meshSphere(R*1.007,cloudMat);clouds.renderOrder=1;globe.castShadow=true;earth.add(globe,clouds);const pins=buildCityPins(earth);
  // The Moon is a real textured globe at the same diameter ratio as Earth.
  const moonExhibitMat=new THREE.MeshStandardMaterial({map:moonTex,roughness:.92,metalness:0,emissive:0x666666,emissiveMap:moonTex,emissiveIntensity:.24});
  const moonExhibit=meshSphere(MOON_KM*KM,moonExhibitMat);moonExhibit.name='Mondglobus · gleicher Durchmessermassstab';
@@ -75,13 +76,12 @@ export function buildLevel(engine){
  // The Sun NEVER orbits Earth in this room. It is a stationary illustrative
  // light source; the Earth's astronomical orientation is expressed in its
  // fixed-light reference frame, preserving seasons and local solar time.
- const solar=solarVisual(SUN_DISPLAY.radius,sunTex);solar.root.name='Sonne · feste Lichtquelle';
- solar.root.position.set(SUN_DISPLAY.x,SUN_DISPLAY.y,SUN_DISPLAY.z);root.add(solar.root);
- const glow=solar.root.children.find(o=>o.isSprite);glow.scale.set(5.5,5.5,1);glow.material.color.setHex(0xffffff);glow.material.opacity=.85;
- const fixedDir=solar.root.position.clone().sub(earthCenter).normalize();
+ const sunPos=V(SUN_DISPLAY.x,SUN_DISPLAY.y,SUN_DISPLAY.z);
+ const fixedDir=sunPos.clone().sub(earthCenter).normalize();
  const align=new THREE.Quaternion();
- const light=new THREE.DirectionalLight(0xfff2dd,1.45);root.add(light,light.target);light.target.position.copy(earthCenter);light.position.copy(solar.root.position);
- const observations=observationTasks(engine,[{x:7.85,z:-1.25,action:true,text:"Verändere an der Zeitkonsole die Zeit und beobachte die Erdrotation."},{x:7.85,z:4.45,action:true,text:"Klicke die Sonnenbrille an und betrachte die Sonne in der Raumecke."},{x:-7.40,z:-3.65,action:true,text:"Klicke auf das Fernrohr und betrachte die Apollo-11-Aufnahme."},{x:-7.68,z:4.05,text:"Betrachte Asteroid, Komet und Meteor am Ausstellungstisch."},{x:-4.5,z:-7.70,text:"Betrachte die Erde und ihre Tag- und Nachtseite."}]);
+ const light=new THREE.DirectionalLight(0xfff2dd,1.45);root.add(light,light.target);light.target.position.copy(earthCenter);light.position.copy(sunPos);
+ const observations=observationTasks(engine,[{x:7.85,z:-1.25,action:true,text:"Verändere an der Zeitkonsole die Zeit und beobachte die Erdrotation."},{x:FILTER.x,z:FILTER.z,action:true,text:"Betrachte die Sonne durch den freistehenden Filter."},{x:-7.40,z:-3.65,action:true,text:"Klicke auf das Fernrohr und betrachte die Apollo-11-Aufnahme."},{x:-7.68,z:4.05,text:"Betrachte Asteroid, Komet und Meteor am Ausstellungstisch."},{x:-4.5,z:-7.70,text:"Betrachte die Erde und ihre Tag- und Nachtseite."}]);
+ const solar=buildStandingSolarFilter(root,engine,SUN_DISPLAY.radius,sunPos,sunTex,()=>observations.visit(1));
  const refresh=()=>{observations.visit(0);apply();};
  const control=buildTimeConsole(engine,state,refresh,ms=>{state.live=false;changeDate(state,ms);});
  const scope=buildTelescope(engine,{x:-7.40,z:-3.65,yaw:Math.PI/2,onOpen:()=>observations.visit(2)});
@@ -90,15 +90,9 @@ export function buildLevel(engine){
   quizzes.push(quizButton(engine,table,{x,y:1.10,z,title,action:(source,mark)=>singleQuiz(engine,source,mark,title,prompt,options,correct,explain,onCorrect)}));
  }
  questionAt(moonTable,.57,.46,'Mond','Wie gross ist der Mond im Vergleich zur Erde?',['Ungefähr gleich gross','Durchmesser etwa ein Viertel der Erde','Zehnmal so gross'],1,'Der Mond hat rund 27 % des Erddurchmessers.');
- // The glasses are the actual filter control; no simulated movement of the Sun.
+ // The filter itself is the observation station; retain the Sun quiz.
  const stand=makeTable(engine,7.60,4.45,-Math.PI/2,1.9,.97);
- const glasses=new THREE.Group();glasses.position.set(-.28,1.04,.04);glasses.name='Sonnenbeobachtungsbrille';
- const frame=mat(0x161b22,{metalness:.1}),lens=mat(0x191e2b,{roughness:.22});
- for(const x of [-.15,.15]){const f=box(.28,.16,.045,frame,x,0,0);glasses.add(f,box(.225,.115,.047,lens,x,0,.014));}
- glasses.add(box(.08,.035,.04,frame));stand.add(glasses);
- engine.register(glasses,{interactive:true,solid:false,hoverHint:'Sonnenbeobachtungsbrille auf-/absetzen',onClick(){state.filter=!state.filter;observations.visit(1);apply();}});
- exhibitLabel(stand,'Sonnenbeobachtungsbrille',-.20,.81,.33,1.38,.18);
- const filterInfo=panel(.87,.18,'Sonnenfilter AUS');filterInfo.mesh.rotation.x=-Math.PI/2;filterInfo.mesh.position.set(-.25,.813,-.32);stand.add(filterInfo.mesh);
+ exhibitLabel(stand,'Sonne · Filterbeobachtung',-.20,.81,.33,1.38,.18);
  questionAt(stand,.63,.33,'Sonne','Was bewegt sich im Tagesverlauf wirklich?',['Die Sonne kreist um die Erde','Die Erde dreht sich um ihre eigene Achse','Die Erde bleibt stehen'],1,'Die Erdrotation lässt die Sonne scheinbar am Himmel wandern.');
  // Flat tabletop labels, no bulky freestanding quiz boxes.
  const earthSign=makeTable(engine,-4.50,-7.70,0,2.52,.91);
@@ -124,11 +118,9 @@ export function buildLevel(engine){
   align.setFromUnitVectors(dir,fixedDir);earth.quaternion.premultiply(align);
   earthMat.uniforms.sunDir.value.copy(fixedDir);cloudMat.uniforms.sunDir.value.copy(fixedDir);
   for(const material of [earthMat,cloudMat]){material.uniforms.sunCenter.value.copy(solar.root.position);material.uniforms.sunRadius.value=0;material.uniforms.occRadius.value=0;}
-  solar.filter(state.filter);
-  const swiss=swissParts(state.date);clocks.update(swiss);control.refresh(swiss);
-  filterInfo.refresh(state.filter?'Sonnenfilter AN':'Sonnenfilter AUS');
+  const swiss=swissParts(state.date);clocks.update(state.date);control.refresh(swiss);
  }
  engine.setTaskProvider(p=>{observations.update();return nearestTask(p,observations.tasks,"Zum Ausgang gehen und die Tür öffnen.");});
- apply();engine.setUpdate(dt=>{pinTime+=dt;bern.update(pinTime);scope.update(dt);quizzes.forEach(q=>q.update(pinTime));moonExhibit.rotation.y+=dt*.06;if(state.running){state.date=state.live?new Date():advance(state.date,dt,state.speed);if(+state.date>=MAX_DATE)state.running=false;apply();}});
+ apply();engine.setUpdate(dt=>{pinTime+=dt;pins.forEach(pin=>pin.update(pinTime));solar.update();scope.update(dt);quizzes.forEach(q=>q.update(pinTime));moonExhibit.rotation.y+=dt*.06;if(state.running){state.date=state.live?new Date():advance(state.date,dt,state.speed);if(+state.date>=MAX_DATE)state.running=false;apply();}});
  engine.setCleanup(()=>{media.dispose();scope.dispose();alive=false;abort.abort();earthTextures.dispose();[moonTex,sunTex,night].forEach(t=>t.dispose());restore();});
 }
