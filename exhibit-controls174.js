@@ -13,16 +13,16 @@ export function exhibitLabel(parent,text,x=0,y=.809,z=.24,w=1.16,h=.19){
 export function exhibitTable(engine,x,z,yaw,w=2,d=1){
  const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=yaw;const frame=tableFrame(w,d,.80,{topColor:0x88959a,frameColor:0x475760});g.add(frame);g.updateWorldMatrix(true,true);engine.addFurniture(g,new THREE.Box3().setFromObject(frame));return g;
 }
-export function quizButton(engine,parent,{x=0,y=1.08,z=.32,title,action,radius=.115}){
+export function quizButton(engine,parent,{x=0,y=1.08,z=.32,title,action,radius=.115,bluePulse=false,stem=true}){
  const g=new THREE.Group();g.name='Quiz · '+title;g.position.set(x,y,z);parent.add(g);
  const base=new THREE.Mesh(new THREE.CylinderGeometry(radius*.88,radius*.98,.028,48),M(0x253b45));base.rotation.x=Math.PI/2;g.add(base);
- if(y>.80+radius+.03){const stemH=y-.80-radius;g.add(box(.033,stemH,.04,M(0x536570),0,-radius-stemH/2,-.008));}
- const faceTex=canvasTexture(256,256,(c,W,H)=>{c.clearRect(0,0,W,H);c.fillStyle='#183842';c.beginPath();c.arc(128,128,119,0,TAU);c.fill();c.lineWidth=11;c.strokeStyle='#8de8e6';c.stroke();c.fillStyle='white';c.font='bold 166px system-ui';c.textAlign='center';c.textBaseline='middle';c.fillText('?',128,132);});
+ if(stem&&y>.80+radius+.03){const stemH=y-.80-radius;g.add(box(.033,stemH,.04,M(0x536570),0,-radius-stemH/2,-.008));}
+ const faceTex=canvasTexture(256,256,(c,W,H)=>{c.clearRect(0,0,W,H);c.fillStyle='#183842';c.beginPath();c.arc(128,128,119,0,TAU);c.fill();c.lineWidth=11;c.strokeStyle=bluePulse?'#79c6ff':'#8de8e6';c.stroke();c.fillStyle='white';c.font='bold 166px system-ui';c.textAlign='center';c.textBaseline='middle';c.fillText('?',128,132);});
  const face=new THREE.Mesh(new THREE.CircleGeometry(radius,48),new THREE.MeshBasicMaterial({map:faceTex,transparent:true,toneMapped:false}));face.position.z=.018;face.material.userData.planetariumDisplay=true;g.add(face);
- const glow=new THREE.Mesh(new THREE.RingGeometry(radius*1.08,radius*1.22,48),new THREE.MeshBasicMaterial({color:0x90f7f2,transparent:true,opacity:.45,depthWrite:false,toneMapped:false}));glow.position.z=.021;glow.raycast=()=>{};glow.material.userData.planetariumDisplay=true;g.add(glow);
+ const glow=new THREE.Mesh(new THREE.RingGeometry(radius*1.08,radius*1.22,48),new THREE.MeshBasicMaterial({color:bluePulse?0x62b5ff:0x90f7f2,transparent:true,opacity:.45,depthWrite:false,toneMapped:false}));glow.position.z=.021;glow.raycast=()=>{};glow.material.userData.planetariumDisplay=true;g.add(glow);
  let done=false;
- engine.register(g,{solid:false,interactive:true,hoverHint:'Quiz: '+title,onClick:()=>action(g,()=>{done=true;glow.material.color.setHex(0x5af49a);face.material.color.setHex(0xc4ffdc);})});
- return {root:g,update(t){const f=done?1:1+.11*(.5+.5*Math.sin(t*3.5));glow.scale.setScalar(f);glow.material.opacity=done?.75:.24+.58*(.5+.5*Math.sin(t*3.5));}};
+ engine.register(g,{solid:false,interactive:true,hoverHint:'Quiz: '+title,onClick:()=>action(g,()=>{done=true;if(!bluePulse){glow.material.color.setHex(0x5af49a);face.material.color.setHex(0xc4ffdc);}})});
+ return {root:g,update(t){const f=done&&!bluePulse?1:1+.11*(.5+.5*Math.sin(t*3.5));glow.scale.setScalar(f);glow.material.opacity=(done&&!bluePulse)?.75:.24+.58*(.5+.5*Math.sin(t*3.5));}};
 }
 const choices=options=>options.map((label,i)=>({id:String(i),label}));
 export function singleQuiz(engine,source,mark,title,prompt,options,correct,explain,onCorrect=()=>{}){
@@ -88,7 +88,7 @@ export function openMoonViewer(engine,{phases=false,onOpen=()=>{}}={}){
 }
 // Mechanical tabletop refractor: optical tube, dew shield, lens, focus knobs,
 // eyepiece and alt-azimuth bearings. Smooth slewing before the eyepiece opens.
-export function buildTelescope(engine,{x,z,yaw,phases=false,onOpen=()=>{}}){
+export function buildTelescope(engine,{x,z,yaw,phases=false,onOpen=()=>{},viewer=openMoonViewer}){
  const table=exhibitTable(engine,x,z,yaw,2.10,1.05);exhibitLabel(table,phases?'Fernrohr · Mondphasen':'Fernrohr · Apollo 11',0,.81,.40,1.42,.18);
  const root=new THREE.Group();root.position.set(0,.80,-.07);root.name='Optisches Fernrohr';table.add(root);
  const graphite=M(0x25303a),steel=M(0xa9b2b6,{roughness:.29,metalness:.70}),white=M(0xe3e7e5,{metalness:.22,roughness:.35}),rubber=M(0x14191e,{roughness:.8}),glass=new THREE.MeshPhysicalMaterial({color:0x7289a4,metalness:.46,roughness:.13,clearcoat:1});
@@ -104,6 +104,6 @@ export function buildTelescope(engine,{x,z,yaw,phases=false,onOpen=()=>{}}){
  let t=0,pending=0,alive=true;
  engine.register(root,{solid:false,interactive:true,hoverHint:phases?'Mondphasen im Fernrohr beobachten':'Durch das Fernrohr schauen',onClick(){if(!pending)pending=.001;}});
  return {root,table,update(dt){if(!alive)return;t+=dt;const target=pending?-.28:-.18+.055*Math.sin(t*.48);elev.rotation.x=THREE.MathUtils.damp(elev.rotation.x,target,6,dt);az.rotation.y=THREE.MathUtils.damp(az.rotation.y,pending?.11:.14*Math.sin(t*.36),5,dt);
-  if(pending){pending+=dt;if(pending>=.48){pending=0;if(engine.withinReach(root))openMoonViewer(engine,{phases,onOpen});}}
+  if(pending){pending+=dt;if(pending>=.48){pending=0;if(engine.withinReach(root))viewer(engine,{phases,onOpen});}}
  },dispose(){alive=false;pending=0;}};
 }
