@@ -87,7 +87,7 @@ export function moonOrbitFromDate(date){
 export const PLANET_INFO=Object.freeze({
   Mercury:{name:'Merkur',radius:0.055,orbitRadius:1.15,lineRadius:1.20,texture:'./assets/mercury.webp'},
   Venus:{name:'Venus',radius:0.095,orbitRadius:1.60,lineRadius:1.75,texture:'./assets/venus_surface.webp',atmosphere:'./assets/venus_atmosphere.webp'},
-  Earth:{name:'Erde',radius:0.100,orbitRadius:2.10,lineRadius:2.35,texture:'./assets/earth/world.200401.3x5400x2700.webp',night:'./assets/earth_night.webp',clouds:'./assets/level3-clouds.png'},
+  Earth:{name:'Erde',radius:0.100,orbitRadius:2.10,lineRadius:2.35},
   Mars:{name:'Mars',radius:0.070,orbitRadius:2.70,lineRadius:3.00,texture:'./assets/mars.webp'},
   Jupiter:{name:'Jupiter',radius:0.225,orbitRadius:3.75,lineRadius:4.15,texture:'./assets/jupiter.webp'},
   Saturn:{name:'Saturn',radius:0.185,orbitRadius:4.70,lineRadius:5.35,texture:'./assets/saturn.webp',ring:'./assets/saturn_ring.webp'},
