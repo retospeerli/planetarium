@@ -279,7 +279,7 @@ export function installPlanetPhysics(engine,world,base,{gravity,half,eyeHeight=E
  function blocked(x,z,y){
   if(Math.hypot(x,z)>half-playerRadius||base.blocked(x,z,y))return true;
   if(floorAt(x,z)>y+.36)return true;
-  return engine.furniture.some(b=>{
+  return (base.collisionCandidates?.(x,z,playerRadius)??engine.furniture).some(b=>{
    if(b.max.y<=y+.065||b.min.y>=y+bodyHeight)return false;
    const dx=x-THREE.MathUtils.clamp(x,b.min.x,b.max.x),dz=z-THREE.MathUtils.clamp(z,b.min.z,b.max.z);return dx*dx+dz*dz<playerRadius*playerRadius;
   });
@@ -296,7 +296,7 @@ export function installPlanetPhysics(engine,world,base,{gravity,half,eyeHeight=E
   if(!onGround){step.copy(airStep).multiplyScalar(dt);if(!blocked(pos.x+step.x,pos.z+step.z,feet)){pos.x+=step.x;pos.z+=step.z;}else airStep.set(0,0,0);}
   else {if(!blocked(pos.x+step.x,pos.z,feet))pos.x+=step.x;if(!blocked(pos.x,pos.z+step.z,feet))pos.z+=step.z;}
   let newGround=floorAt(pos.x,pos.z);
-  for(const b of engine.furniture){if(b.max.y<=feet+.065&&b.max.y>newGround&&pos.x>b.min.x-playerRadius&&pos.x<b.max.x+playerRadius&&pos.z>b.min.z-playerRadius&&pos.z<b.max.z+playerRadius)newGround=b.max.y;}
+  for(const b of (base.collisionCandidates?.(pos.x,pos.z,playerRadius)??engine.furniture)){if(b.max.y<=feet+.065&&b.max.y>newGround&&pos.x>b.min.x-playerRadius&&pos.x<b.max.x+playerRadius&&pos.z>b.min.z-playerRadius&&pos.z<b.max.z+playerRadius)newGround=b.max.y;}
   if(onGround){if(newGround>=feet-.24){feet=newGround;velocity=0;}else {onGround=false;airStep.copy(movementVector());}}
   if(!onGround){feet+=velocity*dt-.5*gravity*dt*dt;velocity-=gravity*dt;if(feet<=newGround){feet=newGround;velocity=0;onGround=true;}}
   const cap=base.ceilingAt(pos.x,pos.z)-bodyHeight;if(feet>cap){feet=Math.max(newGround,cap);velocity=Math.min(0,velocity);}

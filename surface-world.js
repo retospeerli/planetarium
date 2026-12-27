@@ -1,10 +1,11 @@
-import {createEarthTextures} from './earth-textures.js?v=1.63';
-import {litMaterial} from './astro-room.js?v=1.63';
+import {createEarthTextures} from './earth-textures.js?v=1.65';
+import {litMaterial} from './astro-room.js?v=1.65';
 // Lunar/Martian landscape environments. One Three.js unit = one metre.
 // Near the exhibits the ground is almost level, while real 3-D relief continues
 // far beyond the invisible circular walk boundary. No room walls or ceiling.
 import {THREE} from './engine.js?v=5.25';
-import {createRegolith,APOLLO_REGOLITH,MARS_ATLASES,MOON_PACKED_ATLAS} from './lunar-regolith.js?v=1.61';
+import {createRegolith,APOLLO_REGOLITH,MARS_ATLASES,MOON_PACKED_ATLAS} from './lunar-regolith.js?v=1.67';
+import {marsGeology} from './mars-geology.js?v=1.67';
 import {createLunarShadowCache} from './lunar-render-budget.js?v=1.57';
 
 const TAU=2*Math.PI,SURFACE_RADIUS=240;
@@ -98,7 +99,7 @@ function texture(file,linear,renderer,fallback=null){
 }
 function terrainMesh(kind,half,height,renderer,opts={}){
  // Dense near mesh, gradually coarser far mesh. Polar topology makes a round horizon.
- const n=opts.segments??256,inner=opts.innerHole??0,radii=[inner>0?inner-.5:.001];for(let r=.25;r<=half+5;r+=.25)if(r>radii[0])radii.push(r);
+ const n=opts.segments??256,inner=opts.innerHole??0,radii=[inner>0?inner-.5:.001];for(let r=opts.radialStep??.25;r<=half+5;r+=opts.radialStep??.25)if(r>radii[0])radii.push(r);
  for(let r=half+5.8;r<SURFACE_RADIUS;r+=Math.max(.8,(r-half-5)*(kind==='mars'?.041:.065)))radii.push(r);
  radii.push(SURFACE_RADIUS);
  const p=[],uv=[],colors=[],idx=[];
@@ -182,7 +183,7 @@ export function createRockMask(cell=2){
   return false;
  }};
 }
-function addRocks(root,kind,half,height,zones,excluded,engine,palette=null,groundMaterial=null){
+function addRocks(root,kind,half,height,zones,excluded,engine,palette=null,groundMaterial=null,broadMars=false){
  const rockMask=createRockMask();
  const rnd=random(kind==='moon'?3491:93619),mars=kind==='mars';
  const shapes=[];
@@ -207,7 +208,7 @@ function addRocks(root,kind,half,height,zones,excluded,engine,palette=null,groun
  const counts=groups.map(()=>0),dummy=new THREE.Object3D(),color=new THREE.Color();
  for(let i=0;i<(mars?6400:1500);i++){
   const r=2+Math.sqrt(rnd())*(half+(mars&&i<4800?3:60)),a=rnd()*TAU,x=r*Math.cos(a),z=r*Math.sin(a);
-  if(mars&&rnd()>.45+.55*Math.abs(Math.sin(x*.16+Math.sin(z*.12))*Math.sin(z*.18+x*.06)))continue;
+  if(mars&&rnd()>(broadMars?.22+.73*marsGeology(x,z).rock:.45+.55*Math.abs(Math.sin(x*.16+Math.sin(z*.12))*Math.sin(z*.18+x*.06))))continue;
   if(z < -half+5&&Math.abs(x)<3.8||zones.some(q=>Math.hypot(x-q.x,z-q.z)<q.r+1)||excluded?.(x,z))continue;
   const k=Math.floor(rnd()*groups.length),group=groups[k];if(counts[k]>=group.count)continue;
   const near=r<half+3,scale=near?(mars?.046+.68*rnd()**3:.018+.43*rnd()**4):.14+1.35*rnd()**3;
@@ -226,12 +227,12 @@ function addRocks(root,kind,half,height,zones,excluded,engine,palette=null,groun
   const g=new THREE.IcosahedronGeometry(1,0),gravel=new THREE.InstancedMesh(g,rockMat,10500);let j=0,i=0;
   gravel.count=0;gravel.castShadow=false;gravel.receiveShadow=true;gravel.raycast=()=>{};
   gravel.boundingSphere=new THREE.Sphere(new THREE.Vector3(),half+30);root.add(gravel);
-  function growGravel(budget=950){
+  function growGravel(budget=broadMars?350:950){
    if(i>=24000||j>=10500)return;
    const from=j,end=Math.min(24000,i+budget);
    for(;i<end&&j<10500;i++){
    const r=2+Math.sqrt(rnd())*(half+3),a=rnd()*TAU,x=r*Math.cos(a),z=r*Math.sin(a);
-   if(rnd()>.36+.58*Math.abs(Math.sin(x*.23+Math.sin(z*.25))*Math.cos(z*.19+x*.07))||excluded?.(x,z)||zones.some(q=>Math.hypot(x-q.x,z-q.z)<q.r+.5))continue;
+   if(rnd()>(broadMars?.17+.78*marsGeology(x,z).rock:.36+.58*Math.abs(Math.sin(x*.23+Math.sin(z*.25))*Math.cos(z*.19+x*.07)))||excluded?.(x,z)||zones.some(q=>Math.hypot(x-q.x,z-q.z)<q.r+.5))continue;
    const t=.012+.065*rnd()**2;dummy.position.set(x,height(x,z)+t*.17,z);dummy.rotation.set(rnd()*.4,rnd()*TAU,rnd()*.4);dummy.scale.set(t*(.8+rnd()*.6),t*.48,t*(.75+rnd()*.55));dummy.updateMatrix();
    gravel.setMatrixAt(j,dummy.matrix);gravel.setColorAt(j++,color.set([0xc0b7a9,0xaba69c,0xdbccb4,0x8e8b85][Math.floor(rnd()*4)]));
    }
@@ -276,7 +277,7 @@ export function surfaceRoom(engine,{kind,half,zones=[],excluded,habitat=false,te
  if(moon){
   const rng=random(1969),p=[],col=[];for(let i=0;i<2100;i++){const y=rng()*.98+.02,a=rng()*TAU,r=Math.sqrt(1-y*y),c=.18+rng()*.48;p.push(230*r*Math.cos(a),230*y,230*r*Math.sin(a));col.push(c,c,c*1.05);}
   const sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.Float32BufferAttribute(p,3));sg.setAttribute('color',new THREE.Float32BufferAttribute(col,3));const star=new THREE.Points(sg,new THREE.PointsMaterial({vertexColors:true,size:1.15,sizeAttenuation:false,transparent:true,opacity:.82,fog:false,depthWrite:false,toneMapped:false}));star.raycast=()=>{};root.add(star);
-  const map=earthTextures.get();const earth=new THREE.Mesh(new THREE.SphereGeometry(3.65,64,40),litMaterial(map,{earth:true}));earth.material.uniforms.sunDir.value.copy(sunDir);earth.position.set(146,40,-163);earth.name="Erde am Mondhorizont";root.add(earth);earth.raycast=()=>{};}
+  const map=earthTextures.get();const earth=new THREE.Mesh(new THREE.SphereGeometry(3.65,64,40),litMaterial(map,{earth:true,cloud:earthTextures.clouds()}));earth.material.uniforms.sunDir.value.copy(sunDir);earth.position.set(146,40,-163);earth.name="Erde am Mondhorizont";root.add(earth);earth.raycast=()=>{};}
  // The inner square is already covered by the sector grid. The original outer
  // polar mesh no longer sends invisible interior triangles to the GPU.
  const terrain=terrainMesh(kind,half,height,engine.renderer,optimized?{...terrainOptions,innerHole:Math.ceil((half+4)/12)*12}:terrainOptions);root.add(terrain);
@@ -284,7 +285,7 @@ export function surfaceRoom(engine,{kind,half,zones=[],excluded,habitat=false,te
  const hemi=new THREE.HemisphereLight(moon?0xd5d2cb:0xf6e0d1,moon?0x65605a:0xb89578,moon?0:terrainOptions.hemiIntensity??.85);if(!optimized)root.add(hemi);
  const sun=new THREE.DirectionalLight(moon?0xfffaf3:0xbfd6ff,moon?7.0:2.15);sun.position.copy(sunDir).multiplyScalar(150);sun.target.position.set(0,0,0);root.add(sun,sun.target);
  sun.castShadow=true;const d=half+4;Object.assign(sun.shadow.camera,{left:-d,right:d,top:d,bottom:-d,near:1,far:310});sun.shadow.camera.updateProjectionMatrix();sun.shadow.mapSize.set(4096,4096);sun.shadow.bias=moon?-.00008:-.00018;sun.shadow.normalBias=moon?.008:.024;sun.shadow.radius=moon?1:2;
- const rocks=addRocks(root,kind,half,height,zones,excluded,habitat?engine:null,terrainOptions.palette??null,terrain.material);
+ const rocks=addRocks(root,kind,half,height,zones,excluded,habitat?engine:null,terrainOptions.palette??null,terrain.material,terrainOptions.broadMars??false);
  let regolith=moon&&habitat?createRegolith(engine.renderer,{root,height,half:half+4,sector:12,resolution:1024,outer:terrain,photoURL:APOLLO_REGOLITH,optimizeMoon:optimized,packedAtlasURL:MOON_PACKED_ATLAS}):null;
  // Historical, fixed boot trail now uses the very same displaced soil as player prints.
  if(moon&&regolith){const r=random(19690720);for(const [sx,sz,n,a] of [[0,4.8,17,.30],[1.1,8.4,11,-1.04]])for(let i=0;i<n;i++){
@@ -296,7 +297,7 @@ export function surfaceRoom(engine,{kind,half,zones=[],excluded,habitat=false,te
  const originalEnv=scene.environment,originalEnvIntensity=scene.environmentIntensity;
  const restoreEnv=optimized?()=>{scene.environment=originalEnv;scene.environmentIntensity=originalEnvIntensity;}:surfaceEnvironment(engine,kind);
  if(optimized)scene.environment=null;
- const shadowCache=optimized?createLunarShadowCache(sun,scene):null;
+ const shadowCache=(optimized||terrainOptions.broadMars)?createLunarShadowCache(sun,scene):null;
  // Lunar soil has no atmospheric/environment fill; the cabin's lights remain.
  if(moon)engine.scene.environmentIntensity=0;
  return {root,height,terrain,rockAt:(x,z,margin=0)=>rocks.contains(x,z,margin),get regolith(){return regolith;},sun,sunDirection:sunDir.clone(),
@@ -305,12 +306,12 @@ export function surfaceRoom(engine,{kind,half,zones=[],excluded,habitat=false,te
    const p=engine.camera.position;regolith.updateDetail(p.x,p.z,p.y);
    shadowCache.update(dt,regolith.revision);
   },
-  updateMarsRendering(){if(!moon&&regolith){const p=engine.camera.position;rocks.update?.();regolith.updateDetail(p.x,p.z,p.y);}},
+  updateMarsRendering(dt=0){if(!moon&&regolith){const p=engine.camera.position;rocks.update?.();regolith.updateDetail(p.x,p.z,p.y);shadowCache?.update(dt,regolith.revision);}},
   enableMarsRegolith(){
    if(moon||!habitat||regolith)return regolith;
    // Roof and launch pad have already cloned the original mapped material.
    // Only the actual exposed terrain is upgraded; mesh sectors are lazy.
-   regolith=createRegolith(engine.renderer,{kind:'mars',root,height,half:half+4,sector:8,resolution:1024,detailSegments:128,outer:terrain,atlasURLs:MARS_ATLASES,sparse:true,baseMeshHeight:polarMeshSampler(terrain.geometry,height)});
+   regolith=createRegolith(engine.renderer,{kind:'mars',root,height,half:half+4,sector:8,resolution:1024,detailSegments:128,outer:terrain,atlasURLs:terrainOptions.broadMars?['./assets/surface/mars-landscape167-albedo.webp','./assets/surface/mars-landscape167-packed.webp']:MARS_ATLASES,broadMars:!!terrainOptions.broadMars,sparse:true,baseMeshHeight:polarMeshSampler(terrain.geometry,height)});
    return regolith;
   },restore(){
   earthTextures?.dispose();shadowCache?.dispose();regolith?.dispose();restoreEnv();oldVisibility.forEach(([l,visible])=>l.visible=visible);scene.background=prev.bg;scene.fog=prev.fog;engine.camera.far=prev.far;engine.camera.updateProjectionMatrix();engine.ambientLight.intensity=prev.ambient;engine.mainLight.intensity=prev.main;engine.fillLight.intensity=prev.fill;engine.setPlanetariumMode(false);

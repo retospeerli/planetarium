@@ -2,7 +2,7 @@
 export const MARS_HALF=94;
 export const FLOOR=.32,CEILING=3.02;
 // Rear utility-room station: back edge at z=31.645, inner wall at 31.825.
-export const MARS_WORKBENCH=Object.freeze({x:-3.15,z:31.23,width:1.75,depth:.83,dockY:.982,boardZ:31.75});
+export const MARS_WORKBENCH=Object.freeze({x:-3.15,z:31.00,width:2.75,depth:1.42,dockY:.982,boardZ:31.75});
 export const LOCK={outer:10,inner:14,half:1.31,ramp:7.2};
 export const SUIT_NICHE=Object.freeze({x:1.78,z:12,depth:.45,wall:2.19});
 export const ROOMS=Object.freeze([
@@ -119,3 +119,5 @@ export function marsRelief(base,zones,x,z){
  for(const q of zones)h*=smooth(q.r,q.r+2.5,Math.hypot(x-q.x,z-q.z));
  return h;
 }
+
+export function marsEntranceClear(x,z){return (Math.abs(x)<3.8&&z>3.0&&z<15.5)||DOMES.some(d=>Math.abs(x-d.x)<2.25&&z>d.z-d.r-6.2&&z<d.z-d.r+.8);}

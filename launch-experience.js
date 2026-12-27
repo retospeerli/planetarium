@@ -18,7 +18,7 @@ export const SLS_HEIGHT=98.2,SLS_FILE="./assets/models/orbit/nasa_artemis_ii_spa
 // Uploaded Starship Rocket by Space X (cgimoon, CC BY 4.0). Original textures and visible mesh retained.
 // The uploaded model represents an earlier Starship/Super Heavy design.
 // Use the nominal 120 m stacked configuration, not a current flight replica.
-export const STARSHIP_HEIGHT=120,STARSHIP_FILE='./assets/models/starship/starship_rocket_by_space_x.glb';
+export const STARSHIP_HEIGHT=124.4,STARSHIP_FILE='./assets/models/starship/starship_rocket_by_space_x.glb';
 const START=.20,PLATFORM=2.5;
 const clamp=THREE.MathUtils.clamp;
 export function ridePosition(t){const f=clamp(t/RIDE_SECONDS,0,1),u=f*f*(3-2*f);return V(82*(1-u)+10*u,0,188*(1-u)+23*u);}
@@ -29,7 +29,7 @@ export function buildSaturnTransfer(engine,onBoard,{loadModels=startModelLoading
  const eyeHeight=modern?EYE:SATURN_EYE_HEIGHT,bodyHeight=modern?EYE+.12:SATURN_PLAYER_HEIGHT;
  const narration=modern?null:createNarration(engine.audio?.ctx);
  let audioWait=0;
- const LIFT_X=starship?22:modern?17:14,LIFT_Z=0,TOP=starship?mountY+104:modern?89.5:103.0;
+ const LIFT_X=starship?22:modern?17:14,LIFT_Z=0,TOP=starship?mountY+104*STARSHIP_HEIGHT/120:modern?89.5:103.0;
  engine.setPlanetariumMode(true);engine.setMainTableVisible(false);engine.portalParts.forEach(({object})=>object.visible=false);engine.interactionReach=2.4;
  const scene=engine.scene,old={bg:scene.background,fog:scene.fog,far:engine.camera.far,a:engine.ambientLight.intensity,m:engine.mainLight.intensity,f:engine.fillLight.intensity};
  engine.camera.far=1800;engine.camera.updateProjectionMatrix();engine.ambientLight.intensity=engine.mainLight.intensity=engine.fillLight.intensity=0;
@@ -161,9 +161,10 @@ export function buildSaturnTransfer(engine,onBoard,{loadModels=startModelLoading
  const inCar=(x,z)=>Math.abs(x-tx)<L/2-.20&&Math.abs(z)<L/2-.20;
  function beginLift(){if(phase!=='walk'||!inCar(engine.camera.position.x,engine.camera.position.z)||engine.airborne)return;phase='lift';liftFrom=liftHeight;liftTo=TOP;liftT=0;gates.forEach(o=>o.visible=true);}
  engine.register(control,{solid:false,interactive:true,hoverHint:'Aufzug starten',onClick:beginLift});
- let hatchOpen=!modern,doorProgress=modern?0:1;
- entry.visible=modern;
- if(modern)engine.register(entry,{solid:false,interactive:true,hoverHint:'In die '+rocketName+' einsteigen',onClick(){if(phase==='top')hatchOpen=true;}});
+ const requiresHatch=modern&&!starship;
+ let hatchOpen=!requiresHatch,doorProgress=requiresHatch?0:1;
+ entry.visible=requiresHatch;
+ if(requiresHatch)engine.register(entry,{solid:false,interactive:true,hoverHint:'In die '+rocketName+' einsteigen',onClick(){if(phase==='top')hatchOpen=true;}});
  // Open electric service vehicle, seats, sprung wheels, visible steering.
  const cart=group(root);cart.name='Offenes Besucherfahrzeug';const paint=M(0xe4e6e3,{metalness:.25,roughness:.37}),rubber=M(0x252b2c,{roughness:.84});slab(cart,1.7,.20,3.05,dark,0,.58,0,.09);slab(cart,1.52,.32,.92,paint,0,.83,-.89,.13);slab(cart,1.52,.20,.41,paint,0,.79,1.19,.08);
  const wheels=[];
@@ -184,7 +185,7 @@ export function buildSaturnTransfer(engine,onBoard,{loadModels=startModelLoading
  };
  const base={departure:true,floorAt:padFloor,ceilingAt:()=>Infinity,blocked(x,z,feet){
   if(phase==='top'||phase==='lift'){
-   if(feet>20){if(modern&&x<bridgeMin+.36&&(!hatchOpen||doorProgress<.95))return true;return !(inCar(x,z)||x>=bridgeMin-.12&&x<=bridgeMax+.18&&Math.abs(z)<bridgeHalf-.20);}
+   if(feet>20){if(requiresHatch&&x<bridgeMin+.36&&(!hatchOpen||doorProgress<.95))return true;return !(inCar(x,z)||x>=bridgeMin-.12&&x<=bridgeMax+.18&&Math.abs(z)<bridgeHalf-.20);}
   }
   if(Math.hypot(x,z)>29)return true;
   for(const sx of [-1,1])for(const sz of [-1,1])if(Math.abs(x-(tx+sx*tw/2))<.72&&Math.abs(z-sz*td/2)<.72)return true;
@@ -228,7 +229,7 @@ export function buildSaturnTransfer(engine,onBoard,{loadModels=startModelLoading
   }
   display.set('LIFT',[Math.round(liftHeight)+' m']);
   if(hatchOpen){doorProgress=Math.min(1,doorProgress+dt*.9);hatch.rotation.y=-PI/2*doorProgress;}
-  if(phase==='top'&&(!modern||(hatchOpen&&doorProgress>.92))&&engine.camera.position.x<bridgeMin+(modern?.18:.11)&&Math.abs(engine.camera.position.z)<.82){
+  if(phase==='top'&&(!requiresHatch||(hatchOpen&&doorProgress>.92))&&engine.camera.position.x<bridgeMin+(modern?.18:.11)&&Math.abs(engine.camera.position.z)<.82){
    if(modern){phase='launch';launchT=0;launchStamp=Number.isFinite(engine.lastFrame)?engine.lastFrame:null;engine.camera.position.set(96,7,155);engine.camera.lookAt(0,mountY+rocketHeight*.50,0);engine.yaw=engine.camera.rotation.y;engine.pitch=engine.camera.rotation.x;return;}
    else{phase='boarded';engine.surfaceMovement=null;onBoard();}
   }

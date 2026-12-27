@@ -2,7 +2,7 @@
 // cabin surfaces / suit-conducted sand / wind / mechanical servomotors.
 // No external requests, music, or per-frame creation of audio buffers.
 const clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v));
-export function createMarsSound(engine,{pressure,grounded,doors,motor,motors=()=>[],storm=()=>0}){
+export function createMarsSound(engine,{pressure,grounded,doors,motor,motors=()=>[],storm=()=>0,surface=()=>'sand'}){
  const ctx=()=>engine.audio.ctx;let c=null,noise=null,bed=null,servo=null,previous=null,stepClock=0,foot=0,wasGrounded=true,elapsed=0,disposed=false;const lastDoors=new Map(),tails=new Set(),motorVoices=new Map();
  const old=engine.audio.contactOverride;
  function active(){return engine.state==='playing'||engine.state==='escaping';}
@@ -16,19 +16,26 @@ export function createMarsSound(engine,{pressure,grounded,doors,motor,motors=()=
   osc2.type='sine';osc2.frequency.value=380;gain2.gain.value=0;osc2.connect(gain2).connect(c.destination);osc2.start();
   servo={...mechanical,osc,oscGain,osc2,gain2};return true;
  }
- function contact(kind='click',{spacePressure=pressure(),volume=1,delay=0}={}){
+ function contact(kind='click',{spacePressure=pressure(),volume=1,delay=0,groundMaterial=surface()}={}){
   if(!init()||!active())return;
   const p=clamp(spacePressure),outside=1-p,t=c.currentTime+delay;
   const spec={step:[.23,.22,2350,390,75],landing:[.28,.29,1900,330,65],click:[.075,.16,2900,500,105],key:[.045,.105,4400,620,190],drop:[.23,.23,2200,330,72],latch:[.15,.24,2600,450,85],clonk:[.34,.59,2100,245,58],heavyClonk:[.43,.72,1700,215,47],touch:[.10,.13,2250,420,100]}[kind]??[.10,.13,2250,420,100];
-  const [dur,amp,high,low,pitch]=spec,src=c.createBufferSource(),lp=c.createBiquadFilter(),hp=c.createBiquadFilter(),gain=c.createGain(),osc=c.createOscillator(),og=c.createGain();
+  const profile=p<.45&&(kind==='step'||kind==='landing')?({stone:[.16,.29,3200,850,138],metal:[.30,.34,4300,1350,195],sand:spec}[groundMaterial]??spec):spec;
+  const [dur,amp,high,low,pitch]=profile,src=c.createBufferSource(),lp=c.createBiquadFilter(),hp=c.createBiquadFilter(),gain=c.createGain(),osc=c.createOscillator(),og=c.createGain();
   src.buffer=noise;lp.type='lowpass';lp.frequency.value=low+(high-low)*p;lp.Q.value=.65;hp.type='highpass';hp.frequency.value=kind==='key'?240:kind.toLowerCase().includes('clonk')?24:42;
   src.connect(hp).connect(lp).connect(gain);const pan=c.createStereoPanner?.();if(pan&&kind==='step'){pan.pan.value=foot%2?.22:-.22;gain.connect(pan).connect(c.destination);}else gain.connect(c.destination);
   const a=amp*volume*(.38+.62*p);gain.gain.setValueAtTime(.0001,t);gain.gain.linearRampToValueAtTime(a,t+.008);
   // Several sand grains under the sole, rather than one identical thud.
-  if(kind==='step'&&outside>.45){for(let j=1;j<=4;j++){gain.gain.linearRampToValueAtTime(a*(.25+.11*j),t+j*.026);gain.gain.linearRampToValueAtTime(a*(.12+.1*Math.random()),t+j*.026+.010);}}
+  if(kind==='step'&&outside>.45&&groundMaterial==='sand'){for(let j=1;j<=4;j++){gain.gain.linearRampToValueAtTime(a*(.25+.11*j),t+j*.026);gain.gain.linearRampToValueAtTime(a*(.12+.1*Math.random()),t+j*.026+.010);}}
   gain.gain.exponentialRampToValueAtTime(.0001,t+dur);
-  osc.type='triangle';osc.frequency.setValueAtTime(pitch*(.85+.18*p)*(foot%2?.94:1),t);osc.frequency.exponentialRampToValueAtTime(Math.max(32,pitch*.50),t+dur);og.gain.setValueAtTime(.0001,t);og.gain.linearRampToValueAtTime(a*(kind.toLowerCase().includes('clonk')?.58:.23),t+.009);og.gain.exponentialRampToValueAtTime(.0001,t+dur);osc.connect(og).connect(c.destination);
-  const nodes=[src,lp,hp,gain,osc,og,pan].filter(Boolean),tail={nodes,src,osc};tails.add(tail);src.onended=()=>{nodes.forEach(n=>n.disconnect());tails.delete(tail);};
+  osc.type=groundMaterial==='metal'&&kind==='step'?'sine':'triangle';osc.frequency.setValueAtTime(pitch*(.85+.18*p)*(foot%2?.94:1),t);osc.frequency.exponentialRampToValueAtTime(Math.max(32,pitch*.50),t+dur);og.gain.setValueAtTime(.0001,t);og.gain.linearRampToValueAtTime(a*(kind.toLowerCase().includes('clonk')?.58:.23),t+.009);og.gain.exponentialRampToValueAtTime(.0001,t+dur);osc.connect(og).connect(c.destination);
+  let ringOsc=null,ringGain=null;
+  if(p<.45&&groundMaterial==='metal'&&(kind==='step'||kind==='landing')){
+   ringOsc=c.createOscillator();ringGain=c.createGain();ringOsc.type='sine';ringOsc.frequency.value=435;
+   ringGain.gain.setValueAtTime(.0001,t);ringGain.gain.linearRampToValueAtTime(a*.23,t+.008);ringGain.gain.exponentialRampToValueAtTime(.0001,t+.22);
+   ringOsc.connect(ringGain).connect(c.destination);ringOsc.start(t);ringOsc.stop(t+.24);
+  }
+  const nodes=[src,lp,hp,gain,osc,og,pan,ringOsc,ringGain].filter(Boolean),tail={nodes,src,osc};tails.add(tail);src.onended=()=>{nodes.forEach(n=>n.disconnect());tails.delete(tail);};
   src.start(t,Math.random()*3);src.stop(t+dur+.015);osc.start(t);osc.stop(t+dur+.01);
  }
  // Independent persistent voices, not one oscillator per animation frame.

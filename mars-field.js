@@ -1,10 +1,10 @@
 import {LAUNCH_QUIZ} from './mars-launch-quiz.js?v=1.46';
 import {shuffledOptions} from './solar-mission.js?v=1.33';
-import {greenhouseAccess} from './mars-greenhouse.js?v=1.62';
+import {greenhouseAccess} from './mars-greenhouse.js?v=1.67';
 import {THREE} from './engine.js?v=5.25';
 import {buildRoundPressureDoor} from './moon-airlock-hardware.js?v=1.39';
-import {V,PI,ease} from './mars-render.js?v=1.61';
-import {DOMES,DOME_CROPS,SOLAR_SITES,LAUNCH,LANDER} from './mars-layout.js?v=1.62';
+import {V,PI,ease} from './mars-render.js?v=1.67';
+import {DOMES,DOME_CROPS,SOLAR_SITES,LAUNCH,LANDER} from './mars-layout.js?v=1.67';
 export function buildGreenhouses(engine,world,k,mission,notice,wearing){
  const {mat,mesh,b,slab,cyl,ring,rod,tube,group,aabb,light}=k,plantSites=[],access=[];
  const domeGlass=mat.glass.clone();domeGlass.roughness=.028;domeGlass.transmission=.99;domeGlass.thickness=.035;domeGlass.envMapIntensity=.70;domeGlass.fog=true;

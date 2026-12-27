@@ -1,7 +1,8 @@
 import {THREE} from './engine.js?v=5.25';
 import {STAGE} from './mars-mission.js?v=1.62';
 import {indoors,DOMES} from './mars-layout.js?v=1.62';
-import {random} from './surface-world.js?v=1.42';
+import {random} from './surface-world.js?v=1.67';
+import {createMarsHeightCache} from './mars-performance.js?v=1.67';
 // The dust is atmospheric, not a screen-wide opaque wall. Fog, sunlight,
 // ground-level blowing grains and three separate moving vortices respond to
 // the same mission-state intensity. Audio is from the supplied generated clips.
@@ -18,6 +19,7 @@ export function createMarsWeather(engine,world,mission,base){
  const sky=world.root.getObjectByName('Planetarischer Himmel');
  // Augment this Mars instance's shader only; level 4 remains unchanged.
  if(sky?.material?.uniforms){sky.material.uniforms.uStorm={value:0};sky.material.fragmentShader=sky.material.fragmentShader.replace('uniform int uMoon;','uniform int uMoon;uniform float uStorm;').replace('gl_FragColor=vec4(c,1.);','c=mix(c,vec3(.47,.36,.25),uStorm*.90);gl_FragColor=vec4(c,1.);');sky.material.needsUpdate=true;}
+ const dustHeight=createMarsHeightCache(world.height);
  let t=0;const dustColor=new THREE.Color(0xc0a582);
  function update(dt){
   if(disposed)return;const active=engine.state==='playing'||engine.state==='escaping';if(!active){el.style.display='none';wind.pause();alarm.pause();return;}
@@ -39,10 +41,10 @@ export function createMarsWeather(engine,world,mission,base){
   if(!particles.visible)return;
   for(let i=0;i<count;i++){
    const [a,b,r]=seed[i];let x,z,y;
-   if(i<count*.69){x=p.x+((a*42+t*(7+4*r))%42)-21;z=p.z+((b*42+t*(2+r))%42)-21;y=world.height(x,z)+.07+r*r*3.4;}
-   else{const n=i%3,centers=[[11,-11],[28,8],[-30,-9]],cx=centers[n][0]+8*Math.sin(t*.11+n),cz=centers[n][1]+6*Math.cos(t*.14+n);const h=r*8,rad=.42+h*.27,a1=a*6.283+t*(4.4-h*.23);x=cx+Math.cos(a1)*rad;z=cz+Math.sin(a1)*rad;y=world.height(x,z)+h;}
+   if(i<count*.69){x=p.x+((a*42+t*(7+4*r))%42)-21;z=p.z+((b*42+t*(2+r))%42)-21;y=dustHeight(x,z)+.07+r*r*3.4;}
+   else{const n=i%3,centers=[[11,-11],[28,8],[-30,-9]],cx=centers[n][0]+8*Math.sin(t*.11+n),cz=centers[n][1]+6*Math.cos(t*.14+n);const h=r*8,rad=.42+h*.27,a1=a*6.283+t*(4.4-h*.23);x=cx+Math.cos(a1)*rad;z=cz+Math.sin(a1)*rad;y=dustHeight(x,z)+h;}
    if(indoors(x,z)||DOMES.some(d=>Math.hypot(x-d.x,z-d.z)<d.r))y=-70;
-   positions.set([x,y,z],i*3);
+   positions[i*3]=x;positions[i*3+1]=y;positions[i*3+2]=z;
   }
   g.attributes.position.needsUpdate=true;
  }

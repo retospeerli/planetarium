@@ -1,4 +1,4 @@
-import {createExteriorFinish} from './mars-exterior.js?v=1.61';
+import {createExteriorFinish} from './mars-exterior.js?v=1.67';
 import {THREE,box} from './engine.js?v=5.25';
 import {roundedSlab,tableFrame} from './lab-furniture.js?v=1.27';
 export const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),PI=Math.PI;
