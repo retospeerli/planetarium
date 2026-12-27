@@ -5,7 +5,7 @@ import {barringerHeight} from './impact-terrain164.js?v=1.64';
 export const IMPACT_R=2.20,FIELD_SIZE=9.60,TIME_FACTOR=12;
 export const WORLDS=Object.freeze({
  earth:Object.freeze({name:'Erde',crater:'Barringer-Krater',diameter:1200,gravity:9.81,depth:180,depthModel:.72,rim:.20,seed:15941,air:true}),
- moon:Object.freeze({name:'Mond',crater:'Linné-Krater',diameter:2200,gravity:1.62,depth:null,depthModel:.84,rim:.20,seed:15969,air:false})
+ moon:Object.freeze({name:'Mond',crater:'Linné-Krater',diameter:2200,gravity:1.62,depth:null,depthModel:.88,rim:.14,seed:15969,air:false})
 });
 export const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 export const smooth=(a,b,v)=>{const x=clamp((v-a)/(b-a));return x*x*(3-2*x);};
@@ -20,7 +20,24 @@ export function groundNoise(x,z,kind){
 // ejecta blanket. Irregularity is deterministic, not a perfect cylinder.
 export function craterSample(kind,x,z,formation=1,age=0){
  const w=WORLDS[kind],f=clamp(formation),e=clamp(age)*(w.air?1:.035);
- const a=Math.atan2(z,x),circle=1+.032*Math.sin(5*a+.6)+.019*Math.cos(11*a+.9)+.011*Math.sin(23*a);
+ const a=Math.atan2(z,x);
+ // Linné-like simple bowl: steep, near-circular rim, subtle radial wall texture
+ // and bright continuous ejecta apron. No broad terracing or central mountain.
+ if(!w.air){
+  const circle=1+.010*Math.sin(5*a+.6)+.005*Math.cos(11*a+.9)+.003*Math.sin(23*a);
+  const r=Math.hypot(x,z)/(IMPACT_R*circle),rad=.13+.87*smooth(0,1,f),d=r/rad;
+  const basin=-w.depthModel*(1-.018*e)*Math.pow(Math.max(0,1-d*d),.68);
+  const rim=w.rim*Math.exp(-(((d-1)/(.085+.055*smooth(1,1.22,d)))**2));
+  const apron=.042*Math.exp(-Math.max(0,d-1)*3.6)*smooth(.9,1,d)*(1-smooth(1.45,2.1,d));
+  const wall=smooth(.31,.71,d)*(1-smooth(.96,1.035,d));
+  const cuts=.018*wall*(Math.sin(46*a+2.8*d)+.43*Math.cos(79*a-3*d)+.38*Math.sin(15*a+7*d));
+  const base=groundNoise(x,z,kind)*(1-.78*f*(1-smooth(.9,1.3,r)));
+  const y=base+(basin+rim+apron+cuts)*smooth(0,.86,f);
+  const fresh=f*smooth(.82,1.00,r)*(1-smooth(1.08,1.98,r));
+  const rays=(.46+.30*Math.sin(21*a+.5)+.17*Math.cos(43*a+r))*smooth(.96,1.12,r)*(1-smooth(1.28,2.05,r));
+  return {y,r,wall:f*wall,fresh:fresh*(1-.1*e),ray:f*Math.max(0,rays)*(1-.1*e),erosion:e};
+ }
+ const circle=1+.032*Math.sin(5*a+.6)+.019*Math.cos(11*a+.9)+.011*Math.sin(23*a);
  const r=Math.hypot(x,z)/(IMPACT_R*circle),rad=.13+.87*smooth(0,1,f),d=r/rad;
  const angular=Math.sin(a*9+.4)+.45*Math.cos(a*19+1.3);
  const basin=-(w.depthModel*(1-.19*e))*Math.max(0,1-d*d)**(.88+.43*e);

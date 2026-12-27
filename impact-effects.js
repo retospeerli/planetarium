@@ -1,7 +1,7 @@
 // Scaled tabletop impact visualization: a textured three-dimensional dust
 // curtain, ballistic ejecta and weather; no solid expanding cartoon spheres.
 import {THREE} from './engine.js?v=5.25';
-import {WORLDS,FIELD_SIZE,random,smooth,clamp,shockRadius,shockArrival,WEATHER_END} from './impact-physics.js?v=1.64';
+import {WORLDS,FIELD_SIZE,random,smooth,clamp,shockRadius,shockArrival,WEATHER_END} from './impact-physics.js?v=1.70';
 const TAU=2*Math.PI,H=FIELD_SIZE/2;
 export function makeCloudField(root,camera,max=280){
  const atlas=new THREE.TextureLoader().load('./assets/kennedy/launch-smoke162.webp');atlas.colorSpace=THREE.SRGBColorSpace;atlas.anisotropy=4;

@@ -3,13 +3,11 @@
 import {THREE,box} from './engine.js?v=5.25';
 import {V,mat,panel,button} from './astro-room.js?v=1.68';
 import {roundedSlab,tableFrame} from './lab-furniture.js?v=1.27';
-import {WORLDS,FIELD_SIZE,IMPACT_R,modelScale,scaledGravity,craterSample,ejectaVelocity,ballistic,IMPACT_END,WEATHER_END,APPROACH_END,shockRadius,random,smooth,clamp} from './impact-physics.js?v=1.64';
-import {makeEarthAtmosphere,makeImpactVegetation,createImpactAudio} from './impact-effects.js?v=1.64';
+import {WORLDS,FIELD_SIZE,IMPACT_R,modelScale,scaledGravity,craterSample,ejectaVelocity,ballistic,IMPACT_END,WEATHER_END,APPROACH_END,shockRadius,random,smooth,clamp} from './impact-physics.js?v=1.70';
+import {makeEarthAtmosphere,makeImpactVegetation,createImpactAudio} from './impact-effects.js?v=1.70';
+import {impactTexture} from './impact-textures170.js?v=1.70';
 const TAU=2*Math.PI,H=FIELD_SIZE/2,DECK=1.04;
 function mesh(root,geometry,material,x=0,y=0,z=0){const o=new THREE.Mesh(geometry,material);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;root.add(o);return o;}
-function texture(file,linear=false,repeat=1){
- const t=new THREE.TextureLoader().load(file);t.colorSpace=linear?THREE.NoColorSpace:THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(repeat,repeat);t.anisotropy=8;return t;
-}
 function rockGeo(seed=2){
  const g=new THREE.IcosahedronGeometry(1,1),p=g.attributes.position;
  for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i),r=1+.21*Math.sin(x*9+y*7+z*10+seed)+.08*Math.cos(x*17-z*13+seed);p.setXYZ(i,x*r,y*r*.65,z*r);}
@@ -42,7 +40,7 @@ export function buildImpactWorld(engine,parent,kind,{x,z,onObserved=()=>{},onWea
  const steel=mat(0x53616b,{metalness:.66,roughness:.43}),dark=mat(0x202a31,{metalness:.35,roughness:.67}),edge=mat(0x727e83,{metalness:.61,roughness:.4});
  // Low exhibition case with a recessed terrain, rounded edges and visible
  // metalwork. The entire surface remains behind a narrow real boundary.
- const base=roundedSlab(FIELD_SIZE+.28,.14,FIELD_SIZE+.28,dark,.15);base.position.y=.085;root.add(base);
+ const base=roundedSlab(FIELD_SIZE+.28,.09,FIELD_SIZE+.28,dark,.15);base.position.y=.055;root.add(base);
  for(const s of [-1,1]){
   root.add(box(.10,DECK-.22,FIELD_SIZE+.18,steel,s*(H+.06),.21+(DECK-.22)/2,0));
   root.add(box(FIELD_SIZE+.28,DECK-.22,.10,steel,0,.21+(DECK-.22)/2,s*(H+.06)));
@@ -60,13 +58,13 @@ export function buildImpactWorld(engine,parent,kind,{x,z,onObserved=()=>{},onWea
  root.updateWorldMatrix(true,true);
  engine.furniture.push(new THREE.Box3(V(x-H-.15,0,z-H-.15),V(x+H+.15,DECK+.05,z+H+.15)));
  const field=new THREE.Group();field.position.y=DECK;root.add(field);
- const soil=texture('./assets/impact/'+kind+'-soil.webp',false,6),normal=texture('./assets/impact/'+kind+'-normal.webp',true,10);
+ const soil=impactTexture('./assets/impact/'+kind+'-soil.webp',{kind,repeat:6}),normal=impactTexture('./assets/impact/'+kind+'-normal.webp',{kind,normal:true,repeat:10});
  const geo=new THREE.PlaneGeometry(FIELD_SIZE,FIELD_SIZE,144,144);geo.rotateX(-Math.PI/2);
  const pos=geo.attributes.position,colors=new Float32Array(pos.count*3);
  geo.setAttribute('color',new THREE.BufferAttribute(colors,3).setUsage(THREE.DynamicDrawUsage));pos.setUsage(THREE.DynamicDrawUsage);
  // Sampling two spatial frequencies suppresses obvious repeat grids.
  const groundMat=new THREE.MeshStandardMaterial({color:0xffffff,map:soil,normalMap:normal,normalScale:new THREE.Vector2(.85,.85),vertexColors:true,roughness:.96,metalness:0,envMapIntensity:earth?.10:0});
- const agedPhoto=earth?texture('./assets/impact/barringer164.webp'):soil;
+ const agedPhoto=earth?impactTexture('./assets/impact/barringer164.webp',{kind,photo:true}):soil;
  if(earth){agedPhoto.wrapS=agedPhoto.wrapT=THREE.ClampToEdgeWrapping;agedPhoto.repeat.set(1,1);}
  const surfaceU={uAge:{value:0},uMeltHeat:{value:0},uWet:{value:0},uForm:{value:0},uShock:{value:0},uAgedPhoto:{value:agedPhoto}};
  groundMat.onBeforeCompile=s=>{
@@ -102,7 +100,7 @@ export function buildImpactWorld(engine,parent,kind,{x,z,onObserved=()=>{},onWea
    roughnessFactor=mix(roughnessFactor,.72,uWet*.65);`);
   else s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`outgoingLight *= .87;\n#include <opaque_fragment>`);
  };
- groundMat.customProgramCacheKey=()=> 'impact-ground-164-'+kind;
+ groundMat.customProgramCacheKey=()=> 'impact-ground-170-'+kind;
  const ground=mesh(field,geo,groundMat);ground.name='Dynamische Oberfläche';ground.castShadow=true;ground.frustumCulled=false;ground.raycast=()=>{};
  const rockMaterial=new THREE.MeshStandardMaterial({color:0xffffff,map:soil,roughness:.96,normalMap:normal,normalScale:new THREE.Vector2(.32,.32),flatShading:true});
  // Existing scattered stones and dust-coated basalt/sandstone fragments.
@@ -169,7 +167,13 @@ export function buildImpactWorld(engine,parent,kind,{x,z,onObserved=()=>{},onWea
    const shade=.96+.045*Math.sin(xx*2.6+zz*.9)+.035*Math.cos(zz*3.2-xx*.9);
    // Pale ejecta, exposed bedding, darker impact melt and muted older dust.
    if(earth){col.setRGB(shade,shade,shade);col.lerp(earthFresh,s.fresh*.87+s.ray*.17);if(s.wall>.02){const stripe=.5+.5*Math.sin(s.y*32+xx*.44+zz*.22);col.lerp(stripeColor.setRGB(.89+.18*stripe,.81+.16*stripe,.65+.14*stripe),s.wall*.65);}col.lerp(earthMelt,forming*(1-smooth(.0,.46,s.r))*.37);}
-   else{col.setRGB(shade*.98,shade*.98,shade);col.lerp(moonFresh,s.fresh*.72+s.ray*.45);col.lerp(moonMelt,forming*(1-smooth(.02,.44,s.r))*.38);}
+   else{
+    col.setRGB(shade*.98,shade*.98,shade);col.lerp(moonFresh,s.fresh*.76+s.ray*.50);
+    // Narrow, broken radial streaks on the steep inner walls, as in Linné.
+    const a=Math.atan2(zz,xx),strata=.53+.21*Math.sin(a*68+3.8*s.y)+.13*Math.sin(a*117-4.5*s.y)+.13*Math.cos(a*39+8*s.y);
+    col.lerp(stripeColor.setRGB(.77+strata*.44,.77+strata*.44,.75+strata*.44),s.wall*.70);
+    col.lerp(moonMelt,forming*(1-smooth(.02,.44,s.r))*.22);
+   }
    col.toArray(colors,i*3);
   }
   pos.needsUpdate=true;geo.attributes.color.needsUpdate=true;geo.computeVertexNormals();
@@ -263,5 +267,5 @@ export function buildImpactWorld(engine,parent,kind,{x,z,onObserved=()=>{},onWea
   }
  }
  status.refresh([w.crater,`${format} · ca. 1:${Math.round(modelScale(kind))}`]);changeTerrain(true);
- return {root,field,c,status,start,weather,update,pauseAudio(paused){if(paused)sound?.weather(0,false);},dispose(){sound?.dispose();atmosphere?.dispose();vegetation?.dispose();if(earth)agedPhoto.dispose();},get phase(){return phase;},get observed(){return observed;},get aged(){return aged;},get busy(){return ['approach','impact','weather'].includes(phase);}};
+ return {root,field,c,status,start,weather,update,pauseAudio(paused){if(paused)sound?.weather(0,false);},dispose(){sound?.dispose();atmosphere?.dispose();vegetation?.dispose();if(earth)agedPhoto.dispose();soil.dispose();normal.dispose();},get phase(){return phase;},get observed(){return observed;},get aged(){return aged;},get busy(){return ['approach','impact','weather'].includes(phase);}};
 }

@@ -3,8 +3,8 @@ import {tableFrame,roundedSlab} from './lab-furniture.js?v=1.27';
 // Two complete planetary field levels sharing the pressure-base lifecycle.
 // No outdoor placards, platforms or switches: click the actual exhibit.
 import {THREE,EYE,box} from './engine.js?v=5.25';
-import {surfaceRoom,random} from './surface-world.js?v=1.68';
-import {BASE,buildHabitat,installPlanetPhysics} from './habitat-base.js?v=1.68';
+import {surfaceRoom,random} from './surface-world.js?v=1.70';
+import {BASE,buildHabitat,installPlanetPhysics} from './habitat-base.js?v=1.70';
 import {startModelLoading} from './model-loader.js?v=1.15';
 import {addExhibit} from './museum.js?v=1.68';
 import {panel} from './astro-room.js?v=1.68';
@@ -13,13 +13,14 @@ import {createLunarMission,LUNAR_HATCH_CAPACITIES} from './moon-mission.js?v=1.2
 import {buildLunarDrop} from './drop-experiment.js?v=1.68';
 import {createLunarSound} from './lunar-sound.js?v=1.66';
 import {createLemAccess} from './lem-access.js?v=1.22';
-import {buildGloveStation,createSampleMap,createMoonComputers} from './moon-lab.js?v=1.68';
+import {buildGloveStation,createSampleMap,createMoonComputers} from './moon-lab.js?v=1.70';
 
 import {samplePositions,LAUNCH,LAUNCH_ZONES} from './lunar-expedition.js?v=1.26';
 import {buildBonusCase,buildSolarMission,detailMoonHabitat} from './lunar-expedition-world.js?v=1.55';
-import {buildLunarDeparture,buildLaunchPad} from './lunar-departure.js?v=1.68';
+import {buildLunarDeparture,buildLaunchPad} from './lunar-departure.js?v=1.70';
 
-import {buildLunarFarewell,FAREWELL_SITE} from './lunar-farewell.js?v=1.58';
+import {buildLunarFarewell,FAREWELL_SITE} from './lunar-farewell.js?v=1.70';
+import {buildLunarFlag,LUNAR_FLAG_SITE} from './lunar-flag170.js';
 
 export const SAMPLE_MODELS={
  moon:[
@@ -82,11 +83,11 @@ export function buildHabitatLevel(engine,{kind,half,ground,secondary,exitTask,de
  const normalBag=()=>[...bag].filter(ex=>!ex.meta.bonus);
  engine.setTask(null,'');
  if(!mars)engine.exitInstruction="Betätige die Drucktür-Taster und gehe zur Transferkabine an der Startrampe.";
- const zones=[{x:0,z:26.0,r:17.5},...(!mars?[...LAUNCH_ZONES,FAREWELL_SITE]:[]),...ground.map(m=>({x:m.x,z:m.z,r:m.clearRadius??3})),...samples.filter(m=>!m.preserveRelief).map(m=>({x:m.x,z:m.z,r:m.fixed?1.1:.45}))];
+ const zones=[{x:0,z:26.0,r:17.5},...(!mars?[...LAUNCH_ZONES,FAREWELL_SITE,LUNAR_FLAG_SITE]:[]),...ground.map(m=>({x:m.x,z:m.z,r:m.clearRadius??3})),...samples.filter(m=>!m.preserveRelief).map(m=>({x:m.x,z:m.z,r:m.fixed?1.1:.45}))];
  const world=surfaceRoom(engine,{kind,half,zones,habitat:true,excluded:(x,z)=> (z>12.5&&z<37.5&&Math.abs(x)<11.5)||samples.some(m=>m.preserveRelief&&Math.hypot(x-m.x,z-m.z)<1.4)||excluded?.(x,z)});
  // Old standard exit is invisible here; the in-base hatch is the only exit.
  engine.portalParts.forEach(({object})=>object.visible=false);engine.interactionReach=2.40;
- let base,transfers=[],suit=null,niche=null,wearingSuit=false,stations=[],map=null,computer=null,fall=null,lem=null,sound=null,departure=null,solar=null,bonusCase=null,launchPad=null,farewell=null;
+ let base,transfers=[],suit=null,niche=null,wearingSuit=false,stations=[],map=null,computer=null,fall=null,lem=null,sound=null,departure=null,solar=null,bonusCase=null,launchPad=null,farewell=null,flag=null;
  const moonProgress=mars?null:createLunarMission(3);
  const visor=mars?null:createVisor(),pressure=mars?null:createPressureSound(()=>engine.audio.ctx),vent=mars?null:createVentSound(()=>engine.audio.ctx);
  const pickup=mars?null:createSamplePickup(engine);
@@ -137,6 +138,7 @@ export function buildHabitatLevel(engine,{kind,half,ground,secondary,exitTask,de
   objects.push(makeModel(engine,world,{name:'Langer Marsch 5',file:'./assets/models/lunar-base/long_march_5_rocket.glb',x:LAUNCH.x,z:LAUNCH.z,lifeSize:true,fit:'height',size:LAUNCH.height},notice,{position:launchPad.rocketPosition,onClick(){notify('Langer Marsch 5','Modell einer 57 m hohen Trägerrakete. Diese Mond-Startrampe ist ein fiktives Zukunftsszenario.');}}));
   solar=buildSolarMission(engine,world,{makeModel:(meta,options)=>makeModel(engine,world,meta,notice,options),wearingSuit:()=>wearingSuit,notice:notify,monitor:base.moonMonitors[2],onComplete(){departure.setPowered(true);launchPad.setPowered(true);maybeComplete();}});objects.push(...solar.entries);
   bonusCase=buildBonusCase(engine,world,{bag,wearingSuit:()=>wearingSuit,notice:notify,pickup});
+  flag=buildLunarFlag(engine,world,{wearingSuit:()=>wearingSuit,notice:notify});
   niche=buildSuitNiche(engine,base.root,BASE.floor);
   const meta=secondary.find(m=>m.name==='Astronaut');
   if(!meta)throw new Error('Raumanzug-Modell fehlt im Apollo-Katalog.');
@@ -210,7 +212,7 @@ export function buildHabitatLevel(engine,{kind,half,ground,secondary,exitTask,de
    notice.show(m.name,m.info+' · Probentasche: '+bag.size);
   }});ex.state='ground';if(m.bonus)engine.objects.get(ex.pivot).allowAfterComplete=true;if(!m.fixed)science.push(ex);objects.push(ex);
  }
- if(!mars)map=createSampleMap(engine,science,moonProgress,bag,{bonusCase,solar});
+ if(!mars)map=createSampleMap(engine,science,moonProgress,bag,{bonusCase,solar,flag});
  decorate?.(world);
  const updateDust=mars?marsDust(world,base):null;
  engine.camera.position.set(0,BASE.floor+EYE,25.0);engine.yaw=0;engine.pitch=-.02;engine.applyView();
@@ -260,6 +262,8 @@ export function buildHabitatLevel(engine,{kind,half,ground,secondary,exitTask,de
    if(fall?.stage==='held'&&fall.insideDone&&!fall.complete)tasks.push({x:p.x,z:p.z,text:'Lass Hammer und Feder draussen gleichzeitig fallen (Links- oder Rechtsklick).'});
    if(fall?.insideDone&&!fall.complete&&['floor','staged'].includes(fall.stage)&&outsideAt(fall.position))tasks.push({x:fall.position.x,z:fall.position.z,text:'Nimm Hammer und Feder an ihrem Ablageort wieder auf.'});
    if([...bag].some(ex=>ex.meta.bonus))tasks.push({x:0,z:0,text:'Bringe die Bonusprobe zur Transportkiste beim LEM.'});
+   const optional=flag&&!flag.complete&&Math.hypot(p.x-flag.site.x,p.z-flag.site.z)<3.8;
+   if(optional&&flag.phase==='ready')return 'Bonus (freiwillig): Klicke die Schweizer Flagge neben dem LEM an, um sie aufzustellen.';
    return nearestTask(p,tasks,'Kehre über die Luftschleuse in die Mondbasis zurück.');
   }
   stations.forEach((st,i)=>tasks.push({x:-8.60+i*1.90,z:BASE.back-.65,available:()=>!!st.sample&&st.phase!=='receiving',done:()=>moonProgress.isAnalyzed(i),text:['Setze dich an den Handschuhkasten und bohre die Probe.','Setze dich an den Handschuhkasten und gib Säure auf die Probe.','Setze dich an den Handschuhkasten, platziere die Probe und schalte UV ein.'][i]}));
@@ -267,15 +271,15 @@ export function buildHabitatLevel(engine,{kind,half,ground,secondary,exitTask,de
   if(!moonProgress.complete||!solar?.complete||!fall?.complete)tasks.push({x:0,z:BASE.front,text:'Gehe zur Luftschleuse, ziehe den Raumanzug an und erledige die noch offenen Aussenaufgaben.'});
   return nearestTask(p,tasks,'Gehe zum Treppenhaus und löse die drei Quiz im Druckgang.');
  });
- if(!mars){farewell=buildLunarFarewell(world,missionReady);objects.push(farewell.entry);}
+ if(!mars){farewell=buildLunarFarewell(world,engine.camera,notify);objects.unshift(farewell.entry);}
  const loading=startModelLoading(objects);
  engine.setUpdate(dt=>{for(const ex of objects){if(ex.loaded&&ex.rotating)ex.pivot.rotation.y+=dt*.55;ex.animation?.update(dt);}});
  engine.surfaceFrame=dt=>{base.update(dt);departure?.update(dt);for(const hatch of transfers)hatch.update(dt);notice.update(dt);updateDust?.(dt);if(!mars){
   const active=engine.state==='playing'||engine.state==='escaping';
-  if(active){pickup.update(dt);bonusCase?.update(dt);for(const station of stations)station.update(dt);}
+  if(active){pickup.update(dt);bonusCase?.update(dt);flag?.update(dt,active);for(const station of stations)station.update(dt);}
   solar?.update(dt,active);fall?.update(dt,active);sound?.update(active,lem?.mode!=='ground',dt);if(active)maybeComplete();farewell?.update(dt,active);
   computer?.update();visor.show(wearingSuit&&active);map?.update(active&&!engine.labWork&&!engine.dialogOpen);
  }};
- engine.setCleanup(()=>{farewell?.dispose();solar?.dispose();fall?.dispose();lem?.dispose();sound?.dispose();pressure?.dispose();vent?.dispose();pickup?.dispose();visor?.dispose();map?.dispose();computer?.dispose();stations.forEach(s=>s.dispose());loading.stop();notice.dispose();for(const ex of objects)ex.animation?.dispose();world.restore();engine.portalParts.forEach(({object})=>object.visible=true);});
- return {world,base,objects,physics,loading,bag,transfers,suit,niche,delivered,stations,computer,moonProgress,fall,lem,pickup,departure,solar,bonusCase,launchPad,science,get wearingSuit(){return wearingSuit;}};
+ engine.setCleanup(()=>{flag?.dispose();farewell?.dispose();solar?.dispose();fall?.dispose();lem?.dispose();sound?.dispose();pressure?.dispose();vent?.dispose();pickup?.dispose();visor?.dispose();map?.dispose();computer?.dispose();stations.forEach(s=>s.dispose());loading.stop();notice.dispose();for(const ex of objects)ex.animation?.dispose();world.restore();engine.portalParts.forEach(({object})=>object.visible=true);});
+ return {world,base,objects,physics,loading,bag,transfers,suit,niche,delivered,stations,computer,moonProgress,fall,lem,pickup,departure,solar,bonusCase,launchPad,science,flag,farewell, get wearingSuit(){return wearingSuit;}};
 }

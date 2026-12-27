@@ -30,8 +30,8 @@ export function createLunarShadowCache(sun,scene){
   scene.traverseVisible(o=>{
    if(!o.castShadow||(!o.isMesh&&!o.isLine&&!o.isPoints))return;
    const old=previous.get(o),m=o.matrixWorld.elements,g=o.geometry,p=g?.attributes?.position;
-   if(!old||old.g!==g||old.v!==(p?.version??0)||old.i!==(o.instanceMatrix?.version??0)||old.m.some((v,i)=>Math.abs(v-m[i])>1e-5)||o.isSkinnedMesh||o.morphTargetInfluences?.some((v,i)=>v!==old.morph?.[i])){
-    changed=true;next.set(o,{g,v:p?.version??0,i:o.instanceMatrix?.version??0,m:Array.from(m),morph:o.morphTargetInfluences?.slice()});
+   if(!old||old.g!==g||old.v!==(p?.version??0)||old.i!==(o.instanceMatrix?.version??0)||old.m.some((v,i)=>Math.abs(v-m[i])>1e-5)||(o.isSkinnedMesh&&(o.userData.lunarShadowPose===undefined||o.userData.lunarShadowPose!==old.pose))||o.morphTargetInfluences?.some((v,i)=>v!==old.morph?.[i])){
+    changed=true;next.set(o,{g,v:p?.version??0,i:o.instanceMatrix?.version??0,m:Array.from(m),morph:o.morphTargetInfluences?.slice(),pose:o.userData.lunarShadowPose});
    }else next.set(o,old);
   });
   if(next.size!==previous.size)changed=true;previous=next;return changed;

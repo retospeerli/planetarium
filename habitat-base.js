@@ -47,13 +47,20 @@ export function buildHabitat(engine,world,{kind,notice,deposit,exitTask,moonMiss
  floorMap.wrapS=floorMap.wrapT=THREE.RepeatWrapping;floorMap.repeat.set(3,7);
  // Outer thermal skins are weathered; the interior faces of the same panels stay clean.
  const interiorLights=[];
+ // Tag only exterior structural geometry for the level-local regolith bounce.
+ // Shared material arrays (inner/outer wall faces) retain their inner finish.
+ const exterior=(o,mark=true)=>{if(!mars)o.userData.lunarExterior=mark;return o;};
+ const outerSince=i=>{if(!mars)root.children.slice(i).forEach(o=>exterior(o));};
  const wall=(x,z,w,d,h=2.45,y=F+h/2)=>{
   const face=[foam,foam,foam,foam,foam,foam];
   if(x>9.2||x>1.15&&x<1.5&&z<20)face[0]=shell;
   if(x< -9.2||x< -1.15&&x> -1.5&&z<20)face[1]=shell;
   if(z<=20.01&&d<.3)face[5]=shell;
   if(z>=33.99&&d<.3)face[4]=shell;
-  return rectBox(engine,root,w,h,d,face,x,y,z,true);
+  const mesh=rectBox(engine,root,w,h,d,face,x,y,z,true);
+  const faces=face.map((m,i)=>m===shell?i:-1).filter(i=>i>=0);
+  if(faces.length)exterior(mesh,faces);
+  return mesh;
  };
  const details=(x,z,w,d,h,y,m=steel)=>rectBox(engine,root,w,h,d,m,x,y,z,false);
  const floorSlab=(cx,z,w,d)=>{details(cx,z,w,d,.32,F-.16,floor);details(cx,z,w+.12,d+.12,.09,F-.348,dark);};
@@ -61,7 +68,7 @@ export function buildHabitat(engine,world,{kind,notice,deposit,exitTask,moonMiss
  function endWall(cx,z,w,opening=false,window=true){
   if(opening){const side=(w-2.4)/2;for(const s of [-1,1])endWall(cx+s*(1.2+side/2),z,side,false,window&&(mars||s<0));wall(cx,z,2.4,.20,.34,F+2.45-.17);return;}
   if(!window){wall(cx,z,w,.20);return;}
-  if(!mars){roundWindowWall(engine,root,{x:cx,z,width:w,floor:F,foam,steel,glass});return;}
+  if(!mars){exterior(roundWindowWall(engine,root,{x:cx,z,width:w,floor:F,foam,steel,glass}));return;}
   const ww=w-.95,wy=F+1.47,wh=1.04;wall(cx,z,w,.20,.94,F+.47);wall(cx,z,w,.20,.45,F+2.225);
   for(const s of [-1,1])wall(cx+s*(ww/2+(w-ww)/4),z,(w-ww)/2,.20,1.06,wy);
   const g=details(cx,z,ww,.10,wh,wy,glass);g.castShadow=false;g.raycast=()=>{};g.updateWorldMatrix(true,true);engine.furniture.push(new THREE.Box3().setFromObject(g));
@@ -71,7 +78,7 @@ export function buildHabitat(engine,world,{kind,notice,deposit,exitTask,moonMiss
  function sideWall(x,z0,z1,window=false){
   const d=z1-z0,c=(z0+z1)/2;
   if(!window){wall(x,c,.20,d);return;}
-  if(!mars){roundWindowWall(engine,root,{x,z:c,width:d,yaw:PI/2,floor:F,foam,steel,glass});return;}
+  if(!mars){exterior(roundWindowWall(engine,root,{x,z:c,width:d,yaw:PI/2,floor:F,foam,steel,glass}));return;}
   const L=d-1,wy=F+1.47,wh=1.04;wall(x,c,.20,d,.94,F+.47);wall(x,c,.20,d,.45,F+2.225);
   for(const z of [z0+.25,z1-.25])wall(x,z,.20,.50,1.06,wy);
   const g=details(x,c,.095,L,wh,wy,glass);g.castShadow=false;g.raycast=()=>{};g.updateWorldMatrix(true,true);engine.furniture.push(new THREE.Box3().setFromObject(g));
@@ -85,10 +92,10 @@ export function buildHabitat(engine,world,{kind,notice,deposit,exitTask,moonMiss
   const p=[],uv=[],idx=[],count=36;
   for(let i=0;i<=count;i++){const a=PI*i/count,x=cx+3.15*Math.cos(a),y=roofBase+roofRise*Math.sin(a);for(const z of [20,34]){p.push(x,y,z);uv.push(i/count,(z-20)/14);}if(i<count){const a=2*i;idx.push(a,a+1,a+2,a+1,a+3,a+2);}}
   const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(p,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.setIndex(idx);geo.computeVertexNormals();
-  const roof=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({map:shell.map,color:0xffffff,roughness:.8,side:THREE.BackSide}));roof.castShadow=roof.receiveShadow=true;root.add(roof);
+  const roof=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({map:shell.map,color:0xffffff,roughness:.8,side:THREE.BackSide}));roof.castShadow=roof.receiveShadow=true;root.add(exterior(roof));
   const liner=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:0xe2e6e5,roughness:.92,side:THREE.FrontSide}));liner.receiveShadow=true;root.add(liner);
   for(const z of [20,34]){const p=[cx,roofBase,z],uv=[.5,0],idx=[];for(let i=0;i<=count;i++){const a=PI*i/count;p.push(cx+3.15*Math.cos(a),roofBase+roofRise*Math.sin(a),z);uv.push((Math.cos(a)+1)/2,Math.sin(a));if(i<count)idx.push(0,i+1,i+2);}
-   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();const outside=new THREE.MeshStandardMaterial({map:shell.map,color:0xffffff,roughness:.8,side:z===20?THREE.BackSide:THREE.FrontSide});const inside=new THREE.MeshStandardMaterial({color:0xe2e6e5,roughness:.92,side:z===20?THREE.FrontSide:THREE.BackSide});const e=new THREE.Mesh(g,outside),lining=new THREE.Mesh(g,inside);e.castShadow=e.receiveShadow=lining.receiveShadow=true;root.add(e,lining);}
+   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();const outside=new THREE.MeshStandardMaterial({map:shell.map,color:0xffffff,roughness:.8,side:z===20?THREE.BackSide:THREE.FrontSide});const inside=new THREE.MeshStandardMaterial({color:0xe2e6e5,roughness:.92,side:z===20?THREE.FrontSide:THREE.BackSide});const e=new THREE.Mesh(g,outside),lining=new THREE.Mesh(g,inside);e.castShadow=e.receiveShadow=lining.receiveShadow=true;root.add(exterior(e),lining);}
   for(const z of [20.10,22.4,25,27.5,30,32.5,33.9]){const curve=new THREE.CatmullRomCurve3(Array.from({length:19},(_,i)=>{const a=PI*i/18;return V(cx+3.10*Math.cos(a),roofBase+roofRise*Math.sin(a),z);}));
    const rib=new THREE.Mesh(new THREE.TubeGeometry(curve,32,.045,8,false),steel);rib.castShadow=true;root.add(rib);}
   endWall(cx,20,6.30,cx===0,true);endWall(cx,34,6.30,cx===0,false);
@@ -97,6 +104,7 @@ export function buildHabitat(engine,world,{kind,notice,deposit,exitTask,moonMiss
   for(const x of [cx-2.84,cx+2.84]){details(x,27,.11,13.8,.10,F+.08,steel);details(x,27,.08,13.8,.10,F+2.3,steel);if(mars||Math.abs(x)<8)for(const z of [21,24,30,33])details(x,z,.11,.11,2.23,F+1.15,steel);}
  }
  // Visible outer ribs, corner reinforcement, insulated utility runs and end ring.
+ const outerRibsStart=root.children.length;
  for(const cx of [-6.30,0,6.30]){
   for(const z of [19.93,23.65,27.1,30.55,34.07]){
    const curve=new THREE.CatmullRomCurve3(Array.from({length:25},(_,i)=>{const a=PI*i/24;return V(cx+3.18*Math.cos(a),roofBase+1.435*Math.sin(a),z);}));
@@ -110,9 +118,10 @@ export function buildHabitat(engine,world,{kind,notice,deposit,exitTask,moonMiss
   for(const z of [21.6,32.7]){const x=cx;beam(root,[x-.53,F+3.65,z],[x+.53,F+3.65,z],.065,gold);}
  }
  // An insulated equipment pod atop the command module, with a rounded pressure cap.
- const pod=new THREE.Mesh(new THREE.SphereGeometry(1.0,32,20,0,2*PI,0,PI/2),shell);pod.scale.y=.65;pod.position.set(0,F+3.78,31.1);pod.castShadow=true;root.add(pod);
+ const pod=new THREE.Mesh(new THREE.SphereGeometry(1.0,32,20,0,2*PI,0,PI/2),shell);pod.scale.y=.65;pod.position.set(0,F+3.78,31.1);pod.castShadow=true;root.add(pod);outerSince(outerRibsStart);
  for(const x of [-B.half,B.half]){sideWall(x,20,24.7,true);sideWall(x,24.7,28.7,false);sideWall(x,28.7,34,true);}
  for(const x of [-B.mid,B.mid]){sideWall(x,20,25.7);sideWall(x,28.3,34);wall(x,27,.20,2.6,.32,F+2.29);for(const z of [25.65,28.35])details(x,z,.34,.13,2.4,F+1.2,steel);details(x,27,.34,2.7,.12,F+2.12,steel);}
+ const outerSideStart=root.children.length;
  for(const x of [-9.58,9.58]){
   for(const z of [20.3,24.7,28.7,33.7]){if(mars)beam(root,[x,.16,z],[x,F+2.49,z],.069,steel);for(const y of [F+.19,F+2.28])details(x,z,.21,.26,.10,y,dark);}
   beam(root,[x,F+.32,20.2],[x,F+.32,33.8],.048,gold);beam(root,[x,F+.47,20.2],[x,F+.47,33.8],.037,steel);
@@ -120,6 +129,7 @@ export function buildHabitat(engine,world,{kind,notice,deposit,exitTask,moonMiss
   const tank=cylinder(.19,2.65,gold,x+(x<0?-.27:.27),F+.53,26.6);tank.rotation.x=PI/2;root.add(tank);
   const panelX=x+(x<0?-.18:.18);details(panelX,26.6,.10,2.75,1.13,F+1.55,dark);for(let k=0;k<12;k++)details(panelX+(x<0?-.08:.08),25.39+k*.22,.07,.12,1.02,F+1.55,steel);
  }
+ outerSince(outerSideStart);
  // Airlock, floor and traversable ramp. No external control buttons or labels.
  floorSlab(0,18,2.62,4);
  if(mars){for(const x of [-1.31,1.31]){wall(x,18,.19,4);details(x,18,.13,4,.09,F+.1,steel);}}
@@ -129,16 +139,18 @@ export function buildHabitat(engine,world,{kind,notice,deposit,exitTask,moonMiss
   for(const z of [16.34,19.66])wall(1.31,z,.19,.68);
   floorSlab(2.19,18,1.76,2.64);
   wall(3.07,18,.20,2.84);for(const z of [16.68,19.32])wall(2.19,z,1.96,.20);
-  details(2.19,18,1.96,2.84,.23,F+2.52,shell);
+  exterior(details(2.19,18,1.96,2.84,.23,F+2.52,shell));
  }
- details(0,18,2.8,4.15,.23,F+2.52,shell);
+ exterior(details(0,18,2.8,4.15,.23,F+2.52,shell));
  for(const x of [-1.20,1.20])for(const z of [16.1,19.9])details(x,z,.15,.22,2.48,F+1.24,steel);
+ const rampStart=root.children.length;
  const ramp=box(2.55,.12,2.75,steel,0,F/2-.075,14.64);ramp.rotation.x=-Math.atan2(F,2.75);root.add(ramp);
  for(let i=0;i<11;i++){const z=13.35+i*.25;details(0,z,2.48,.045,.028,(z-13.25)/2.75*F+.008,dark);}
  for(const x of [-1.27,1.27]){beam(root,[x,.09,13.31],[x,F+.09,16],.045,steel);for(const z of [13.5,14.7,15.9])beam(root,[x,(z-13.25)/2.75*F,z],[x,(z-13.25)/2.75*F+.77,z],.032,steel);beam(root,[x,.83,13.5],[x,F+.79,16],.035,steel);}
+ outerSince(rampStart);
  const air=moonMission?lunarAirlockState():airlockState(),airGates=[];let pressureLever=null;
  function hatch(z,id,label){
-  const group=new THREE.Group();group.name=label;group.position.set(0,F,z);root.add(group);
+  const group=new THREE.Group();group.name=label;group.position.set(0,F,z);root.add(id===0?exterior(group):group);
   group.add(box(2.68,.13,.27,steel,0,2.48,0));for(const s of [-1,1])group.add(box(.14,2.45,.27,steel,s*1.25,1.225,0));
   const round=moonMission&&id===0?buildRoundPressureDoor(group,{steel,dark,foam}):null;
   const leaf=[];if(!round)for(const s of [-1,1]){const g=new THREE.Group();g.position.set(s*.57,0,0);group.add(g);g.add(box(1.14,2.37,.20,foam,0,1.185,0),box(.09,2.28,.24,steel,-s*.48,1.19,0));
@@ -156,6 +168,7 @@ export function buildHabitat(engine,world,{kind,notice,deposit,exitTask,moonMiss
    const positions=id===0?[[1.19,F+1.20,z-.20,PI],[-1.18,F+1.24,z+.53,PI/2]]:[[1.48,F+1.23,z+.15,0],[-1.18,F+1.24,z-.42,PI/2]];
    for(const [x,y,bz,yaw] of positions)buttons.push(buildDoorButton(engine,root,{x,y,z:bz,yaw,label:label+' · Taster',action:()=>{if(id===1||air.pressure>.001)engine.audio.play('click');else moonMission.contact?.();action();},door:air.doors[id],allowed:()=>air.doors[id].target===1||!air.cycle&&air.doors[1-id].open<.001&&air.doors[1-id].target===0&&(id===0?air.pressure<.001:air.pressure>.999)}));
   }else engine.register(group,{solid:false,interactive:true,hoverHint:'Luftschleusentür',onClick:action});
+  if(id===0&&buttons[0])exterior(buttons[0].root);
   airGates.push({z,leaf,status,group,round,buttons});
  }
  hatch(16,0,'Äussere Luftschleusentür');hatch(20,1,'Innere Luftschleusentür');
@@ -184,6 +197,7 @@ export function buildHabitat(engine,world,{kind,notice,deposit,exitTask,moonMiss
   exitTask.answers.forEach((a,i)=>{const g=new THREE.Group();g.position.set((i-.5)*.72,0,.08);terminal.add(g);g.add(box(.70,.25,.075,blue));plaque(g,.66,.21,a,0,0,.05);engine.register(g,{interactive:true,solid:false,onClick(){if(exitTask.ready&&!exitTask.ready()){notice("Abschlussaufgabe","Erledige zuerst die Forschungsaufgaben.");return;}if(i===exitTask.correct){msg.refresh('Entriegelt');engine.completeLevel();}else{msg.refresh('Noch einmal versuchen');engine.audio.play('error');}}});});
  }
  // Exterior support framework, thermal blankets and rooftop solar wings.
+ const rooftopStart=root.children.length;
  const solar=mat(0xffffff,{map:solarTexture(),metalness:.48,roughness:.39});
  for(const x of [-6.3,6.3]){for(const z of [21.4,32.6]){details(x,z,5.8,1.25,.24,.13,dark);for(const a of [-1,1])beam(root,[x+a*2.49,.04,z],[x+a*2.8,.6,z],.083,steel);}
   for(const z of [24,30]){const wing=new THREE.Group();wing.position.set(x,F+4.32,z);wing.rotation.z=mars?-.16:.18;root.add(wing);wing.add(box(4.78,.095,3.65,steel),box(4.60,.04,3.47,solar,0,.065,0));for(const sx of [-1,1])beam(root,[x+sx*1.6,F+3.23,z],[x+sx*1.6,F+4.27,z],.07,steel);}
@@ -192,6 +206,7 @@ export function buildHabitat(engine,world,{kind,notice,deposit,exitTask,moonMiss
  // Communications dish and meteorology mast: no user-facing exterior controls.
  const antenna=cylinder(.07,1.55,steel,0,F+4.10,29);root.add(antenna);const dish=new THREE.Mesh(new THREE.SphereGeometry(.74,32,16,0,2*PI,0,PI*.33),new THREE.MeshStandardMaterial({color:0xc8d1d4,metalness:.6,roughness:.4,side:THREE.DoubleSide}));dish.rotation.x=1.9;dish.position.set(0,F+4.8,29);root.add(dish);
  if(mars){const wx=12.2,wz=19.6,gy=world.height(wx,wz);beam(root,[wx,gy,wz],[wx,gy+2.1,wz],.045,steel);for(const s of [-1,1])beam(root,[wx+s*.55,gy,wz+.45],[wx,gy+1.01,wz],.035,steel);beam(root,[wx-.51,gy+2.0,wz],[wx+.51,gy+2.0,wz],.025,steel);root.add(cylinder(.10,.35,foam,wx+.48,gy+2,wz));}
+ outerSince(rooftopStart);
  // Clean utility panels, cable ducts, vents and quiet amber work lights.
  for(const sx of [-1,1]){
   for(const z of [23.9,30.3]){

@@ -6,7 +6,7 @@ import {litMaterial} from './astro-room.js?v=1.68';
 import {THREE} from './engine.js?v=5.25';
 import {createRegolith,APOLLO_REGOLITH,MARS_ATLASES,MOON_PACKED_ATLAS} from './lunar-regolith.js?v=1.67';
 import {marsGeology} from './mars-geology.js?v=1.67';
-import {createLunarShadowCache} from './lunar-render-budget.js?v=1.57';
+import {createLunarShadowCache} from './lunar-render-budget.js?v=1.70';
 
 const TAU=2*Math.PI,SURFACE_RADIUS=240;
 const MAPS={

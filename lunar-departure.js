@@ -19,7 +19,8 @@ function rivets(root,points,r=.023){
 export function buildLunarDeparture(engine,world,base,{wearingSuit,notice,missionReady}){
  const root=new THREE.Group();root.name='Druckgang zur Startrampe';world.root.add(root);
  const F=base.floorAt(0,27),U=upperFloor(F),zw=L.centerZ,h=L.halfWidth,roof=U+2.68,lock=transferLock();
- const walls=(w,height,d,x,y,z,m=foam)=>{const o=addBox(root,w,height,d,m,x,y,z);collision(engine,o);return o;};
+ const exterior=o=>{o.userData.lunarExterior=true;return o;};
+ const walls=(w,height,d,x,y,z,m=foam)=>{const o=addBox(root,w,height,d,m,x,y,z);collision(engine,o);return exterior(o);};
  const floor=(x,z,w,d,y)=>{addBox(root,w,.22,d,dark,x,y-.11,z);addBox(root,w-.06,.014,d-.06,rim,x,y+.007,z);};
  const ribPoints=[],poweredLights=[],corridorLamp=lightMat.clone();let powered=false;
  function setPowered(value){powered=!!value;corridorLamp.emissiveIntensity=powered?1.4:0;for(const l of poweredLights)l.intensity=powered?19:0;}
@@ -38,7 +39,7 @@ export function buildLunarDeparture(engine,world,base,{wearingSuit,notice,missio
  walls(.20,roof+.12,zw+h-34,-h-.10,roof*.5,(34+zw+h)/2,tubeMetal);
  walls(.20,roof+.12,zw-h-34,h+.10,roof*.5,(34+zw-h)/2,tubeMetal);
  walls(2*h+.4,roof+.12,.20,0,roof*.5,zw+h+.10,tubeMetal);
- addBox(root,2*h+.42,.20,zw+h-34,foam,0,roof+.10,(34+zw+h)/2);
+ exterior(addBox(root,2*h+.42,.20,zw+h-34,foam,0,roof+.10,(34+zw+h)/2));
  // Seal the stair tower above the base's existing doorway.
  walls(2*h+.30,roof-(F+2.45),.22,0,(roof+F+2.45)/2,34.07,tubeMetal);
  // Long straight, raised passage with structural rings and genuine windows.
@@ -64,17 +65,17 @@ export function buildLunarDeparture(engine,world,base,{wearingSuit,notice,missio
  }
  walls(.23,roof-U,2*h+.35,L.boardingEnd+.10,(roof+U)/2,zw,tubeMetal);
  // Arched cladding above the flat, sealed ceiling.
- addBox(root,r1-r0,.17,2*h+.35,tubeMetal,(r0+r1)/2,roof+.08,zw);
+ exterior(addBox(root,r1-r0,.17,2*h+.35,tubeMetal,(r0+r1)/2,roof+.08,zw));
  const positions=[],indices=[];
  for(let i=0;i<=40;i++){const a=i*PI/40,y=roof+.18+1.60*Math.sin(a),z=zw+1.60*Math.cos(a);positions.push(r0,y,z,r1,y,z);if(i<40){const k=2*i;indices.push(k,k+1,k+2,k+1,k+3,k+2);}}
  const arcGeo=new THREE.BufferGeometry();arcGeo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));arcGeo.setIndex(indices);arcGeo.computeVertexNormals();
- const shell=new THREE.Mesh(arcGeo,new THREE.MeshStandardMaterial({color:0xaab8bc,metalness:.42,roughness:.44,side:THREE.DoubleSide}));shell.castShadow=true;shell.receiveShadow=true;root.add(shell);
+ const shell=new THREE.Mesh(arcGeo,new THREE.MeshStandardMaterial({color:0xaab8bc,metalness:.42,roughness:.44,side:THREE.DoubleSide}));shell.castShadow=true;shell.receiveShadow=true;root.add(exterior(shell));
  for(let x=2.2;x<r1;x+=3.7){
-  const g=new THREE.Group();g.position.set(x,roof+.18,zw);g.rotation.y=PI/2;root.add(g);
+  const g=new THREE.Group();g.position.set(x,roof+.18,zw);g.rotation.y=PI/2;root.add(exterior(g));
   const a=new THREE.CatmullRomCurve3(Array.from({length:17},(_,i)=>V(1.58*Math.cos(i*PI/16),1.58*Math.sin(i*PI/16),0)));
   const q=new THREE.Mesh(new THREE.TubeGeometry(a,24,.055,8,false),steel);q.castShadow=true;g.add(q);
   // Raised tunnel is supported by real ground pylons.
-  for(const z of [zw-1.05,zw+1.05]){const gy=world.height(x,z);addBox(root,.37,U-gy,.37,steel,x,(U+gy)/2-.10,z);beam(root,V(x-.75,gy+.2,z),V(x+.75,U-.25,z),.07,rim);}
+  for(const z of [zw-1.05,zw+1.05]){const gy=world.height(x,z);exterior(addBox(root,.37,U-gy,.37,steel,x,(U+gy)/2-.10,z));exterior(beam(root,V(x-.75,gy+.2,z),V(x+.75,U-.25,z),.07,rim));}
   addBox(root,.70,.065,.42,corridorLamp,x,roof-.05,zw);
   if(x<5||x>12&&x<16||x>22){const l=new THREE.PointLight(0xeaf9ff,0,8,2);l.position.set(x,roof-.28,zw);root.add(l);poweredLights.push(l);}
  }
