@@ -14,17 +14,10 @@ export const FALL_STATION={x:12.2,z:-HALF_DEPTH+1.45};
 export const JETPACK_DOCK=Object.freeze({x:-HALF+1.50,z:HALF_DEPTH-1.15,yaw:Math.PI});
 export const ROW_LOWER_EDGE=2.25,ORBIT_PLANE_Y=1.70;
 
-// Level 3 (1.85): the long Earth-day track turns along the rear wall. Its
-// original scale and local +Z direction stay intact. Local +X faces the room.
-export const SIDEREAL_DESK=Object.freeze({...JETPACK_DOCK});
-export const SIDEREAL_TRACK=Object.freeze({x:-HALF+3.2,y:EARTH_TRACK_Y,z:HALF_DEPTH-.54,yaw:Math.PI/2});
+// The sidereal experiment and the Earth–Moon demonstration share the west wall.
+export const SIDEREAL_DESK=Object.freeze({x:-HALF+.15,z:HALF_DEPTH-1.35,yaw:Math.PI/2});
+export const SIDEREAL_TRACK=Object.freeze({x:-HALF+.54,y:EARTH_TRACK_Y,z:HALF_DEPTH-2.3-MODEL_ORBIT_LENGTH,yaw:0});
 export const REAR_JETPACK_DOCK=Object.freeze({x:HALF-1.50,z:HALF_DEPTH-1.15,yaw:Math.PI});
-// Diagonally opposite the sidereal station. The Moon is slightly inward
-// from the right-wall listening desks, keeping their access aisle clear.
-export const DISTANCE_DESK=Object.freeze({x:HALF-1.45,z:-HALF_DEPTH+1.85,yaw:-Math.PI/2});
-export const DISTANCE_BEARING=-.34;
-export const DISTANCE_MOON_DESK=Object.freeze({
- x:DISTANCE_DESK.x+Math.sin(DISTANCE_BEARING)*EARTH_MOON_DISTANCE,
- z:DISTANCE_DESK.z+Math.cos(DISTANCE_BEARING)*EARTH_MOON_DISTANCE,
- yaw:DISTANCE_DESK.yaw
-});
+export const DISTANCE_DESK=Object.freeze({x:-HALF+1.10,z:-HALF_DEPTH+1.15+EARTH_MOON_DISTANCE/2,yaw:Math.PI/2});
+export const DISTANCE_BEARING=0;
+export const DISTANCE_MOON_DESK=Object.freeze({x:DISTANCE_DESK.x,z:DISTANCE_DESK.z+EARTH_MOON_DISTANCE/2,yaw:DISTANCE_DESK.yaw});

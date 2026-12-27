@@ -5,10 +5,10 @@ import {deskPlanetRadius,SATURN_DESK,ROW_SUN_DEFAULT_RADIUS,ROW_SUN_TRUE_RADIUS,
 import {nearestTask} from './task-guidance.js?v=1.59';
 import {createFlightCollision,installJetpack} from './planet-jetpack175.js?v=1.82';
 import {createPlanetAudio} from './planet-audio.js?v=1.75';
-import {buildEarthDayModel} from './earth-day-model.js?v=1.85';
+import {buildEarthDayModel} from './earth-day-model.js?v=1.87';
 import {tableFrame,roundedSlab} from './lab-furniture.js?v=1.59';
 import {installWallVideo} from './wall-video.js?v=1.59';
-import {EARTH_DESK,QUIZ_DESKS,VIDEO_SCREEN,FALL_STATION,EARTH_MOON_DIAMETER,EARTH_MOON_DISTANCE,EARTH_MOON_MOON_DIAMETER,ROW_LOWER_EDGE,ORBIT_PLANE_Y,SIDEREAL_DESK,SIDEREAL_TRACK,REAR_JETPACK_DOCK,DISTANCE_DESK,DISTANCE_MOON_DESK,DISTANCE_BEARING} from './level3-layout.js?v=1.85';
+import {EARTH_DESK,QUIZ_DESKS,VIDEO_SCREEN,FALL_STATION,EARTH_MOON_DIAMETER,EARTH_MOON_DISTANCE,EARTH_MOON_MOON_DIAMETER,ROW_LOWER_EDGE,ORBIT_PLANE_Y,SIDEREAL_DESK,SIDEREAL_TRACK,REAR_JETPACK_DOCK,DISTANCE_DESK,DISTANCE_MOON_DESK,DISTANCE_BEARING} from './level3-layout.js?v=1.87';
 import {MODEL_ORBIT_LENGTH} from './earth-day-physics.js?v=1.59';
 import {startModelLoading} from './model-loader.js?v=1.59';
 import {THREE,box} from './engine.js?v=5.25';
@@ -313,40 +313,50 @@ export function buildLevel(engine,{loadMoonModels=startModelLoading}={}){
  // Independent Earth–Moon distance demonstration in the opposite front corner.
  // The listening globe at the Earth quiz desk remains separate.
  let activeMoon=null;
- const distanceDesk=makeDesk(engine,root,DISTANCE_DESK.x,DISTANCE_DESK.z,DISTANCE_DESK.yaw,2.55,1.15);
- distanceDesk.name='Erde–Mond · Massstabsstation';
- const distanceMoonDesk=makeDesk(engine,root,DISTANCE_MOON_DESK.x,DISTANCE_MOON_DESK.z,DISTANCE_MOON_DESK.yaw,.72,.64);
- distanceMoonDesk.name='Mond · Massstabsstation';
+ const d=EARTH_MOON_DISTANCE/2;
+ const distanceDesk=makeDesk(engine,root,DISTANCE_DESK.x,DISTANCE_DESK.z,DISTANCE_DESK.yaw,EARTH_MOON_DISTANCE+1.35,1.15);
+ distanceDesk.name='Erde–Mond · ein langer Massstabstisch';
+ const distanceMoonDesk=distanceDesk;
  const distanceEarth=buildPlanet(distanceDesk,'Earth',EARTH_MOON_DIAMETER/2,images.Earth,{exhibit:true});
- distanceEarth.anchor.name='Erde · 30 cm';distanceEarth.anchor.position.set(0,1.20,0);
+ distanceEarth.anchor.name='Erde · 30 cm';distanceEarth.anchor.position.set(d,1.20,0);
  const distanceMoon=sphere(EARTH_MOON_MOON_DIAMETER/2,new THREE.MeshBasicMaterial({map:moonTex,toneMapped:false}));
- distanceMoon.name='Mond · 8,18 cm';distanceMoon.position.set(0,1.20,0);distanceMoonDesk.add(distanceMoon);
+ distanceMoon.name='Mond · 8,18 cm';distanceMoon.position.set(-d,1.20,0);distanceDesk.add(distanceMoon);
  const scaleSupport=mat(0x75858e,{roughness:.38,metalness:.53});
- for(const [desk,r] of [[distanceDesk,EARTH_MOON_DIAMETER/2],[distanceMoonDesk,EARTH_MOON_MOON_DIAMETER/2]]){
-  const stemH=1.20-r-.825;const stem=new THREE.Mesh(new THREE.CylinderGeometry(.015,.022,stemH,28),scaleSupport);stem.position.y=.825+stemH/2;desk.add(stem);
-  const foot=new THREE.Mesh(new THREE.CylinderGeometry(.095,.11,.02,28),scaleSupport);foot.position.y=.815;desk.add(foot);
+ for(const [x,r] of [[d,EARTH_MOON_DIAMETER/2],[-d,EARTH_MOON_MOON_DIAMETER/2]]){
+  const stemH=1.20-r-.825;const stem=new THREE.Mesh(new THREE.CylinderGeometry(.015,.022,stemH,28),scaleSupport);stem.position.set(x,.825+stemH/2,0);distanceDesk.add(stem);
+  const foot=new THREE.Mesh(new THREE.CylinderGeometry(.095,.11,.02,28),scaleSupport);foot.position.set(x,.815,0);distanceDesk.add(foot);
  }
- const distanceLabel=panel(1.73,.28,['Erde Ø 30 cm · Mond Ø 8,18 cm','384 400 km → 9,05 m · gleicher Massstab']);distanceLabel.mesh.rotation.x=-Math.PI/2;distanceLabel.mesh.position.set(-.18,.811,.37);distanceDesk.add(distanceLabel.mesh);
- const moonLabel=panel(.55,.13,'Mond · Ø 8,18 cm');moonLabel.mesh.rotation.x=-Math.PI/2;moonLabel.mesh.position.set(0,.811,.235);distanceMoonDesk.add(moonLabel.mesh);
+ const distanceLabel=panel(1.73,.22,['Erde Ø 30 cm · Mond Ø 8,18 cm','384 400 km → 9,05 m · gleicher Massstab']);distanceLabel.mesh.rotation.x=-Math.PI/2;distanceLabel.mesh.position.set(0,.814,-.32);distanceDesk.add(distanceLabel.mesh);
+ const moonLabel=panel(.55,.13,'Mond · Ø 8,18 cm');moonLabel.mesh.rotation.x=-Math.PI/2;moonLabel.mesh.position.set(-d,.811,-.20);distanceDesk.add(moonLabel.mesh);
+ const earthLabel=panel(.55,.13,'Erde · Ø 30 cm');earthLabel.mesh.rotation.x=-Math.PI/2;earthLabel.mesh.position.set(d,.811,-.20);distanceDesk.add(earthLabel.mesh);
  const measure=new THREE.Group();measure.name='Erde–Mond · mittlere Entfernung im Massstab';root.add(measure);
- measure.position.set(DISTANCE_DESK.x,0,DISTANCE_DESK.z);measure.rotation.y=DISTANCE_BEARING;
- const mx=-.83,z1=0,z2=EARTH_MOON_DISTANCE;
- measure.add(box(.024,.009,EARTH_MOON_DISTANCE,mat(0x7ea5b7,{emissive:0x476478,emissiveIntensity:.28}),mx,.006,(z1+z2)/2));
- for(const z of [z1,z2])measure.add(box(.48,.009,.027,mat(0x9bc8d5,{emissive:0x436778,emissiveIntensity:.3}),mx,.007,z));
- const floorDistance=panel(1.55,.24,'9,05 m · Mitte zu Mitte');floorDistance.mesh.rotation.set(-Math.PI/2,0,Math.PI/2);floorDistance.mesh.position.set(mx-.31,.015,(z1+z2)/2);measure.add(floorDistance.mesh);
+ measure.position.set(DISTANCE_DESK.x,0,DISTANCE_DESK.z-d);
+ const mx=.32,z1=0,z2=EARTH_MOON_DISTANCE;
+ measure.add(box(.024,.009,EARTH_MOON_DISTANCE,mat(0x7ea5b7,{emissive:0x476478,emissiveIntensity:.28}),mx,.811,(z1+z2)/2));
+ for(const z of [z1,z2])measure.add(box(.40,.009,.027,mat(0x9bc8d5,{emissive:0x436778,emissiveIntensity:.3}),mx-.14,.812,z));
+ const floorDistance=panel(1.55,.15,'9,05 m · Mitte zu Mitte');floorDistance.mesh.rotation.set(-Math.PI/2,0,Math.PI/2);floorDistance.mesh.position.set(.45,.822,(z1+z2)/2);measure.add(floorDistance.mesh);
+ const distanceTitle=panel(2.7,.33,'Erde–Mond · Entfernung im Massstab');distanceTitle.mesh.position.set(-HALF+.09,2.05,DISTANCE_DESK.z);distanceTitle.mesh.rotation.y=Math.PI/2;root.add(distanceTitle.mesh);
  function addEarthDayButton(desk){
-   const control=new THREE.Group();control.name='Erdtag starten';control.position.set(.82,.833,-.18);desk.add(control);
+   const control=new THREE.Group();control.name='Erdtag starten';control.position.set(-.43,1.28,.04);control.rotation.x=Math.PI/2;desk.add(control);
    const rim=new THREE.Mesh(new THREE.CylinderGeometry(.105,.115,.036,40),mat(0x314953,{metalness:.75,roughness:.32}));control.add(rim);
    const face=new THREE.Mesh(new THREE.CylinderGeometry(.087,.087,.018,40),mat(0x236b9a,{emissive:0x143f61,emissiveIntensity:.5,roughness:.34}));face.position.y=.025;control.add(face);
    const tri=new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute([-.030,.036,-.038,-.030,.036,.038,.046,.036,0],3));tri.computeVertexNormals();control.add(new THREE.Mesh(tri,new THREE.MeshBasicMaterial({color:0xe6f5ff,side:THREE.DoubleSide,toneMapped:false})));
-   const label=panel(.57,.12,'Erdtag starten');label.mesh.rotation.x=-Math.PI/2;label.mesh.position.set(.82,.811,-.40);desk.add(label.mesh);
+   const label=panel(.57,.12,'Erdtag starten');label.mesh.position.set(-.43,1.56,.045);desk.add(label.mesh);
    engine.register(control,{interactive:true,solid:false,hoverHint:'Erdtag-Animation starten',onClick:earthStart});return control;
  }
- const siderealDesk=makeDesk(engine,root,SIDEREAL_DESK.x,SIDEREAL_DESK.z,SIDEREAL_DESK.yaw,2.55,1.15);
- siderealDesk.name='Siderischer Tag · Sonnentag';
- const siderealTitle=panel(1.55,.23,['Siderischer Tag und Sonnentag','Vergleiche Erdrotation und Umlaufbahn']);
- siderealTitle.mesh.rotation.x=-Math.PI/2;siderealTitle.mesh.position.set(-.30,.811,.32);siderealDesk.add(siderealTitle.mesh);
+ const siderealDesk=new THREE.Group();siderealDesk.position.set(SIDEREAL_DESK.x,0,SIDEREAL_DESK.z);siderealDesk.rotation.y=SIDEREAL_DESK.yaw;root.add(siderealDesk);
+ siderealDesk.name='Siderischer Tag · Wandbedienung';
+ const siderealTitle=panel(1.96,.33,['Siderischer Tag und Sonnentag','Vergleiche Erdrotation und Umlaufbahn']);
+ siderealTitle.mesh.position.set(0,1.96,.035);siderealDesk.add(siderealTitle.mesh);
  const earthDayButton=addEarthDayButton(siderealDesk);
+ let siderealSolved=false;
+ const siderealItems=[
+  {type:'choice',prompt:'Wie lange dauert eine Drehung der Erde relativ zu den fernen Sternen?',options:[{id:'a',label:'23 h 56 min'},{id:'b',label:'24 h'},{id:'c',label:'24 h 4 min'}],answer:'a'},
+  {type:'choice',prompt:'Warum dauert ein Sonnentag etwas länger?',options:[{id:'a',label:'Die Erde bewegt sich auf ihrer Bahn weiter.'},{id:'b',label:'Die Erdachse ändert ihre Neigung jeden Tag.'},{id:'c',label:'Die Sonne dreht sich in die entgegengesetzte Richtung.'}],answer:'a'},
+  {type:'choice',prompt:'Was zeigt die rote Linie an der Erdoberfläche im Versuch?',options:[{id:'a',label:'Eine feste Richtung, die sich mit der Erde dreht.'},{id:'b',label:'Die Bewegungsrichtung der Erde auf ihrer Umlaufbahn.'},{id:'c',label:'Die Richtung der Erdachse.'}],answer:'a'}
+ ];
+ const siderealQuiz=tableQuestionButton(engine,siderealDesk,{x:.42,y:1.28,z:.04,title:'Siderischer Tag',action:(source,mark)=>engine.requestQuiz({title:'Siderischer Tag und Sonnentag',source,items:shuffledOptions(siderealItems),check:answers=>{const ok=siderealItems.every((q,i)=>String(answers?.[i]?.id??answers?.[i])===q.answer);if(ok){siderealSolved=true;mark();}return {ok,message:ok?'Richtig: Der Sonnentag dauert länger als eine Drehung relativ zu den Sternen.':'Beobachte den roten Zeiger beim Versuch nochmals.'};}})});
+ siderealQuiz.question.rotation.x=Math.PI/2;
  const ROCKY=new Set(['Mercury','Venus','Earth','Mars']),moonDisplays=[];
  const quizTables=STATION_KEYS.map((key,i)=>{
   const loc=QUIZ_DESKS.find(q=>q.key===key),saturn=key==='Saturn';
@@ -444,7 +454,7 @@ export function buildLevel(engine,{loadMoonModels=startModelLoading}={}){
   const trackLocal=earthDemo.group.worldToLocal(V(p.x,p.y,p.z));
   if((trackLocal.x>-.6&&trackLocal.x<3.2&&trackLocal.z>-2.3&&trackLocal.z<MODEL_ORBIT_LENGTH+2)||Math.hypot(p.x-SIDEREAL_DESK.x,p.z-SIDEREAL_DESK.z)<2.6){
    if(earthDemo.started&&(earthDemo.waiting||earthDemo.running))return earthDemo.info;
-   if(!mission.quizzes[STATION_KEYS.indexOf('Earth')])return 'Siderischer Tag: Starte den Erdtag-Versuch und vergleiche eine Eigendrehung mit dem Sonnentag.';
+   if(!siderealSolved)return 'Siderischer Tag: Starte den Erdtag-Versuch und löse das Quiz an der Wand.';
   }
   const distanceLocal=measure.worldToLocal(V(p.x,p.y,p.z));
   if(Math.abs(distanceLocal.x)<2.1&&distanceLocal.z>-1.7&&distanceLocal.z<EARTH_MOON_DISTANCE+1.3&&!mission.quizzes[STATION_KEYS.indexOf('Earth')])return 'Erde–Mond: Beobachte die beiden Kugeln im selben Massstab. Wie weit ist der Mond von der Erde entfernt?';
@@ -477,7 +487,7 @@ export function buildLevel(engine,{loadMoonModels=startModelLoading}={}){
   fall.update(dt);earthDemo.update(audio.earthDayTime,dt,audio.earthDayEnded);exhibitTime+=dt*900000;pulse+=dt;
   const exDate=new Date(exhibitTime);
   for(const p of planets)p.update(exDate,lightDir,engine.camera.position,new Date());
-  orientBody(rowSun,'Sun',exDate);layoutSunComparison(exDate);sunHint.update(pulse);distanceEarth.update(exDate,lightDir,engine.camera.position,new Date());distanceMoon.rotation.y+=dt*.085;
+  orientBody(rowSun,'Sun',exDate);layoutSunComparison(exDate);sunHint.update(pulse);siderealQuiz.update(pulse,siderealSolved);distanceEarth.update(exDate,lightDir,engine.camera.position,new Date());distanceMoon.rotation.y+=dt*.085;
   for(const [i,q] of quizTables.entries()){
    if(q.key==='Sun')orientBody(q.globe,'Sun',exDate);else {q.globe?.update(exDate,lightDir,engine.camera.position,new Date());if(ROCKY.has(q.key))q.globe.body.rotateY(q.preview.angle);}
    const solved=mission.quizzes[i],value=solved?1:.62+.38*Math.sin(pulse*3.5);q.markMat.color.setHex(solved?0x4de88a:0x55b7ff).multiplyScalar(value);q.halo.color.setHex(solved?0x38e987:0x3e9fff);q.halo.intensity=solved?.18:.24*value;q.capMat.emissive.setHex(solved?0x38e987:0x3e9fff);q.capMat.emissiveIntensity=solved?.55:.6*value;

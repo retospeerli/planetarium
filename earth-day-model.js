@@ -2,7 +2,7 @@ import {THREE,box} from './engine.js?v=5.25';
 import {V,litMaterial,mat} from './astro-room.js?v=1.68';
 import {earthDayState,earthPose,woz,EARTH_DAY_MARKS,EARTH_AXIS_AZIMUTH,EARTH_OBLIQUITY,EARTH_ORBIT_STEP,earthTrack,swissNormal,MODEL_EARTH_DIAMETER} from './earth-day-physics.js?v=1.34';
 import {narratedEarthTime,SOLAR_RESUME} from './earth-day-narration.js?v=1.36';
-import {EARTH_TRACK_X,EARTH_TRACK_Y,EARTH_TRACK_Z} from './level3-layout.js?v=1.34';
+import {EARTH_TRACK_X,EARTH_TRACK_Y,EARTH_TRACK_Z} from './level3-layout.js?v=1.87';
 
 // One freely moving 10 cm globe. Neither a tabletop nor a compressed orbit.
 // True circular mean orbit: the unseen Sun is more than 1 km away in this scale.
@@ -17,7 +17,7 @@ export function buildEarthDayModel(root,images,{x=EARTH_TRACK_X,y=EARTH_TRACK_Y,
  const material=litMaterial(images.day,{cloud:images.cloud,earth:true});
  const globe=new THREE.Mesh(new THREE.SphereGeometry(r,64,48),material);spin.add(globe);
  // Coordinates use the equirectangular texture and Three.js SphereGeometry UVs.
- const normal=V(...swissNormal());
+ const normal=V(...swissNormal());normal.y=0;normal.normalize();
  const pin=new THREE.Group();pin.position.copy(normal.clone().multiplyScalar(r));pin.quaternion.setFromUnitVectors(V(0,1,0),normal);spin.add(pin);
  const pinMat=new THREE.MeshBasicMaterial({color:0xff4e37,toneMapped:false});
  const shaft=new THREE.Mesh(new THREE.CylinderGeometry(.0015,.0015,.012,12),pinMat);shaft.position.y=.006;
@@ -26,7 +26,7 @@ export function buildEarthDayModel(root,images,{x=EARTH_TRACK_X,y=EARTH_TRACK_Y,
  // opposite the incoming yellow arrows. Store that direction in the pin's
  // local frame ONCE; it must subsequently turn rigidly with Earth's spin.
  const referenceRay=new THREE.Group();referenceRay.name='Roter Sonnenrichtungsstrahl';
- referenceRay.position.copy(tip.position);
+ referenceRay.position.set(0,0,0);
  const initialOrientation=tilt.quaternion.clone()
   .multiply(new THREE.Quaternion().setFromAxisAngle(V(0,1,0),earthPose(0).spinAngle))
   .multiply(pin.quaternion);

@@ -3,7 +3,7 @@ import {buildPlanetariumConsole} from './level2-controls180.js?v=1.80';
 import {exhibitLabel} from './exhibit-controls174.js?v=1.80';
 import {tableQuestionButton} from './table-buttons182.js';
 import {stationTitle,approachPoint,createStationGuide} from './station-guide184.js';
-import {buildDobsonian} from './level1-extras178.js?v=1.84';
+import {buildDobsonian} from './level1-extras178.js?v=1.87';
 import {preloadNightImage,nightTexture} from './level1-exhibit169.js?v=1.79';
 import {seasonGlobes,dayNightGlobe} from './level2-earth-exhibits184.js';
 import {litMaterial} from './astro-room.js?v=1.68';
@@ -11,7 +11,7 @@ import {createEarthTextures,earthOrbitDate,EARTH_TEXTURES,EARTH_CLOUDS,EARTH_WAT
 import {tableFrame,roundedSlab} from './lab-furniture.js?v=1.27';
 // Level 2 – Sonne, Erde und Mond. Astronomie-Escape-Room V1.18.
 import {THREE,TABLE,EYE,box,glassMaterial,createDarkLabFloorMaterial} from './engine.js?v=5.25';
-import {installWallVideo} from './wall-video.js?v=1.25';
+import {installWallVideo} from './wall-video.js?v=1.87';
 export const INSTRUCTIONS='Löse alle Forschungsstationen in beliebiger Reihenfolge. Oben siehst du immer die nächstgelegene ungelöste Aufgabe. Die Erdbahn liegt auf Augenhöhe. Die Mondbahn ist um 5,145° geneigt; Finsternisse entstehen nur in Knotennähe. Die Mondphasen kannst du im Fernrohr im Zeitraffer beobachten.';
 export const MEDIA=Object.freeze({videoSrc:'./assets/video3.mp4',videoTitle:'Sonnenstand Jahreszeiten: 04 Animation Erdbahn',sky:'./textures/milkyway.jpg',constellations:'./textures/constellations.jpg',earth:EARTH_TEXTURES.spring,clouds:EARTH_CLOUDS,moon:'./assets/level1/lroc_color_poles_2k.webp'});
 // The exact LROC map used in Level 1. No legacy map, synthetic fallback or
@@ -86,14 +86,37 @@ export const QUIZZES=[
  {title:'Tag, Nacht & Bezugssystem',description:'Betrachte den Tag-Nacht-Globus und das Bahnmodell.',items:[
   choice('Warum wandert die Tag-Nacht-Grenze über die Erdoberfläche?',['Weil die Erde um ihre Achse rotiert.','Weil die Wolken grosse Teile der Erdoberfläche verdecken.','Weil sich der Abstand zwischen Erde und Sonne im Tageslauf verändert.'],0,'Die Erdrotation führt jeden Ort abwechselnd durch die Tag- und Nachtseite.'),
   choice('Was erkennst du auf der Nachtseite der Erde besonders gut?',['Von der Sonne beleuchtete Wolken und Gletscher.','Das Licht der Städte und anderer beleuchteter Orte.','Eine gleichmässig leuchtende Oberfläche der Ozeane.'],1,'Auf der Nachtseite machen künstliche Lichtquellen besiedelte Gebiete sichtbar.'),
-  choice('Du stehst auf der erdzugewandten Mondseite. Wie bewegt sich die Erde am Mondhimmel?',['Sie zieht bei jedem Umlauf des Mondes einmal über den ganzen Himmel.','Sie bleibt ungefähr an derselben Stelle, weil der Mond gebunden rotiert.','Sie steht bei Vollmond still und wandert während der übrigen Phasen über den Himmel.'],1,'Der Mond dreht sich ungefähr einmal um die eigene Achse, während er die Erde einmal umkreist. Deshalb zeigt er der Erde fast immer dieselbe Seite.'),
-  choice('Welche Phase hat die Erde vom Mond aus gesehen, wenn auf der Erde Neumond herrscht?',['Die Erde erscheint als schmale Sichel.','Die Erde erscheint ungefähr halb beleuchtet.','Die Erde erscheint annähernd voll beleuchtet.'],2,'Bei Neumond steht der Mond auf der Sonnenseite der Erde. Vom Mond aus sehen wir dann fast die ganze beleuchtete Erdhälfte.'),
-  choice('Woran erkennst du im Modell, dass der Mond sich um seine eigene Achse dreht?',['Der Mond wendet der Erde während eines ganzen Umlaufs fast dieselbe Seite zu.','Der Mond wandert auf der Umlaufbahn, seine Orientierung im Raum bleibt aber unverändert.','Der Mond dreht sich in jedem Zeitraum von Neumond bis Vollmond einmal um seine Achse.'],0,'Ohne eine Eigenrotation würde die der Erde zugewandte Mondseite im Verlauf eines Umlaufs wechseln.')]},
+  choice('Auf der Erde ist es in Bern Mittag. Was gilt für einen Ort ungefähr auf der gegenüberliegenden Erdseite?',['Dort ist ungefähr Mitternacht.','Dort ist ebenfalls Mittag, aber die Sonne steht tiefer.','Dort geht die Sonne gerade auf.'],0,'Ungefähr 180 Grad Längendifferenz entsprechen zwölf Stunden Zeitunterschied.'),
+  choice('In welche Richtung bewegt sich die Erdoberfläche durch den beleuchteten Bereich?',['Von Westen nach Osten, daher scheint die Sonne im Osten aufzugehen.','Von Osten nach Westen, daher scheint die Sonne im Osten aufzugehen.','Immer vom Äquator zu den Polen.'],0,'Die Erde rotiert ostwärts; dadurch bewegt sich die scheinbare Sonne westwärts.'),
+  choice('Würde sich die Erde nicht mehr um ihre Achse drehen, aber weiter die Sonne umkreisen, wie würde sich Tag und Nacht ändern?',['Ein Tag und eine Nacht würden je etwa zwölf Stunden dauern.','Ein Tag-Nacht-Zyklus würde ungefähr ein ganzes Jahr dauern.','Ein Tag-Nacht-Zyklus würde etwa einen Monat dauern.'],1,'Nur die jährliche Änderung der Richtung zur Sonne würde dann Tag und Nacht wechseln lassen.')]},
  {title:'Jahreszeiten & Sonnenstand',description:'Beobachte die feste Neigung der Erdachse an gegenüberliegenden Stellen der Erdbahn.',items:[
   choice('Im Januar steht die Erde der Sonne sogar etwas näher als im Juli. Warum ist auf der Nordhalbkugel trotzdem Winter?',['Die Nordhalbkugel ist von der Sonne weg geneigt: flacher Sonnenstand und kürzere Tage.','Die Erde bewegt sich im Januar schneller auf ihrer Bahn; deshalb erhält die Nordhalbkugel weniger Sonnenenergie.','Der geringere Sonnenabstand verändert den Einfallswinkel, sodass die Nordhalbkugel weniger Strahlung erhält.'],0,'Die Achsneigung führt zum flacheren Sonnenstand und kürzeren Tagen. Dadurch trifft täglich weniger Sonnenenergie auf den Boden.'),
   choice('Welche Jahreszeit herrscht im Januar auf der Südhalbkugel?',['Winter, weil beide Halbkugeln denselben Abstand zur Sonne haben.','Sommer, weil die Südhalbkugel zur Sonne hin geneigt ist.','Frühling, weil die Jahreszeiten auf der Südhalbkugel etwa drei Monate verschoben sind.'],1,'Die Südhalbkugel ist im Januar zur Sonne hin geneigt. Die Jahreszeiten sind dort gegenüber der Nordhalbkugel umgekehrt.'),
   choice('Angenommen, die Erdachse wäre nicht geneigt, die Erdbahn bliebe unverändert. Was würde sich ändern?',['Die Abfolge der Jahreszeiten bliebe weitgehend gleich, nur die Uhrzeiten von Sonnenaufgang und Sonnenuntergang würden wechseln.','Die Jahreszeiten würden hauptsächlich durch die leicht elliptische Form der Erdbahn bestimmt und blieben ähnlich ausgeprägt.','Die durch Sonnenstand und Tageslänge entstehenden Jahreszeiten wären fast verschwunden.'],2,'Ohne Achsneigung änderten sich Sonnenstand und Tageslänge im Jahreslauf kaum. Der geringe Abstandseffekt bliebe.')]},
 ];
+export const EXTRA_QUIZZES={
+ calendar:{title:'Monate & Jahreszeiten',items:[
+ choice('Welche Monate gehören auf der Nordhalbkugel zum meteorologischen Sommer?',['Mai, Juni, Juli','Juni, Juli, August','Juli, August, September'],1,'Juni bis August sind die drei meteorologischen Sommermonate.'),
+ choice('Warum wiederholt sich die Reihenfolge der Jahreszeiten ungefähr alle zwölf Monate?',['Weil der Mond nach zwölf Monaten wieder dieselbe Phase hat.','Weil die Sonne in einem Jahr einmal um die Erde kreist.','Weil die Erde die Sonne in ungefähr einem Jahr umkreist.'],2,'Die Erdbahn bestimmt den jährlichen Zyklus.'),
+ choice('Im Dezember beginnen die langen Tage auf welcher Halbkugel?',['Auf der Südhalbkugel','Auf der Nordhalbkugel','Auf beiden gleich'],0,'Die Südhalbkugel ist zur Sonne hin geneigt.')]},
+ phases:{title:'Mondphasen · Reihenfolge',items:[
+ choice('Welche Phase folgt auf die zunehmende Sichel?',['Letztes Viertel','Erstes Viertel','Vollmond'],1,'Die beleuchtete Fläche wächst bis zum Vollmond.'),
+ choice('Welche Phase liegt ungefähr gegenüber dem Neumond?',['Vollmond','Erstes Viertel','Abnehmende Sichel'],0,'Ein halber Mondphasenzyklus trennt Neu- und Vollmond.'),
+ choice('Weshalb wiederholt sich die Phasenfolge?',['Wegen der täglichen Erdrotation','Die Sonne ändert regelmässig ihre Grösse','Weil der Mond die Erde umkreist und wir verschiedene Anteile seiner beleuchteten Hälfte sehen'],2,'Der Zyklus folgt der Stellung des Mondes zur Sonne.')]},
+ scope:{title:'Mondfernrohr · Mondphasen',items:[
+ choice('Was bewegt sich im Fernrohr beim Übergang vom ersten Viertel zum Vollmond?',['Die beleuchtete Fläche wächst.','Die gesamte Mondkugel wird grösser.','Die Krater wandern unabhängig über die Oberfläche.'],0,'Die sichtbare beleuchtete Fläche nimmt zu.'),
+ choice('Was trennt helle und dunkle Gebiete auf dem Mond?',['Eine Wolkengrenze','Der Terminator zwischen beleuchteter und unbeleuchteter Mondseite','Die Grenze zwischen zwei Gesteinsarten'],1,'Am Terminator geht die Sonne auf oder unter.'),
+ choice('Wie sieht die Erde vom Mond aus, wenn bei uns Neumond ist?',['Als schmale Sichel','Halb beleuchtet','Fast voll beleuchtet'],2,'Der Mond steht auf der Sonnenseite der Erde.')]},
+ final:{title:'Abschlussfragen · Zusammenhänge',items:[
+ choice('Welche Beobachtung zeigt die Neigung der Mondbahn?',['Die Phasen wiederholen sich monatlich.','Bei den meisten Neumonden verdeckt der Mond die Sonne nicht.','Der Mond zeigt uns fast immer dieselbe Seite.'],1,'Nur nahe einem Bahnknoten kommt es zur Finsternis.'),
+ choice('Warum kann in der Schweiz Sommer sein und gleichzeitig in Australien Winter?',['Die Erdachse ist geneigt.','Australien ist im Sommer viel weiter von der Sonne entfernt.','Die Sonne leuchtet nur auf der Nordhalbkugel stärker.'],0,'Die Halbkugeln sind unterschiedlich zur Sonne geneigt.'),
+ choice('Was ist bei einer Mondfinsternis anders als bei normalen Mondphasen?',['Der Mond rotiert nicht mehr.','Die Sonne strahlt nur schwach.','Der Mond gerät tatsächlich in den Erdschatten.'],2,'Phasen sind unterschiedliche Blickwinkel, Finsternisse echte Schattenereignisse.')]}
+};
+function extraQuiz(engine,data,source,mark,onDone){
+ const items=data.items.map(item=>({...item,options:shuffle(item.options)}));
+ const correct=(i,a)=>String(a?.id??a)===items[i].correct;
+ engine.requestQuiz({title:data.title,description:'Beantworte die Fragen mithilfe des Modells.',source,items,checkQuestion:correct,check:answers=>{const ok=items.every((_,i)=>correct(i,answers?.[i]));if(ok){mark();onDone();}return {ok,message:ok?'Richtig! Die Station ist gelöst.':'Beobachte das Modell nochmals.'};}});
+}
 const quiz=QUIZZES;
 export function verifyStationCode(digits,done,value){return done.length===4&&done.every(Boolean)&&typeof value==='string'&&/^\d{4}$/.test(value)&&value===digits.join('');}
 export function checkQuiz(station,answers){
@@ -316,7 +339,7 @@ function installResearchPuzzle(engine,maps,eclipseStation){
  const moonBoardTexture=maps.moonBoard,moonMap=maps.moon;
  const digits=Array.from({length:4},()=>String(Math.floor(Math.random()*10))),done=Array(4).fill(false);
  const sockets=[],pieces=[],animations=new Map(),postLights=[],seasonSlots=[],moonSlots=[],pieceByObject=new WeakMap(),quizButtons=[];let pulseTime=0,seasonExhibit=null,dayNightExhibit=null;
- let calendarDone=false,moonDone=false;
+ let calendarDone=false,moonDone=false,calendarQuizDone=false;
  const metal=M(0x415561,{metalness:.5,emissive:0x192a34,emissiveIntensity:.35});
  const backing=M(0x182e3b,{emissive:0x142a36,emissiveIntensity:.45});
  const lockedHint=()=>null;
@@ -377,9 +400,10 @@ function installResearchPuzzle(engine,maps,eclipseStation){
   const arrow=new THREE.ArrowHelper(tangent,V(3.97*Math.cos(a),.012,-3.97*Math.sin(a)),.22,0x7bced0,.07,.05);engine.add(arrow,{solid:false});
  }
  // Ablagetisch: 16 eigenständige Schilder, zufällig gemischt.
- const storage=table(engine,-4.65,-4.65-WALL_SHIFT,0);storage.name='Monate & Jahreszeiten · Zuordnung';stationTitle(storage,'Monate & Jahreszeiten',{half:9,width:2.45,support:true});storage.updateMatrixWorld(true);
+ const storage=table(engine,-4.65,-4.65-WALL_SHIFT,0,2.78,.96);storage.name='Monate & Jahreszeiten · Zuordnung';stationTitle(storage,'Monate & Jahreszeiten',{half:9,width:2.45,support:true});storage.updateMatrixWorld(true);
  const signList=shuffle([...MONTHS.map((label,id)=>({kind:'month',id,label})),...seasonNames.map((label,id)=>({kind:'season',id,label}))]);
  signList.forEach(({kind,id,label},i)=>{const g=new THREE.Group();g.name=label;g.position.copy(worldAt(storage,-.78+(i%4)*.52,TABLE.y+.007,-.30+Math.floor(i/4)*.20));g.quaternion.copy(poseQuaternion(0,-PI/2));g.add(box(.46,.15,.014,M(kind==='month'?0x425d73:seasonColors[id])));const face=kind==='month'?textPanel(.45,.145,label,'#23485e','#ffffff'):textPanel(.45,.145,label,seasonColors[id],'#18252c');attachText(g,face,0,0,.0075);registerPiece(g,kind,id);});
+ const calendarQuiz=tableQuestionButton(engine,storage,{x:1.14,y:.805,z:.24,title:EXTRA_QUIZZES.calendar.title,action:(source,mark)=>extraQuiz(engine,EXTRA_QUIZZES.calendar,source,mark,()=>calendarQuizDone=true)});quizButtons.push(calendarQuiz);
  // Wandtablar: Oberkante exakt 1,70 m, frontal zur Raumseite (-Z).
  const moonTable=table(engine,3.65,4.65+WALL_SHIFT,PI);moonTable.name='Mondphasen · Sortieren';stationTitle(moonTable,'Mondphasen · Reihenfolge',{half:9,width:2.68,support:true});
  const board=new THREE.Mesh(new THREE.PlaneGeometry(1.18,.74),new THREE.MeshStandardMaterial({map:moonBoardTexture,roughness:.92}));board.rotation.x=-PI/2;board.position.set(-.34,TABLE.y+.012,-.06);board.castShadow=false;board.receiveShadow=true;moonTable.add(board);
@@ -419,8 +443,7 @@ function installResearchPuzzle(engine,maps,eclipseStation){
   if(!moonSlots.every(s=>s.piece?.id===s.id)){
    boardTitle.refresh(['REIHENFOLGE NOCH NICHT RICHTIG']);engine.audio.play('error');return;
   }
-  moonDone=true;done[0]=true;lockGroup(moonSlots);shelfMat.color.setHex(0x31c989);shelfMat.emissive.setHex(0x32de96);shelfMat.emissiveIntensity=1.1;
-  boardTitle.refresh(['GELÖST'],'#103c2b','#b8ffda');mark();engine.audio.play('confirm');
+  extraQuiz(engine,EXTRA_QUIZZES.phases,source,mark,()=>{moonDone=true;done[0]=true;lockGroup(moonSlots);shelfMat.color.setHex(0x31c989);shelfMat.emissive.setHex(0x32de96);shelfMat.emissiveIntensity=1.1;boardTitle.refresh(['GELÖST'],'#103c2b','#b8ffda');engine.audio.play('confirm');});
  }});quizButtons.push(checkMoon);
  function transferQuiz(tabletop,i,x,z){
   const q=quiz[i];
@@ -440,10 +463,10 @@ function installResearchPuzzle(engine,maps,eclipseStation){
  for(const tabletop of [tagTable,seasonTable]){
   const spot=new THREE.SpotLight(0xf1f5ff,20,3.4,.72,.50,1.6);spot.position.set(0,2.35,.52);spot.target.position.set(0,.83,0);tabletop.add(spot,spot.target);
  }
- return {update,calendarDone:()=>calendarDone,moonDone:()=>moonDone,get complete(){return calendarDone&&done.every(Boolean);},
+ return {update,calendarDone:()=>calendarDone,moonDone:()=>moonDone,get complete(){return calendarDone&&calendarQuizDone&&done.every(Boolean);},
   storage,moonTable,tagTable,seasonTable,seasonExhibit,dayNightExhibit,quizButtons,seasonSlots,moonSlots,pieces,
-  tasks:[{...approachPoint(storage,1.03),title:'Monate & Jahreszeiten',done:()=>calendarDone,text:'Ordne Monate und Jahreszeiten auf der Erdbahn zu.'},
-   {...approachPoint(moonTable,1.05),title:'Mondphasen · Reihenfolge',done:()=>moonDone,text:'Ordne die Mondphasen und prüfe die Reihenfolge am blauen Fragezeichen.'},
+  tasks:[{...approachPoint(storage,1.03),title:'Monate & Jahreszeiten',done:()=>calendarDone&&calendarQuizDone,text:'Ordne Monate und Jahreszeiten auf der Erdbahn zu und löse das Quiz am Ablagetisch.'},
+   {...approachPoint(moonTable,1.05),title:'Mondphasen · Reihenfolge',done:()=>moonDone,text:'Ordne die Mondphasen und beantworte das Quiz am blauen Fragezeichen.'},
    {...approachPoint(eclipseStation.root,1.76),title:'Sonnen- und Mondfinsternisse',done:()=>done[1],text:'Löse das Quiz am Finsternistisch.'},
    {...approachPoint(tagTable,1.08),title:'Tag und Nacht',done:()=>done[2],text:'Betrachte die Erdkugel und löse das Quiz: Tag und Nacht.'},
    {...approachPoint(seasonTable,1.10),title:'Jahreszeiten',done:()=>done[3],text:'Vergleiche die vier Jahreszeiten und löse das Quiz.'}],
@@ -798,28 +821,31 @@ export function buildLevel(engine,{loadModels}={}){
  updateModel();
  // Physische Forschungsaufträge ersetzen alle bisherigen Lehrtafeln.
  eclipseStation=installEclipseStation(engine,maps);
- research=installResearchPuzzle(engine,maps,eclipseStation);let calendarShown=false;
+ research=installResearchPuzzle(engine,maps,eclipseStation);let calendarShown=false,scopeQuizDone=false;
  scope=buildDobsonian(engine,{site:{x:8.15,z:5.65,yaw:-PI/2},viewer:openPhaseViewer,phases:true,onOpen:()=>{scopeViewed=true;},loadModels});
  stationTitle(scope.table,'Mondfernrohr · Mondphasen',{half:9,width:2.24,support:true});
+ const scopeQuiz=tableQuestionButton(engine,scope.table,{x:.65,y:.805,z:.43,title:EXTRA_QUIZZES.scope.title,action:(source,mark)=>extraQuiz(engine,EXTRA_QUIZZES.scope,source,mark,()=>scopeQuizDone=true)});
  // The existing phase viewer loop and sorting models remain independent.
- installWallVideo(engine,{videoSrc:'./assets/video2.mp4',videoTitle:'VIDEO 2',videoLabel:'Video 2',additionalVideos:[{src:MEDIA.videoSrc,title:MEDIA.videoTitle,label:'Video 3'}],wallZ:5.28+WALL_SHIFT});
+ const media=[];function projector(options){let m; m=installWallVideo(engine,{...options,onActivate:()=>media.forEach(p=>{if(p!==m)p.powerOff();})});media.push(m);return m;}
+ projector({videoSrc:'./assets/video2.mp4',videoTitle:'Video 2',wallZ:5.28+WALL_SHIFT});
+ projector({videoSrc:'./assets/video2a.mp4',videoTitle:'Video 2a',wallX:8.78,wallZ:-5.05,wallYaw:-PI/2,screenWidth:2.65});
+ projector({videoSrc:'./assets/video2b.mp4',videoTitle:'Video 2b',wallX:8.78,wallZ:-.65,wallYaw:-PI/2,screenWidth:2.65});
+ projector({videoSrc:'./assets/video3.mp4',videoTitle:'Video 3',wallX:6.58,wallZ:8.78,screenWidth:2.30});
+ const mediaBank={powerOff(){media.forEach(m=>m.powerOff());},dispose(){media.forEach(m=>m.dispose());if(engine.wallMedia===mediaBank)engine.wallMedia=null;}};
+ engine.wallMedia=mediaBank;
  // All quizzes, including the transfer question, can be answered in any order.
  // The exit is unlocked only when every learning station is complete.
  const exitStation=table(engine,-2.05,-8.14,0,.92,.94);exitStation.name='Abschlussfrage';
  stationTitle(exitStation,'Abschlussfrage',{half:9,width:1.42,support:true});
- const finalItem=choice('Welche Beobachtung zeigt besonders gut, dass die Mondbahn gegenüber der Erdbahn geneigt ist?',['Die Mondphasen wiederholen sich ungefähr jeden Monat.','Bei den meisten Neumonden zieht der Mond an der Sonne vorbei, ohne sie zu verdecken.','Der Mond zeigt der Erde während seines Umlaufs fast immer dieselbe Seite.'],1,'Nur in der Nähe eines Bahnknotens entsteht bei Neumond eine Sonnenfinsternis.');
- const exitQuiz=tableQuestionButton(engine,exitStation,{x:0,y:.805,z:.14,title:'Abschlussfrage',action:(source,mark)=>{
-  const item={...finalItem,options:shuffle(finalItem.options)};
-  engine.requestQuiz({title:'Abschlussfrage',source,description:'Nutze deine Beobachtungen aus dem Planetarium.',items:[item],completed:finalSolved?{ok:true,message:'Bereits gelöst.'}:null,check:answers=>{const ok=answers?.[0]===item.correct;if(ok){mark();finalSolved=true;}return {ok,message:ok?'Richtig! '+item.explain:'Betrachte die Stellung der beiden Bahnen noch einmal.'};}});
- }});
+ const exitQuiz=tableQuestionButton(engine,exitStation,{x:0,y:.805,z:.14,title:'Abschlussfragen',action:(source,mark)=>extraQuiz(engine,EXTRA_QUIZZES.final,source,mark,()=>finalSolved=true)});
  eclipseStation.setBright(true);engine.ceilingLightMaterial.emissiveIntensity=previous.ceiling;
  const guide=createStationGuide();
  for(const t of research.tasks){const station=guide.add(t,{x:t.x,z:t.z,title:t.title});guide.task(station,t.text,t.done);}
- const viewStation=guide.add('scope',{...approachPoint(scope.table,1.1),title:'Mondfernrohr'});guide.task(viewStation,'Betrachte die Mondphasen im Fernrohr.',()=>scopeViewed);
+ const viewStation=guide.add('scope',{...approachPoint(scope.table,1.1),title:'Mondfernrohr'});guide.task(viewStation,'Betrachte die Mondphasen im Fernrohr.',()=>scopeViewed);guide.task(viewStation,'Löse das Quiz zum Mondfernrohr.',()=>scopeQuizDone);
  const consoleStation=guide.add('console',{x:3.65,z:-7.40,title:'Zeitsteuerung'});guide.task(consoleStation,'Verändere die Zeitgeschwindigkeit oder wähle eine Finsternis an der Zeitsteuerung.',()=>consoleUsed);
  const consoleTitle=new THREE.Group();consoleTitle.position.set(3.65,0,-8.77);engine.add(consoleTitle,{solid:false});stationTitle(consoleTitle,'Zeitsteuerung · Bahnmodell',{half:9,width:2.88,y:2.55,support:true});
  const finalStation=guide.add('final',{...approachPoint(exitStation,1),title:'Abschlussfrage'});guide.task(finalStation,'Beantworte das Quiz zur geneigten Mondbahn.',()=>finalSolved);
  engine.setTaskProvider(p=>{if(guide.complete){engine.completeLevel();return null;}return guide.summary(p);});
- let pulse=0;engine.setUpdate(dt=>{pulse+=dt;exitQuiz.update(pulse);consolePanel.update();maps.setEarthDate(earthOrbitDate(a));research.update(dt);eclipseStation.update(dt);scope.update(dt);if(research.calendarDone()&&!calendarShown){calendarShown=true;updateModel();}if(speed===0&&!observing)return;const days=dt*(observing?MODEL.earthSpin/30:speed*MODEL.dayPerSecond);a=wrap(a+TAU*days/MODEL.year);b=wrap(b+TAU*days/MODEL.moonMonth);daySpin=wrap(daySpin+TAU*days/MODEL.earthSpin);cloudSpin=wrap(cloudSpin+1.025*TAU*days/MODEL.earthSpin);updateModel();});
- return {earth,moon,moonOrbit,consolePanel,research,scope,eclipseStation,guide,exitStation,get speed(){return speed;},get angles(){return {a,b};},setSpeed,eclipse};
+ let pulse=0;engine.setUpdate(dt=>{pulse+=dt;exitQuiz.update(pulse);scopeQuiz.update(pulse);consolePanel.update();maps.setEarthDate(earthOrbitDate(a));research.update(dt);eclipseStation.update(dt);scope.update(dt);if(research.calendarDone()&&!calendarShown){calendarShown=true;updateModel();}if(speed===0&&!observing)return;const days=dt*(observing?MODEL.earthSpin/30:speed*MODEL.dayPerSecond);a=wrap(a+TAU*days/MODEL.year);b=wrap(b+TAU*days/MODEL.moonMonth);daySpin=wrap(daySpin+TAU*days/MODEL.earthSpin);cloudSpin=wrap(cloudSpin+1.025*TAU*days/MODEL.earthSpin);updateModel();});
+ return {earth,moon,moonOrbit,consolePanel,research,scope,eclipseStation,guide,exitStation,scopeQuiz,media,get speed(){return speed;},get angles(){return {a,b};},setSpeed,eclipse};
 }

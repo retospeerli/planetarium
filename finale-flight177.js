@@ -6,8 +6,8 @@ import {createEarthTextures,preloadEarthImages} from './earth-textures-v168.js';
 export {preloadEarthImages as preloadLevel};
 export const FLIGHT_SECONDS=60,GALAXY_REVEAL=43,TURN_START=37,TURN_END=53;
 const clamp=THREE.MathUtils.clamp,sm=(a,b,x)=>THREE.MathUtils.smoothstep(x,a,b);
-const outbound=t=>160*t+.9*t*t*t;
-const v36=160+2.7*36*36;
+const outbound=t=>48*t+t*t*t;
+const v36=48+3*36*36;
 const integralSmooth=u=>u*u*u-.5*u*u*u*u; // integral of 3u²-2u³
 const apex=outbound(36)+v36*3;
 const returnFast=2000,returnEnd=120;
@@ -21,13 +21,15 @@ function zAt(t){
 }
 // Each planet is in a disjoint time interval. By the end of its interval it
 // has passed well outside the vertical viewport; no close-up or whip pan.
-const flyby=(name,key,r,x,y,end,start,extra)=>({name,key,r,p:[x,y,outbound(end)+extra],start,until:end});
+const flyby=(name,key,r,x,y,start,end,pass)=>({name,key,r,p:[x,y,outbound(pass)],start,until:end});
 export const FLYBYS=Object.freeze([
- {name:'Erde',key:'Earth',r:31,p:[0,-260,590],start:0,until:3.3},
- flyby('Mond','Moon',12,125,190,7,3.3,130),
- flyby('Mars','Mars',19,-180,-320,11.2,7,210),
- flyby('Jupiter','Jupiter',42,370,565,15.6,11.2,390),
- flyby('Saturn','Saturn',31,-410,-820,20.5,15.6,550)
+ {name:'Erde',key:'Earth',r:103,p:[0,-158,230],start:0,until:4.1},
+ flyby('Mond','Moon',46,71,14,4.1,8.5,7.65),
+ flyby('Mars','Mars',70,-190,-100,8.5,12.5,11.65),
+ flyby('Jupiter','Jupiter',155,400,235,12.5,16.5,15.62),
+ flyby('Saturn','Saturn',116,-410,-265,16.5,20.8,19.88),
+ flyby('Uranus','Uranus',78,235,155,20.8,24.5,23.8),
+ flyby('Neptun','Neptune',75,-235,-150,24.5,28.5,27.75)
 ]);
 export function cinematicPose(t){
  t=clamp(t,0,FLIGHT_SECONDS);
@@ -47,14 +49,14 @@ function ring(r,map){
  const g=new THREE.RingGeometry(r*1.25,r*2.28,160,8),p=g.attributes.position,uv=g.attributes.uv;
  for(let i=0;i<p.count;i++)uv.setXY(i,(Math.hypot(p.getX(i),p.getY(i))-r*1.25)/(r*1.03),.5);
  uv.needsUpdate=true;g.rotateX(-Math.PI/2);
- const m=new THREE.ShaderMaterial({uniforms:{image:{value:map},sun:{value:SUN_DIRECTION},planetRadius:{value:r},center:{value:V()}},
+ const m=new THREE.ShaderMaterial({uniforms:{image:{value:map},sun:{value:SUN_DIRECTION},planetRadius:{value:r},fade:{value:1},center:{value:V()}},
  vertexShader:`varying vec2 vUv;varying vec3 world;void main(){vUv=uv;world=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);}`,
- fragmentShader:`uniform sampler2D image;uniform vec3 sun,center;uniform float planetRadius;varying vec2 vUv;varying vec3 world;void main(){vec4 c=texture2D(image,vUv);vec3 q=world-center;float t=-dot(q,sun);float d=length(q+max(t,0.)*sun);float l=t>0.?mix(.09,1.,smoothstep(planetRadius*.97,planetRadius*1.035,d)):1.;gl_FragColor=vec4(c.rgb*l*.80,c.a);
+ fragmentShader:`uniform sampler2D image;uniform vec3 sun,center;uniform float planetRadius,fade;varying vec2 vUv;varying vec3 world;void main(){vec4 c=texture2D(image,vUv);vec3 q=world-center;float t=-dot(q,sun);float d=length(q+max(t,0.)*sun);float l=t>0.?mix(.09,1.,smoothstep(planetRadius*.97,planetRadius*1.035,d)):1.;gl_FragColor=vec4(c.rgb*l*.80,c.a*fade);
  #include <colorspace_fragment>
  }`,transparent:true,side:THREE.DoubleSide,depthWrite:false,toneMapped:false});
  return new THREE.Mesh(g,m);
 }
-const files={Moon:'./assets/level1/lroc_color_poles_2k.webp',Mars:'./assets/mars.webp',Jupiter:'./assets/jupiter.webp',Saturn:'./assets/saturn.webp'};
+const files={Moon:'./assets/level1/lroc_color_poles_2k.webp',Mars:'./assets/mars.webp',Jupiter:'./assets/jupiter.webp',Saturn:'./assets/saturn.webp',Uranus:'./assets/uranus.webp',Neptune:'./assets/neptune.webp'};
 export function buildCinematic(root,engine,sprite){
  const group=new THREE.Group();group.name='Reise aus dem Sonnensystem';root.add(group);
  const earth=createEarthTextures({renderer:engine.renderer,initialDate:new Date()}),maps=[],bodies=[];
@@ -64,8 +66,10 @@ export function buildCinematic(root,engine,sprite){
   const anchor=new THREE.Group();anchor.name=v.name;anchor.position.set(...v.p);group.add(anchor);
   const mesh=new THREE.Mesh(new THREE.SphereGeometry(v.r,96,64),m);mesh.rotation.y=v.key==='Earth'?1.4:.6;anchor.add(mesh);
   if(v.key==='Jupiter'||v.key==='Saturn')mesh.scale.y=.91;
-  if(v.key==='Saturn'){const rt=texture('./assets/saturn_ring.webp');maps.push(rt);const r=ring(v.r,rt);r.rotation.z=.32;r.rotation.x=.12;r.material.uniforms.center.value.copy(anchor.position);anchor.add(r);}
-  bodies.push({v,anchor,mesh});
+  let rings=null;if(v.key==='Saturn'){const rt=texture('./assets/saturn_ring.webp');maps.push(rt);const r=ring(v.r,rt);r.rotation.z=.32;r.rotation.x=.12;r.material.uniforms.center.value.copy(anchor.position);anchor.add(r);rings=r;}
+  const point=new THREE.Sprite(new THREE.SpriteMaterial({map:sprite,color:0xdceaff,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false}));point.name=v.name+' · ferner Lichtpunkt';anchor.add(point);
+  m.transparent=true;m.depthWrite=true;
+  bodies.push({v,anchor,mesh,point,rings});
  }
  const star=new THREE.Group();star.name='Ferner blauweisser Stern';star.position.set(2650,1800,outbound(34)+2200);group.add(star);
  star.add(new THREE.Mesh(new THREE.SphereGeometry(9,24,16),new THREE.MeshBasicMaterial({color:0xe8f8ff,toneMapped:false})));
@@ -85,11 +89,20 @@ export function buildCinematic(root,engine,sprite){
  function update(t){
   camera.position.copy(cinematicPose(t));camera.quaternion.copy(cinematicOrientation(t));camera.updateMatrixWorld(true);
   const active=visibleFlyby(t);
-  for(const {v,anchor,mesh} of bodies){anchor.visible=active===v;if(v.key==='Earth')mesh.rotation.y=1.4+t*.18;}
-  star.visible=t>=27&&t<34.6;
+  for(const {v,anchor,mesh,point,rings} of bodies){
+   anchor.visible=active===v;if(!anchor.visible)continue;
+   const distance=Math.max(v.r,camera.position.distanceTo(anchor.position));
+   const planetFade=v.key==='Earth'?1:sm(.28,1.75,t-v.start)*sm(.002,.026,v.r/distance);
+   const windowFade= v.key==='Earth'?1:sm(0,.27,t-v.start)*(1-sm(v.until-.24,v.until,t));
+   mesh.material.uniforms.alpha.value=planetFade*windowFade;mesh.material.depthWrite=planetFade>.97;mesh.visible=planetFade*windowFade>.001;
+   if(rings){rings.material.uniforms.fade.value=planetFade*windowFade;rings.visible=mesh.visible;}
+   const pointSize=distance*.0036;point.scale.set(pointSize,pointSize,1);point.material.opacity=(1-planetFade)*windowFade;point.visible=point.material.opacity>.001;
+   if(v.key==='Earth')mesh.rotation.y=1.4+t*.18;else mesh.rotation.y=.6+t*.045;
+  }
+  star.visible=t>=29.5&&t<34.6;
   stars.visible=t>=21&&t<60;stars.position.copy(camera.position).multiplyScalar(.994);
   stars.material.opacity=.7*sm(21,29,t)*(1-.68*sm(32,38,t))*(1-sm(54,60,t));
-  return active?(active.key==='Earth'?'Abflug von der Erde':'Vorbei am '+active.name):t<27?'Interstellarer Raum':t<35?'Ein ferner blauweisser Stern':t<TURN_START?'Wir verlassen die Galaxie':t<50?'Im intergalaktischen Raum':'Rückkehr zur Galaxie';
+  return active?(active.key==='Earth'?'Abflug von der Erde':'Vorbei am '+active.name):t<29.5?'Interstellarer Raum':t<35?'Ein ferner blauweisser Stern':t<TURN_START?'Wir verlassen die Galaxie':t<50?'Im intergalaktischen Raum':'Rückkehr zur Galaxie';
  }
  return {group,update,dispose(){earth.dispose();maps.forEach(t=>t.dispose());}};
 }

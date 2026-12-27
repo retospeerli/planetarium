@@ -17,8 +17,8 @@ function messageTexture(title,lines,playIcon=false){
  const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;return tex;
 }
 
-export function installWallVideo(engine,{videoSrc='./assets/video3.mp4',videoTitle='SONNE, ERDE UND MOND',videoLabel=null,additionalVideos=[],wallZ=8.30,mountOnRail=false,wallX=0,wallYaw=Math.PI}={}){
- const width=3.20,height=width*9/16,center=new THREE.Vector3(0,2.0,wallZ),yaw=Math.PI;
+export function installWallVideo(engine,{videoSrc='./assets/video3.mp4',videoTitle='SONNE, ERDE UND MOND',videoLabel=null,additionalVideos=[],wallZ=8.30,mountOnRail=false,wallX=0,wallYaw=Math.PI,screenWidth=3.20,onActivate=()=>{}}={}){
+ const width=screenWidth,height=width*9/16,center=new THREE.Vector3(0,2.0,wallZ),yaw=Math.PI;
  const wallOffset=wallZ-8.30;
  // Optional relocation of the entire assembly, including its controls and
  // projector. Default coordinates for levels 1 and 2 remain identical.
@@ -37,12 +37,12 @@ export function installWallVideo(engine,{videoSrc='./assets/video3.mp4',videoTit
  const screen=new THREE.Mesh(new THREE.PlaneGeometry(width,height),idle);screen.position.z=.023;screen.castShadow=false;screen.receiveShadow=false;panel.add(screen);
  const picture=new THREE.Mesh(new THREE.PlaneGeometry(width,height),black);picture.position.z=.025;picture.castShadow=false;picture.receiveShadow=false;picture.visible=false;panel.add(picture);
  engine.register(place(panel),{solid:true,interactive:true,onClick:togglePlayback});
- const title=label(clips.length>1?'LERNVIDEOS':'LERNVIDEO · '+videoTitle,3.34,.20);title.position.set(0,1.12,.025);panel.add(title);
+ const title=label(clips.length>1?'LERNVIDEOS':'LERNVIDEO · '+videoTitle,width+.14,.20);title.position.set(0,height/2+.22,.025);panel.add(title);
  // Schalter an derselben Wand, auf bequemer Greifhöhe.
- const sw=new THREE.Group();sw.name='Beamer an/aus';sw.position.set(-2.08,1.24,8.28+wallOffset);sw.rotation.y=yaw;
+ const sw=new THREE.Group();sw.name='Beamer an/aus';sw.position.set(-width/2-.37,1.24,8.28+wallOffset);sw.rotation.y=yaw;
  const led=M(0x743d35,{emissive:0x9b3229,emissiveIntensity:.4});
  sw.add(box(.34,.38,.10,frame),box(.22,.17,.055,M(0x71848b),0,-.035,.075),box(.09,.055,.03,led,0,.115,.065));
- const switchLabel=label('BEAMER AN/AUS',.80,.18);switchLabel.position.set(0,.32,.06);sw.add(switchLabel);
+ const switchLabel=label('AN / AUS',.59,.17);switchLabel.position.set(0,.32,.06);sw.add(switchLabel);
  engine.register(place(sw),{interactive:true,onClick:()=>setPower(!powered)});
  // Physical selection buttons underneath the same screen, not a second beamer.
  const choices=clips.length>1?clips.map((clip,i)=>{
@@ -106,6 +106,7 @@ export function installWallVideo(engine,{videoSrc='./assets/video3.mp4',videoTit
   if(video?.error)removePlayer();
   const el=ensurePlayer();
   if(pending)return;
+  if(el.paused)onActivate();
   if(!el.paused&&!el.ended){revision++;el.pause();return;}
   if(el.ended)el.currentTime=0;
   const attempt=++revision;pending=true;

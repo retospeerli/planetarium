@@ -5,7 +5,7 @@ export const MODEL_CREDITS=[
  {"title":"Asteroid · schematische Einschlagkörper","by":"kayra23","source":"https://sketchfab.com/3d-models/asteroid-d3b95b50c02a482d927f224b623bb83d","license":"CC BY-SA 4.0","modifications":"Originaldatei; im Spiel räumlich ausgerichtet und massstäblich als Chicxulub- und Barringer-Impaktor platziert."},
  {"title":"Astroid Bennu · Level 5","by":"Mieke Roth","source":"https://sketchfab.com/3d-models/astroid-bennu-2926ad1b955a4d1982b88ebddba0a7be","license":"CC BY 4.0","modifications":"Originaldatei; in Level 5 als Exponat und massstäblicher Vergleich."},
  {"title":"Barringer meteorite crater","by":"origalde","source":"https://sketchfab.com/3d-models/barringer-meteorite-crater-db1db2d013f742af8dd12a9f95d05c90","license":"CC BY 4.0","modifications":"Originaldatei; in Level 5 als eigenständiger Reliefkörper."},
- {"title":"Astronaut by Jungle Jim","by":"Jungle Jim","source":"https://sketchfab.com/3d-models/astronaut-by-jungle-jim-c775a977606a4e4e990afe783c6bc845","license":"CC BY 4.0","modifications":"Originaldatei; massstäblich verkleinert als Einstieg in die begehbaren Miniatur-Landschaften."},
+ {"title":"Astronaut by Jungle Jim","by":"Jungle Jim","source":"https://sketchfab.com/3d-models/astronaut-by-jungle-jim-c775a977606a4e4e990afe783c6bc845","license":"CC BY 4.0","modifications":"Originaldatei; massstäblich verkleinert als Einstieg in die begehbaren Miniatur-Landschaften; in der Mars-Schleuse als Raumanzug."},
  {"title":"67P/Churyumov–Gerasimenko","by":"Bruno (Tortillon)","source":"https://sketchfab.com/3d-models/67pchuryumovgerasimenko-593cdd9d19c44c93ac774c13392969b9","license":"CC BY 4.0","modifications":"Original-GLB unverändert; ausgerichtet und skaliert in Level 1 und 5. In Level 1 mit eigens berechnetem Staub- und Ionenschweif."},
  {"title":"ESA Rosetta: Comet and Philae’s landing site","by":"Steren","source":"https://sketchfab.com/3d-models/esa-rosetta-comet-and-philaes-landing-site-464c6be099f046bc9716a587c06a81b6","license":"CC BY 4.0","modifications":"Original-GLB unverändert; skaliert und positioniert."},
  {"title":"Asteroid 216 Kleopatra · GLB","by":"Benutzerupload; Urheber im GLB nicht ausgewiesen","source":"","license":""},
@@ -518,3 +518,11 @@ export const MEDIA_CREDITS=[
   "license": ""
  }
 ];
+
+// Preserve all documented creator names and licence variants. Project default
+// credits are clearly distinguished from proven authorship.
+for(const entry of MODEL_CREDITS){
+ if(!/Urheber.*(?:nicht ausgewiesen|nicht angegeben)|Urheber und (?:Original)?lizenz nicht ausgewiesen|Urheber und Lizenz im STL nicht ausgewiesen/i.test(entry.by))continue;
+ if(/habitat_lander|mars.?lander|hammer|feather|plant/i.test(entry.title)){entry.by='Sketchfab · Quelle laut Projektangabe';entry.license='CC 4.0 · Lizenzvariante nicht verifiziert';}
+ else entry.by='Courtesy: NASA · Zuordnung laut Projektvorgabe, nicht verifiziert';
+}

@@ -1,4 +1,4 @@
-import {MODEL_CREDITS,MEDIA_CREDITS} from './credits177.js?v=1.86';
+import {MODEL_CREDITS,MEDIA_CREDITS} from './credits177.js?v=1.87';
 export const SOUNDTRACK_FILE='./assets/audio/soundtrackendcredits.mp3';
 export const FUTURE_YEARS=4500000000,COUNTER_SECONDS=9;
 const duration=COUNTER_SECONDS;
@@ -32,7 +32,7 @@ export function finalePresentation(engine){
  function startCounter(){
   clear();mode='counter';lastTick=-1;const e=shell();if(!e)return;
   e.append(element('div','ZEITSPRUNG','font-size:clamp(13px,1.6vw,22px);letter-spacing:.28em;color:#9cc9e8;margin-bottom:26px;'),element('div','In die Zukunft','font-size:clamp(23px,4vw,55px);font-weight:550;margin:0 0 30px;'));
-  number=element('div','0','font:650 clamp(28px,7vw,106px) ui-monospace,monospace;font-variant-numeric:tabular-nums;letter-spacing:-.035em;color:#fff;text-shadow:0 0 30px #8bbdff55;');e.append(number,element('div','Jahre · fiktiver Zeitsprung','font-size:clamp(16px,2.3vw,28px);margin-top:14px;color:#9cb6ce;'));
+  number=element('div','0','font:650 clamp(28px,7vw,106px) ui-monospace,monospace;font-variant-numeric:tabular-nums;letter-spacing:-.035em;color:#fff;text-shadow:0 0 30px #8bbdff55;');e.append(number,element('div','Jahre · Zeitsprung','font-size:clamp(16px,2.3vw,28px);margin-top:14px;color:#9cb6ce;'));
  }
  function updateCounter(t){if(number)number.textContent=formatYears(futureCount(t));if(t<duration)pulse(Math.floor(t*12));}
  function startCredits(){

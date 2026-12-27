@@ -1,9 +1,10 @@
-import {THREE} from './engine.js?v=5.25';
+import {conceptTarget} from './astronomy-concepts187.js';
+import {THREE,box} from './engine.js?v=5.25';
 import {V,TAU,texture,mat,panel,solarVisual,orientBody} from './astro-room.js?v=1.68';
 import {PLANET_INFO} from './astro.js?v=1.65';
 import {PLANETS,longPlanetPosition,DAY} from './solar-long-ephemeris.js?v=1.59';
 import {AXES,ORBIT_RADII,ORBIT_MODEL_RADII} from './solar-mission.js?v=1.82';
-import {buildPlanet,buildAsteroidBelt} from './level3.js?v=1.82';
+import {buildPlanet,buildAsteroidBelt} from './level3.js?v=1.87';
 import {exhibitTable,exhibitLabel} from './exhibit-controls174.js?v=1.74';
 import {BENNU_FILE,HRASCHINA_FILE,loadBennu} from './asteroid-model182.js';
 import {startModelLoading} from './model-loader.js?v=1.54';
@@ -70,7 +71,7 @@ export function buildMiniSystem(engine,earthTextures,sunTex,{onSwitch=()=>{}}={}
   for(const b of bodies){const q=longPlanetPosition(b.key,date);b.anchor.position.set(q.x*b.factor,0,-q.y*b.factor);b.marker.position.set(b.anchor.position.x,-.111,b.anchor.position.z);const a=b.connector.geometry.attributes.position;a.setXYZ(0,b.anchor.position.x,-.111,b.anchor.position.z);a.setXYZ(1,b.anchor.position.x,0,b.anchor.position.z);a.needsUpdate=true;b.connector.geometry.computeBoundingSphere();b.update(date,b.anchor.position.clone().negate().applyAxisAngle(V(0,1,0),table.rotation.y).normalize(),engine.camera.position,season);}
   beltModels[mode].update(date,date);orientBody(sun.surface,'Sun',date);
  }
- setMode(0);return {table,group,bodies,keys,setMode,get mode(){return mode;},update,dispose(){owned.forEach(t=>t.dispose());}};
+ setMode(0);return {table,group,sun,bodies,keys,setMode,get mode(){return mode;},update,dispose(){owned.forEach(t=>t.dispose());}};
 }
 export function buildObjectStations(engine,quiz,loadModels=startModelLoading){
  let alive=true;const abort=new AbortController();
@@ -79,13 +80,22 @@ export function buildObjectStations(engine,quiz,loadModels=startModelLoading){
   const pivot=new THREE.Group();pivot.name=name+' · 3D-Modell';pivot.position.set(-.23,.83,-.11);table.add(pivot);
   const plaque=panel(1.38,.20,[kind,name]);const label=plaque.mesh;label.name=kind+' · '+name;label.rotation.x=-Math.PI/2;label.position.set(-.24,.811,.48);table.add(label);
   plaque.refresh([kind,name],'#e4e5de','#20303b');
+  conceptTarget(engine,label,quizArgs[0],name);
   const status={refresh(message,error){if(error){console.error(name,message);plaque.refresh([kind,name,'Originalmodell fehlt'],'#eee8db','#382c29');}else plaque.refresh([kind,name],'#e4e5de','#20303b');}};
   quiz(table,.78,.40,...quizArgs);
-  return {table,pivot,label,status,meta:{file,name,size,width:1.58,depth:.98,height:.8,miniature:true,groundModel:true,credit:'Originalmodell · Benutzerupload'},update(dt){pivot.rotation.y+=dt*.12;}};
+  const ex={table,pivot,label,status,meta:{file,name,size,width:1.58,depth:.98,height:.8,miniature:true,groundModel:true,credit:'Originalmodell · Benutzerupload'},update(dt){pivot.rotation.y+=dt*.12;},onModelLoaded(gltf){gltf.scene.traverse(o=>{if(o.isMesh)o.raycast=THREE.Mesh.prototype.raycast;});}};
+  const pick=new THREE.Mesh(new THREE.BoxGeometry(Math.min(1.36,size),Math.min(.66,size),Math.min(.94,size)),new THREE.MeshBasicMaterial({visible:false}));pick.position.y=Math.min(.66,size)/2;pivot.add(pick);conceptTarget(engine,pick,quizArgs[0],name);
+  conceptTarget(engine,pivot,quizArgs[0],name);return ex;
  }
  const galaxy=create(STATION_SITES.galaxy,'Milchstrasse',GALAXY_FILE,'Galaxie',1.30,['Galaxie','Was ist eine Galaxie?',['Ein Stern mit seinen Planeten','Eine riesige Ansammlung von Sternen, Gas und Staub','Ein einzelnes Sternbild aus wenigen benachbarten Sternen'],1,'Eine Galaxie enthält sehr viele Sterne; unser Sonnensystem ist nur ein kleiner Teil der Milchstrasse.']);
  // The original finale model already contains the galaxy material and particles.
  galaxy.onModelLoaded=()=>{galaxy.pivot.position.y=1.03;};
+ const black=new THREE.MeshBasicMaterial({color:0x000000,toneMapped:false});
+ const surround=new THREE.Group();surround.name='Milchstrasse · lichtschluckender schwarzer Hintergrund';galaxy.table.add(surround);
+ surround.add(box(2.04,.008,1.24,black,0,.804,0),box(2.04,1.46,.035,black,0,1.54,-.60));
+ for(const side of [-1,1])surround.add(box(.035,.76,1.20,black,side*1.0,1.20,0));
+ // The front is a low black rim; the top is completely open.
+ surround.add(box(2.04,.085,.025,black,0,.855,.61));
  const hraschina=create(STATION_SITES.hraschina,'Hraschina',HRASCHINA_FILE,'Eisenmeteorit',.64,['Meteorit','Weshalb ist Hraschina ein Meteorit?',['Weil das Objekt die Erdoberfläche erreicht hat','Weil es die Sonne zwischen Mars und Jupiter umkreist','Weil es eine Lichtspur in der Atmosphäre war'],0,'Ein Meteorit ist ein Rest eines Weltraumkörpers, der eine Oberfläche erreicht.']);
  const bennu=create(STATION_SITES.bennu,'Bennu',BENNU_FILE,'Asteroid',.64,['Asteroid','Was unterscheidet Bennu von Hraschina?',['Bennu ist ein Körper im Weltraum, Hraschina ein auf der Erde gefundener Meteorit','Bennu ist ein Mond, Hraschina ein Zwergplanet','Bennu ist eine Lichtspur, Hraschina ein Asteroid im All'],0,'Bennu umkreist die Sonne. Hraschina hat die Erdoberfläche erreicht.']);
  const loading=loadModels([galaxy,hraschina],{concurrency:1,decoderWorkers:1});

@@ -2,14 +2,15 @@
 // compression: the real planet separations and model scales are not represented.
 // All point positions, vertex colours and collision morph animation come
 // from the two supplied GLBs. The existing Schwarzschild model is preserved.
+import {buildGalaxyDust} from './galaxy-dust187.js';
 import {THREE} from './engine.js?v=5.25';
 import {sky} from './astro-room.js?v=1.68';
 import {createBlackHoleReward,rewardSkyMaterial} from './black-hole-reward.js?v=1.76';
 import {startModelLoading} from './model-loader.js?v=1.54';
-import {buildCinematic,FLIGHT_SECONDS,GALAXY_REVEAL,GALAXY_OFFSET,preloadLevel,cinematicPose,cinematicOrientation} from './finale-flight177.js?v=1.81';
-import {finalePresentation,COUNTER_SECONDS} from './finale-presentation177.js?v=1.86';
+import {buildCinematic,FLIGHT_SECONDS,GALAXY_REVEAL,GALAXY_OFFSET,preloadLevel,cinematicPose,cinematicOrientation} from './finale-flight177.js?v=1.87';
+import {finalePresentation,COUNTER_SECONDS} from './finale-presentation177.js?v=1.87';
 export {preloadLevel};
-export const INSTRUCTIONS='Schau dir zuerst die einminütige Reise aus dem Sonnensystem an. Fliege dann frei ins Zentrum der Galaxie und zum Ereignishorizont des Schwarzen Lochs. Nach dem fiktiven Zeitsprung beobachtest du die Galaxienkollision. W/S vor und zurück, A/D seitlich, R/F auf und ab, Q/E rollen, Shift beschleunigen.';
+export const INSTRUCTIONS='Schau dir zuerst die einminütige Reise aus dem Sonnensystem an. Fliege dann frei ins Zentrum der Galaxie und zum Ereignishorizont des Schwarzen Lochs. Nach dem Zeitsprung beobachtest du die Galaxienkollision. W/S vor und zurück, A/D seitlich, R/F auf und ab, Q/E rollen, Shift beschleunigen.';
 export const PLACEHOLDER=false;
 export const FINALE_STAGES=Object.freeze([
  {title:'Milchstrasse · frei befliegbare Galaxie',file:'./assets/models/finale/need_some_space.glb',size:1800},
@@ -136,7 +137,7 @@ export function buildLevel(engine,{loadModels=startModelLoading,createCinematic=
   const spec=FINALE_STAGES[index],pivot=new THREE.Group();pivot.name=spec.title;root.add(pivot);pivot.visible=false;
   const ex={index,spec,pivot,loaded:false,failed:false,meta:{name:spec.title,file:spec.file,size:spec.size,lifeSize:true,miniature:true},
    status:{refresh(message,failed){if(failed){ex.failed=true;ex.error=message;}}},
-   onModelLoaded(gltf){if(disposed)return;fitFinaleModel(ex,gltf,sprite);ex.loaded=true;if(phase==='collision'&&index===1)restartCollision();}};
+   onModelLoaded(gltf){if(disposed)return;fitFinaleModel(ex,gltf,sprite);if(index===0)ex.dust=buildGalaxyDust(ex.pivot,ex.originalBounds,sprite);ex.loaded=true;if(phase==='collision'&&index===1)restartCollision();}};
   stageModels.set(index,ex);
  }
  const marker={index:2,spec:{title:'Schwarzes Loch · Orientierungspunkt',file:MARKER_FILE,size:MARKER_VISIBLE_DIAMETER},pivot:new THREE.Group(),loaded:false,failed:false,
@@ -169,7 +170,7 @@ export function buildLevel(engine,{loadModels=startModelLoading,createCinematic=
    reward.reveal();reward.update(0);setTask('Das Schwarze Loch · nähere dich dem Ereignishorizont · '+controls);
   }
   if(phase==='counter'){presentation.startCounter();presentation.updateCounter(0);setTask('Zeitsprung in die Zukunft');}
-  if(phase==='collision'){camera.position.set(0,950,2350);camera.lookAt(CENTER);restartCollision();setTask('Galaxienkollision · Milchstrasse und Andromeda · '+controls);}
+  if(phase==='collision'){camera.position.set(0,720,1800);camera.lookAt(CENTER);restartCollision();setTask('Galaxienkollision · Milchstrasse und Andromeda · '+controls);}
   if(phase==='credits'){task='';engine.setTask(null,'');presentation.startCredits();engine.releaseMouse?.();}
   camera.updateMatrixWorld(true);dome.position.copy(camera.position);
  }
@@ -227,15 +228,15 @@ export function buildLevel(engine,{loadModels=startModelLoading,createCinematic=
   else if(phase==='counter'){presentation.updateCounter(Math.min(elapsed,COUNTER_SECONDS));if(elapsed>=COUNTER_SECONDS+.65)show('collision');}
   else if(phase==='collision'){
    const ex=stageModels.get(1);
-   if(ex.loaded){const duration=ex.clip?.duration??20;collisionWatch+=step;ex.mixer?.update(step);
-    if(collisionWatch>=duration){setTask('Galaxienkollision · weiter frei fliegen · N: Abspann');if(collisionWatch>=duration+14)show('credits');}
+   if(ex.loaded){const duration=ex.clip?.duration??20;collisionWatch+=step*.25;ex.mixer?.update(step*.25);
+    if(collisionWatch>=duration){setTask('Galaxienkollision · weiter frei fliegen · N: Abspann');if(collisionWatch>=duration+3.5)show('credits');}
    }else setTask(ex.failed?'Galaxienkollision nicht verfügbar · N: Abspann':'Galaxienkollision wird geladen …');
   }else if(phase==='credits')presentation.updateCredits(elapsed,Math.min(step,.12));
   dome.position.copy(camera.position);
  });
  engine.setCleanup(()=>{
   disposed=true;document.removeEventListener?.('visibilitychange',visibilityChanged);window.removeEventListener('keydown',keydown);loading?.stop();presentation.dispose();cinematic.dispose();
-  for(const ex of stageModels.values()){ex.mixer?.stopAllAction();if(ex.clip)ex.mixer?.uncacheClip(ex.clip);}
+  for(const ex of stageModels.values()){ex.dust?.dispose();ex.mixer?.stopAllAction();if(ex.clip)ex.mixer?.uncacheClip(ex.clip);}
   sprite.dispose();skyTexture.dispose();portal.forEach(([o,visible])=>o.visible=visible);
   engine.spaceFlight=null;engine.surfaceMovement=null;engine.surfaceJump=null;engine.surfaceAirborne=null;engine.surfaceFrame=null;
   scene.background=old.bg;scene.fog=old.fog;camera.near=old.near;camera.far=old.far;camera.updateProjectionMatrix();

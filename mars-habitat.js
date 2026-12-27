@@ -135,7 +135,7 @@ export function buildMarsHabitat(engine,world,k,notice,objects,makeModel){
  const leverParent=group(root,0,0,12.77-18.83);const lever=buildPressureLever(engine,leverParent,{floor:Y,air,environment:f=>pressureAt(f).toFixed(2)+' kPa',action(){const a=air.togglePressure({inside:lockNow(),worn});if(!a.ok)notice('Druckausgleich',a.reason);}});
  engine.objects.get(lever.root).allowAfterComplete=true;
  const niche=buildSuitNiche(engine,root,Y,SUIT_NICHE);
- const suit=makeModel({name:'Raumanzug',file:'./assets/models/apollo/astronaut.glb',x:SUIT_NICHE.x,z:SUIT_NICHE.z,lifeSize:true,size:1.85,fit:'height',yaw:niche.yaw},{parent:root,position:niche.position,onClick(){if(lockNow()&&!worn){worn=true;suit.pivot.visible=false;notice('Raumanzug','Angezogen. Druckausgleich mit dem roten Hebel.');}}});
+ const suit=makeModel({name:'Raumanzug',file:'./assets/models/meteorites/astronaut_by_jungle_jim.glb',x:SUIT_NICHE.x,z:SUIT_NICHE.z,lifeSize:true,size:1.85,fit:'height',yaw:niche.yaw},{parent:root,position:niche.position,onClick(){if(lockNow()&&!worn){worn=true;suit.pivot.visible=false;notice('Raumanzug','Angezogen. Druckausgleich mit dem roten Hebel.');}}});
  objects.push(suit);engine.objects.get(suit.pivot).allowAfterComplete=true;
  // The suit niche is inside the lock; the empty niche is the removal control.
  engine.register(niche.root,{interactive:true,solid:false,allowAfterComplete:true,hoverHint:'Raumanzug-Nische',onClick(){if(worn&&lockNow()&&air.safeToRemove){worn=false;suit.pivot.visible=true;notice('Raumanzug','Im sicheren Kabinendruck abgelegt.');}else if(worn)notice('Luftschleuse','Erst beide Türen schliessen und belüften.');else if(suit.loaded&&lockNow()){worn=true;suit.pivot.visible=false;}}});

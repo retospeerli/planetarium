@@ -1,7 +1,8 @@
+import {conceptTarget,conceptQuiz,openConcept} from './astronomy-concepts187.js';
 import {buildCometExhibit} from './comet-exhibit183.js';
 import {BENNU_FILE} from './asteroid-model182.js';
 import {tableQuestionButton} from './table-buttons182.js';
-import {buildMiniSystem,buildObjectStations} from './level1-stations182.js?v=1.84';
+import {buildMiniSystem,buildObjectStations} from './level1-stations182.js?v=1.87';
 import {createEarthTextures,EARTH_TEXTURES,EARTH_CLOUDS} from './earth-textures-v168.js';
 import {stationTitle,approachPoint,createStationGuide} from './station-guide184.js';
 import {tableFrame} from './lab-furniture.js?v=1.27';
@@ -12,7 +13,7 @@ import {V,texture,mat,room,panel,button,litMaterial,orientBody,changeDate} from 
 import {EARTH_RADIUS,EARTH_CENTER_Y,SUN_DISPLAY,MOON_DISPLAY,NIGHT_IMAGE,preloadNightImage,nightTexture,softenTerminator,swissParts,installSwissClocks,buildObservationWalls,buildCityPins,buildMoonExhibit,buildTimeConsole} from './level1-exhibit169.js?v=1.79';
 import {exhibitTable as makeTable,exhibitLabel,singleQuiz} from './exhibit-controls174.js?v=1.74';
 import {buildStandingSolarFilter,FILTER} from './solar-filter177.js?v=1.79';
-import {buildDobsonian,buildStarsExhibit,DOBSONIAN_SITE} from './level1-extras178.js?v=1.84';
+import {buildDobsonian,buildStarsExhibit,DOBSONIAN_SITE} from './level1-extras178.js?v=1.87';
 import {createFlightCollision,installJetpack} from './planet-jetpack175.js?v=1.82';
 export const INSTRUCTIONS='Löse die Aufgaben an allen Stationen in beliebiger Reihenfolge. Oben siehst du stets die nächstgelegene noch ungelöste Station. Vier Uhren zeigen die simulierte Ortszeit. Mit dem Jetpack kannst du die Erde aus der Luft betrachten (F: zurück zur Ablage). Nach allen Aufgaben öffnet sich der Ausgang, sobald du dich ihm näherst.';
 export const PLACEHOLDER=false;
@@ -42,6 +43,7 @@ function pictureFrame(parent,x,file,alive){
   const aspect=t.image.width/t.image.height,iw=Math.min(w,h*aspect),ih=iw/aspect;
   const image=new THREE.Mesh(new THREE.PlaneGeometry(iw,ih),new THREE.MeshBasicMaterial({map:t,toneMapped:false}));image.position.z=.021;g.add(image);status.mesh.visible=false;
  },undefined,error=>{if(alive()){status.refresh(['Bild fehlt',file.replace('./','')],'#482b25','#ffe3d6');console.error('Level 1: Bild fehlt oder kann nicht geladen werden:',file,error);}});
+ return g;
 }
 export function buildLevel(engine,{loadModels}={}){
  const {root,restore}=room(engine,8.5,310);engine.interactionReach=1.8;engine.camera.position.set(0,1.7,6.8);engine.yaw=0;engine.pitch=.035;engine.applyView();
@@ -55,12 +57,12 @@ export function buildLevel(engine,{loadModels}={}){
  const earthMat=softenTerminator(litMaterial(earthDay,{earth:true,night}));
  const cloudMat=softenTerminator(litMaterial(earthDay,{cloud:cloudMap,cloudOnly:true}));
  cloudMat.uniforms.alpha.value=.85;
- const globe=meshSphere(R,earthMat),clouds=meshSphere(R*1.007,cloudMat);clouds.renderOrder=1;globe.castShadow=true;earth.add(globe,clouds);const axis=new THREE.Mesh(new THREE.CylinderGeometry(.012,.012,2*R+.64,16),new THREE.MeshBasicMaterial({color:0xef2929,toneMapped:false}));axis.name='Erdachse · rot';axis.raycast=()=>{};earth.add(axis);const pins=buildCityPins(earth);
+ const globe=meshSphere(R,earthMat),clouds=meshSphere(R*1.007,cloudMat);clouds.renderOrder=1;globe.castShadow=true;earth.add(globe,clouds);const axis=new THREE.Mesh(new THREE.CylinderGeometry(.012,.012,2*R+.64,16),new THREE.MeshBasicMaterial({color:0xef2929,toneMapped:false}));axis.name='Erdachse · rot';axis.raycast=()=>{};earth.add(axis);const pins=buildCityPins(earth);conceptTarget(engine,earth,'Tag und Nacht','Erde',4);
  // The Moon is a real textured globe at the same diameter ratio as Earth.
  const moonExhibitMat=new THREE.MeshStandardMaterial({map:moonTex,roughness:.92,metalness:0,emissive:0x666666,emissiveMap:moonTex,emissiveIntensity:.24});
  const moonExhibit=meshSphere(MOON_KM*KM,moonExhibitMat);moonExhibit.name='Mondglobus · gleicher Durchmessermassstab';
  const moonTable=makeTable(engine,-7.56,-6.55,Math.PI/2,3.50,1.34);moonTable.name='Mond · Globus und Fernrohr';
- const moonGroup=buildMoonExhibit(moonTable,moonExhibit,2*MOON_KM*KM);moonGroup.position.x=-.87;
+ const moonGroup=buildMoonExhibit(moonTable,moonExhibit,2*MOON_KM*KM);moonGroup.position.x=-.87;conceptTarget(engine,moonExhibit,'Mond','Erdmond');
  exhibitLabel(moonTable,'MOND · 3’475 km',-.98,.81,.49,1.18,.18);
  // The Sun NEVER orbits Earth in this room. It is a stationary illustrative
  // light source; the Earth's astronomical orientation is expressed in its
@@ -82,7 +84,7 @@ export function buildLevel(engine,{loadModels}={}){
  const setTimeDone=guide.task(timeStation,'Verändere an der Zeitkonsole die Zeit und beobachte die Erdrotation.');
  const filterStation=guide.add('filter',{x:FILTER.x-.7,z:FILTER.z+.7,title:'Sonnenfilter'});
  const setFilterDone=guide.task(filterStation,'Betrachte die Sonne durch den freistehenden Filter.');
- const solar=buildStandingSolarFilter(root,engine,SUN_DISPLAY.radius,sunPos,sunTex,setFilterDone);
+ const solar=buildStandingSolarFilter(root,engine,SUN_DISPLAY.radius,sunPos,sunTex,setFilterDone);conceptTarget(engine,solar.surface,'Sterne – unsere Sonne','Sonne',4);
  const refresh=()=>{setTimeDone();apply();};
  const control=buildTimeConsole(engine,state,refresh,ms=>{state.live=false;changeDate(state,ms);});stationTitle(control.root,'Erdrotation & Ortszeit',{width:3.42});
  const moonStation=stationFor(moonTable);
@@ -91,7 +93,7 @@ export function buildLevel(engine,{loadModels}={}){
  const quizzes=[];
  function questionAt(table,x,z,title,prompt,options,correct,explain,onCorrect){
   const station=stationFor(table),solved=guide.task(station,'Löse das Quiz: '+title+'.');
-  const q=tableQuestionButton(engine,table,{x,y:.805,z,title,action:(source,mark)=>singleQuiz(engine,source,mark,title,prompt,options,correct,explain,()=>{solved();onCorrect?.();})});
+  const q=tableQuestionButton(engine,table,{x,y:.805,z,title,action:(source,mark)=>conceptQuiz(engine,title,source,mark,()=>{solved();onCorrect?.();})});
   quizzes.push(q);return q;
  }
  questionAt(moonTable,-.17,.45,'Mond','Wie gross ist der Mond im Vergleich zur Erde?',['Durchmesser etwa halb so gross wie die Erde','Durchmesser etwa ein Viertel der Erde','Durchmesser etwa ein Zehntel der Erde'],1,'Der Mond hat rund 27 % des Erddurchmessers.');
@@ -100,13 +102,15 @@ export function buildLevel(engine,{loadModels}={}){
  exhibitLabel(earthSign,'ERDE · TAG UND NACHT',-.29,.81,.42,1.65,.18);
  questionAt(earthSign,.89,.40,'Tag und Nacht','Warum wandert die Grenze zwischen Tag und Nacht über die Kontinente?',['Weil sich die Erde um ihre Achse dreht','Weil sich die Erdumlaufbahn innerhalb eines Tages stark verändert','Weil die Sonne ihre Leuchtkraft im Tagesverlauf verändert'],0,'Immer ungefähr eine Hälfte der Erde wird von der Sonne beleuchtet.');
  const miniMat=softenTerminator(litMaterial(earthTextures.get(new Date()),{earth:true,night}));
- const miniEarth=meshSphere(.31,miniMat);miniEarth.name='Erde · wolkenlos · aktuelles Browserdatum';miniEarth.position.set(-.25,1.19,-.12);earthSign.add(miniEarth);
+ const miniEarth=meshSphere(.31,miniMat);miniEarth.name='Erde · wolkenlos · aktuelles Browserdatum';miniEarth.position.set(-.25,1.19,-.12);earthSign.add(miniEarth);conceptTarget(engine,miniEarth,'Tag und Nacht','Erde');
  const miniBase=new THREE.Mesh(new THREE.CylinderGeometry(.23,.26,.055,48),mat(0x46545d,{metalness:.38}));miniBase.position.set(-.25,.828,-.12);earthSign.add(miniBase);
  const table=exhibitTable(engine);
- exhibitLabel(table,'Komet · Hale-Bopp',-.79,.81,.36,1.10,.18);pictureFrame(table,-.75,LEVEL1_ASSETS.comet,()=>alive);
- exhibitLabel(table,'Meteor · 8. Mai 2016',.81,.81,.36,1.12,.18);pictureFrame(table,.75,LEVEL1_ASSETS.meteor,()=>alive);
+ exhibitLabel(table,'Komet · Hale-Bopp',-.79,.81,.36,1.10,.18);const cometPhoto=pictureFrame(table,-.75,LEVEL1_ASSETS.comet,()=>alive);conceptTarget(engine,cometPhoto,'Komet','Hale-Bopp');
+ exhibitLabel(table,'Meteor · 8. Mai 2016',.81,.81,.36,1.12,.18);const meteorPhoto=pictureFrame(table,.75,LEVEL1_ASSETS.meteor,()=>alive);conceptTarget(engine,meteorPhoto,'Meteor','Meteor · 8. Mai 2016');
  const comet=buildCometExhibit(engine,table,{loadModels});
- questionAt(table,0,.36,'Kleinkörper','Was ist eine Sternschnuppe?',['Ein kleiner Asteroid, der Sonnenlicht reflektiert','Eine Lichtspur beim Eintritt eines Körpers in die Erdatmosphäre','Ein Meteorit, der bereits auf der Erde liegt'],1,'Ein Meteoroid erhitzt beim Atmosphäreneintritt seine Umgebung und erzeugt eine leuchtende Spur.');
+ const cometPick=new THREE.Mesh(new THREE.SphereGeometry(.19,16,12),new THREE.MeshBasicMaterial({visible:false}));comet.pivot.add(cometPick);conceptTarget(engine,cometPick,'Komet','67P/Churyumov–Gerasimenko',4);
+ questionAt(table,-.36,.36,'Komet');
+ questionAt(table,.36,.36,'Meteor');
  questionAt(moonTable,1.47,.45,'Fernrohr','Was erkennst du auf dem Apollo-Foto?',['Wolken und Meere aus Wasser','Krater und dunkle erstarrte Lavaebenen','Dunkle Waldgebiete und Gebirge'],1,'Die Mondmeere sind grosse dunkle Basaltebenen.');
  let markStars=()=>{};const stars=buildStarsExhibit(engine,sunTex,()=>markStars());
  markStars=guide.task(stationFor(stars.table),'Löse das Quiz über Sterne und unsere Sonne.');
@@ -114,6 +118,8 @@ export function buildLevel(engine,{loadModels}={}){
  markSwitch=guide.task(stationFor(miniSystem.table),'Schalte beim Sonnensystem auf «Planeten & Bewegung» um.');
  questionAt(miniSystem.table,1.67,2.13,'Sonnensystem','Was gehört zu unserem Sonnensystem?',['Die Sonne, acht Planeten, ihre Monde und weitere kleine Körper','Alle Sterne, die wir am Nachthimmel sehen','Alle Galaxien, die um die Sonne kreisen'],0,'Das Sonnensystem ist die Sonne mit den Körpern, die sie durch ihre Schwerkraft bindet.');
  const objects=buildObjectStations(engine,questionAt,loadModels);
+ conceptTarget(engine,miniSystem.group,'Sonnensystem','Sonnensystem');conceptTarget(engine,miniSystem.sun.surface,'Sterne – unsere Sonne','Sonne');
+ for(const b of miniSystem.bodies)conceptTarget(engine,b.anchor,'Planet',new Map([['Mercury','Merkur'],['Venus','Venus'],['Earth','Erde'],['Mars','Mars'],['Jupiter','Jupiter'],['Saturn','Saturn'],['Uranus','Uranus'],['Neptune','Neptun']]).get(b.key),4);
  function updateMiniEarth(){const actual=new Date();miniMat.uniforms.day.value=earthTextures.get(actual);orientBody(miniEarth,'Earth',actual);miniMat.uniforms.sunDir.value.copy(V(...eclToWorld(ephemeris(actual).sun)).normalize());}
  updateMiniEarth();
  const collision=createFlightCollision({engine,planets:[{anchor:earth,r:R,key:'Earth'},{anchor:moonExhibit,r:MOON_KM*KM,key:'Moon'}],sunObjects:[solar.surface]});
