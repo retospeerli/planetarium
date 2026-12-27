@@ -1,7 +1,7 @@
 // Lunar-only additions: helmet view, vacuum-transfer hatch, pressure-door
 // acoustics and small circular pressure windows. All dimensions are metres.
 import {THREE,box} from './engine.js?v=5.25';
-import {panel} from './astro-room.js?v=1.29';
+import {panel} from './astro-room.js?v=1.68';
 const mat=(color,extra={})=>new THREE.MeshStandardMaterial({color,roughness:.65,...extra});
 
 // A true cut-out in a solid wall, not a painted circular window on top.

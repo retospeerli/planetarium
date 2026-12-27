@@ -1,9 +1,9 @@
 // Level 5: Meteorites and impact geology. Old Mars level is now Level 6.
 import {THREE,box,EYE} from './engine.js?v=5.25';
-import {room,V,mat,panel,question} from './astro-room.js?v=1.63';
+import {room,V,mat,panel,question} from './astro-room.js?v=1.68';
 import {tableFrame,roundedSlab} from './lab-furniture.js?v=1.27';
 import {startModelLoading} from './model-loader.js?v=1.54';
-import {buildImpactWorld} from './impact-world.js?v=1.64';
+import {buildImpactWorld} from './impact-world.js?v=1.68';
 import {createImpactMission,random} from './impact-physics.js?v=1.64';
 export const PLACEHOLDER=false;
 export const INSTRUCTIONS='Untersuche die Meteoriten und Asteroiden. Starte je einen Einschlag auf der Erde und auf dem Mond und anschliessend den Zeitverlauf an beiden Modellen. Beobachte die Unterschiede. Am Fragezeichen neben der Ausgangstür kannst du danach dein Wissen prüfen.';

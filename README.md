@@ -1,4 +1,9 @@
-# Astronomie-Escape-Room V1.67
+# Astronomie-Escape-Room V1.68
+
+## V1.68 – Startfehler preloadEarthImages
+- Dieses kumulative Update enthält die Änderungen von V1.65 bis V1.68, insbesondere alle fünf unveränderten Erdbilder und die Mars-Änderungen von V1.67. Über das bestehende Projekt entpacken und alle Dateien unter ihrem relativen Pfad hochladen/ersetzen. Bestehende GLBs, Videos und andere Dateien, einschliesslich der Originaldatei level7.js des Finales, behalten.
+- Neues, eindeutiges Erdtextur-Modul mit einheitlichem Importpfad. Der Kompatibilitätseinstieg exportiert dieselbe Implementierung. Alle davon abhängigen Module erhalten neue Versionsverweise. Der Hintergrund-Preload kann die Startseite nicht mehr abbrechen; beim Betreten eines Levels mit Erde wird weiterhin auf die fünf Originalbilder gewartet. Bei fehlender oder falscher Datei wird eine konkrete Meldung ausgegeben.
+- Tests: Fehler mit einem simulierten alten Modul ohne Export, Wiederholungsversuch, Teilinitialisierung, gemeinsamer Modulcache, acht lokal vollständig vorhandene Levelmodule, Erdbild-Ladefehler/Retry, saisonale Auswahl, Level-3- und ISS-Darstellung, Mars und Mond-Regressionsprüfungen. Das Original-finalmodul level7.js ist im inkrementellen Test-Arbeitsverzeichnis nicht vorhanden, bleibt auf GitHub unverändert; Level 8 konnte daher lokal nicht importiert werden. Kein Live-Browser-/GitHub-Pages-Test.
 
 ## V1.67 – Massstäbliches Starship, Rover-Werkstatt und Marslandschaft
 - ZIP über V1.66 entpacken und enthaltene Dateien in GitHub am jeweiligen relativen Pfad ersetzen bzw. ergänzen. Alle übrigen GLB-Modelle, Texturen und Videos behalten. Die drei neuen WebP-Dateien unter assets/surface/ sind zwingend. Nach Veröffentlichung Ctrl+F5. Kein Build erforderlich.

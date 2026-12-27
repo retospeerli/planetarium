@@ -3,7 +3,7 @@ import {LUNAR_CRATERS,BONUS_CHEST,SOLAR_SITES,LAUNCH} from './lunar-expedition.j
 // Lunar-only glovebox experiments. These are qualitative simulations, not
 // measured chemistry or spectroscopy of the supplied photogrammetric models.
 import {THREE,box} from './engine.js?v=5.25';
-import {panel} from './astro-room.js?v=1.29';
+import {panel} from './astro-room.js?v=1.68';
 import {showLocalVideo} from './local-video.js?v=1.33';
 import {createFineDustMaterial} from './lunar-dust.js?v=1.39';
 import {createSoftGlove} from './soft-glove.js?v=1.30';

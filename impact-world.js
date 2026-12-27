@@ -1,7 +1,7 @@
 // 3D tabletop impact scenes. No video or baked explosion: live terrain
 // vertices, ballistic fragments and dust update with the simulation clock.
 import {THREE,box} from './engine.js?v=5.25';
-import {V,mat,panel,button} from './astro-room.js?v=1.29';
+import {V,mat,panel,button} from './astro-room.js?v=1.68';
 import {roundedSlab,tableFrame} from './lab-furniture.js?v=1.27';
 import {WORLDS,FIELD_SIZE,IMPACT_R,modelScale,scaledGravity,craterSample,ejectaVelocity,ballistic,IMPACT_END,WEATHER_END,APPROACH_END,shockRadius,random,smooth,clamp} from './impact-physics.js?v=1.64';
 import {makeEarthAtmosphere,makeImpactVegetation,createImpactAudio} from './impact-effects.js?v=1.64';

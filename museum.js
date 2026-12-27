@@ -2,7 +2,7 @@ import {nearestTask,observationTasks} from './task-guidance.js?v=1.29';
 import {tableFrame,roundedSlab} from './lab-furniture.js?v=1.27';
 // Shared museum display machinery. No changes to the original engine.
 import {THREE,box,createDarkLabFloorMaterial} from './engine.js?v=5.25';
-import {mat,panel,button,display,simpleExit} from './astro-room.js?v=1.29';
+import {mat,panel,button,display,simpleExit} from './astro-room.js?v=1.68';
 import {exhibitionLighting,modelStatus,startModelLoading} from './model-loader.js?v=1.15';
 function put(parent,p,x,y,z){p.mesh.position.set(x,y,z);parent.add(p.mesh);return p;}
 export function wallPhoto(root,x,z,file,label){const g=new THREE.Group();g.position.set(x,3.65,z);root.add(g);g.add(box(5.35,4.05,.12,mat(0x26343c)));const t=new THREE.TextureLoader().load(file);t.colorSpace=THREE.SRGBColorSpace;const pic=new THREE.Mesh(new THREE.PlaneGeometry(5.10,3.825),new THREE.MeshBasicMaterial({map:t,toneMapped:false}));pic.position.z=.07;g.add(pic);put(g,panel(5.15,.26,label),0,-2.18,.08);}

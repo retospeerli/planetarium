@@ -1,5 +1,5 @@
 import {THREE,box} from './engine.js?v=5.25';
-import {V,litMaterial,mat} from './astro-room.js?v=1.63';
+import {V,litMaterial,mat} from './astro-room.js?v=1.68';
 import {earthDayState,earthPose,woz,EARTH_DAY_MARKS,EARTH_AXIS_AZIMUTH,EARTH_OBLIQUITY,EARTH_ORBIT_STEP,earthTrack,swissNormal,MODEL_EARTH_DIAMETER} from './earth-day-physics.js?v=1.34';
 import {narratedEarthTime,SOLAR_RESUME} from './earth-day-narration.js?v=1.36';
 import {EARTH_TRACK_X,EARTH_TRACK_Y,EARTH_TRACK_Z} from './level3-layout.js?v=1.34';
@@ -11,7 +11,7 @@ export function buildEarthDayModel(root,images){
  const r=MODEL_EARTH_DIAMETER/2,earth=new THREE.Group();earth.name='Erde · Ø 10 cm';group.add(earth);
  const tilt=new THREE.Group();tilt.quaternion.setFromAxisAngle(V(0,1,0),EARTH_AXIS_AZIMUTH).multiply(new THREE.Quaternion().setFromAxisAngle(V(1,0,0),EARTH_OBLIQUITY));earth.add(tilt);
  const spin=new THREE.Group();tilt.add(spin);
- const material=litMaterial(images.day,{night:images.night,earth:true});
+ const material=litMaterial(images.day,{cloud:images.cloud,earth:true});
  const globe=new THREE.Mesh(new THREE.SphereGeometry(r,64,48),material);spin.add(globe);
  // Coordinates use the equirectangular texture and Three.js SphereGeometry UVs.
  const normal=V(...swissNormal());
@@ -78,7 +78,7 @@ export function buildEarthDayModel(root,images){
    ghost.getObjectByName(referenceRay.name)?.removeFromParent();
    const ghostTilt=ghost.children[0],ghostSpin=ghostTilt.children[0];ghostSpin.rotation.y=pose.spinAngle;
    ghost.traverse(o=>{o.raycast=()=>{};if(!o.isMesh)return;
-    if(o.geometry===globe.geometry){o.material=litMaterial(images.day,{night:images.night,earth:true});o.material.transparent=true;o.material.depthWrite=false;o.material.uniforms.alpha.value=.53;o.material.uniforms.sunDir.value.copy(sun);}
+    if(o.geometry===globe.geometry){o.material=litMaterial(images.day,{cloud:images.cloud,earth:true});o.material.transparent=true;o.material.depthWrite=false;o.material.uniforms.alpha.value=.53;o.material.uniforms.sunDir.value.copy(sun);}
     else{ o.material=o.material.clone();o.material.transparent=true;o.material.opacity=.78;o.material.depthWrite=false; }
    });
    holder.add(ghost);

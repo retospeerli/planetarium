@@ -2,10 +2,10 @@ import {tableFrame,roundedSlab} from './lab-furniture.js?v=1.27';
 // Shared pressure-habitat architecture, furniture, real doors and planetary movement.
 // One unit = metre. The shell is a set of actual wall/roof panels, not a solid cylinder.
 import {THREE,box,EYE,WALK_SPEED} from './engine.js?v=5.25';
-import {panel} from './astro-room.js?v=1.29';
-import {roundWindowWall} from './moon-base.js?v=1.23';
+import {panel} from './astro-room.js?v=1.68';
+import {roundWindowWall} from './moon-base.js?v=1.68';
 import {lunarAirlockState} from './moon-airlock.js?v=1.48';
-import {buildRoundPressureDoor,buildDoorButton,buildPressureLever} from './moon-airlock-hardware.js?v=1.39';
+import {buildRoundPressureDoor,buildDoorButton,buildPressureLever} from './moon-airlock-hardware.js?v=1.68';
 import {createMoonPCScreen} from './moon-pc-screen.js?v=1.33';
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),PI=Math.PI;
 export const BASE=Object.freeze({front:20,back:34,airlock:16,floor:.36,half:9.45,mid:3.15,exit:35.7});

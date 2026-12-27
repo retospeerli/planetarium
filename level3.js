@@ -1,19 +1,19 @@
-import {createEarthTextures} from './earth-textures.js?v=1.63';
+import {createEarthTextures} from './earth-textures-v168.js';
 import {createSolarScopePC} from './solar-scope-pc.js?v=1.59';
 import {deskPlanetRadius,SATURN_DESK,ROW_SUN_DEFAULT_RADIUS,ROW_SUN_TRUE_RADIUS,ROW_SUN_DEFAULT_POSITION,ROW_SUN_TRUE_POSITION,createSunPreview} from './planet-exhibit-scale.js?v=1.59';
 import {nearestTask} from './task-guidance.js?v=1.59';
 import {buildPlanetPodium} from './planet-podium.js?v=1.59';
 import {createPlanetAudio} from './planet-audio.js?v=1.59';
-import {buildEarthDayModel} from './earth-day-model.js?v=1.63';
+import {buildEarthDayModel} from './earth-day-model.js?v=1.68';
 import {tableFrame,roundedSlab} from './lab-furniture.js?v=1.59';
 import {installWallVideo} from './wall-video.js?v=1.59';
 import {EARTH_TRACK_X,EARTH_TRACK_Y,EARTH_TRACK_Z,EARTH_DESK,QUIZ_DESKS,VIDEO_SCREEN,FALL_STATION} from './level3-layout.js?v=1.59';
 import {MODEL_ORBIT_LENGTH} from './earth-day-physics.js?v=1.59';
 import {startModelLoading} from './model-loader.js?v=1.59';
 import {THREE,box} from './engine.js?v=5.25';
-import {PLANET_INFO} from './astro.js?v=1.63';
-import {V,TAU,texture,mat,room,panel,display,button,solarVisual,litMaterial,orientBody} from './astro-room.js?v=1.63';
-import {buildDropChambers} from './drop-experiment.js?v=1.59';
+import {PLANET_INFO} from './astro.js?v=1.65';
+import {V,TAU,texture,mat,room,panel,display,button,solarVisual,litMaterial,orientBody} from './astro-room.js?v=1.68';
+import {buildDropChambers} from './drop-experiment.js?v=1.68';
 import {PLANETS,DAY,SOLAR_MAX,historicalDate,historicalFields,historicalText,validSolarDate,advanceSolar,longPlanetPosition} from './solar-long-ephemeris.js?v=1.59';
 import {RADII,AXES,HALF,HALF_DEPTH,ROW_Z,ROW_Y,SIZE_SCALE,shapeFactors,LINE_X,ORBIT_RADII,ORBIT_MODEL_RADII,ORBIT_CENTER,BELT_RADII,LABEL_START_Z,LABEL_SLOT_Z,labelOrder,createSolarMission,QUIZZES,shuffledOptions,STATION_KEYS,REAL_SPEED,spinSpeed} from './solar-mission.js?v=1.59';
 export {RADII,AXES} from './solar-mission.js?v=1.59';
@@ -27,17 +27,15 @@ function ringGeometry(inner,outer){
 }
 function sphere(r,m){return new THREE.Mesh(new THREE.SphereGeometry(r,64,44),m);}
 function line(points,color,opacity=1){return new THREE.Line(new THREE.BufferGeometry().setFromPoints(points),new THREE.LineBasicMaterial({color,transparent:opacity<1,opacity}));}
-function buildPlanet(parent,key,r,images,{exhibit=false}={}){
+export function buildPlanet(parent,key,r,images,{exhibit=false}={}){
  const anchor=new THREE.Group(),body=new THREE.Group();anchor.name=PLANET_INFO[key].name;anchor.add(body);parent.add(anchor);
  const flat=map=>new THREE.MeshBasicMaterial({map,toneMapped:false});
- const material=key==='Earth'?litMaterial(images.day,{night:images.night,earth:true,earthExhibit:exhibit}):exhibit?flat(images.day):litMaterial(images.day,{night:images.night});
+ const material=key==='Earth'?litMaterial(images.day,{cloud:images.cloud,earth:true,earthExhibit:exhibit}):exhibit?flat(images.day):litMaterial(images.day,{night:images.night});
  if(!exhibit)material.uniforms.earthshine.value=.10;
  const factors=shapeFactors(key),shape=m=>{const o=sphere(r,m);o.geometry.scale(...factors);return o;};
  const mesh=shape(material);body.add(mesh);
- let atmosphere=null,cloudMat=null,ring=null;
+ let atmosphere=null,ring=null;
  if(key==='Venus'){const m=exhibit?flat(images.atmosphere):litMaterial(images.atmosphere);m.transparent=true;m.depthWrite=false;if(!exhibit)m.uniforms.earthshine.value=.10;atmosphere=sphere(r*1.018,m);atmosphere.renderOrder=2;body.add(atmosphere);}
- if(key==='Earth'&&!exhibit){cloudMat=litMaterial(images.day,{cloud:images.cloud,cloudOnly:true});const cloud=shape(cloudMat);cloud.geometry.scale(1.012,1.012,1.012);body.add(cloud);}
- if(key==='Earth'&&exhibit){const clouds=shape(new THREE.MeshBasicMaterial({map:images.cloud,color:0xffffff,opacity:.9,transparent:true,depthWrite:false,toneMapped:false}));clouds.geometry.scale(1.012,1.012,1.012);body.add(clouds);}
  if(key==='Saturn'){ring=new THREE.Mesh(ringGeometry(r*1.24,r*2.32),new THREE.MeshBasicMaterial({map:images.ring,transparent:true,side:THREE.DoubleSide,depthWrite:false,toneMapped:false}));body.add(ring);}
  const axis=line([V(0,-r*1.22,0),V(0,r*1.22,0)],0x8aa4b9,.60);body.add(axis);
  // Visible axes map the actual rotations; the large exhibition has a neutral
@@ -46,7 +44,6 @@ function buildPlanet(parent,key,r,images,{exhibit=false}={}){
   orientBody(body,key,date);
   if(!exhibit||key==='Earth')material.uniforms.sunDir.value.copy(light);
   if(key==='Earth')material.uniforms.day.value=images.seasons.get(seasonDate);
-  if(cloudMat)cloudMat.uniforms.sunDir.value.copy(light);
   if(atmosphere){
    if(!exhibit)atmosphere.material.uniforms.sunDir.value.copy(light);
    const d=exhibit?Math.hypot(viewer.x-anchor.position.x,viewer.z-anchor.position.z)-r:viewer.distanceTo(anchor.getWorldPosition(V()))-r;
@@ -147,7 +144,7 @@ export function buildLevel(engine){
  let orbitClock=+now,spinClock=+now;
  const earthTextures=createEarthTextures({renderer:engine.renderer,initialDate:now,preload:true});
  const images=Object.fromEntries(PLANETS.map(key=>{
-  const info=PLANET_INFO[key];return [key,{day:key==='Earth'?earthTextures.get(now):texture(info.texture),...(key==='Earth'?{seasons:earthTextures,night:texture(info.night),cloud:texture(info.clouds,true)}:{}),...(key==='Venus'?{atmosphere:texture(info.atmosphere)}:{}),...(key==='Saturn'?{ring:texture(info.ring)}:{})}];
+  const info=PLANET_INFO[key];return [key,{day:key==='Earth'?earthTextures.get(now):texture(info.texture),...(key==='Earth'?{seasons:earthTextures,cloud:earthTextures.clouds()}:{}),...(key==='Venus'?{atmosphere:texture(info.atmosphere)}:{}),...(key==='Saturn'?{ring:texture(info.ring)}:{})}];
  }));
  const moonTex=texture('./assets/level3-moon.jpg'),moonModels=[];
  const sunTex=texture('./assets/level3-sun.jpg'),row=new THREE.Group();row.name='Massstäbliche Planetengrössen';root.add(row);
@@ -384,6 +381,6 @@ export function buildLevel(engine){
   if(state.running){orbitClock=Math.min(SOLAR_MAX,orbitClock+dt*state.speed*DAY);spinClock=Math.min(SOLAR_MAX,spinClock+dt*spinSpeed(state.speed)*DAY);state.date=new Date(orbitClock);state.spinDate=new Date(spinClock);layoutOrbit();clock+=dt;if(clock>.18){clock=0;dateDisplay.refresh(historicalText(state.date));}}
  }
  refresh(true);updateTask();planets.forEach(p=>p.update(now,lightDir,engine.camera.position));engine.setUpdate(update);
-  engine.setCleanup(()=>{moonLoading.stop();moonTex.dispose();scopePC.dispose();audio.dispose();earthDemo.dispose();media.dispose();fall.dispose();sunTex.dispose();earthTextures.dispose();Object.entries(images).forEach(([key,o])=>Object.entries(o).forEach(([prop,t])=>{if(t.isTexture&&!(key==='Earth'&&prop==='day'))t.dispose();}));restore();});
+  engine.setCleanup(()=>{moonLoading.stop();moonTex.dispose();scopePC.dispose();audio.dispose();earthDemo.dispose();media.dispose();fall.dispose();sunTex.dispose();earthTextures.dispose();Object.entries(images).forEach(([key,o])=>Object.entries(o).forEach(([prop,t])=>{if(t.isTexture&&!(key==='Earth'&&['day','cloud'].includes(prop)))t.dispose();}));restore();});
  return {scopePC,scopeDesk,media,fall,state,mission,planets,plates,slots,quizTables,orbitGroup,orbiters,asteroidBelt,orbitControl,refresh,update,podium,rowSun,sunPreview,earthDemo};
 }

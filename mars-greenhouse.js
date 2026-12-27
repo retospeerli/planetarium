@@ -1,7 +1,7 @@
 import {THREE} from './engine.js?v=5.25';
 import {V,PI} from './mars-render.js?v=1.67';
 import {lunarAirlockState} from './moon-airlock.js?v=1.48';
-import {buildDoorButton,buildPressureLever} from './moon-airlock-hardware.js?v=1.45';
+import {buildDoorButton,buildPressureLever} from './moon-airlock-hardware.js?v=1.68';
 import {pressureAt} from './mars-atmosphere.js?v=1.46';
 // Surface paint: the label is part of the existing lintel's outward
 // face material (no plate, post, separate board or collision).

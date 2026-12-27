@@ -1,17 +1,17 @@
-import {createEarthTextures,EARTH_TEXTURES} from './earth-textures.js?v=1.63';
+import {createEarthTextures,EARTH_TEXTURES,EARTH_CLOUDS} from './earth-textures-v168.js';
 import {nearestTask,observationTasks} from './task-guidance.js?v=1.29';
 import {tableFrame,roundedSlab} from './lab-furniture.js?v=1.27';
 import {installWallVideo} from './wall-video.js?v=1.25';
 import {THREE,box} from './engine.js?v=5.25';
 import {ephemeris,EARTH_KM,MOON_KM,eclToWorld,advance,moonFraction,MAX_DATE} from './ephemeris.js';
-import {V,TAU,texture,mat,room,panel,display,button,solarVisual,litMaterial,orientBody,dateText,dateDialog,changeDate} from './astro-room.js?v=1.63';
+import {V,TAU,texture,mat,room,panel,display,button,solarVisual,litMaterial,orientBody,dateText,dateDialog,changeDate} from './astro-room.js?v=1.68';
 export const INSTRUCTIONS='Erkunde die fünf Beobachtungsstationen in beliebiger Reihenfolge. Die Anzeige oben zeigt dir die nächste Aufgabe in deiner Nähe. Danach öffnest du die Tür mit dem Schalter.';
 export const PLACEHOLDER=false;
 const R=1.45,KM=R/EARTH_KM,DAY=864e5,HOUR=36e5;
 function meshSphere(r,m){return new THREE.Mesh(new THREE.SphereGeometry(r,128,96),m);}
 // Ausschliesslich die vorgeschriebenen Texturen; keine Ersatzkarten.
 export const LEVEL1_ASSETS=Object.freeze({
- day:EARTH_TEXTURES.winter,clouds:'./assets/level3-clouds.jpg',night:'./assets/earth_night.webp',
+ day:EARTH_TEXTURES.winter,clouds:EARTH_CLOUDS,
  moon:'./assets/level3-moon.jpg',sun:'./assets/level3-sun.jpg',
  bennu:'./assets/models/Asteroid 101955 Bennu.stl',comet:'./assets/kometen.jpg',meteor:'./assets/meteor.jpg'
 });
@@ -66,13 +66,11 @@ export function buildLevel(engine){
  const earthCenter=V(0,4.65,0);const state={date:new Date(),running:true,speed:1/24,filter:false};
  let alive=true;const abort=new AbortController();
  const earthTextures=createEarthTextures({renderer:engine.renderer,initialDate:state.date,preload:true});
- const earthDay=earthTextures.get(state.date),earthNight=texture(LEVEL1_ASSETS.night),cloudMap=texture(LEVEL1_ASSETS.clouds,true),moonTex=texture(LEVEL1_ASSETS.moon),sunTex=texture(LEVEL1_ASSETS.sun);
- for(const t of [earthDay,earthNight,cloudMap,moonTex,sunTex]){t.anisotropy=Math.min(16,engine.renderer.capabilities.getMaxAnisotropy());t.wrapS=THREE.RepeatWrapping;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;}
+ const earthDay=earthTextures.get(state.date),cloudMap=earthTextures.clouds(),moonTex=texture(LEVEL1_ASSETS.moon),sunTex=texture(LEVEL1_ASSETS.sun);
+ for(const t of [earthDay,cloudMap,moonTex,sunTex]){t.anisotropy=Math.min(16,engine.renderer.capabilities.getMaxAnisotropy());t.wrapS=THREE.RepeatWrapping;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;}
  const earth=new THREE.Group();earth.name='Erde';earth.position.copy(earthCenter);root.add(earth);
- const earthMat=litMaterial(earthDay,{night:earthNight,earth:true});
+ const earthMat=litMaterial(earthDay,{earth:true});
  const cloudMat=litMaterial(earthDay,{cloud:cloudMap,cloudOnly:true});
- // JPG hat keinen Alphakanal: die Graustufen entsprechen dem Alpha-Kanal der Original-PNG.
- cloudMat.fragmentShader=cloudMat.fragmentShader.replace('texture2D(cloud,vUv).a','texture2D(cloud,vUv).r');
  cloudMat.uniforms.alpha.value=.85;
  const globe=meshSphere(R,earthMat),clouds=meshSphere(R*1.007,cloudMat);clouds.renderOrder=1;earth.add(globe,clouds);
  const moonMat=litMaterial(moonTex),moon=meshSphere(MOON_KM*KM,moonMat);root.add(moon);moon.name='Mond';moon.layers.enable(1);
@@ -118,5 +116,5 @@ export function buildLevel(engine){
  function renderScope(){const old=engine.renderer.getRenderTarget(),visible=scopeScreen.visible,filter=solar.root.visible;scopeScreen.visible=false;solar.root.visible=false;try{engine.renderer.setRenderTarget(rt);engine.renderer.render(engine.scene,scopeCam);}finally{engine.renderer.setRenderTarget(old);scopeScreen.visible=visible;solar.root.visible=filter;}}
  engine.setTaskProvider(p=>{observations.update();return nearestTask(p,observations.tasks,"Zum Ausgang gehen und die Tür öffnen.");});
  apply();engine.setUpdate(dt=>{if(state.running){state.date=advance(state.date,dt,state.speed);if(+state.date>=MAX_DATE)state.running=false;apply();}elapsed+=dt;if(dirtyScope&&elapsed>.10){elapsed=0;dirtyScope=false;renderScope();}});
- engine.setCleanup(()=>{media.dispose();alive=false;abort.abort();rt.dispose();earthTextures.dispose();[earthNight,cloudMap,moonTex,sunTex].forEach(t=>t.dispose());restore();});
+ engine.setCleanup(()=>{media.dispose();alive=false;abort.abort();rt.dispose();earthTextures.dispose();[moonTex,sunTex].forEach(t=>t.dispose());restore();});
 }

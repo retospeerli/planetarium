@@ -3,8 +3,8 @@ import {THREE,EYE} from './engine.js?v=5.25';
 import {FLOOR,CEILING,LOCK,SUIT_NICHE,ROOMS,MARS_WORKBENCH,indoors,inLock,inRamp,roomAt,floorAt} from './mars-layout.js?v=1.67';
 import {V,PI,ease} from './mars-render.js?v=1.61';
 import {lunarAirlockState} from './moon-airlock.js?v=1.48';
-import {buildRoundPressureDoor,buildDoorButton,buildPressureLever} from './moon-airlock-hardware.js?v=1.45';
-import {buildSuitNiche,createVisor,createPressureSound,createVentSound} from './moon-base.js?v=1.62';
+import {buildRoundPressureDoor,buildDoorButton,buildPressureLever} from './moon-airlock-hardware.js?v=1.68';
+import {buildSuitNiche,createVisor,createPressureSound,createVentSound} from './moon-base.js?v=1.68';
 const Y=FLOOR,H=CEILING;
 export function buildMarsHabitat(engine,world,k,notice,objects,makeModel){
  const {mat,mesh,b,slab,cyl,ring,rod,tube,group,collider,aabb,bolt,light,screen,table,keyboard,chair}=k;

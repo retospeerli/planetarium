@@ -1,10 +1,10 @@
-import {createEarthTextures} from './earth-textures.js?v=1.63';
+import {createEarthTextures} from './earth-textures-v168.js';
 import {nearestTask} from './task-guidance.js?v=1.29';
 import {tableFrame,roundedSlab} from './lab-furniture.js?v=1.27';
 // Level 0: Steuerungstutorial und exakt sechs Lernziel-Tische.
 import {THREE,TABLE,box} from './engine.js?v=5.25';
-import {mat,texture,V,litMaterial} from './astro-room.js?v=1.63';
-import {hall} from './museum.js?v=1.29';
+import {mat,texture,V,litMaterial} from './astro-room.js?v=1.68';
+import {hall} from './museum.js?v=1.68';
 import {ALL_EXHIBITS} from './exhibits.js?v=1.09';
 import {exhibitionLighting,startModelLoading,modelStatus,fitModel,disposeModel,THREE_ADDONS} from './model-loader.js?v=1.15';
 import {createTutorialSequence} from './puzzle.js?v=1.07';
@@ -55,12 +55,12 @@ export const TABLE_MODELS=Object.freeze([
 ]);
 export const BENNU_FILE='./assets/models/Asteroid 101955 Bennu.stl';
 export const COMET_FILE='./assets/komet.jpg'; // optional: bei Fehlen sichtbarer Hinweis auf der Bildtafel
-const SUN='./textures/level3-sun.jpg', NIGHT='./assets/earth_night.webp', MOON='./textures/level3-moon.jpg';
+const SUN='./textures/level3-sun.jpg', MOON='./textures/level3-moon.jpg';
 export const ROOM_HALF=10, TOP=.8;
 const WIDTH=4.8, DEPTH=1.02;
 function sphere(parent,r,x,y,z,material){const m=new THREE.Mesh(new THREE.SphereGeometry(r,64,48),material);m.position.set(x,y,z);parent.add(m);return m;}
 function sunSphere(parent,r,x,y,z){return sphere(parent,r,x,y,z,new THREE.MeshBasicMaterial({map:texture(SUN),toneMapped:false}));}
-function earthSphere(parent,r,x,y,z,sun,tilt,earthMap){const m=sphere(parent,r,x,y,z,litMaterial(earthMap,{night:texture(NIGHT),earth:true}));m.rotation.z=tilt*Math.PI/180;illuminate(m,sun);return m;}
+function earthSphere(parent,r,x,y,z,sun,tilt,earthMap,cloudMap){const m=sphere(parent,r,x,y,z,litMaterial(earthMap,{cloud:cloudMap,earth:true}));m.rotation.z=tilt*Math.PI/180;illuminate(m,sun);return m;}
 function illuminate(body,sun){body.updateWorldMatrix(true,false);sun.updateWorldMatrix(true,false);body.material.uniforms.sunDir.value.copy(sun.getWorldPosition(V()).sub(body.getWorldPosition(V())).normalize());}
 function saturnRing(radius){const geo=new THREE.RingGeometry(radius*1.24,radius*2.32,128,8),pos=geo.attributes.position,uv=geo.attributes.uv;for(let i=0;i<pos.count;i++)uv.setXY(i,(Math.hypot(pos.getX(i),pos.getY(i))-radius*1.24)/(radius*1.08),.5);uv.needsUpdate=true;geo.rotateX(-Math.PI/2);return new THREE.Mesh(geo,new THREE.MeshStandardMaterial({map:texture('./textures/saturn_ring.webp'),transparent:true,side:THREE.DoubleSide,depthWrite:false,roughness:1}));}
 // Wortumbruch statt horizontalem Stauchen: 4 lange Lernziele bleiben auf der 3D-Tafel lesbar.
@@ -149,7 +149,7 @@ function installTutorial(engine,sequence,onFinished){
 }
 
 export function buildLevel(engine){
- const earthTextures=createEarthTextures({renderer:engine.renderer}),earthMap=earthTextures.get();
+ const earthTextures=createEarthTextures({renderer:engine.renderer}),earthMap=earthTextures.get(),cloudMap=earthTextures.clouds();
  const root=new THREE.Group();engine.add(root,{solid:false});const restore=hall(engine,ROOM_HALF,root),restoreLighting=exhibitionLighting(engine,root);
  engine.setMainTableVisible(true);engine.interactionReach=1.8;engine.camera.position.set(0,1.7,2.65);engine.pitch=-.25;engine.yaw=0;engine.applyView();engine.sign.draw('ASTRONOMIE · AUSSTELLUNG');
  const sequence=createTutorialSequence(TUTORIAL_TASKS.length,LEARNING_GOALS.length),boards=[],objects=[];
@@ -172,12 +172,12 @@ export function buildLevel(engine){
   for(const x of [-WIDTH*.36,WIDTH*.36])g.add(box(.037,.56,.055,mat(0x657784,{metalness:.5}),x,TOP+.28,-.45));
   boardAt(g,i);
   if(i===0){
-   const s=sunSphere(g,.225,-1.66,TOP+.225,0);earthSphere(g,.225,-.59,TOP+.225,0,s,23.5,earthMap);
+   const s=sunSphere(g,.225,-1.66,TOP+.225,0);earthSphere(g,.225,-.59,TOP+.225,0,s,23.5,earthMap,cloudMap);
    const ex=exhibit(g,{name:'Bennu (101955)',file:BENNU_FILE,credit:'STL · Asteroid Bennu'},.50);void loadBennu(ex);cometFrame(g);
   }else if(i===1){
    // Schematisches Modell; Erdachse 23.5° zur Vertikalen, Mond relativ beleuchtet.
    const s=sunSphere(g,.15,-1.22,TOP+.15,0);const light=new THREE.PointLight(0xfff5e5,1.2,2);s.add(light);
-   const e=earthSphere(g,.225,.10,TOP+.225,0,s,23.5,earthMap);
+   const e=earthSphere(g,.225,.10,TOP+.225,0,s,23.5,earthMap,cloudMap);
    const axis=new THREE.Line(new THREE.BufferGeometry().setFromPoints([V(0,-.30,0),V(0,.30,0)]),new THREE.LineBasicMaterial({color:0xcbeeff}));e.add(axis);
    const m=sphere(g,.225*.273,1.05,TOP+.225,.10,litMaterial(texture(MOON)));illuminate(m,s);
   }else if(i===2){

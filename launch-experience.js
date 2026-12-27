@@ -3,7 +3,7 @@
 // Metres throughout: uploaded Saturn V is 363 ft (110.6424 m) high, not a miniature.
 import {THREE,EYE} from './engine.js?v=5.25';
 import {startModelLoading} from './model-loader.js?v=1.15';
-import {installPlanetPhysics} from './habitat-base.js?v=1.56';
+import {installPlanetPhysics} from './habitat-base.js?v=1.68';
 import {createKennedyNarration} from './moon-audio.js?v=1.53';
 import {createMarsKit,V,PI} from './mars-render.js?v=1.62';
 import {createKennedyMaterials,buildKennedyLandscape} from './kennedy-landscape.js?v=1.62';

@@ -1,5 +1,5 @@
-import {createEarthTextures} from './earth-textures.js?v=1.65';
-import {litMaterial} from './astro-room.js?v=1.65';
+import {createEarthTextures} from './earth-textures-v168.js';
+import {litMaterial} from './astro-room.js?v=1.68';
 // Lunar/Martian landscape environments. One Three.js unit = one metre.
 // Near the exhibits the ground is almost level, while real 3-D relief continues
 // far beyond the invisible circular walk boundary. No room walls or ceiling.
