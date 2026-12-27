@@ -17,6 +17,7 @@ export const fragmentShader=`
 uniform float uTime;
 uniform vec3 uCenter;
 uniform float uRadius;
+uniform bool uEmbedded;
 varying vec3 vWorldPosition;
 ${common}
 const float RS=.105;
@@ -83,14 +84,22 @@ void main(){
   float impact=length(cross(origin,ray));
   float blend=1.-smoothstep(.88,.999,impact);
   if(c<0.0)blend=1.;
-  gl_FragColor=vec4(mix(starColor(ray),color,blend),1.0);
+  if(uEmbedded){
+    // Composite onto the actual galaxy instead of replacing its whole
+    // central region with a circular patch of the background sky.
+    float lens=(1.-smoothstep(.16,.95,impact))*.80;
+    if(c<0.0&&b>0.0)lens*=1.-smoothstep(0.,.8,b);
+    float alpha=captured||!escaped?1.:max(1.-trans,lens);
+    gl_FragColor=vec4(color,clamp(alpha,0.,1.));
+  }else gl_FragColor=vec4(mix(starColor(ray),color,blend),1.0);
   #include <colorspace_fragment>
 }`;
 
-export function createBlackHoleReward({radius=3.2,position=new THREE.Vector3(0,4.5,0),skyTexture}={}){
+export function createBlackHoleReward({radius=3.2,position=new THREE.Vector3(0,4.5,0),skyTexture,embedded=false}={}){
   if(!skyTexture)throw new Error('Black Hole Reward: Sterntextur fehlt');
-  const material=new THREE.ShaderMaterial({vertexShader,fragmentShader,uniforms:{uTime:{value:0},uCenter:{value:position.clone()},uRadius:{value:radius},uSky:{value:skyTexture}},side:THREE.BackSide,depthWrite:true,toneMapped:false});
+  const material=new THREE.ShaderMaterial({vertexShader,fragmentShader,uniforms:{uTime:{value:0},uCenter:{value:position.clone()},uRadius:{value:radius},uSky:{value:skyTexture},uEmbedded:{value:embedded}},side:THREE.BackSide,transparent:embedded,depthWrite:!embedded,toneMapped:false});
   const mesh=new THREE.Mesh(new THREE.SphereGeometry(radius,64,48),material);
+  if(embedded)mesh.renderOrder=2;
   mesh.name='Schwarzes Loch · animiertes Anschauungsmodell';mesh.position.copy(position);mesh.visible=false;mesh.raycast=()=>{};
   return {mesh,reveal(){mesh.visible=true;},update(elapsed){if(mesh.visible){material.uniforms.uTime.value=elapsed;mesh.getWorldPosition(material.uniforms.uCenter.value);}}};
 }

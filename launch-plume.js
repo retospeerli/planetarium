@@ -8,7 +8,7 @@ export function launchStateAt(t){
   thrust:fire?Math.min(1,.32+(t-IGNITION_SECONDS)*.10):0};
 }
 const maxParticles=740,TAU=Math.PI*2;
-export function createLaunchPlume(root,rocket,{starship=false,mountY=2.68}={}){
+export function createLaunchPlume(root,rocket,{starship=false,shuttle=false,falcon=false,mountY=2.68}={}){
  const atlas=typeof document!=='undefined'&&typeof document.createElementNS==='function'?new THREE.TextureLoader().load('./assets/kennedy/launch-smoke162.webp'):new THREE.Texture();
  atlas.colorSpace=THREE.SRGBColorSpace;atlas.anisotropy=4;
  const geom=new THREE.InstancedBufferGeometry(),quad=new THREE.PlaneGeometry(1,1);
@@ -57,6 +57,8 @@ export function createLaunchPlume(root,rocket,{starship=false,mountY=2.68}={}){
  // the others, so the plume has a white central core and a turbulent skirt.
  const addJet=(x,z,width,len)=>{for(let i=0;i<3;i++){const m=new THREE.Mesh(new THREE.PlaneGeometry(width,len),flameMaterial);m.rotation.y=i*Math.PI/3;m.position.set(x,-len*.5,z);m.renderOrder=3;fire.add(m);}};
  if(starship){addJet(0,0,11.8,30);for(let i=0;i<7;i++){const a=i*TAU/7;addJet(3.1*Math.cos(a),3.1*Math.sin(a),4.4,22+3*Math.sin(i*2));}}
+ else if(falcon){addJet(0,0,4.8,20);for(let i=0;i<8;i++){const a=i*TAU/8;addJet(1.45*Math.cos(a),1.45*Math.sin(a),1.7,13+2*Math.sin(i*2));}}
+ else if(shuttle){addJet(-7.1,-7.8,5.0,27);addJet(-7.1,7.8,5.0,27);addJet(5.6,0,4.1,21);}
  else {addJet(-6.1,0,7.2,26);addJet(0,0,8.0,22);addJet(6.1,0,7.2,26);}
  const glow=new THREE.PointLight(0xffa444,0,100,2);root.add(glow);
  let particles=[],seed=0x162beef,budgetGround=0,budgetTrail=0;
@@ -66,8 +68,8 @@ export function createLaunchPlume(root,rocket,{starship=false,mountY=2.68}={}){
   const trail=kind==='trail',a=rand()*TAU,r=rand(),s=rand()<.5?-1:1;
   let x,y,z,vx,vy,vz,size;
   if(trail){
-   const nozzle=starship?4.7:6.4;
-   x=Math.cos(a)*r*nozzle;z=Math.sin(a)*r*(starship?4.7:2.8);
+   const nozzle=starship?4.7:shuttle?8.3:falcon?2.1:6.4;
+   x=Math.cos(a)*r*nozzle;z=Math.sin(a)*r*(starship?4.7:shuttle?8.2:falcon?2.1:2.8);
    y=Math.max(2.2,mountY+height-(starship?16:13)-rand()*5);
    vx=(rand()-.42)*4;vy=-4-rand()*10;vz=(rand()-.5)*3;size=5.5+rand()*3.5;
   }else{

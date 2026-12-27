@@ -8,7 +8,7 @@ import {createKennedyNarration} from './moon-audio.js?v=1.53';
 import {createMarsKit,V,PI} from './mars-render.js?v=1.62';
 import {createKennedyMaterials,buildKennedyLandscape} from './kennedy-landscape.js?v=1.62';
 import {detailKennedyStructures,detailModernLaunchStructures,batchKennedyStatics} from './kennedy-structures.js?v=1.62';
-import {createLaunchPlume,launchStateAt,LAUNCH_END_SECONDS} from './launch-plume.js?v=1.73';
+import {createLaunchPlume,launchStateAt,LAUNCH_END_SECONDS} from './launch-plume.js?v=1.76';
 import {createLaunchSound,createArtemisLaunchSound} from './launch-sound.js?v=1.64';
 export const RIDE_SECONDS=30, SATURN_HEIGHT=363*.3048, ROCKET_FILE='./assets/models/apollo/saturn_v_-_nasa.glb';
 // NASA nominal height, including the launch escape system. One scene unit = 1 m.
@@ -20,17 +20,19 @@ export const SLS_HEIGHT=98.2,SLS_FILE="./assets/models/orbit/nasa_artemis_ii_spa
 // Use the nominal 120 m stacked configuration, not a current flight replica.
 export const STARSHIP_HEIGHT=124.4,STARSHIP_FILE='./assets/models/starship/starship_rocket_by_space_x.glb';
 export const SHUTTLE_HEIGHT=56.1,SHUTTLE_FILE='./assets/models/shuttle/space_shuttle.glb';
+// The supplied combined model is split at original mesh boundaries, then normalised in metres.
+export const FALCON_HEIGHT=70,FALCON_FILE='./assets/models/falcon9/falcon_9__launching_pad.glb',FALCON_MOUNT=3.7213862303831466;
 const START=.20,PLATFORM=2.5;
 const clamp=THREE.MathUtils.clamp;
 export function ridePosition(t){const f=clamp(t/RIDE_SECONDS,0,1),u=f*f*(3-2*f);return V(82*(1-u)+10*u,0,188*(1-u)+23*u);}
 export function buildSaturnTransfer(engine,onBoard,{loadModels=startModelLoading,variant="saturn",destination="mars",createNarration=createKennedyNarration}={}){
- const starship=variant==="starship",sls=variant==="sls",shuttle=variant==="shuttle",modern=starship||sls||shuttle;
- const rocketName=starship?"Starship / Super Heavy":sls?"SLS / Artemis II":shuttle?"Space Shuttle":"Saturn V",rocketFile=starship?STARSHIP_FILE:sls?SLS_FILE:shuttle?SHUTTLE_FILE:ROCKET_FILE,rocketHeight=starship?STARSHIP_HEIGHT:sls?SLS_HEIGHT:shuttle?SHUTTLE_HEIGHT:SATURN_HEIGHT;
- const mountY=starship?16:PLATFORM+.18;
+ const starship=variant==="starship",sls=variant==="sls",shuttle=variant==="shuttle",falcon=variant==="falcon",modern=starship||sls||shuttle||falcon;
+ const rocketName=starship?"Starship / Super Heavy":sls?"SLS / Artemis II":shuttle?"Space Shuttle":falcon?"Falcon 9":"Saturn V",rocketFile=starship?STARSHIP_FILE:sls?SLS_FILE:shuttle?SHUTTLE_FILE:falcon?FALCON_FILE:ROCKET_FILE,rocketHeight=starship?STARSHIP_HEIGHT:sls?SLS_HEIGHT:shuttle?SHUTTLE_HEIGHT:falcon?FALCON_HEIGHT:SATURN_HEIGHT;
+ const mountY=starship?16:falcon?FALCON_MOUNT:PLATFORM+.18;
  const eyeHeight=modern?EYE:SATURN_EYE_HEIGHT,bodyHeight=modern?EYE+.12:SATURN_PLAYER_HEIGHT;
  const narration=modern?null:createNarration(engine.audio?.ctx);
  let audioWait=0;
- const LIFT_X=starship?22:shuttle?20:modern?17:14,LIFT_Z=0,TOP=starship?mountY+104*STARSHIP_HEIGHT/120:shuttle?34.0:modern?89.5:103.0;
+ const LIFT_X=starship?22:shuttle?20:falcon?21:modern?17:14,LIFT_Z=0,TOP=starship?mountY+104*STARSHIP_HEIGHT/120:shuttle?34.0:falcon?mountY+60:modern?89.5:103.0;
  engine.setPlanetariumMode(true);engine.setMainTableVisible(false);engine.portalParts.forEach(({object})=>object.visible=false);engine.interactionReach=2.4;
  const scene=engine.scene,old={bg:scene.background,fog:scene.fog,far:engine.camera.far,a:engine.ambientLight.intensity,m:engine.mainLight.intensity,f:engine.fillLight.intensity};
  engine.camera.far=1800;engine.camera.updateProjectionMatrix();engine.ambientLight.intensity=engine.mainLight.intensity=engine.fillLight.intensity=0;
@@ -42,7 +44,8 @@ export function buildSaturnTransfer(engine,onBoard,{loadModels=startModelLoading
  const w=M(0xf2e9d5,{roughness:.69});
  const hemi=new THREE.HemisphereLight(0xdceeff,0x8e8870,1.12),sun=new THREE.DirectionalLight(0xfff4da,2.70);sun.position.set(-135,170,75);sun.target.position.set(0,40,0);root.add(hemi,sun,sun.target);
  sun.castShadow=true;Object.assign(sun.shadow.camera,{left:-85,right:85,top:105,bottom:-85,near:1,far:430});sun.shadow.camera.updateProjectionMatrix();sun.shadow.mapSize.set(4096,4096);sun.shadow.normalBias=.06;
- const start=ridePosition(0),end=ridePosition(30);
+ const ride=t=>{if(!falcon)return ridePosition(t);const f=clamp(t/RIDE_SECONDS,0,1),u=f*f*(3-2*f);return V(82*(1-u)+20.5*u,0,188*(1-u)+16*u);};
+ const start=ride(0),end=ride(RIDE_SECONDS);
  // The detailed material/terrain standard is shared by all three sites.
  // Each rocket retains its own tower and mount geometry.
  const landscape=buildKennedyLandscape(engine,root,sun,historical);
@@ -67,20 +70,20 @@ export function buildSaturnTransfer(engine,onBoard,{loadModels=startModelLoading
   // Cryogenic feed lines and adjacent utility vessel bank.
   for(const s of [-1,1]){rod(root,V(7.5,1,s*5),V(7.5,13.8,s*5),.28,steel);rod(root,V(7.5,1,s*5),V(34,1,s*5),.24,steel);}
   for(let i=0;i<4;i++){const x=-31-i*5.4,z=-22;cyl(root,2.15,7.6,steel,x,4.25,z);mesh(root,new THREE.SphereGeometry(2.15,28,14),steel,x,7.9,z);b(root,4.5,.4,4.5,foundation,x,.2,z);rod(root,V(x,1,z),V(x,-.01,z+6),.18,black);}
- }else{
+ }else if(!falcon){
  // Mobile launcher: heavy steel deck, exhaust opening and supports.
  for(const x of [-9,9]){b(root,4.7,PLATFORM,18.6,dark,x,PLATFORM/2,0);b(root,5.1,.22,19.4,galv,x,PLATFORM+.09,0);}
  for(const z of [-9.2,9.2]){b(root,17.6,PLATFORM,3.5,dark,0,PLATFORM/2,z);b(root,18,.22,3.7,galv,0,PLATFORM+.09,z);}
  for(const x of [-7.4,7.4])for(const z of [-7.4,7.4]){b(root,1.3,2.45,1.8,galv,x,1.22,z);b(root,2.0,.18,2.1,dark,x,.12,z);}
  for(let x=-9;x<=9;x+=1.5){b(root,.08,.20,.12,red,x,PLATFORM+.2,10.8);}
  }
- const rocket=group(root,0,mountY,0);
+ const rocket=group(root,0,mountY,0),padAnchor=group(root);rocket.name=rocketName;padAnchor.name="Originale Falcon-9-Startrampe";
  let phase='loading',error='',elapsed=0,disembarkT=0,disembarkFrom=null,liftHeight=START,liftFrom=START,liftTo=TOP,liftT=0;
- const ex={pivot:rocket,meta:{name:rocketName,file:rocketFile,lifeSize:true,fit:'height',size:rocketHeight,groundModel:true,rotateY:shuttle?-PI/2:0},status:{refresh(msg,failed){if(failed){error=msg;phase='error';}}},onModelLoaded(){phase='ride';}};
+ const ex={pivot:rocket,meta:{name:rocketName,file:rocketFile,lifeSize:true,fit:'height',size:rocketHeight,groundModel:true,rotateY:shuttle?-PI/2:0,...(falcon?{worldScale:1}:{})},status:{refresh(msg,failed){if(failed){error=msg;phase='error';}}},onModelLoaded(gltf){if(falcon){const flight=gltf.scene.getObjectByName('Falcon9_Rocket'),pad=gltf.scene.getObjectByName('Falcon9_LaunchPad');if(!flight||!pad)throw Error('Falcon 9: getrennte Flug- und Rampengruppen fehlen');rocket.add(flight);flight.position.set(0,0,0);padAnchor.add(pad);ex.modelHolder.removeFromParent();}phase='ride';}};
  const loading=loadModels([ex]);
  // Single red launch umbilical tower, open steel sections, landings, ladder
  // rails, cable trays and articulated service arms based on the Apollo era.
- const tx=LIFT_X,tw=starship?9.0:7.1,td=starship?9.0:7.7,th=starship?145:shuttle?68:modern?113:116;
+ const tx=LIFT_X,tw=starship?9.0:falcon?3.8:7.1,td=starship?9.0:falcon?3.8:7.7,th=starship?145:shuttle?68:falcon?TOP+3:modern?113:116;
  const tower=group(root,tx,0,LIFT_Z);
  for(const x of [-tw/2,tw/2])for(const z of [-td/2,td/2]){
   b(tower,.46,th,.46,red,x,th/2,z);b(tower,1.2,.25,1.2,galv,x,.13,z);
@@ -94,7 +97,7 @@ export function buildSaturnTransfer(engine,onBoard,{loadModels=startModelLoading
    }
    b(tower,.60,.55,.60,redDark,s*tw/2,y,td/2);
   }
-  if(y%12===4){
+  if(!falcon&&y%12===4){
    // Ring-shaped floor around the central elevator shaft.
    for(const z of [-2.8,2.8])b(tower,tw+.4,.16,1.7,galv,0,y,z);
    for(const x of [-2.8,2.8])b(tower,1.65,.16,4.0,galv,x,y,0);
@@ -102,7 +105,7 @@ export function buildSaturnTransfer(engine,onBoard,{loadModels=startModelLoading
    const lm=M(0xf7ecd1,{emissive:0xffe5b7,emissiveIntensity:.8});b(tower,.28,.13,.15,lm,-tw/2+.28,y+.18,td/2-.25);
   }
  }
- for(const y of starship?[]:shuttle?[13,48]:modern?[18,34,52,69,81]:[19,34,49,66,82,94]){
+ for(const y of starship||falcon?[]:shuttle?[13,48]:modern?[18,34,52,69,81]:[19,34,49,66,82,94]){
   const len=modern?(y<52?7.2:12.3):(y<66?7.8:10.5);const a=group(tower,-tw/2+.05,y,-.24);
   b(a,len,.35,1.16,red,-len/2,0,0);
   for(const z of [-.55,.55]){rod(a,V(0,-1.28,z),V(-len,0,z),.075,redDark);rod(a,V(0,.95,z),V(-len,.95,z),.033,galv);for(let x=0;x>-len;x-=.9)rod(a,V(x,0,z),V(x,.95,z),.028,galv);}
@@ -131,7 +134,7 @@ export function buildSaturnTransfer(engine,onBoard,{loadModels=startModelLoading
   b(feed,1.6,1.6,1.65,galv,-12.0,0,0);
   // Narrow access bridge at the crew-entry level; no fictitious Apollo
   // access arms across the lower booster.
- }else{
+ }else if(!falcon){
  // Mast crane on the top of the launch tower.
  b(tower,1.5,5,1.5,redDark,0,th+2.5,0);rod(tower,V(0,th+4,0),V(-15,th+4,0),.17,red);rod(tower,V(0,th+7,0),V(-15,th+4,0),.065,galv);rod(tower,V(-14.5,th+4,0),V(-14.5,th-2,0),.026,dark);
  }
@@ -149,7 +152,7 @@ export function buildSaturnTransfer(engine,onBoard,{loadModels=startModelLoading
  const gates=[-1,1].map(s=>{const g=group(car,s*L/2,0,0);for(const yy of [.34,1.08,2.11])rod(g,V(0,yy,-L/2+.05),V(0,yy,L/2-.05),.035,galv);return g;});
  for(const x of [-1.43,1.43])for(const z of [-1.43,1.43])b(tower,.10,TOP+3,.10,galv,x,(TOP+3)/2,z);
  // Ground entrance from the east, bridge extends west to the capsule.
- const bridgeMin=starship?5.0:shuttle?5.4:modern?2.55:2.25,bridgeMax=tx-L/2+.35,bridgeHalf=1.12;
+ const bridgeMin=starship?5.0:shuttle?5.4:falcon?3.14:modern?2.55:2.25,bridgeMax=tx-L/2+.35,bridgeHalf=1.12;
  b(root,bridgeMax-bridgeMin,.17,2*bridgeHalf,galv,(bridgeMin+bridgeMax)/2,TOP-.085,0);
  for(const z of [-bridgeHalf,bridgeHalf]){rod(root,V(bridgeMin,TOP+1.05,z),V(bridgeMax,TOP+1.05,z),.049,galv);for(let x=bridgeMin;x<bridgeMax;x+=.62)rod(root,V(x,TOP,z),V(x,TOP+1.05,z),.035,galv);rod(root,V(bridgeMin,TOP-.35,z),V(bridgeMax,TOP-.35,z),.10,red);}
  const entry=group(root,bridgeMin+.10,TOP,0,PI/2);
@@ -176,9 +179,9 @@ export function buildSaturnTransfer(engine,onBoard,{loadModels=startModelLoading
  const direction=end.clone().sub(start);const facing=Math.atan2(-direction.x,-direction.z);
  cart.position.copy(start);cart.rotation.y=facing;
  engine.camera.position.copy(start).add(V(.28,1.82,.1));engine.yaw=facing;engine.pitch=.08;engine.applyView();
- if(modern)detailModernLaunchStructures(root,tower,k,historical,{tw,td,th,TOP,starship});
- else detailKennedyStructures(root,tower,k,historical,{tw,td,th,TOP});
- batchKennedyStatics(root,new Set([rocket,car,cart,entry]));
+ if(modern&&!falcon)detailModernLaunchStructures(root,tower,k,historical,{tw,td,th,TOP,starship});
+ else if(!falcon)detailKennedyStructures(root,tower,k,historical,{tw,td,th,TOP});
+ batchKennedyStatics(root,new Set([rocket,car,cart,entry,padAnchor]));
  const padFloor=(x,z)=>{
   if(inCar(x,z))return liftHeight;
   if(phase==='top'&&x>=bridgeMin-.12&&x<=bridgeMax+.18&&Math.abs(z)<bridgeHalf)return TOP;
@@ -189,9 +192,12 @@ export function buildSaturnTransfer(engine,onBoard,{loadModels=startModelLoading
    if(feet>20){if(requiresHatch&&x<bridgeMin+.36&&(!hatchOpen||doorProgress<.95))return true;return !(inCar(x,z)||x>=bridgeMin-.12&&x<=bridgeMax+.18&&Math.abs(z)<bridgeHalf-.20);}
   }
   if(Math.hypot(x,z)>29)return true;
+  // The uploaded pad is fenced. Use the external visitor lift on the east
+  // side rather than walking or driving through the original railings.
+  if(falcon&&x<18&&x>-65&&z>-40&&z<25)return true;
   for(const sx of [-1,1])for(const sz of [-1,1])if(Math.abs(x-(tx+sx*tw/2))<.72&&Math.abs(z-sz*td/2)<.72)return true;
   // Actual rocket hull and raised support deck cannot be walked through.
-  if(starship?Math.hypot(x,z)<12:Math.hypot(x,z)<(modern?10:7.8)||Math.abs(x)<11.6&&Math.abs(z)<10.9)return true;
+  if(starship?Math.hypot(x,z)<12:falcon?Math.hypot(x,z)<3.6:Math.hypot(x,z)<(modern?10:7.8)||Math.abs(x)<11.6&&Math.abs(z)<10.9)return true;
   if(Math.abs(x-tx)<1.45&&Math.abs(z)>=L/2-.20&&Math.abs(z)<1.48)return true;
   // Ground entry is only the east side; the shaft remains closed elsewhere.
   if(Math.abs(z)<1.48&&x>tx-1.55&&x<tx-1.0)return true;
@@ -201,9 +207,9 @@ export function buildSaturnTransfer(engine,onBoard,{loadModels=startModelLoading
  engine.surfaceMovement=dt=>{if(phase==='walk'||phase==='top')walk(dt);};
  engine.surfaceJump=()=>{if(phase==='walk'||phase==='top')jump();};
  engine.surfaceAirborne=()=>['walk','top'].includes(phase)&&airborne();
- engine.setTaskProvider(()=>phase==='loading'?rocketName+' wird geladen …':phase==='error'?error:phase==='ride'?'Schau dich während der Fahrt zur '+rocketName+' um.':phase==='disembark'?'Steige aus dem Fahrzeug.':phase==='walk'?'Gehe um die Triebwerke herum zum Aufzug im Startturm.':phase==='lift'?'Schau während der Fahrt zur Raketenspitze hinaus.':phase==='top'?(!modern?'Gehe über den Steg in die Saturn V.':hatchOpen?'Gehe über den Steg in die Rakete.':'Gehe über den Steg. Schau dir die Aussicht an und klicke auf die Einstiegstür.'):phase==='launch'?(starship?(destination==='finale'?'Starship-Start · Reise zu den Galaxien und zum Schwarzen Loch.':'Starship-Start von der Erde · anschliessend Marsmission.'):shuttle?'Space Shuttle · Start zur ISS.':'Artemis-Start (Orion) · Erdorbit.'):'');
- let launchT=0,launchStamp=null;const plume=modern?createLaunchPlume(root,rocket,{starship,shuttle,mountY}):null;
- const launchSound=sls?createArtemisLaunchSound(engine):(starship||shuttle)?createLaunchSound(engine):null;
+ engine.setTaskProvider(()=>phase==='loading'?rocketName+' wird geladen …':phase==='error'?error:phase==='ride'?'Schau dich während der Fahrt zur '+rocketName+' um.':phase==='disembark'?'Steige aus dem Fahrzeug.':phase==='walk'?(falcon?'Gehe ausserhalb der Startrampe zum Aufzug. Betritt ihn von rechts.':'Gehe um die Triebwerke herum zum Aufzug im Startturm.'):phase==='lift'?'Schau während der Fahrt zur Raketenspitze hinaus.':phase==='top'?(!modern?'Gehe über den Steg in die Saturn V.':hatchOpen?'Gehe über den Steg in die Rakete.':'Gehe über den Steg. Schau dir die Aussicht an und klicke auf die Einstiegstür.'):phase==='launch'?(starship?(destination==='finale'?'Starship-Start · Reise zu den Galaxien und zum Schwarzen Loch.':'Starship-Start von der Erde · anschliessend Marsmission.'):shuttle?'Space Shuttle · Start zur ISS.':falcon?'Falcon 9 · Start zur Marsmission.':'Artemis-Start (Orion) · Erdorbit.'):'');
+ let launchT=0,launchStamp=null;const plume=modern?createLaunchPlume(root,rocket,{starship,shuttle,falcon,mountY}):null;
+ const launchSound=sls?createArtemisLaunchSound(engine):(starship||shuttle||falcon)?createLaunchSound(engine):null;
  engine.surfaceFrame=dt=>{
   if(engine.state!=='playing'){narration?.update(false,false);launchStamp=Number.isFinite(engine.lastFrame)?engine.lastFrame:null;launchSound?.update(launchT,false);return;}
   landscape?.update(dt);
@@ -213,7 +219,7 @@ export function buildSaturnTransfer(engine,onBoard,{loadModels=startModelLoading
    // A missing or slow audio file must never block the 30-second ride.
    if(elapsed===0&&narration&&!narration.ready&&audioWait<4){audioWait+=dt;return;}
    narration?.update(true,true);
-   const old=cart.position.clone();elapsed=Math.min(RIDE_SECONDS,elapsed+dt);cart.position.copy(ridePosition(elapsed));
+   const old=cart.position.clone();elapsed=Math.min(RIDE_SECONDS,elapsed+dt);cart.position.copy(ride(elapsed));
    const d=cart.position.distanceTo(old);for(const w of wheels)w.rotation.x-=d/.43;
    const seat=V(.28,1.82+.017*Math.sin(elapsed*10),.12).applyAxisAngle(V(0,1,0),facing);engine.camera.position.copy(cart.position).add(seat);engine.applyView();
    if(elapsed===RIDE_SECONDS){narration?.update(false,false);phase='disembark';disembarkFrom=engine.camera.position.clone();disembarkT=0;gates[1].visible=false;gates[0].visible=true;}
@@ -231,7 +237,7 @@ export function buildSaturnTransfer(engine,onBoard,{loadModels=startModelLoading
   display.set('LIFT',[Math.round(liftHeight)+' m']);
   if(hatchOpen){doorProgress=Math.min(1,doorProgress+dt*.9);hatch.rotation.y=-PI/2*doorProgress;}
   if(phase==='top'&&(!requiresHatch||(hatchOpen&&doorProgress>.92))&&engine.camera.position.x<bridgeMin+(modern?.18:.11)&&Math.abs(engine.camera.position.z)<.82){
-   if(modern){phase='launch';launchT=0;launchStamp=Number.isFinite(engine.lastFrame)?engine.lastFrame:null;engine.camera.position.set(shuttle?84:96,7,shuttle?112:155);engine.camera.lookAt(0,mountY+rocketHeight*.50,0);engine.yaw=engine.camera.rotation.y;engine.pitch=engine.camera.rotation.x;return;}
+   if(modern){phase='launch';launchT=0;launchStamp=Number.isFinite(engine.lastFrame)?engine.lastFrame:null;engine.camera.position.set(shuttle?84:falcon?76:96,7,shuttle?112:falcon?116:155);engine.camera.lookAt(0,mountY+rocketHeight*.50,0);engine.yaw=engine.camera.rotation.y;engine.pitch=engine.camera.rotation.x;return;}
    else{phase='boarded';engine.surfaceMovement=null;onBoard();}
   }
   if(phase==='launch'){
@@ -259,3 +265,5 @@ export function buildSlsTransfer(engine,onBoard,options={}){return buildSaturnTr
 export function buildStarshipTransfer(engine,onBoard,options={}){return buildSaturnTransfer(engine,onBoard,{...options,variant:'starship'});}
 
 export function buildShuttleTransfer(engine,onBoard,options={}){return buildSaturnTransfer(engine,onBoard,{...options,variant:'shuttle'});}
+
+export function buildFalconTransfer(engine,onBoard,options={}){return buildSaturnTransfer(engine,onBoard,{...options,variant:'falcon'});}
