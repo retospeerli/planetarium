@@ -1,5 +1,10 @@
 // Original model credits extracted from project metadata; missing author names explicitly marked.
 export const MODEL_CREDITS=[
+ {"title":"67P/Churyumov–Gerasimenko","by":"Bruno (Tortillon)","source":"https://sketchfab.com/3d-models/67pchuryumovgerasimenko-593cdd9d19c44c93ac774c13392969b9","license":"CC BY 4.0","modifications":"Original-GLB unverändert; ausgerichtet und skaliert in Level 1 und 5. In Level 1 mit eigens berechnetem Staub- und Ionenschweif."},
+ {"title":"ESA Rosetta: Comet and Philae’s landing site","by":"Steren","source":"https://sketchfab.com/3d-models/esa-rosetta-comet-and-philaes-landing-site-464c6be099f046bc9716a587c06a81b6","license":"CC BY 4.0","modifications":"Original-GLB unverändert; skaliert und positioniert."},
+ {"title":"Asteroid 216 Kleopatra · GLB","by":"Benutzerupload; Urheber im GLB nicht ausgewiesen","source":"","license":""},
+ {"title":"Asteroid 1620 Geographos · GLB","by":"Benutzerupload; Urheber im GLB nicht ausgewiesen","source":"","license":""},
+
  {"title":"Black hole · galaktischer Orientierungspunkt","by":"Clockman (1266shin)","source":"https://sketchfab.com/3d-models/black-hole-e3399a5b2c6e4545bb229daa72e8b549","license":"CC BY 4.0","modifications":"Original-GLB unverändert; im Spiel verkleinert, ausgerichtet und platziert."},
  {"title":"Asteroid 433 Eros · STL","by":"Benutzerupload; Urheber nicht angegeben","source":"","license":"","modifications":"Druckhälften geometrisch ausgerichtet, zusammengefügt und als geschlossenes GLB exportiert."},
  {"title":"Asteroid 101955 Bennu · STL","by":"Vorhandene Projektdatei; Urheber nicht angegeben","source":"","license":"","modifications":"Original-STL in Level 1 und 5 unverändert geladen, skaliert und ausgerichtet."},
@@ -473,6 +478,8 @@ export const MODEL_CREDITS=[
  }
 ];
 export const MEDIA_CREDITS=[
+ {"title":"Hale-Bopp · Halebopp031197.webp","by":"Benutzerupload · Urheber nicht angegeben","source":"","license":""},
+ {"title":"Meteor · 8. Mai 2016","by":"Benutzerupload · Urheber nicht angegeben","source":"","license":""},
  {"title":"Rocket start-up","by":"garyq · Benutzerupload 130202__garyq__rocket-start-up.wav","source":"","license":"Lizenzangabe nicht mitgeliefert"},
  {
   "title": "Erdoberfläche · Blue Marble / Jahreszeiten",

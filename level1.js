@@ -1,3 +1,4 @@
+import {buildCometExhibit} from './comet-exhibit183.js';
 import {BENNU_FILE} from './asteroid-model182.js';
 import {tableQuestionButton} from './table-buttons182.js';
 import {buildMiniSystem,buildObjectStations} from './level1-stations182.js';
@@ -22,7 +23,7 @@ function meshSphere(r,m){return new THREE.Mesh(new THREE.SphereGeometry(r,128,96
 export const LEVEL1_ASSETS=Object.freeze({
  day:EARTH_TEXTURES.winter,clouds:EARTH_CLOUDS,night:NIGHT_IMAGE,
  moon:'./assets/level1/lroc_color_poles_2k.webp',sun:'./assets/level3-sun.jpg',
- bennu:BENNU_FILE,comet:'./assets/kometen.jpg',meteor:'./assets/meteor.jpg'
+ bennu:BENNU_FILE,comet:'./assets/level1/Halebopp031197.webp',meteor:'./assets/level1/Meteor,_8.5.2016.webp'
 });
 function exhibitTable(engine){
  const g=new THREE.Group();g.name='Ausstellungstisch · Komet und Meteor';g.position.set(-7.68,0,3.80);g.rotation.y=Math.PI/2;
@@ -86,8 +87,9 @@ export function buildLevel(engine,{loadModels}={}){
  const miniEarth=meshSphere(.31,miniMat);miniEarth.name='Erde · wolkenlos · aktuelles Browserdatum';miniEarth.position.set(-.25,1.19,-.12);earthSign.add(miniEarth);
  const miniBase=new THREE.Mesh(new THREE.CylinderGeometry(.23,.26,.055,48),mat(0x46545d,{metalness:.38}));miniBase.position.set(-.25,.828,-.12);earthSign.add(miniBase);
  const table=exhibitTable(engine);
- exhibitLabel(table,'Komet',-.79,.81,.36,1.10,.18);pictureFrame(table,-.75,LEVEL1_ASSETS.comet,()=>alive);
- exhibitLabel(table,'Meteor · Sternschnuppe',.81,.81,.36,1.12,.18);pictureFrame(table,.75,LEVEL1_ASSETS.meteor,()=>alive);
+ exhibitLabel(table,'Komet · Hale-Bopp',-.79,.81,.36,1.10,.18);pictureFrame(table,-.75,LEVEL1_ASSETS.comet,()=>alive);
+ exhibitLabel(table,'Meteor · 8. Mai 2016',.81,.81,.36,1.12,.18);pictureFrame(table,.75,LEVEL1_ASSETS.meteor,()=>alive);
+ const comet=buildCometExhibit(engine,table,{loadModels});
  questionAt(table,0,.36,'Kleinkörper','Was ist eine Sternschnuppe?',['Ein kleiner Asteroid, der Sonnenlicht reflektiert','Eine Lichtspur beim Eintritt eines Körpers in die Erdatmosphäre','Ein Meteorit, der bereits auf der Erde liegt'],1,'Ein Meteoroid erhitzt beim Atmosphäreneintritt seine Umgebung und erzeugt eine leuchtende Spur.');
  questionAt(moonTable,1.47,.45,'Fernrohr','Was erkennst du auf dem Apollo-Foto?',['Wolken und Meere aus Wasser','Krater und dunkle erstarrte Lavaebenen','Dunkle Waldgebiete und Gebirge'],1,'Die Mondmeere sind grosse dunkle Basaltebenen.');
  const stars=buildStarsExhibit(engine,sunTex,()=>observations.visit(5));
@@ -113,7 +115,7 @@ export function buildLevel(engine,{loadModels}={}){
   const swiss=swissParts(state.date);clocks.update(state.date);control.refresh(swiss);
  }
  engine.setTaskProvider(p=>{observations.update();if(jetpack.mode!=='docked')return "Erkunde die Erde und den Mond mit dem Jetpack. F: zurück zur Ablage.";if(observations.complete&&Math.abs(p.x)<1.65&&p.z<-6.55){engine.completeLevel();return null;}return nearestTask(p,observations.tasks,"Gehe zur Ausgangstür. Sie öffnet sich automatisch.");});
- apply();engine.setUpdate(dt=>{pinTime+=dt;miniClock+=dt;if(miniClock>.5){miniClock=0;updateMiniEarth();}miniSystem.update(dt);objects.update(dt);pins.forEach(pin=>pin.update(pinTime));solar.update();scope.update(dt);stars.update(dt,pinTime);quizzes.forEach(q=>q.update(pinTime));moonExhibit.rotation.y+=dt*.06;if(state.running){const elapsed=Number.isFinite(engine.lastFrame)&&previousFrameStamp!==null?Math.max(0,(engine.lastFrame-previousFrameStamp)/1000):dt;state.date=state.live?new Date():advance(state.date,elapsed,state.speed);if(+state.date>=MAX_DATE)state.running=false;apply();}});
- engine.setCleanup(()=>{engine.surfaceFrame=previousFrame;jetpack.dispose();media.dispose();scope.dispose();miniSystem.dispose();objects.dispose();alive=false;abort.abort();earthTextures.dispose();[moonTex,sunTex,night].forEach(t=>t.dispose());restore();});
- return {earth,moonTable,scope,miniEarth,miniSystem,objects,quizzes,jetpack,collision,observations,earthSign};
+ apply();engine.setUpdate(dt=>{pinTime+=dt;miniClock+=dt;if(miniClock>.5){miniClock=0;updateMiniEarth();}miniSystem.update(dt);objects.update(dt);comet.update(dt);pins.forEach(pin=>pin.update(pinTime));solar.update();scope.update(dt);stars.update(dt,pinTime);quizzes.forEach(q=>q.update(pinTime));moonExhibit.rotation.y+=dt*.06;if(state.running){const elapsed=Number.isFinite(engine.lastFrame)&&previousFrameStamp!==null?Math.max(0,(engine.lastFrame-previousFrameStamp)/1000):dt;state.date=state.live?new Date():advance(state.date,elapsed,state.speed);if(+state.date>=MAX_DATE)state.running=false;apply();}});
+ engine.setCleanup(()=>{engine.surfaceFrame=previousFrame;jetpack.dispose();media.dispose();scope.dispose();miniSystem.dispose();objects.dispose();comet.dispose();alive=false;abort.abort();earthTextures.dispose();[moonTex,sunTex,night].forEach(t=>t.dispose());restore();});
+ return {earth,moonTable,scope,miniEarth,miniSystem,objects,comet,quizzes,jetpack,collision,observations,earthSign};
 }
