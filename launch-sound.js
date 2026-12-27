@@ -45,8 +45,9 @@ export function createLaunchSound(engine){
 
 // Uploaded Artemis launch recording. Decode during the 30 s approach rather
 // than making the cinematic wait. The original file is retained unchanged.
+export const ROCKET_START_AUDIO='./assets/audio/rocket-start-up.mp3';
 export const ARTEMIS_AUDIO='./assets/audio/artemis-ii-liftoff.mp3';
-export function createArtemisLaunchSound(engine,{load=async(ctx)=>{
+export function createArtemisLaunchSound(engine,{recordingName='Artemis',allowFallback=true,load=async(ctx)=>{
  const response=await fetch(ARTEMIS_AUDIO);
  if(!response.ok)throw new Error('HTTP '+response.status);
  return ctx.decodeAudioData(await response.arrayBuffer());
@@ -56,7 +57,7 @@ export function createArtemisLaunchSound(engine,{load=async(ctx)=>{
  function prepare(){
   if(disposed)return false;
   const c=engine.audio?.ctx;if(!c||c.state!=='running')return false;
-  ctx=c;if(!loading)loading=Promise.resolve().then(()=>load(c)).then(b=>{if(!disposed)clip=b;}).catch(e=>{if(!disposed)console.warn('Artemis-Aufnahme nicht verfügbar; synthetischer Startton:',e);});
+  ctx=c;if(!loading)loading=Promise.resolve().then(()=>load(c)).then(b=>{if(!disposed)clip=b;}).catch(e=>{if(!disposed)console.warn(recordingName+'-Aufnahme nicht verfügbar:',e);});
   return !!clip;
  }
  function stop(){
@@ -67,7 +68,7 @@ export function createArtemisLaunchSound(engine,{load=async(ctx)=>{
   if(disposed)return;prepare();
   if(!playing){stop();if(choice==='fallback')fallback.update(t,false);return;}
   if(t<IGNITION_SECONDS)return;
-  if(!choice&&ctx?.state==='running')choice=clip?'recording':'fallback';
+  if(!choice&&ctx?.state==='running'){if(clip)choice='recording';else if(allowFallback)choice='fallback';}
   if(choice==='fallback'){fallback.update(t,playing);return;}
   if(!clip||!ctx||finished)return;
   const offset=Math.max(0,t-IGNITION_SECONDS);
@@ -84,4 +85,12 @@ export function createArtemisLaunchSound(engine,{load=async(ctx)=>{
   gain.gain.setTargetAtTime(.95*Math.max(0,Math.min(1,(LAUNCH_END_SECONDS-t)/.45)),ctx.currentTime,.035);
  }
  return {prepare,update,dispose(){disposed=true;stop();fallback.dispose();},get usingRecording(){return choice==='recording';}};
+}
+
+// The supplied recording is the only soundtrack for these three launch
+// cinematics. Its audible engine onset starts at T+8; approach stays silent.
+export function createRecordedRocketStartSound(engine,{load=async(ctx)=>{
+ const response=await fetch(ROCKET_START_AUDIO);if(!response.ok)throw new Error('HTTP '+response.status);return ctx.decodeAudioData(await response.arrayBuffer());
+}}={}){
+ return createArtemisLaunchSound(engine,{recordingName:'Rocket start-up',allowFallback:false,load});
 }

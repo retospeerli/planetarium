@@ -1,4 +1,4 @@
-// Level 3 exclusively. Original 3-D flight backpack and collision-aware
+// Shared between levels 1 and 3. Original 3-D flight backpack and collision-aware
 // first-person flight, using the ISS controls (C down, F automatic return).
 import {THREE,EYE} from './engine.js?v=5.25';
 import {V} from './astro-room.js?v=1.68';
@@ -154,20 +154,20 @@ export function createFlightCollision({engine,planets,sunObjects=[],extraBodies=
  }
  return {refresh,clear,pushOut,get spheres(){return spheres;},get rings(){return rings;}};
 }
-export function installJetpack(engine,root,collision,{halfX,halfZ,dock=JETPACK_DOCK}){
+export function installJetpack(engine,root,collision,{halfX,halfZ,dock=JETPACK_DOCK,ceiling=CEILING,cruise=Math.min(CRUISE,ceiling-.6)}){
  const model=buildJetpackModel(engine,root,dock),camera=engine.camera;
  const edgeX=halfX-.46,edgeZ=halfZ-.46,landing=V(dock.x,EYE,dock.z-1.30);
  let mode='docked',waypoints=[],lastPlan=0,previous=null,previousWalk=engine.walkBlocker,disposed=false;
  const hud=document.createElement('div');hud.style.cssText='position:fixed;bottom:52px;left:50%;transform:translateX(-50%);max-width:94vw;padding:10px 17px;background:#132431ed;border:1px solid #91c7d3;color:#edf8f9;border-radius:8px;z-index:36;font:600 13px system-ui;text-align:center;white-space:pre-line;pointer-events:none';hud.hidden=true;document.body.append(hud);
  const controls='JETPACK · W/S vor/zurück · A/D seitlich · R/Leertaste hoch · C runter · Q/E rollen · Shift schneller · F ablegen';
- const limit=p=>p.set(THREE.MathUtils.clamp(p.x,-edgeX,edgeX),THREE.MathUtils.clamp(p.y,EYE,CEILING),THREE.MathUtils.clamp(p.z,-edgeZ,edgeZ));
+ const limit=p=>p.set(THREE.MathUtils.clamp(p.x,-edgeX,edgeX),THREE.MathUtils.clamp(p.y,EYE,ceiling),THREE.MathUtils.clamp(p.z,-edgeZ,edgeZ));
  const stepTo=(from,to,max)=>{const delta=to.clone().sub(from),l=delta.length();return l<=max?to.clone():from.clone().addScaledVector(delta,max/l);};
  function plan(){
-  collision.refresh();const from=camera.position.clone();const at=V(landing.x,CRUISE,landing.z),top=V(from.x,CRUISE,from.z);
+  collision.refresh();const from=camera.position.clone();const at=V(landing.x,cruise,landing.z),top=V(from.x,cruise,from.z);
   if(collision.clear(from,top)&&collision.clear(top,at)&&collision.clear(at,landing))return [top,at,landing];
   // If below a planet or ring, find a clear lateral path to an ascent column.
   for(const r of [.55,1.2,2.2,3.5,5.5,8,12])for(let j=0;j<24;j++){
-   const a=TAU*j/24,p=limit(from.clone().add(V(r*Math.cos(a),0,r*Math.sin(a)))),up=V(p.x,CRUISE,p.z);
+   const a=TAU*j/24,p=limit(from.clone().add(V(r*Math.cos(a),0,r*Math.sin(a)))),up=V(p.x,cruise,p.z);
    if(collision.clear(from,p)&&collision.clear(p,up)&&collision.clear(up,at)&&collision.clear(at,landing))return [p,up,at,landing];
   }
   // Try a direct path closer to the floor first. If an animated body moves

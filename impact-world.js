@@ -35,6 +35,20 @@ function makeDust(root,kind,count,renderer){
  const o=new THREE.Points(g,m);o.frustumCulled=false;o.renderOrder=2;o.visible=false;root.add(o);
  return {o,count,set(i,x,y,z,s,a){p[3*i]=x;p[3*i+1]=y;p[3*i+2]=z;size[i]=s;alpha[i]=a;},flush(){for(const id of ['position','aSize','aAlpha'])g.attributes[id].needsUpdate=true;},hide(){o.visible=false;}};
 }
+// Repeat-free, low-cost procedural glow mask for stock material rendering.
+function makeMeltMap(seed){
+ const size=256,pixels=new Uint8Array(size*size*4),rng=random(seed+981);
+ for(let j=0;j<size;j++)for(let i=0;i<size;i++){
+  const x=(i/(size-1)-.5)*FIELD_SIZE,z=(j/(size-1)-.5)*FIELD_SIZE;
+  const r=Math.hypot(x,z)/IMPACT_R;
+  const organic=.5+.24*Math.sin(x*11.3+Math.sin(z*8.4))*Math.cos(z*9.4+x*4.2)+.16*Math.sin(x*27.7-z*17.2);
+  const cracks=Math.pow(1-Math.abs(Math.sin(x*8.7+z*4.3+Math.sin(z*14.1+x*6.4))),9);
+  const a=(1-smooth(.22,.74,r))*smooth(.39,.79,organic+.30*cracks+.08*rng());
+  const idx=(j*size+i)*4,hot=clamp(.52+.45*organic);
+  pixels[idx]=255;pixels[idx+1]=Math.round(92+148*hot);pixels[idx+2]=Math.round(14+110*hot*hot);pixels[idx+3]=Math.round(255*a);
+ }
+ const t=new THREE.DataTexture(pixels,size,size);t.colorSpace=THREE.SRGBColorSpace;t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearFilter;t.needsUpdate=true;return t;
+}
 export function buildImpactWorld(engine,parent,kind,{x,z,onObserved=()=>{},onWeathered=()=>{}}){
  const w=WORLDS[kind],earth=w.air,rng=random(w.seed),root=new THREE.Group();root.name=w.crater+' · Einschlagmodell';root.position.set(x,0,z);parent.add(root);
  const steel=mat(0x53616b,{metalness:.66,roughness:.43}),dark=mat(0x202a31,{metalness:.35,roughness:.67}),edge=mat(0x727e83,{metalness:.61,roughness:.4});
@@ -62,46 +76,40 @@ export function buildImpactWorld(engine,parent,kind,{x,z,onObserved=()=>{},onWea
  const geo=new THREE.PlaneGeometry(FIELD_SIZE,FIELD_SIZE,144,144);geo.rotateX(-Math.PI/2);
  const pos=geo.attributes.position,colors=new Float32Array(pos.count*3);
  geo.setAttribute('color',new THREE.BufferAttribute(colors,3).setUsage(THREE.DynamicDrawUsage));pos.setUsage(THREE.DynamicDrawUsage);
- // Sampling two spatial frequencies suppresses obvious repeat grids.
- const groundMat=new THREE.MeshStandardMaterial({color:0xffffff,map:soil,normalMap:normal,normalScale:new THREE.Vector2(.85,.85),vertexColors:true,roughness:.96,metalness:0,envMapIntensity:earth?.10:0});
- const agedPhoto=earth?impactTexture('./assets/impact/barringer164.webp',{kind,photo:true}):soil;
- if(earth){agedPhoto.wrapS=agedPhoto.wrapT=THREE.ClampToEdgeWrapping;agedPhoto.repeat.set(1,1);}
- const surfaceU={uAge:{value:0},uMeltHeat:{value:0},uWet:{value:0},uForm:{value:0},uShock:{value:0},uAgedPhoto:{value:agedPhoto}};
- groundMat.onBeforeCompile=s=>{
-  Object.assign(s.uniforms,surfaceU);
-  s.vertexShader='varying vec2 vField;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
-   vField=position.xz;`);
-  s.fragmentShader=`varying vec2 vField;uniform float uAge,uMeltHeat,uWet,uForm,uShock;uniform sampler2D uAgedPhoto;
-    float impactNoise(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
-    float impactFbm(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(impactNoise(i),impactNoise(i+vec2(1.,0.)),f.x),mix(impactNoise(i+vec2(0.,1.)),impactNoise(i+vec2(1.,1.)),f.x),f.y);}`+s.fragmentShader;
-  s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',`
-   vec2 u1=vMapUv;vec2 u2=mat2(.8,-.6,.6,.8)*u1*.31+vec2(.31,.73);
-   vec4 c1=texture2D(map,u1);vec4 c2=texture2D(map,u2);
-   float w=.30+.16*sin(u1.x*.67+sin(u1.y*.51))+.13*cos(u1.y*.36);
-   vec3 soilColor=mix(c1.rgb,c2.rgb,clamp(w,.06,.62));
-   float r=length(vField)/2.2;
-   float grain=impactFbm(vField*19.)*.58+impactFbm(vField*83.)*.42;
-   float meltPatch=impactFbm(vField*6.)*.63+impactFbm(vField*21.)*.37;
-   ${earth?`float vegetation=(1.-uForm)*smoothstep(.43,.68,impactFbm(vField*9.));
-   soilColor=mix(soilColor,soilColor*vec3(.63,.75,.37),vegetation*.34);
-   vec4 realCrater=texture2D(uAgedPhoto,vec2(vField.x/9.6+.5,.5-vField.y/9.6));
-   soilColor=mix(soilColor,realCrater.rgb,uAge*realCrater.a*.73);
-   soilColor*=1.-uWet*.24;` : ''}
-   float meltMask=uForm*(1.-smoothstep(.20,.65,r))*smoothstep(.26,.67,meltPatch+.17*grain);
-   float crust=smoothstep(.41,.64,grain);
-   soilColor=mix(soilColor,vec3(.095,.06,.036)*(1.+grain*.7),meltMask*(1.-uAge*.95)*.88);
-   diffuseColor.rgb*=soilColor;
-   `);
-  s.fragmentShader=s.fragmentShader.replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
-   // Small pools and fissures of transient shock-melt, not a volcanic eruption.
-   float molten=meltMask*(.18+.82*crust)*uMeltHeat;
-   totalEmissiveRadiance+=vec3(5.5,1.13,.055)*molten;`);
-  if(earth)s.fragmentShader=s.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
-   roughnessFactor=mix(roughnessFactor,.72,uWet*.65);`);
-  else s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`outgoingLight *= .87;\n#include <opaque_fragment>`);
- };
- groundMat.customProgramCacheKey=()=> 'impact-ground-170-'+kind;
- const ground=mesh(field,geo,groundMat);ground.name='Dynamische Oberfläche';ground.castShadow=true;ground.frustumCulled=false;ground.raycast=()=>{};
+ // The terrain always uses the exact same opaque, standard mesh pipeline
+ // as the room and rocks. No custom fragment injection or shader cache key:
+ // even an incompatible graphics driver cannot lose the entire landscape
+ // because an optional crater effect failed to compile.
+ const groundMat=new THREE.MeshStandardMaterial({color:0xffffff,map:soil,normalMap:normal,normalScale:new THREE.Vector2(.85,.85),vertexColors:true,roughness:.96,metalness:0,envMapIntensity:earth?.10:0,side:THREE.DoubleSide});
+ const ground=mesh(field,geo,groundMat);ground.name='Dynamische Oberfläche';ground.castShadow=ground.receiveShadow=true;ground.frustumCulled=false;ground.raycast=()=>{};
+ // The basic fallback shares the live vertex buffer. It writes depth just
+ // behind the lit surface; it is covered normally, but a failing PBR shader
+ // still leaves visible relief, soil, crater and stratified vertex shading.
+ const fallbackMat=new THREE.MeshBasicMaterial({map:soil,color:0xc7c7c7,vertexColors:true,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:2,toneMapped:false});
+ const fallback=new THREE.Mesh(geo,fallbackMat);fallback.name='Dynamische Oberfläche · robuster Untergrund';fallback.frustumCulled=false;fallback.renderOrder=-1;fallback.raycast=()=>{};field.add(fallback);
+
+ const agedPhoto=earth?impactTexture('./assets/impact/barringer164.webp',{kind,photo:true}):null;
+ const surfaceU={uAge:{value:0},uMeltHeat:{value:0},uWet:{value:0},uForm:{value:0},uShock:{value:0}};
+ let photoLayer=null;
+ if(earth){
+  agedPhoto.wrapS=agedPhoto.wrapT=THREE.ClampToEdgeWrapping;agedPhoto.repeat.set(1,1);
+  // A separate stock material lays the real photographed crater over the
+  // changing terrain without ever being responsible for its visibility.
+  const m=new THREE.MeshStandardMaterial({map:agedPhoto,normalMap:normal,normalScale:new THREE.Vector2(.40,.40),vertexColors:true,roughness:.95,metalness:0,transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});
+  photoLayer=new THREE.Mesh(geo,m);photoLayer.name='Barringer · Fotoauflage im Zeitverlauf';photoLayer.receiveShadow=true;photoLayer.frustumCulled=false;photoLayer.raycast=()=>{};photoLayer.renderOrder=1;photoLayer.visible=false;field.add(photoLayer);
+ }
+ // Emissive melt is independent of the base material. A fixed, irregular
+ // RGBA mask makes hot fissures and isolated pools in the excavated floor;
+ // it follows every vertex deformation, never becoming a floating plane.
+ const meltMap=makeMeltMap(w.seed),meltMat=new THREE.MeshBasicMaterial({map:meltMap,transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4,blending:THREE.AdditiveBlending,toneMapped:false});
+ const meltLayer=new THREE.Mesh(geo,meltMat);meltLayer.name='Aufgeschmolzenes Gestein · Glut';meltLayer.frustumCulled=false;meltLayer.raycast=()=>{};meltLayer.renderOrder=2;meltLayer.visible=false;field.add(meltLayer);
+ function renderSurface(){
+  const heat=clamp(surfaceU.uMeltHeat.value)*smooth(.08,.9,surfaceU.uForm.value)*(1-surfaceU.uAge.value);
+  meltLayer.visible=heat>.002;meltMat.opacity=heat;
+  if(photoLayer){photoLayer.material.opacity=.82*surfaceU.uAge.value;photoLayer.visible=photoLayer.material.opacity>.003;}
+  const wet=clamp(surfaceU.uWet.value);groundMat.color.setRGB(1-wet*.21,1-wet*.23,1-wet*.27);groundMat.roughness=.96-wet*.23;
+  if(photoLayer){photoLayer.material.color.copy(groundMat.color);photoLayer.material.roughness=groundMat.roughness;}
+ }
  const rockMaterial=new THREE.MeshStandardMaterial({color:0xffffff,map:soil,roughness:.96,normalMap:normal,normalScale:new THREE.Vector2(.32,.32),flatShading:true});
  // Existing scattered stones and dust-coated basalt/sandstone fragments.
  const rock=new THREE.InstancedMesh(rockGeo(7),rockMaterial,earth?160:240),original=[];
@@ -164,9 +172,9 @@ export function buildImpactWorld(engine,parent,kind,{x,z,onObserved=()=>{},onWea
   for(let i=0;i<pos.count;i++){
    const xx=pos.getX(i),zz=pos.getZ(i),s=craterSample(kind,xx,zz,forming,age);
    pos.setY(i,s.y);
-   const shade=.96+.045*Math.sin(xx*2.6+zz*.9)+.035*Math.cos(zz*3.2-xx*.9);
+   const shade=.92+.087*Math.sin(xx*1.72+zz*.91)+.060*Math.cos(zz*2.13-xx*.73)+.022*Math.sin(xx*17.3-zz*21.7);
    // Pale ejecta, exposed bedding, darker impact melt and muted older dust.
-   if(earth){col.setRGB(shade,shade,shade);col.lerp(earthFresh,s.fresh*.87+s.ray*.17);if(s.wall>.02){const stripe=.5+.5*Math.sin(s.y*32+xx*.44+zz*.22);col.lerp(stripeColor.setRGB(.89+.18*stripe,.81+.16*stripe,.65+.14*stripe),s.wall*.65);}col.lerp(earthMelt,forming*(1-smooth(.0,.46,s.r))*.37);}
+   if(earth){col.setRGB(shade,shade,shade);const patch=(.5+.5*Math.sin(xx*2.8+Math.sin(zz*3.2))*Math.cos(zz*2.5-xx*.7));col.lerp(stripeColor.setRGB(.71,.83,.50),smooth(.63,.92,patch)*.27*(1-forming*(1-smooth(2.1,3.8,Math.hypot(xx,zz)))));col.lerp(earthFresh,s.fresh*.87+s.ray*.17);if(s.wall>.02){const stripe=.5+.5*Math.sin(s.y*32+xx*.44+zz*.22);col.lerp(stripeColor.setRGB(.89+.18*stripe,.81+.16*stripe,.65+.14*stripe),s.wall*.65);}col.lerp(earthMelt,forming*(1-smooth(.0,.46,s.r))*.37);}
    else{
     col.setRGB(shade*.98,shade*.98,shade);col.lerp(moonFresh,s.fresh*.76+s.ray*.50);
     // Narrow, broken radial streaks on the steep inner walls, as in Linné.
@@ -176,7 +184,7 @@ export function buildImpactWorld(engine,parent,kind,{x,z,onObserved=()=>{},onWea
    }
    col.toArray(colors,i*3);
   }
-  pos.needsUpdate=true;geo.attributes.color.needsUpdate=true;geo.computeVertexNormals();
+  pos.needsUpdate=true;geo.attributes.color.needsUpdate=true;geo.computeVertexNormals();geo.computeBoundingSphere();geo.computeBoundingBox();
   for(let i=0;i<original.length;i++){const q=original[i],r=Math.hypot(q.x,q.z);
    const sc=q.r*(1-forming*(1-smooth(1.8,2.65,r))*.92);
    dummy.position.set(q.x,height(q.x,q.z)+sc*.21,q.z);dummy.rotation.set(q.roll,q.yaw,0);dummy.scale.set(sc,sc,sc);dummy.updateMatrix();rock.setMatrixAt(i,dummy.matrix);
@@ -196,7 +204,7 @@ export function buildImpactWorld(engine,parent,kind,{x,z,onObserved=()=>{},onWea
  }
  function start(){
   if(phase==='approach'||phase==='impact'||phase==='weather')return;
-  atmosphere?.hide();sound?.stop();hot.visible=false;wetness=0;surfaceU.uAge.value=surfaceU.uWet.value=surfaceU.uMeltHeat.value=surfaceU.uForm.value=0;phase='approach';t=0;forming=age=0;lastGeo=-10;impactPlayed=false;meteor.visible=true;meteor.position.copy(from);trail.position.copy(from);trail.visible=earth;flash.visible=false;dust.hide();fragments.visible=false;impactLight.intensity=0;initParticles();changeTerrain(true);vegetation?.set(-1);
+  atmosphere?.hide();sound?.stop();hot.visible=false;wetness=0;surfaceU.uAge.value=surfaceU.uWet.value=surfaceU.uMeltHeat.value=surfaceU.uForm.value=0;phase='approach';t=0;forming=age=0;lastGeo=-10;impactPlayed=false;meteor.visible=true;meteor.position.copy(from);trail.position.copy(from);trail.visible=earth;flash.visible=false;dust.hide();fragments.visible=false;impactLight.intensity=0;initParticles();changeTerrain(true);renderSurface();vegetation?.set(-1);
   status.refresh([w.crater,earth?'Eintritt in die Atmosphäre …':'Anflug ohne Atmosphäre …'],'#142f42','#dceefb');
  }
  function weather(){
@@ -265,7 +273,8 @@ export function buildImpactWorld(engine,parent,kind,{x,z,onObserved=()=>{},onWea
    }fragments.instanceMatrix.needsUpdate=true;
    if(t>=WEATHER_END){age=1;surfaceU.uAge.value=1;surfaceU.uWet.value=0;changeTerrain(true);phase='aged';atmosphere?.hide();sound?.stop();aged=true;vegetation?.set(20,1);onWeathered(kind);status.refresh([w.crater,earth?'Verwitterter Krater nach geologischem Vorbild':'Rand und Auswurf weitgehend erhalten'],'#1a4738','#d9fff0');}
   }
+  renderSurface();
  }
- status.refresh([w.crater,`${format} · ca. 1:${Math.round(modelScale(kind))}`]);changeTerrain(true);
- return {root,field,c,status,start,weather,update,pauseAudio(paused){if(paused)sound?.weather(0,false);},dispose(){sound?.dispose();atmosphere?.dispose();vegetation?.dispose();if(earth)agedPhoto.dispose();soil.dispose();normal.dispose();},get phase(){return phase;},get observed(){return observed;},get aged(){return aged;},get busy(){return ['approach','impact','weather'].includes(phase);}};
+ status.refresh([w.crater,`${format} · ca. 1:${Math.round(modelScale(kind))}`]);changeTerrain(true);renderSurface();
+ return {root,field,c,status,start,weather,update,pauseAudio(paused){if(paused)sound?.weather(0,false);},dispose(){sound?.dispose();atmosphere?.dispose();vegetation?.dispose();agedPhoto?.dispose();meltMap.dispose();soil.dispose();normal.dispose();},get phase(){return phase;},get observed(){return observed;},get aged(){return aged;},get busy(){return ['approach','impact','weather'].includes(phase);}};
 }
