@@ -252,13 +252,13 @@
         }
         return earthModulePromise.then(module=>module.preloadEarthImages());
       }
-      const earthLevels=new Set([0,1,2,3,4,7]);
+      const earthLevels=new Set([0,1,2,3,4]);
       // Start downloading in the background on the title screen. Await and
       // report missing images before opening a room containing an Earth.
       preloadEarthImages().catch(()=>{});
       const levelResults = await Promise.allSettled([
         import('./level0.js?v=1.68'), import('./level1.js?v=1.69'), import('./level2.js?v=1.68'),
-        import('./level3.js?v=1.68'), import('./level4.js?v=1.70'), import('./level5.js?v=1.70'), import('./level6.js?v=1.68'), import('./level7-iss.js?v=1.68'), import('./level8.js?v=1.59')
+        import('./level3.js?v=1.68'), import('./level4.js?v=1.70'), import('./level5.js?v=1.70'), import('./level6.js?v=1.68'), import('./level7-iss.js?v=1.71'), import('./level8.js?v=1.59')
       ]);
       const levelModules = levelResults.map(result=>result.status==='fulfilled'?result.value:null);
       const LEVEL_BUILDERS = Object.freeze(levelModules.map((module, number) => {

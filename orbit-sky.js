@@ -1,12 +1,13 @@
-import {createEarthTextures,EARTH_WATER_GLSL} from './earth-textures-v168.js';
+import {EARTH_WATER_GLSL} from './earth-textures-v168.js';
+import {createISSTextures} from './iss-earth171.js?v=1.71';
 import {THREE} from './engine.js?v=5.25';
 import {EARTH_RADIUS,orbitFrame} from './orbit-physics.js?v=1.60';
 
 // Ray-traced Earth in Earth radii, independent of the metre-scale spacecraft.
 // True apparent angular size and moving LVLH orbit frame, without depth precision loss.
-export function createOrbitSky(root){
- const startDate=new Date(),earthTextures=createEarthTextures({initialDate:startDate});
- const day=earthTextures.get(startDate),cloud=earthTextures.clouds();
+export function createOrbitSky(root,renderer){
+ const earthTextures=createISSTextures(renderer);
+ const {day,cloud}=earthTextures;
  const u={dayMap:{value:day},cloudMap:{value:cloud},originEarth:{value:new THREE.Vector3(0,1.066,0)},basis:{value:new THREE.Matrix3()},sunDir:{value:new THREE.Vector3(1,0,0)},spin:{value:0},sunRadius:{value:.00465}};
  const material=new THREE.ShaderMaterial({uniforms:u,side:THREE.BackSide,depthWrite:false,depthTest:false,toneMapped:false,
  vertexShader:`varying vec3 ray;void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
@@ -27,6 +28,13 @@ export function createOrbitSky(root){
    n=basis*n;float c=cos(spin),s=sin(spin);
    n=vec3(c*n.x-s*n.z,n.y,s*n.x+c*n.z);
    return vec2(fract(atan(n.z,-n.x)/(2.0*PI)+1.0),.5+asin(clamp(n.y,-1.,1.))/PI);
+ }
+ // Longitude wraps at the date line. Correct the U derivative rather
+ // than selecting a very coarse mip when neighbouring pixels straddle it.
+ vec3 sampleSurface(vec2 uv){
+   vec2 dx=dFdx(uv),dy=dFdy(uv);
+   dx.x-=floor(dx.x+.5);dy.x-=floor(dy.x+.5);
+   return textureGrad(dayMap,uv,dx,dy).rgb;
  }
  float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453123);}
  vec3 stars(vec3 dir){
@@ -52,7 +60,7 @@ export function createOrbitSky(root){
    if(t>=0.0){
     vec3 n=normalize(originEarth+d*t);vec2 uv=uvEarth(n);
     float light=dot(n,sun),lit=smoothstep(-.015,.036,light);
-    vec3 raw=texture2D(dayMap,uv).rgb,surface=earthSurface(raw);
+    vec3 raw=sampleSurface(uv),surface=earthSurface(raw);
     float tc=hit(originEarth,d,1.0015);vec3 nc=normalize(originEarth+d*(tc>=0.0?tc:t));
     float clouds=smoothstep(.12,.88,texture2D(cloudMap,uvEarth(nc)).r)*.93;
     vec3 day=mix(surface,vec3(.88,.93,.98),clouds);
@@ -82,7 +90,6 @@ export function createOrbitSky(root){
   const f=orbitFrame(site,t);sky.position.copy(camera.position);
   u.originEarth.value.copy(camera.position).divideScalar(EARTH_RADIUS).y+=f.distance/EARTH_RADIUS;
   u.basis.value.set(f.x[0],f.y[0],f.z[0],f.x[1],f.y[1],f.z[1],f.x[2],f.y[2],f.z[2]);
-  u.dayMap.value=earthTextures.get(new Date(+startDate+t*1000));
   u.sunDir.value.fromArray(f.sun);u.spin.value=f.rotation;u.sunRadius.value=f.sunRadius??.00465;return f;
- },dispose(){earthTextures.dispose();}};
+ },dispose(){earthTextures.dispose();material.dispose();sky.geometry.dispose();}};
 }

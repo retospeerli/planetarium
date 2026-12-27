@@ -2,7 +2,9 @@ import {createOrbitLighting} from './orbit-lighting.js?v=1.63';
 import {THREE} from './engine.js?v=5.25';
 import {startModelLoading} from './model-loader.js?v=1.15';
 import {ORBITS,angularEarthDiameter} from './orbit-physics.js?v=1.60';
-import {createOrbitSky} from './orbit-sky.js?v=1.68';
+import {createOrbitSky} from './orbit-sky.js?v=1.71';
+
+export {preloadISSImages as preloadLevel} from './iss-earth171.js?v=1.71';
 
 export const INSTRUCTIONS='Du erreichst die ISS in einer Dragon-Kapsel. Im All fliegst du mit W genau in Blickrichtung, mit A/D und R/F seitlich bzw. auf und ab; S rückwärts. Q/E rollen um deine Längsachse. Untersuche sechs Raumfahrzeuge: ausrichten, bis auf 13 m heranfliegen, anklicken. N führt zum nächsten Ziel, 1–6 wählen direkt. Kehre anschliessend zur Dragon zurück. Alle Informationen stehen im blauen Helm-HUD.';
 export const PLACEHOLDER=false;
@@ -100,7 +102,7 @@ export function buildLevel(engine,{loadModels=startModelLoading}={}){
  scene.background=new THREE.Color(0);scene.fog=null;camera.near=.055;camera.far=2200;camera.updateProjectionMatrix();
  engine.ambientLight.intensity=engine.mainLight.intensity=engine.fillLight.intensity=0;
  const root=new THREE.Group();root.name='Orbitalmission';engine.add(root,{solid:false});
- const sky=createOrbitSky(root),hud=showHUD();
+ const sky=createOrbitSky(root,engine.renderer),hud=showHUD();
  const lighting=createOrbitLighting(engine.renderer,scene,root);
  const sun=new THREE.DirectionalLight(0xfff8ee,4.5),earthshine=new THREE.DirectionalLight(0xa9c9eb,.85),ambient=new THREE.AmbientLight(0xe9f1ff,.32);
  earthshine.position.set(0,-1,0);root.add(sun,earthshine,ambient,sun.target);
