@@ -1,0 +1,21 @@
+// Angaben für die Ausstellung. Masse = Gesamtmasse des Himmelskörpers bzw. dokumentierte Fundmasse.
+const meteoritical='https://www.lpi.usra.edu/meteor/metbull.php?code=';
+const nasa='https://science.nasa.gov/';
+const fact=(material,origin,size,mass,event,source)=>({material,origin,size,mass,event,source});
+export const FACTS={
+ '67P/Churyumov–Gerasimenko':fact('Eis, Staub und Gestein','Eisreicher Ursprung im äusseren Sonnensystem','Grosser Lappen 4,1 × 3,3 × 1,8 km; kleinerer 2,6 × 2,3 × 1,8 km','rund 10¹³ kg','Jupiterfamilie; Umlaufzeit ca. 6,4 Jahre; Rosetta 2014–2016','https://www.esa.int/content/view/full/447802'),
+ 'Eros (433)':fact('S-Typ, silikatreiches Gestein','Asteroid; erdnah','34,4 × 11,2 × 11,2 km','6,687 × 10¹⁵ kg','Amor-Gruppe; NEAR Shoemaker landete 2001','https://arcnav.psi.edu/urn%3Anasa%3Apds%3Acontext%3Atarget%3Aasteroid.433_eros'),
+ 'Vesta (4)':fact('Basaltische Kruste, eisenreicher Kern; Mutterkörper vieler HED-Achondrite','Hauptasteroidengürtel','mittlerer Durchmesser ca. 525 km','2,59 × 10²⁰ kg','Hauptgürtel; Dawn 2011–2012','https://trek.nasa.gov/vesta/jpl/assets/quickfacts/vesta/quick-facts.html'),
+ 'Kleopatra (216)':fact('Metallreicher Asteroid','Hauptasteroidengürtel','rund 270 km Länge','ca. 2,97 × 10¹⁸ kg','Hauptgürtel; zwei Monde','https://astro.troja.mff.cuni.cz/davok/papers/kleo1_AA2021.pdf'),
+ 'Geographos (1620)':fact('S-Typ, silikatreich','Erdnaher Asteroid','ca. 5 × 2 × 1,5 km','nicht direkt bestimmt; Modellschätzung ca. 2 × 10¹³ kg','Apollo-Gruppe; Umlaufzeit ca. 508 Tage','https://neo.ssa.esa.int/search-for-asteroids?des=1620+Geographos&tab=eph'),
+ 'Bennu (101955)':fact('Kohlenstoffreiches Gestein; C-Typ, kohlenstoffhaltigen Chondriten verwandt','Erdnaher Trümmerhaufen-Asteroid','ca. 565 × 535 × 500 m; mittlerer Durchmesser ca. 490 m','7,329 × 10¹⁰ kg','Apollo-Gruppe; Umlaufzeit ca. 1,2 Jahre; Probenrückkehr OSIRIS-REx 2023','https://arcnav.psi.edu/urn%3Anasa%3Apds%3Acontext%3Atarget%3Aasteroid.101955_bennu'),
+ 'Hraschina':fact('Eisen-Nickel; Eisenmeteorit der Klasse IID','Asteroidischer Mutterkörper; genauer Ursprung unbekannt','Grösse der Originalstücke nicht verlässlich dokumentiert','49 kg insgesamt geborgen','Beobachteter Fall 1751 bei Hrašćina, Kroatien',meteoritical+'11916'),
+ 'Juncal':fact('Eisen-Nickel; Eisenmeteorit der Klasse IIIAB','Asteroidischer Mutterkörper; genauer Ursprung unbekannt','Nicht verlässlich dokumentiert','104 kg dokumentierte Fundmasse','Fund 1866 in Chile; kein beobachteter Fall',meteoritical+'12211'),
+ 'Meteoriten-Sammlung':fact('Einzelne Proben nicht eindeutig im GLB dokumentiert','Ohne Probenzuordnung nicht bestimmbar','Originalabmessungen nicht dokumentiert','Nicht dokumentiert','Fundorte und Fallereignisse nicht dokumentiert','https://www.lpi.usra.edu/meteor/'),
+ 'Linné · Mond':fact('Mondregolith und basaltisches Mare-Gestein','Mond · Mare Serenitatis','Kraterdurchmesser rund 2,2 km','Masse des Impaktors unbekannt','Junger, einfacher Mondkrater; genaue Entstehungszeit unbekannt',nasa+'photojournal/linne-crater/'),
+ 'Copernicus · Mond':fact('Mondgestein, Regolith; Terrassen und Zentralberge','Mond','Kraterdurchmesser ca. 93 km','Masse des Impaktors nicht sicher bekannt','Einschlag vor ungefähr 800 Millionen Jahren',nasa+'3d-resources/moon-copernicus-crater/'),
+ 'Barringer-Krater':fact('Sedimentgestein; Einschläger aus Eisen-Nickel','Erde · Arizona','Krater etwa 1,2 km breit; Impaktor ca. 30–50 m','Impaktormasse nur geschätzt','Einschlag vor etwa 50’000 Jahren; Canyon-Diablo-Meteoriten',nasa+'solar-system/asteroids/facts/'),
+ 'Chicxulub':fact('Kohlenstoffreicher Asteroid (Isotopenbefunde)','Wahrscheinlich jenseits des Jupiter entstanden','Modellannahme: 10 km grösste Ausdehnung','ca. 10¹⁵ kg bei 10 km Kugeldurchmesser und 2’000 kg/m³; Schätzung','Einschlag vor 66 Millionen Jahren bei Yucatán (Mexiko); kein Einschlag in Zürich','https://pubmed.ncbi.nlm.nih.gov/39146402/'),
+ 'Barringer-Impaktor':fact('Eisen-Nickel','Asteroidischer Mutterkörper','Vergleichsannahme 50 m','ca. 5 × 10⁸ kg bei 50 m Kugeldurchmesser und Eisen-Dichte; Schätzung','Einschlag vor ca. 50’000 Jahren in Arizona; Canyon-Diablo-Meteoriten',nasa+'solar-system/asteroids/facts/')
+};
+FACTS['Rosetta · Philae-Landestelle']={...FACTS['67P/Churyumov–Gerasimenko'],event:'Philae landete am 12. November 2014 auf 67P.'};

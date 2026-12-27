@@ -1,5 +1,11 @@
 // Original model credits extracted from project metadata; missing author names explicitly marked.
 export const MODEL_CREDITS=[
+ {"title":"Linné-Krater · Relief","by":"Benutzerupload; Urheber und Lizenz im STL nicht ausgewiesen","source":"","license":"","modifications":"STL in GLB umgewandelt, sämtliche 949’998 ursprünglichen Dreiecke erhalten, Normalen und dezente Regolith-Vertexfarben ergänzt."},
+ {"title":"Zurich ElevationAPI","by":"Klaas Nienhuis","source":"https://sketchfab.com/3d-models/zurich-elevationapi-43c59747d482477d8e8e150ba458df6a","license":"CC BY-NC-SA 4.0","modifications":"Geometrie in lokale metrische WGS84-Koordinaten umgerechnet, vertikale Überhöhung (angenommen 2,5) entfernt, Original-Luftbild erhalten."},
+ {"title":"Asteroid · schematische Einschlagkörper","by":"kayra23","source":"https://sketchfab.com/3d-models/asteroid-d3b95b50c02a482d927f224b623bb83d","license":"CC BY-SA 4.0","modifications":"Originaldatei; im Spiel räumlich ausgerichtet und massstäblich als Chicxulub- und Barringer-Impaktor platziert."},
+ {"title":"Astroid Bennu · Level 5","by":"Mieke Roth","source":"https://sketchfab.com/3d-models/astroid-bennu-2926ad1b955a4d1982b88ebddba0a7be","license":"CC BY 4.0","modifications":"Originaldatei; in Level 5 als Exponat und massstäblicher Vergleich."},
+ {"title":"Barringer meteorite crater","by":"origalde","source":"https://sketchfab.com/3d-models/barringer-meteorite-crater-db1db2d013f742af8dd12a9f95d05c90","license":"CC BY 4.0","modifications":"Originaldatei; in Level 5 als eigenständiger Reliefkörper."},
+ {"title":"Astronaut by Jungle Jim","by":"Jungle Jim","source":"https://sketchfab.com/3d-models/astronaut-by-jungle-jim-c775a977606a4e4e990afe783c6bc845","license":"CC BY 4.0","modifications":"Originaldatei; massstäblich verkleinert als Einstieg in die begehbaren Miniatur-Landschaften."},
  {"title":"67P/Churyumov–Gerasimenko","by":"Bruno (Tortillon)","source":"https://sketchfab.com/3d-models/67pchuryumovgerasimenko-593cdd9d19c44c93ac774c13392969b9","license":"CC BY 4.0","modifications":"Original-GLB unverändert; ausgerichtet und skaliert in Level 1 und 5. In Level 1 mit eigens berechnetem Staub- und Ionenschweif."},
  {"title":"ESA Rosetta: Comet and Philae’s landing site","by":"Steren","source":"https://sketchfab.com/3d-models/esa-rosetta-comet-and-philaes-landing-site-464c6be099f046bc9716a587c06a81b6","license":"CC BY 4.0","modifications":"Original-GLB unverändert; skaliert und positioniert."},
  {"title":"Asteroid 216 Kleopatra · GLB","by":"Benutzerupload; Urheber im GLB nicht ausgewiesen","source":"","license":""},
@@ -7,7 +13,7 @@ export const MODEL_CREDITS=[
 
  {"title":"Black hole · galaktischer Orientierungspunkt","by":"Clockman (1266shin)","source":"https://sketchfab.com/3d-models/black-hole-e3399a5b2c6e4545bb229daa72e8b549","license":"CC BY 4.0","modifications":"Original-GLB unverändert; im Spiel verkleinert, ausgerichtet und platziert."},
  {"title":"Asteroid 433 Eros · STL","by":"Benutzerupload; Urheber nicht angegeben","source":"","license":"","modifications":"Druckhälften geometrisch ausgerichtet, zusammengefügt und als geschlossenes GLB exportiert."},
- {"title":"Asteroid 101955 Bennu · STL","by":"Vorhandene Projektdatei; Urheber nicht angegeben","source":"","license":"","modifications":"Original-STL in Level 1 und 5 unverändert geladen, skaliert und ausgerichtet."},
+ {"title":"Asteroid 101955 Bennu · STL","by":"Vorhandene Projektdatei; Urheber nicht angegeben","source":"","license":"","modifications":"Original-STL in Level 1 unverändert geladen, skaliert und ausgerichtet."},
  {"title":"Asteroid 4 Vesta · STL","by":"Benutzerupload; Urheber nicht angegeben","source":"","license":""},
  {"title":"Dobson-Mondfernrohr","by":"Benutzerupload · Urheber und Originallizenz nicht ausgewiesen","modifications":"Originale GLB-Datei unverändert, für die Ausstellung skaliert und positioniert."},
  {

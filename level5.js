@@ -1,15 +1,19 @@
 import {COMET_FILE,ROSETTA_FILE} from './comet-exhibit183.js';
-import {BENNU_FILE,HRASCHINA_FILE,loadBennu} from './asteroid-model182.js';
+import {HRASCHINA_FILE} from './asteroid-model182.js';
 // Level 5: Meteorites and impact geology. Old Mars level is now Level 6.
 import {THREE,box,EYE} from './engine.js?v=5.25';
 import {room,V,mat,panel,question} from './astro-room.js?v=1.68';
 import {tableFrame,roundedSlab} from './lab-furniture.js?v=1.27';
 import {startModelLoading} from './model-loader.js?v=1.54';
-import {buildImpactWorld} from './impact-world.js?v=1.79';
+import {buildImpactWorld} from './impact-world.js?v=1.86';
 import {createImpactMission} from './impact-physics.js?v=1.70';
-import {buildBarringerRelief,BARRINGER_RELIEF,reliefElevation} from './barringer-relief170.js?v=1.70';
+import {BARRINGER_RELIEF} from './barringer-relief170.js?v=1.70';
+import {makeTerrainRelief} from './level5-reliefs186.js';
+import {buildZurichComparison} from './zurich-comparison186.js';
+import {createMiniExplorer} from './mini-explorer186.js';
+import {FACTS} from './level5-facts186.js';
 export const PLACEHOLDER=false;
-export const INSTRUCTIONS='Untersuche die Meteoriten, Asteroiden und Kometen. Starte je einen Einschlag auf der Erde und auf dem Mond und anschliessend den Zeitverlauf an beiden Modellen. Beobachte die Unterschiede. Am Fragezeichen neben der Ausgangstür kannst du danach dein Wissen prüfen.';
+export const INSTRUCTIONS='Untersuche die Meteoriten, Asteroiden und Kometen. Vergleiche ihre Grössen über Zürich. Klicke ein Versuchsfeld an, um es in Miniatur zu betreten (F oder Leertaste zum Verlassen). Starte je einen Einschlag auf der Erde und auf dem Mond und anschliessend den Zeitverlauf an beiden Modellen. Beobachte die Unterschiede. Am Fragezeichen neben der Ausgangstür kannst du danach dein Wissen prüfen.';
 const HALF=14.4,HALFX=15,DIR='./assets/models/meteorites/';
 const EXHIBITS=[
  {name:'67P/Churyumov–Gerasimenko',category:'Komet · Kern',file:COMET_FILE,size:2.18,x:-13.7,z:-9.0,face:Math.PI/2,width:3.1,depth:2.15,preload:true,credit:'Bruno · CC BY 4.0',info:'67P ist der Komet, den die Raumsonde Rosetta aus der Nähe untersuchte. Hier siehst du seinen unregelmässigen, zweilappigen Kern. Ein Komet besteht aus Eis, Staub und Gestein. In Sonnennähe entweichen Gase und Staub; so entstehen Koma und Schweife. Das Modell zeigt den festen Kern ohne die weit ausgedehnten Schweife.'},
@@ -18,11 +22,12 @@ const EXHIBITS=[
  {name:'Vesta (4)',category:'Asteroid',file:DIR+'asteroid-4-vesta.glb',size:1.85,x:13.8,z:-4.3,face:-Math.PI/2,width:2.9,depth:2.0,preload:true,credit:'Original-STL · Benutzerupload',info:'Vesta ist einer der grössten Körper im Hauptasteroidengürtel. Die Raumsonde Dawn untersuchte seine Oberfläche. Ein gewaltiger Einschlag am Südpol erzeugte das Rheasilvia-Becken.'},
  {name:'Kleopatra (216)',category:'Asteroid',file:'./assets/models/mars/kleopatra.glb',size:1.9,x:-13.8,z:1,face:Math.PI/2,width:2.9,depth:2.0,credit:'Original-GLB · Benutzerupload',preload:true,info:'Kleopatra ist ein länglicher Asteroid des Hauptgürtels, dessen Form an einen Knochen erinnert. Zwei kleine Monde kreisen um ihn.'},
  {name:'Geographos (1620)',category:'Asteroid',file:'./assets/models/mars/geographos.glb',size:1.9,x:13.8,z:1,face:-Math.PI/2,width:2.9,depth:2.0,credit:'Original-GLB · Benutzerupload',preload:true,info:'Geographos ist ein länglicher erdnaher Asteroid. Asteroiden unterscheiden sich stark in Form und Oberfläche.'},
- {name:'Barringer-Krater',category:'Einschlagkrater · Erde',file:DIR+'meteor_crater__winslow_arizona.glb',size:BARRINGER_RELIEF.diameter,x:BARRINGER_RELIEF.x,z:BARRINGER_RELIEF.z,relief:true,face:0,credit:'Nate Loper · CC BY 4.0; Höhenprofil und Foto aus dem Originalmodell',info:'Der Barringer-Krater in Arizona entstand vor rund 50’000 Jahren durch den Einschlag eines Eisenmeteoriten. Der Durchmesser beträgt etwa 1,2 km. Die trockene Umgebung hat den Krater gut erhalten; dennoch verändern Verwitterung und Erosion das Gelände.'},
- {name:'Copernicus · Mond',category:'Einschlagkrater · Mond',file:DIR+'copernicus_crater_on_the_moon_ca_100_km_diam..glb',size:3.7,x:8,z:-11.8,depth:4.0,width:4.1,face:0,credit:'SebastianSosnowski · CC BY 4.0',info:'Copernicus ist ein grosser Mondkrater mit Terrassen, Zentralbergen und Auswurfstrahlen. Das ist ein anderer Krater als Linné: Am Einschlagmodell wird die Entstehung eines kleineren, einfachen Kraters veranschaulicht.'},
- {name:'Bennu (101955)',category:'Asteroid',file:BENNU_FILE,stl:true,preload:true,size:1.55,x:-10.65,z:12.6,face:Math.PI,credit:'Bennu · Original-STL wie in Level 1',info:'Bennu ist ein erdnaher, rund 500 m grosser Trümmerhaufen-Asteroid. Seine Form erinnert an einen Kreisel. OSIRIS-REx brachte 2023 Proben zur Erde. Ein Asteroid ist ein Körper im Weltraum, ein Meteorit ein Rest, der eine Oberfläche erreicht.'},
+ {name:'Barringer-Krater',category:'Einschlagkrater · Erde',file:DIR+'barringer_meteorite_crater.glb',size:BARRINGER_RELIEF.diameter,x:BARRINGER_RELIEF.x,z:BARRINGER_RELIEF.z,relief:true,face:0,preload:true,credit:'origalde · CC BY 4.0',info:'Der Barringer-Krater in Arizona entstand vor rund 50’000 Jahren durch den Einschlag eines Eisenmeteoriten. Der Durchmesser beträgt etwa 1,2 km. Die trockene Umgebung hat den Krater gut erhalten; dennoch verändern Verwitterung und Erosion das Gelände.'},
+ {name:'Linné · Mond',category:'Einschlagkrater · Mond',file:DIR+'linne-crater186.glb',size:4.0,x:7.05,z:-11.8,relief:true,preload:true,priority:1,credit:'Benutzerupload · Original-STL; 949’998 Dreiecke erhalten',info:'Linné ist ein junger, einfacher Mondkrater mit steilen Wänden und frisch ausgeworfenem Gestein. Sein wirkliches Höhenprofil stammt aus dem hochgeladenen STL. Das Relief steht direkt auf dem Boden.'},
+ {name:'Copernicus · Mond',category:'Einschlagkrater · Mond',file:DIR+'copernicus_crater_on_the_moon_ca_100_km_diam..glb',size:3.2,x:11.65,z:-12.45,relief:true,preload:true,face:0,credit:'SebastianSosnowski · CC BY 4.0',info:'Copernicus ist ein grosser Mondkrater mit Terrassen, Zentralbergen und Auswurfstrahlen. Das ist ein anderer Krater als Linné: Am Einschlagmodell wird die Entstehung eines kleineren, einfachen Kraters veranschaulicht.'},
+ {name:'Bennu (101955)',category:'Asteroid',file:DIR+'astroid_bennu.glb',preload:true,size:1.55,x:-10.65,z:12.6,face:Math.PI,credit:'Mieke Roth · CC BY 4.0',info:'Bennu ist ein erdnaher, rund 500 m grosser Trümmerhaufen-Asteroid. Seine Form erinnert an einen Kreisel. OSIRIS-REx brachte 2023 Proben zur Erde. Ein Asteroid ist ein Körper im Weltraum, ein Meteorit ein Rest, der eine Oberfläche erreicht.'},
  {name:'Hraschina',category:'Eisenmeteorit',file:HRASCHINA_FILE,size:.88,x:-3.55,z:12.6,face:Math.PI,credit:'Naturhistorisches Museum Wien · CC BY-NC 4.0',info:'Der Eisenmeteorit Hraschina fiel 1751 in Kroatien. Eisenmeteoriten bestehen vor allem aus Eisen und Nickel. Ihre Oberfläche kann Spuren der Ablation beim schnellen Atmosphäreneintritt tragen.'},
- {name:'Juncal',category:'Meteorit',file:DIR+'juncal_meteorite.glb',size:.98,x:3.55,z:12.6,face:Math.PI,credit:'Sara Carena · CC BY-NC 4.0',info:'Betrachte die Form und Oberfläche des eingescannten Meteoriten Juncal. Meteoriten können steinig, metallisch oder eine Mischung aus beidem sein. Sie liefern Informationen über frühe Körper des Sonnensystems.'},
+ {name:'Juncal',category:'Eisenmeteorit',file:DIR+'juncal_meteorite.glb',size:.98,x:3.55,z:12.6,face:Math.PI,credit:'Sara Carena · CC BY-NC 4.0',info:'Betrachte die Form und Oberfläche des eingescannten Meteoriten Juncal. Meteoriten können steinig, metallisch oder eine Mischung aus beidem sein. Sie liefern Informationen über frühe Körper des Sonnensystems.'},
  {name:'Meteoriten-Sammlung',category:'Meteoriten',file:DIR+'meteorites.glb',size:2.55,x:10.65,z:12.6,face:Math.PI,width:4.1,credit:'George Hager · CC BY 4.0',info:'Vergleiche die unterschiedlich geformten Meteoriten. Eine dunkle Schmelzkruste kann beim Eintritt entstehen. Nicht jeder dunkle Stein ist jedoch ein Meteorit: Fachleute untersuchen unter anderem Zusammensetzung und innere Struktur.'}
 ];
 const ITEMS=[
@@ -45,26 +50,16 @@ function openExhibitInfo(engine,meta,loaded){
  const copy=document.createElement('p');copy.textContent=meta.info;Object.assign(copy.style,{fontSize:'clamp(19px, 2vw, 24px)',lineHeight:'1.65',margin:'0 0 26px'});
  const credit=document.createElement('p');credit.textContent='3D-Modell: '+meta.credit+(loaded?'':' · Originalmodell wird geladen oder ist nicht verfügbar');Object.assign(credit.style,{fontSize:'14px',color:'#647177',margin:'0 0 24px',lineHeight:'1.5'});
  const closeButton=document.createElement('button');closeButton.type='button';closeButton.textContent='Schliessen';Object.assign(closeButton.style,{background:'#203b46',color:'#fff',border:'none',borderRadius:'6px',padding:'12px 25px',fontSize:'17px',cursor:'pointer'});
- dialog.append(title,copy,credit,closeButton);document.body.append(dialog);
+ const facts=meta.facts||FACTS[meta.name];
+ const details=document.createElement('dl');Object.assign(details.style,{display:'grid',gridTemplateColumns:'minmax(100px, 29%) 1fr',gap:'9px 18px',fontSize:'clamp(16px,1.6vw,20px)',lineHeight:'1.45',margin:'0 0 24px',padding:'16px 0',borderTop:'1px solid #bac4c5',borderBottom:'1px solid #bac4c5'});
+ if(facts)for(const [key,label] of [['material','Material'],['origin','Herkunft'],['size','Grösse'],['mass','Masse'],['event','Fund / Umlaufbahn / Ereignis']]){
+  const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=label;dd.textContent=facts[key];dt.style.fontWeight='650';dd.style.margin='0';details.append(dt,dd);
+ }
+ if(facts?.source){const dt=document.createElement('dt'),dd=document.createElement('dd'),a=document.createElement('a');dt.textContent='Quelle';a.textContent='Fachinformationen';a.href=facts.source;a.target='_blank';a.rel='noopener noreferrer';dd.style.margin='0';dd.append(a);details.append(dt,dd);}
+ dialog.append(title,copy);if(facts)dialog.append(details);dialog.append(credit,closeButton);document.body.append(dialog);
  function close(resume=true){if(engine.researchClose!==close)return;engine.researchClose=null;dialog.remove();engine.dialogOpen=false;engine.syncHUD();if(resume&&engine.state==='playing')engine.captureMouse();}
  engine.researchClose=close;closeButton.onclick=()=>close();dialog.addEventListener('cancel',event=>{event.preventDefault();close();});
  try{dialog.showModal();closeButton.focus();}catch{close(false);}
-}
-function makeRelief(engine,root,meta){
- const relief=buildBarringerRelief(root),group=relief.root,r=relief.radius;
- const label=panel(1.20,.22,meta.name);label.refresh([meta.category,meta.name],'#e7e2d5','#20313a');
- label.mesh.rotation.x=-Math.PI/2;label.mesh.position.set(0,Math.max(reliefElevation(-.60,r-.36),reliefElevation(0,r-.36),reliefElevation(.60,r-.36))+.03,r-.36);group.add(label.mesh);
- const l=new THREE.SpotLight(0xfff4df,175,12,.72,.30,1.6);l.position.set(1.0,5.8,1.9);l.target.position.set(0,.65,0);group.add(l,l.target);
- const show=()=>openExhibitInfo(engine,meta,true);
- engine.register(relief.surface,{solid:false,interactive:true,hoverHint:meta.name+' · Informationen',onClick:show,interactionReach:3});
- engine.register(label.mesh,{solid:false,interactive:true,hoverHint:meta.name+' · Informationen',onClick:show});
- // Approximate circular perimeter with five overlapping boxes, preserving
- // walking room at corners; no invisible square-table obstacle.
- for(let i=0;i<7;i++){
-  const z0=-r+2*r*i/7,z1=-r+2*r*(i+1)/7,closest=Math.max(z0,Math.min(0,z1)),w=Math.sqrt(r*r-closest*closest);
-  engine.furniture.push(new THREE.Box3(V(meta.x-w,0,meta.z+z0),V(meta.x+w,1.24,meta.z+z1)));
- }
- return {meta,group,label:label.mesh,relief,started:true,loaded:true,update(){},dispose:relief.dispose};
 }
 function makeExhibit(engine,root,meta){
  const group=new THREE.Group();group.name=meta.name+' · Ausstellungstisch';group.position.set(meta.x,0,meta.z);group.rotation.y=meta.face;root.add(group);
@@ -96,7 +91,7 @@ function makeExhibit(engine,root,meta){
   const b=ex.modelBounds.getSize(new THREE.Vector3()),diam=Math.hypot(b.x,b.z)*ex.modelScale;
   const k=Math.min(1,2*(r-.055)/Math.max(.0001,diam),1.95/Math.max(.0001,b.y*ex.modelScale));
   holder.scale.multiplyScalar(k);holder.position.multiplyScalar(k);ex.modelScale*=k;
-  gltf.scene.traverse(o=>{if(o.isMesh){o.raycast=THREE.Mesh.prototype.raycast;o.castShadow=true;o.receiveShadow=true;for(const m of Array.isArray(o.material)?o.material:[o.material])if(m?.isMeshStandardMaterial){m.envMapIntensity=1.20;if(m.metalness>.5)m.roughness=Math.max(m.roughness,.21);}}});
+  let sample=0;gltf.scene.traverse(o=>{if(o.isMesh){if(meta.name==='Meteoriten-Sammlung'){const n=++sample;engine.register(o,{solid:false,interactive:true,hoverHint:'Meteoritenprobe · Informationen',interactionReach:3,onClick:()=>openExhibitInfo(engine,{...meta,name:'Meteoritenprobe '+n,facts:FACTS[meta.name],info:'Die Datei enthält keine verlässliche Zuordnung dieser Teilgeometrie zu einer bestimmten Fundprobe. Material und Herkunft lassen sich aus dem Aussehen allein nicht bestimmen.'},true)});}o.raycast=THREE.Mesh.prototype.raycast;o.castShadow=true;o.receiveShadow=true;for(const m of Array.isArray(o.material)?o.material:[o.material])if(m?.isMeshStandardMaterial){m.envMapIntensity=1.20;if(m.metalness>.5)m.roughness=Math.max(m.roughness,.21);}}});
  },toggle(){rotating=!rotating;ex.rotating=rotating;red.emissiveIntensity=rotating?.85:.12;knob.position.y=rotating?.031:.036;},update(dt){if(rotating)pivot.rotation.y=(pivot.rotation.y+dt*.48)%(Math.PI*2);}};
  const show=()=>openExhibitInfo(engine,meta,ex.loaded);
  engine.register(pivot,{solid:false,interactive:true,hoverHint:meta.name+' · Informationen',onClick:show,interactionReach:2.7});
@@ -146,13 +141,15 @@ function buildInterior(engine,root){
  const ground=(x,z)=>{if(Math.abs(z-deckZ)>deckD/2)return 0;const a=Math.abs(x);if(a<=11)return deckY;if(a>=13.34)return 0;return .16*Math.max(0,6-Math.floor((a-11)/.39));};
  engine.groundHeight=ground;engine.walkBlocker=(x,z,ox,oz)=>Math.abs(ground(x,z)-ground(ox,oz))>.185;
 }
-export function buildLevel(engine){
+export function buildLevel(engine,{loadModels=startModelLoading}={}){
  const {root,restore}=room(engine,HALF,65,{halfX:HALFX});buildInterior(engine,root);const restoreReflections=setupMuseumReflections(engine,root);
- engine.camera.position.set(0,EYE,-9.3);engine.yaw=Math.PI;engine.pitch=0;engine.applyView();
+ engine.camera.position.set(0,EYE,-6.43);engine.yaw=0;engine.pitch=0;engine.applyView();
  const mission=createImpactMission();
  const worlds=['earth','moon'].map((kind,i)=>buildImpactWorld(engine,root,kind,{x:i?6.35:-6.35,z:0,onObserved:k=>mission.mark(k),onWeathered:k=>mission.weather(k)}));
- const exhibits=EXHIBITS.map(m=>m.relief?makeRelief(engine,root,m):makeExhibit(engine,root,m));
- let pending=null,disposed=false,passed=false,clock=0;const stlAbort=new AbortController();
+ const exhibits=EXHIBITS.map(m=>m.relief?makeTerrainRelief(engine,root,m,openExhibitInfo):makeExhibit(engine,root,m));
+ const comparison=buildZurichComparison(engine,root,openExhibitInfo),mini=createMiniExplorer(engine,worlds);
+ const loadEntries=[...comparison.entries,...mini.entries,...exhibits];
+ let pending=null,disposed=false,passed=false,clock=0;
  const terminal=new THREE.Group();terminal.position.set(2.45,1.50,-HALF+.20);root.add(terminal);
  terminal.add(box(.62,.64,.10,mat(0x263842),0,0,-.045));
  const quizFace=panel(.48,.48,'?');quizFace.mesh.position.z=.025;terminal.add(quizFace.mesh);
@@ -166,6 +163,7 @@ export function buildLevel(engine){
  };
  engine.register(terminal,{solid:false,interactive:true,hoverHint:'Lernkontrolle',onClick:quiz});
  engine.setTaskProvider(p=>{
+  if(mini.active)return (mini.active===worlds[0]?'Erde':'Mond')+' · Miniatur erkunden: WASD · F oder Leertaste zum Verlassen';
   if(passed)return 'Gehe durch die Ausgangstür.';
   if(mission.ready)return 'Löse das Quiz am Fragezeichen neben der Ausgangstür.';
   const sorted=[...worlds].sort((a,b)=>Math.abs(a.root.position.x-p.x)-Math.abs(b.root.position.x-p.x));
@@ -177,20 +175,13 @@ export function buildLevel(engine){
   return 'Vergleiche die beiden Krater.';
  });
  function update(dt){
-  clock+=dt;for(const w of worlds)w.update(dt);for(const e of exhibits)e.update(dt);
+  clock+=dt;for(const w of worlds)w.update(dt);for(const e of exhibits)e.update(dt);mini.update();
   if(!passed)quizColor.color.setRGB(.35+.15*Math.sin(clock*3),.64+.20*Math.sin(clock*3),1);
   if(disposed||pending)return;const p=engine.camera.position;
-  const next=exhibits.filter(e=>!e.started&&(e.meta.preload||Math.hypot(p.x-e.meta.x,p.z-e.meta.z)<6.5)).sort((a,b)=>Math.hypot(p.x-a.meta.x,p.z-a.meta.z)-Math.hypot(p.x-b.meta.x,p.z-b.meta.z))[0];
-  if(next){next.started=true;
-   if(next.meta.stl){
-    const loading={stop:()=>stlAbort.abort()};pending=loading;
-    loadBennu(next.pivot,{size:next.meta.size,maxDiameter:2*(next.stageRadius-.055),maxHeight:1.95,signal:stlAbort.signal,alive:()=>!disposed}).then(mesh=>{
-     if(mesh&&!disposed){next.loaded=true;next.status.refresh(next.meta.credit);}
-    }).catch(error=>{if(!disposed){next.status.refresh(error.message,true);console.error(error);}}).finally(()=>{if(pending===loading)pending=null;});
-   }else{const loading=startModelLoading([next],{concurrency:1,decoderWorkers:1});pending=loading;loading.settled.finally(()=>{if(pending===loading)pending=null;});}
-  }
+  const next=loadEntries.filter(e=>!e.started&&(e.meta.preload||Math.hypot(p.x-e.meta.x,p.z-e.meta.z)<6.5)).sort((a,b)=>(a.meta.priority??4)-(b.meta.priority??4)||Math.hypot(p.x-a.meta.x,p.z-a.meta.z)-Math.hypot(p.x-b.meta.x,p.z-b.meta.z))[0];
+  if(next){next.started=true;const loading=loadModels([next],{concurrency:1,decoderWorkers:1});pending=loading;loading.settled.finally(()=>{if(pending===loading)pending=null;});}
  }
  const previousFrame=engine.surfaceFrame;engine.surfaceFrame=dt=>{previousFrame?.(dt);if(engine.dialogOpen||engine.state!=='playing')worlds.forEach(w=>w.pauseAudio(true));};
- engine.setUpdate(update);engine.setCleanup(()=>{disposed=true;stlAbort.abort();pending?.stop();worlds.forEach(w=>w.dispose());exhibits.forEach(e=>e.dispose?.());restoreReflections();restore();});
- return {root,mission,worlds,exhibits,update};
+ engine.setUpdate(update);engine.setCleanup(()=>{disposed=true;mini.dispose();pending?.stop();worlds.forEach(w=>w.dispose());exhibits.forEach(e=>e.dispose?.());restoreReflections();restore();});
+ return {root,mission,worlds,exhibits,update,comparison,mini,loadEntries};
 }

@@ -276,5 +276,12 @@ export function buildImpactWorld(engine,parent,kind,{x,z,onObserved=()=>{},onWea
   renderSurface();
  }
  status.refresh([w.crater,`${format} · ca. 1:${Math.round(modelScale(kind))}`]);changeTerrain(true);renderSurface();
- return {root,field,c,status,start,weather,update,pauseAudio(paused){if(paused)sound?.weather(0,false);},dispose(){sound?.dispose();atmosphere?.dispose();vegetation?.dispose();agedPhoto?.dispose();meltMap.dispose();soil.dispose();normal.dispose();},get phase(){return phase;},get observed(){return observed;},get aged(){return aged;},get busy(){return ['approach','impact','weather'].includes(phase);}};
+ // Sample the actual displaced mesh triangles, not a separate analytic height.
+ function surfaceHeight(x,z){
+  const u=clamp((x/H+1)*72,0,144),v=clamp((z/H+1)*72,0,144);
+  const i=Math.min(143,Math.floor(u)),j=Math.min(143,Math.floor(v)),a=u-i,b=v-j;
+  const idx=j*145+i,y00=pos.getY(idx),y10=pos.getY(idx+1),y01=pos.getY(idx+145),y11=pos.getY(idx+146);
+  return a+b<=1?y00+(y10-y00)*a+(y01-y00)*b:y11+(y01-y11)*(1-a)+(y10-y11)*(1-b);
+ }
+ return {root,field,ground,fieldSize:FIELD_SIZE,surfaceHeight,c,status,start,weather,update,pauseAudio(paused){if(paused)sound?.weather(0,false);},dispose(){sound?.dispose();atmosphere?.dispose();vegetation?.dispose();agedPhoto?.dispose();meltMap.dispose();soil.dispose();normal.dispose();},get phase(){return phase;},get observed(){return observed;},get aged(){return aged;},get busy(){return ['approach','impact','weather'].includes(phase);}};
 }
