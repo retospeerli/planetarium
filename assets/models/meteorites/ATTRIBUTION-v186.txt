@@ -1,0 +1,42 @@
+Astronomie Escape Room · Level 5 · v1.86
+Modellnachweise (auch im Abspann)
+
+linne-crater186.glb
+Linne Crater.stl, Benutzerupload; Urheber und Lizenz im STL nicht dokumentiert.
+Konvertierung: sämtliche 949’998 Dreiecke erhalten, exakt identische Vertices
+verschweisst, Y-up, Normalen und dezente Regolith-Vertexfarben ergänzt.
+
+zurich-metric186.glb
+Zurich ElevationAPI — Klaas Nienhuis
+https://sketchfab.com/3d-models/zurich-elevationapi-43c59747d482477d8e8e150ba458df6a
+CC BY-NC-SA 4.0 — https://creativecommons.org/licenses/by-nc-sa/4.0/
+Bearbeitung: lokales WGS84-Metersystem mit Ursprung Zürich 47.3769, 8.5417;
+vertikale Überhöhung (Faktor 2,5 aus Höhen der Seeumgebung erschlossen) entfernt;
+Original-Luftbild beibehalten. Bearbeitete GLB-Datei unter CC BY-NC-SA 4.0.
+Nur nichtkommerziell nutzbar, sofern keine zusätzliche Erlaubnis vorliegt.
+
+asteroid.glb
+Asteroid — kayra23
+https://sketchfab.com/3d-models/asteroid-d3b95b50c02a482d927f224b623bb83d
+CC BY-SA 4.0 — https://creativecommons.org/licenses/by-sa/4.0/
+Originaldatei; im Spiel als schematische Einschlagkörper skaliert.
+
+astroid_bennu.glb
+Astroid Bennu — Mieke Roth
+https://sketchfab.com/3d-models/astroid-bennu-2926ad1b955a4d1982b88ebddba0a7be
+CC BY 4.0 — https://creativecommons.org/licenses/by/4.0/
+Originaldatei, skaliert und platziert.
+
+barringer_meteorite_crater.glb
+Barringer meteorite crater — origalde
+https://sketchfab.com/3d-models/barringer-meteorite-crater-db1db2d013f742af8dd12a9f95d05c90
+CC BY 4.0 — https://creativecommons.org/licenses/by/4.0/
+Originaldatei, skaliert und platziert.
+
+astronaut_by_jungle_jim.glb
+Astronaut by Jungle Jim — Jungle Jim
+https://sketchfab.com/3d-models/astronaut-by-jungle-jim-c775a977606a4e4e990afe783c6bc845
+CC BY 4.0 — https://creativecommons.org/licenses/by/4.0/
+Originaldatei, im Spiel verkleinert.
+
+Spieldesign und Umsetzung: Reto Speerli
