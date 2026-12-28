@@ -6,7 +6,8 @@ import {THREE,box,EYE} from './engine.js?v=5.25';
 import {room,V,mat,panel,question,button} from './astro-room.js?v=1.68';
 import {tableFrame,roundedSlab} from './lab-furniture.js?v=1.27';
 import {startModelLoading} from './model-loader.js?v=1.54';
-import {buildImpactWorld} from './impact-world.js?v=2.05';
+import {buildImpactWorld} from './impact-world.js?v=2.08';
+import {createRosettaSwitch} from './rosetta208.js';
 import {installCinematicRenderer} from './cinematic-render193.js';
 import {makeLocalPMREM} from './procedural-pbr193.js';
 import {installImpactModes} from './impact-light198.js?v=1.98';
@@ -22,7 +23,7 @@ export const INSTRUCTIONS='Untersuche die Meteoriten, Asteroiden und Kometen. Ve
 const HALF=14.4,DOOR_HALF=16.8,HALFX=15,DIR='./assets/models/meteorites/';
 const EXHIBITS=[
  {name:'67P/Churyumov–Gerasimenko',category:'Komet · Kern',file:COMET_FILE,size:2.18,x:13.7,z:-9.0,face:-Math.PI/2,width:3.1,depth:2.15,preload:true,credit:'Bruno · CC BY 4.0',info:'67P ist der Komet, den die Raumsonde Rosetta aus der Nähe untersuchte. Hier siehst du seinen unregelmässigen, zweilappigen Kern. Ein Komet besteht aus Eis, Staub und Gestein. In Sonnennähe entweichen Gase und Staub; so entstehen Koma und Schweife. Das Modell zeigt den festen Kern ohne die weit ausgedehnten Schweife.'},
- {name:'Rosetta · Philae-Landestelle',category:'Komet · Landestelle',file:ROSETTA_FILE,size:2.18,x:13.7,z:-4.5,face:-Math.PI/2,width:3.1,depth:2.15,preload:true,credit:'Steren · CC BY 4.0',info:'Dieses 3D-Modell zeigt den Kometen und die Landestelle der kleinen Raumsonde Philae, die von Rosetta zum Kometen 67P gebracht wurde. Betrachte die zerklüftete Oberfläche und vergleiche sie mit dem Kernmodell auf der gegenüberliegenden Seite. Die Oberflächenstruktur hilft uns, Kometen als reale Himmelskörper zu verstehen.'},
+ {name:'Rosetta · Philae-Landestelle',category:'Komet · Landestelle',file:ROSETTA_FILE,size:2.18,x:13.7,z:-4.5,face:-Math.PI/2,width:3.1,depth:2.15,preload:true,credit:'Steren · CC BY 4.0',info:'Dieses 3D-Modell zeigt den Kometen und die Landestelle der kleinen Raumsonde Philae, die von Rosetta zum Kometen 67P gebracht wurde. Betrachte die zerklüftete Oberfläche und vergleiche sie mit dem Kernmodell auf der gegenüberliegenden Seite. Die Oberflächenstruktur hilft uns, Kometen als reale Himmelskörper zu verstehen. Schalte zwischen dem dunklen, staubigen Kern und der hellen Darstellung in Sonnennähe um. Dort lässt die Sonnenwärme Eis sublimieren: Gas und Staub strömen aus und bilden Schweife, die von der Sonne weg zeigen. Das hier senkrechte Schweifmodell ist schematisch verkürzt.'},
  {name:'Eros (433)',category:'Asteroid',file:DIR+'asteroid-433-eros.glb',size:1.85,x:-13.8,z:-8.5,face:Math.PI/2,width:2.9,depth:2.0,preload:true,credit:'Original-STL · Benutzerupload; zwei Druckhälften rekonstruiert',info:'Eros ist ein länglicher erdnaher Asteroid. Die Raumsonde NEAR Shoemaker umkreiste ihn und landete 2001 auf seiner Oberfläche. Das Modell zeigt seine unregelmässige Form und Krater.'},
  {name:'Vesta (4)',category:'Asteroid',file:DIR+'asteroid-4-vesta.glb',size:1.85,x:-13.8,z:-4.2,face:Math.PI/2,width:2.9,depth:2.0,preload:true,credit:'Original-STL · Benutzerupload',info:'Vesta ist einer der grössten Körper im Hauptasteroidengürtel. Die Raumsonde Dawn untersuchte seine Oberfläche. Ein gewaltiger Einschlag am Südpol erzeugte das Rheasilvia-Becken.'},
  {name:'1I/ʻOumuamua',category:'Interstellarer Himmelskörper',file:DIR+'oumuamua188.glb',size:1.9,x:-13.8,z:4.7,face:Math.PI/2,width:2.9,depth:2.0,preload:true,meshopt:true,credit:'fundacionastromania · CC BY 4.0',info:'ʻOumuamua wurde 2017 entdeckt. Sein Flugweg zeigte, dass er von ausserhalb des Sonnensystems kam. Die tatsächliche Form und Grösse sind nicht genau bekannt. Die längliche Form hier ist eine künstlerische Rekonstruktion; die reale Oberfläche wurde nie fotografiert.'},
@@ -90,7 +91,8 @@ function makeExhibit(engine,root,meta){
  const icon=panel(.102,.102,'↻');icon.refresh('↻','#b82125','#ffffff');icon.mesh.rotation.x=-Math.PI/2;icon.mesh.position.y=.058;key.add(icon.mesh);
  const light=new THREE.SpotLight(0xfff7e7,16,5.7,.67,.35,1.8);light.position.set(0,3.35,1.22);light.target.position.set(0,1.05,-.16);group.add(light,light.target);
 
- const ex={meta:{...meta,fit:'horizontal',lifeSize:true,groundModel:true},pivot,group,key,label:label.mesh,stageRadius:r,started:false,loaded:false,rotating:false,status:{refresh(message,error){if(error)label.refresh([meta.category,meta.name,'Originalmodell fehlt'],'#eee8db','#382c29');else label.refresh([meta.category,meta.name],'#e7e2d5','#20313a');}},onModelLoaded(gltf){
+ const rosetta=meta.file===ROSETTA_FILE&&meta.name.startsWith('Rosetta')?createRosettaSwitch(engine,group,pivot,w,d,h):null;
+ const ex={rosetta,meta:{...meta,fit:'horizontal',lifeSize:true,groundModel:true},pivot,group,key,label:label.mesh,stageRadius:r,started:false,loaded:false,rotating:false,status:{refresh(message,error){if(error)label.refresh([meta.category,meta.name,'Originalmodell fehlt'],'#eee8db','#382c29');else label.refresh([meta.category,meta.name],'#e7e2d5','#20313a');}},onModelLoaded(gltf){
   // A rotating rectangular GLB must also fit diagonally. The actual bound,
   // not the filename or a fixed guessed scale, determines safe clearance.
   const holder=ex.modelHolder;holder.updateWorldMatrix(true,true);pivot.updateWorldMatrix(true,true);
@@ -98,7 +100,8 @@ function makeExhibit(engine,root,meta){
   const k=Math.min(1,2*(r-.055)/Math.max(.0001,diam),1.95/Math.max(.0001,b.y*ex.modelScale));
   holder.scale.multiplyScalar(k);holder.position.multiplyScalar(k);ex.modelScale*=k;
   let sample=0;gltf.scene.traverse(o=>{if(o.isMesh){if(meta.name==='Meteoriten-Sammlung'){const n=++sample;engine.register(o,{solid:false,interactive:true,hoverHint:'Meteoritenprobe · Informationen',interactionReach:3,onClick:()=>openExhibitInfo(engine,{...meta,name:'Meteoritenprobe '+n,facts:FACTS[meta.name],info:'Die Datei enthält keine verlässliche Zuordnung dieser Teilgeometrie zu einer bestimmten Fundprobe. Material und Herkunft lassen sich aus dem Aussehen allein nicht bestimmen.'},true)});}o.raycast=THREE.Mesh.prototype.raycast;o.castShadow=true;o.receiveShadow=true;for(const m of Array.isArray(o.material)?o.material:[o.material])if(m?.isMeshStandardMaterial){m.envMapIntensity=1.20;if(meta.name==='MET02 · Meteor'&&!m.map){m.color.setHex(0x57534e);m.roughness=.93;m.envMapIntensity=.35;}if(m.metalness>.5)m.roughness=Math.max(m.roughness,.21);}}});
- },toggle(){rotating=!rotating;ex.rotating=rotating;red.emissiveIntensity=rotating?.85:.12;knob.position.y=rotating?.031:.036;},update(dt){if(rotating)pivot.rotation.y=(pivot.rotation.y+dt*.48)%(Math.PI*2);}};
+  rosetta?.attach(gltf.scene);
+ },toggle(){rotating=!rotating;ex.rotating=rotating;red.emissiveIntensity=rotating?.85:.12;knob.position.y=rotating?.031:.036;},update(dt){if(rotating)pivot.rotation.y=(pivot.rotation.y+dt*.48)%(Math.PI*2);rosetta?.update(dt);},dispose(){rosetta?.dispose();}};
  const show=()=>openExhibitInfo(engine,meta,ex.loaded);
  engine.register(pivot,{solid:false,interactive:true,hoverHint:meta.name+' · Informationen',onClick:show,interactionReach:2.7});
  engine.register(label.mesh,{solid:false,interactive:true,hoverHint:meta.name+' · Informationen',onClick:show});
