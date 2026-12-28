@@ -9,7 +9,7 @@ import {sky} from './astro-room.js?v=1.68';
 import {createBlackHoleReward,rewardSkyMaterial} from './black-hole-reward189.js?v=1.96';
 import {startModelLoading} from './model-loader.js?v=1.54';
 import {buildCinematic,FLIGHT_SECONDS,GALAXY_REVEAL,GALAXY_OFFSET,preloadLevel,cinematicPose,cinematicOrientation} from './finale-flight177.js?v=2.03';
-import {finalePresentation,COUNTER_SECONDS} from './finale-presentation177.js?v=1.96';
+import {finalePresentation,COUNTER_SECONDS} from './finale-presentation177.js?v=2.07';
 export {preloadLevel};
 export const INSTRUCTIONS='Schau dir zuerst die einminütige Reise aus dem Sonnensystem an. Fliege dann frei ins Zentrum der Galaxie und zum Ereignishorizont des Schwarzen Lochs. Nach dem Zeitsprung beobachtest du die Galaxienkollision. W/S vor und zurück, A/D seitlich, R/F auf und ab, Q/E rollen, Shift beschleunigen.';
 export const PLACEHOLDER=false;

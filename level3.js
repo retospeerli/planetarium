@@ -1,5 +1,5 @@
-import {createMoonInfo} from './moon-info197.js?v=1.97';
-import {buildMoonOrbitSystems,advanceMoonClock} from './moon-orbits197.js?v=1.97';
+import {createMoonInfo} from './moon-info207.js?v=2.07';
+import {buildMoonOrbitSystems,advanceMoonClock} from './moon-orbits207.js?v=2.07';
 import {buildEarthMoonEstimate} from './earth-moon-estimate190.js?v=1.90';
 import {tableQuestionButton} from './table-buttons182.js';
 import {createEarthTextures} from './earth-textures-v168.js';
@@ -162,7 +162,8 @@ export function buildLevel(engine,{loadMoonModels=startModelLoading}={}){
  // Load each once; the magnified exhibit uses the very same material.
  const giantMoonSpecs={
   Jupiter:[['Io','io',3643.2],['Europa','europa',3121.6],['Ganymed','ganymed',5268.2],['Kallisto','kallisto',4820.6]],
-  Saturn:[['Mimas','mimas',396.4],['Enceladus','enceladus',504.2],['Tethys','tethys',1062.2],['Dione','dione',1122.8],['Rhea','rhea',1527.6],['Titan','titan',5149.5],['Iapetus','iapetus',1468.6]]
+  Saturn:[['Mimas','mimas',396.4],['Enceladus','enceladus',504.2],['Tethys','tethys',1062.2],['Dione','dione',1122.8],['Rhea','rhea',1527.6],['Titan','titan',5149.5],['Iapetus','iapetus',1468.6]],
+  Neptune:[['Triton','triton',2706.8]]
  };
  const giantMoonTextures=Object.fromEntries(Object.values(giantMoonSpecs).flat().map(([,id])=>[id,texture('./assets/level3/moons/'+id+'.webp')]));
  const sunTex=texture('./assets/level3-sun.jpg'),row=new THREE.Group();row.name='Massstäbliche Planetengrössen';root.add(row);
@@ -273,7 +274,7 @@ export function buildLevel(engine,{loadMoonModels=startModelLoading}={}){
  function setOrbitMode(mode){
   if(!Object.hasOwn(ORBIT_VIEWS,mode)||mode===state.orbitMode)return;
   const view=ORBIT_VIEWS[mode];state.orbitMode=mode;
-  header.refresh(mode==='motion'?['Umlaufmodell bis Neptun','Mondbahnen schematisch · bei hohem Tempo Zeitlupe']:['Umlaufmodell bis Neptun','Asteroidengürtel · gemeinsame Bahnebene auf Augenhöhe']);
+  header.refresh(mode==='motion'?['Umlaufmodell bis Neptun','Mondbahnneigungen berücksichtigt · Zeitlupe bei hohem Tempo']:['Umlaufmodell bis Neptun','Asteroidengürtel · gemeinsame Bahnebene auf Augenhöhe']);
   orbiters.forEach((o,i)=>{
    o.scale=view.radii[i]/AXES[o.key];
    o.anchor.scale.setScalar(view.models[i]/o.r);
@@ -417,10 +418,10 @@ export function buildLevel(engine,{loadMoonModels=startModelLoading}={}){
   if(giantMoonSpecs[key]){
    // Common scale for the largest moons, with a minimum display size for
    // the small icy satellites. Deliberately separate from the planet scale.
-   const positions=saturn?[[.56,-.69],[.88,-.69],[1.20,-.69],[1.52,-.69],[.78,.25],[.20,.43],[1.39,.25]]:[[.15,-.16],[.53,-.16],[.91,-.16],[1.29,-.16]];
+   const positions=saturn?[[.56,-.69],[.88,-.69],[1.20,-.69],[1.52,-.69],[.78,.25],[.20,.43],[1.39,.25]]:key==='Neptune'?[[.40,-.25]]:[[.15,-.16],[.53,-.16],[.91,-.16],[1.29,-.16]];
    giantMoonSpecs[key].forEach(([name,id,km],j)=>moonStand(name,...positions[j],Math.max(.095,.30*km/5268.2),null,giantMoonTextures[id]));
-   const note=panel(saturn?1.02:1.15,.105,'Monde vergrössert');note.mesh.rotation.x=-Math.PI/2;note.mesh.position.set(saturn?1.05:.39,.809,saturn?.79:.58);desk.add(note.mesh);
-   note.refresh('Monde vergrössert','#eef4f6','#26343e');
+   const note=panel(saturn?1.02:key==='Neptune'?.77:1.15,.105,key==='Neptune'?'Mond vergrössert':'Monde vergrössert');note.mesh.rotation.x=-Math.PI/2;note.mesh.position.set(saturn?1.05:key==='Neptune'?.25:.39,.809,saturn?.79:key==='Neptune'?.44:.58);desk.add(note.mesh);
+   note.refresh(key==='Neptune'?'Mond vergrössert':'Monde vergrössert','#eef4f6','#26343e');
   }
   return {key,desk,wallLabel,globe,globeRoot,preview,...questionButton(desk,key,i,saturn?{x:1.47,z:1.03}:jupiter?{x:1.30,z:.66}:undefined)};
  });
@@ -463,7 +464,7 @@ export function buildLevel(engine,{loadMoonModels=startModelLoading}={}){
  engine.setTaskProvider(p=>{
   if(jetpack.mode!=='docked')return jetpack.mode==='returning'?'Jetpack · Rückkehr zur Ablage.':'Jetpack · Erkunden der Planeten · F: zurück zur Ablage';
   if(audio.message)return audio.message;
-  if(Math.hypot(p.x-orbitControl.position.x,p.z-orbitControl.position.z)<2.3&&!mission.ready)return "Umlaufmodell: Wähle massstäbliche Umlaufbahnen oder Bewegungsansicht. Datum und Geschwindigkeit sind frei einstellbar. Die Mondbahnen sind schematisch; bei hohem Tempo laufen die Monde in Zeitlupe.";
+  if(Math.hypot(p.x-orbitControl.position.x,p.z-orbitControl.position.z)<2.3&&!mission.ready)return "Umlaufmodell: Wähle massstäbliche Umlaufbahnen oder Bewegungsansicht. Datum und Geschwindigkeit sind frei einstellbar. Die Mondbahnneigungen sind berücksichtigt, die Abstände schematisch. Bei hohem Tempo laufen die Monde in Zeitlupe.";
   const trackLocal=earthDemo.group.worldToLocal(V(p.x,p.y,p.z));
   if((trackLocal.x>-.6&&trackLocal.x<3.2&&trackLocal.z>-2.3&&trackLocal.z<MODEL_ORBIT_LENGTH+2)||Math.hypot(p.x-SIDEREAL_DESK.x,p.z-SIDEREAL_DESK.z)<2.6){
    if(earthDemo.started&&(earthDemo.waiting||earthDemo.running))return earthDemo.info;
