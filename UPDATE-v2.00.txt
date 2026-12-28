@@ -1,0 +1,10 @@
+ASTRONOMIE ESCAPE ROOM – UPDATE 2.00
+Voraussetzung: bestehende Installation 1.99.
+Dateien in das vorhandene GitHub-Pages-Repository kopieren; gleichnamige Dateien ersetzen. Mehrere neue JS-Dateien sind erforderlich. Keine Assets löschen.
+
+Nur Level 4 (Mond):
+- Schwaches, räumlich diffuses simuliertes Regolith-Streulicht, sodass die Krater und dunkle Proben auch im Schatten erkennbar sind. Das direkte Sonnenlicht, seine Schattenkarte, der tiefschwarze Himmel und die vorhandenen GLB-Materialien bleiben erhalten. In den Innenräumen wird das Zusatzlicht abgeschaltet.
+- M wechselt wie auf dem Mars zwischen kleiner Karte (152 px links oben) und zentrierter grosser Karte (min(88vw,82vh)). Wiederholtes M verkleinert sie wieder; kein Ausblenden mehr. Canvas-Auflösung 720 × 720. Bisherige Mondkarte, Orientierung, Fundstellen und Aufgabenstatus bleiben erhalten.
+- Keine Änderungen an der Spiellogik oder an anderen Leveln. Level 6 bleibt auf Version 1.99.
+
+Prüfung: Browser/WebGL-Sichttest mit repräsentativem Krater, Sonne und Gesteinskörpern vor/nach Aufhellung; Umschaltung mit M, exakte Kartenposition und Grösse, Probensammlung, Dialog-/Sprung-Sperre und Cleanup getestet. Original-GLB-Sichtprüfung und vollständiger Leveldurchlauf in dieser lokalen Testumgebung nicht möglich (unveränderte Dateien fehlen).

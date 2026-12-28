@@ -1,10 +1,12 @@
 import {APOLLO_EXHIBITS} from './exhibits.js?v=1.09';
-import {buildHabitatLevel} from './habitat-level.js?v=1.99';
+import {buildHabitatLevel} from './habitat-level.js?v=2.00';
+import {THREE} from './engine.js?v=5.25';
+import {createCraterFill} from './moon-shadow200.js';
 import {createLunarExteriorReflection} from './lunar-exterior170.js';
 import {installLunarFootprints} from './lunar-footprints.js?v=1.53';
 import {BASE} from './habitat-base.js?v=1.99';
 import {createMoonNarration,createArrivalNarration,touchesMoonSoil} from './moon-audio.js?v=1.53';
-export const INSTRUCTIONS='Öffne die Luftschleusentür mit dem Taster. Nach dem Durchgehen schliesst sie automatisch. Ziehe in der Schleuse den Raumanzug an und betätige bei geschlossenen Türen den roten Druckhebel. Öffne erst nach dem Druckausgleich die entsprechende Tür. Sammle die drei Pflichtproben (A, B und C auf der Karte) und gib je eine an den drei Probenluken ab. Belüfte die Schleuse nach der Rückkehr und lege den Raumanzug ab und führe die drei Untersuchungen an den Handschuhkästen durch. Schau das Fallversuch-Video an und wiederhole den Versuch mit Hammer und Feder in der Basis und draussen. Repariere die drei Solaranlagen draussen. Optional: Bringe die weit entfernte vierte Probe D zur Transportkiste beim LEM und stelle die Schweizer Flagge neben der Mondlandefähre auf. Nach Abschluss der Pflichtmission löse die drei Quiz im Druckgang und öffne jede Drucktür mit ihrem Taster. Der Mondbericht steht nach den drei Gesteinsanalysen am PC bereit. Leertaste: Mond-Sprung.';
+export const INSTRUCTIONS='Öffne die Luftschleusentür mit dem Taster. Nach dem Durchgehen schliesst sie automatisch. Ziehe in der Schleuse den Raumanzug an und betätige bei geschlossenen Türen den roten Druckhebel. Öffne erst nach dem Druckausgleich die entsprechende Tür. Sammle die drei Pflichtproben (A, B und C auf der Karte) und gib je eine an den drei Probenluken ab. Belüfte die Schleuse nach der Rückkehr und lege den Raumanzug ab und führe die drei Untersuchungen an den Handschuhkästen durch. Schau das Fallversuch-Video an und wiederhole den Versuch mit Hammer und Feder in der Basis und draussen. Repariere die drei Solaranlagen draussen. Optional: Bringe die weit entfernte vierte Probe D zur Transportkiste beim LEM und stelle die Schweizer Flagge neben der Mondlandefähre auf. Nach Abschluss der Pflichtmission löse die drei Quiz im Druckgang und öffne jede Drucktür mit ihrem Taster. Der Mondbericht steht nach den drei Gesteinsanalysen am PC bereit. Leertaste: Mond-Sprung. M: Karte vergrössern / verkleinern.';
 export const PLACEHOLDER=false;
 export const MOON_HALF=56;
 // Apollo 11 press kit: 22 ft 11 in (6.985 m) tall with landing gear.
@@ -17,8 +19,9 @@ export function buildLevel(engine){
   ground:[{...lander,x:0,z:0,yaw:0,lifeSize:true,fit:'height',size:LUNAR_MODULE_HEIGHT,clearRadius:5.2,collisionCore:[4.6,4.6],kind:'Apollo-Mondlandefähre · Originalgrösse nach Höhe',credit:'Courtesy: NASA · Höhe rund 7 m'}],
   secondary,
   excluded:(x,z)=>z>3.5&&z<14&&Math.abs(x)<4});
- // Selective local regolith bounce: no global ambient/environment, no
- // change to the terrain, rocks, sky, cabin lighting or shadow settings.
+ // Low ambient bounce for the airless exterior. Retain the direct Sun,
+ // the hard cast-shadow shapes, sky, local GLB reflection and cabin lighting.
+ const craterFill=createCraterFill(THREE,level,BASE);
  const reflection=createLunarExteriorReflection(level.world);
  reflection.attach(level.base.root,{marked:true});
  reflection.attach(level.departure.root,{marked:true});
@@ -44,13 +47,13 @@ export function buildLevel(engine){
  const footprints=installLunarFootprints(engine,level,BASE);level.footprints=footprints;
  const habitatFrame=engine.surfaceFrame,habitatCleanup=engine.levelCleanup;
  engine.surfaceFrame=dt=>{
-  habitatFrame?.(dt);reflection.update();
+  habitatFrame?.(dt);reflection.update();craterFill.update(engine.camera.position,dt);
   level.world.updateLunarRendering(dt);
   const active=engine.state==='playing'||engine.state==='escaping';
   const p=engine.camera.position;
   arrival.update(active,active);
   narration.update(active,active&&touchesMoonSoil(p,level.physics.feet,level.world.height(p.x,p.z),BASE.airlock));
  };
- engine.setCleanup(()=>{reflection.dispose();footprints.dispose();arrival.dispose();narration.dispose();habitatCleanup?.();});
+ engine.setCleanup(()=>{craterFill.dispose();reflection.dispose();footprints.dispose();arrival.dispose();narration.dispose();habitatCleanup?.();});
  return level;
 }

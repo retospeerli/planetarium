@@ -13,7 +13,8 @@ import {createLunarMission,LUNAR_HATCH_CAPACITIES} from './moon-mission.js?v=1.2
 import {buildLunarDrop} from './drop-experiment.js?v=1.68';
 import {createLunarSound} from './lunar-sound.js?v=1.66';
 import {createLemAccess} from './lem-access.js?v=1.22';
-import {buildGloveStation,createSampleMap,createMoonComputers} from './moon-lab.js?v=1.70';
+import {buildGloveStation,createMoonComputers} from './moon-lab.js?v=1.70';
+import {createSampleMap} from './moon-map200.js';
 
 import {samplePositions,LAUNCH,LAUNCH_ZONES} from './lunar-expedition.js?v=1.26';
 import {buildBonusCase,buildSolarMission,detailMoonHabitat} from './lunar-expedition-world.js?v=1.55';
