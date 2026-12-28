@@ -1,3 +1,4 @@
+import {linneHeight,LINNE_EXTENT} from './linne-height188.js';
 import {barringerHeight} from './impact-terrain164.js?v=1.64';
 // Educational crater morphology; not a shock hydrodynamics calculation.
 // SI gravity and surveyed diameters define each tabletop scale.
@@ -14,26 +15,24 @@ export function modelScale(kind){return WORLDS[kind].diameter/(2*IMPACT_R);}
 export function scaledGravity(kind){return WORLDS[kind].gravity*TIME_FACTOR**2/modelScale(kind);}
 export function groundNoise(x,z,kind){
  const a=.009*Math.sin(x*8.15+Math.sin(z*5.3))+.008*Math.sin(z*7.8+x*4.6)+.004*Math.cos(x*18.4-z*17.1);
- return a+(kind==='earth'?.026:.035)*Math.sin(x*1.54+z*.82)*Math.cos(z*1.18-x*.48);
+ return (a+(kind==='earth'?.026:.035)*Math.sin(x*1.54+z*.82)*Math.cos(z*1.18-x*.48))*(1-smooth(FIELD_SIZE/2-.26,FIELD_SIZE/2,Math.max(Math.abs(x),Math.abs(z))));
 }
 // Crater formation grows outward, with uplifted rim, excavated bowl and
 // ejecta blanket. Irregularity is deterministic, not a perfect cylinder.
 export function craterSample(kind,x,z,formation=1,age=0){
  const w=WORLDS[kind],f=clamp(formation),e=clamp(age)*(w.air?1:.035);
  const a=Math.atan2(z,x);
- // Linné-like simple bowl: steep, near-circular rim, subtle radial wall texture
- // and bright continuous ejecta apron. No broad terracing or central mountain.
+ // Use the surveyed Linné shape as the final geometry from the instant the
+ // crater forms. Only the unmeasured outskirts are blended into local regolith.
  if(!w.air){
-  const circle=1+.010*Math.sin(5*a+.6)+.005*Math.cos(11*a+.9)+.003*Math.sin(23*a);
-  const r=Math.hypot(x,z)/(IMPACT_R*circle),rad=.13+.87*smooth(0,1,f),d=r/rad;
-  const basin=-w.depthModel*(1-.018*e)*Math.pow(Math.max(0,1-d*d),.68);
-  const rim=w.rim*Math.exp(-(((d-1)/(.085+.055*smooth(1,1.22,d)))**2));
-  const apron=.042*Math.exp(-Math.max(0,d-1)*3.6)*smooth(.9,1,d)*(1-smooth(1.45,2.1,d));
+  const r=Math.hypot(x,z)/IMPACT_R,rad=.13+.87*smooth(0,1,f),d=r/rad;
+  const sx=x/rad,sz=z/rad,edge=Math.max(Math.abs(sx),Math.abs(sz));
+  const coverage=1-smooth(LINNE_EXTENT*.83,LINNE_EXTENT,edge);
+  const progress=smooth(0,.86,f),base=groundNoise(x,z,kind);
+  const measured=linneHeight(sx,sz);
+  const y=base*(1-progress*coverage)+measured*progress*coverage;
   const wall=smooth(.31,.71,d)*(1-smooth(.96,1.035,d));
-  const cuts=.018*wall*(Math.sin(46*a+2.8*d)+.43*Math.cos(79*a-3*d)+.38*Math.sin(15*a+7*d));
-  const base=groundNoise(x,z,kind)*(1-.78*f*(1-smooth(.9,1.3,r)));
-  const y=base+(basin+rim+apron+cuts)*smooth(0,.86,f);
-  const fresh=f*smooth(.82,1.00,r)*(1-smooth(1.08,1.98,r));
+  const fresh=f*smooth(.82,1,r)*(1-smooth(1.08,1.98,r));
   const rays=(.46+.30*Math.sin(21*a+.5)+.17*Math.cos(43*a+r))*smooth(.96,1.12,r)*(1-smooth(1.28,2.05,r));
   return {y,r,wall:f*wall,fresh:fresh*(1-.1*e),ray:f*Math.max(0,rays)*(1-.1*e),erosion:e};
  }

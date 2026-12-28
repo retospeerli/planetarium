@@ -1,4 +1,4 @@
-import {MODEL_CREDITS,MEDIA_CREDITS} from './credits177.js?v=1.87';
+import {MODEL_CREDITS,MEDIA_CREDITS} from './credits177.js?v=1.88';
 export const SOUNDTRACK_FILE='./assets/audio/soundtrackendcredits.mp3';
 export const FUTURE_YEARS=4500000000,COUNTER_SECONDS=9;
 const duration=COUNTER_SECONDS;

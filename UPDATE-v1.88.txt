@@ -1,0 +1,48 @@
+ASTRONOMIE ESCAPE ROOM – v1.88 / Level 5
+Update auf Basis v1.87 (Level 5 v1.86). Nur geänderte und neue Dateien.
+Alle Dateien und Ordner aus dem ZIP in den bestehenden Repository-Stamm kopieren
+und gleichnamige Dateien überschreiben. Nicht das Repository leeren.
+Vorhandene Dateien wie linne-crater186.glb, astroid_bennu.glb, asteroid.glb,
+barringer_meteorite_crater.glb sowie die übrigen Assets und Module bleiben.
+Die alten Kleopatra-/Geographos-Exponate werden in Level 5 nicht mehr geladen.
+Die alte Zurich-Reliefdatei zurich-metric186.glb wird ebenfalls nicht mehr geladen.
+Sie kann optional aus dem Ordner assets/models/meteorites entfernt werden.
+
+Neue Modelle:
+assets/models/meteorites/zurich-stl188.glb
+  23'333'884 Bytes. Original-STL: 725'118 Dreiecke und alle Koordinaten exakt
+  (nur Achsenwechsel, gemeinsame Punkte zusammengefasst, Normalen und UVs ergänzt).
+  SWISSIMAGE von swisstopo, 4096 × 4096 px, JPEG, EPSG:2056.
+  Tatsächliche Abdeckung: 2675485.01505255,1239590.30078131,
+  2692185.01513917,1256290.30086793 (16,7 × 16,7 km).
+  5,8 m Modellbreite; alle Himmelskörper derselbe Massstab 1:2879.
+  Rathausbrücke als Bezugspunkt am Limmatquai (Bennu).
+assets/models/meteorites/oumuamua188.glb
+  12'636'508 Bytes. 786'432 Dreiecke; exakte Vertexattribute und Original-JPEG.
+  Verlustfreie Meshopt-Kompression, gleiche Geometrie und Detailtiefe; lediglich
+  identische Vertices zusammengeführt und Material auf Standard-PBR übertragen.
+  Annahme für den Vergleich: 400 m Länge (tatsächliche Form/Grösse unbekannt).
+assets/models/meteorites/tyrannosaurus-rex188.glb
+  Originaldatei unverändert. Thomas Flynn, Sketchfab, CC BY-NC 4.0.
+  Nicht für kommerzielle Nutzung ohne entsprechende Erlaubnis.
+Alle drei GLB-Dateien bleiben unter 24'999'000 Bytes.
+
+Weitere Änderungen:
+  Beide Versuchsfelder in den Fussboden eingelassen. Galerie/Treppe entfernt.
+  Linné: direkter Übergang zum abgetasteten Original-Höhenprofil (949'998
+  Dreiecke des vorhandenen GLB), nicht erst durch den Zeitverlauf.
+  Barringer und Linné mit rundem Reliefabschluss; Copernicus unverändert.
+  Bennu und ʻOumuamua massstäblich unter Chicxulub. Senkrechtes Vergleichslicht.
+  Schalter "Schatten: alle / kleine Körper": Chicxulub würde sonst die
+  kleineren Schatten überdecken. Bei Bedarf nur seinen Schatten ausblenden.
+  T. rex neben dem Zürich-Tisch mit klickbarem Sachtext zum Massenaussterben.
+  Quellen und notwendige MIT-Lizenz im Update; Abspann ergänzt.
+
+Prüfungen:
+  Three.js r170 GLTFLoader hat die drei neuen GLBs erfolgreich geparst.
+  Originaldreiecke Zürich und unveränderte Oumuamua-JPEG geprüft.
+  Syntaxprüfung und isolierter Level-5-Lauf mit Three.js und minimalen
+  Engine-Attrappen: Aufbau, Modellplatzierung, beide Versuche, beide
+  Zeitverläufe, Miniatureinstieg, Missionsfreigabe.
+  Kein vollständiger WebGL-/GitHub-Pages-Sichttest möglich, da die vollständige
+  aktuelle Projektbasis nicht vorlag.

@@ -44,7 +44,7 @@ export function createMiniExplorer(engine,worlds){
   engine.register(w.ground,{solid:false,interactive:true,hoverHint:name+' · Gelände als Miniatur betreten',onClick:()=>enter(w),interactionReach:11});
   // A clearly selectable marker at the accessible edge of the real terrain.
   const pivot=new THREE.Group();pivot.name='Miniatur · '+name;pivot.position.set(-H+.58,0,-H+.55);w.field.add(pivot);
-  const label=panel(1.9,.18,'Miniatur betreten');label.refresh('Miniatur betreten · WASD','#dce6e4','#1d3339');label.mesh.rotation.y=Math.PI;label.mesh.position.set(-H+1.14,1.045,-H-.13);w.root.add(label.mesh);
+  const label=panel(1.9,.18,'Miniatur betreten');label.refresh('Miniatur betreten · WASD','#dce6e4','#1d3339');label.mesh.rotation.x=-Math.PI/2;label.mesh.rotation.z=Math.PI;label.mesh.position.set(-H+1.14,.016,-H-.22);w.root.add(label.mesh);
   const meta={name:'Miniatur-Astronaut · '+name,file:'./assets/models/meteorites/astronaut_by_jungle_jim.glb',x:w.root.position.x,z:w.root.position.z,size:.17,lifeSize:true,fit:'height',groundModel:true,preload:true,priority:2,credit:'Jungle Jim · CC BY 4.0'};
   const ex={meta,pivot,world:w,started:false,loaded:false,status:{refresh(){}},onModelLoaded(gltf){gltf.scene.traverse(o=>{if(o.isMesh){o.raycast=THREE.Mesh.prototype.raycast;o.castShadow=true;}});}};
   engine.register(pivot,{solid:false,interactive:true,hoverHint:name+' · Miniatur betreten',onClick:()=>enter(w),interactionReach:9});

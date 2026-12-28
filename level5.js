@@ -5,13 +5,14 @@ import {THREE,box,EYE} from './engine.js?v=5.25';
 import {room,V,mat,panel,question} from './astro-room.js?v=1.68';
 import {tableFrame,roundedSlab} from './lab-furniture.js?v=1.27';
 import {startModelLoading} from './model-loader.js?v=1.54';
-import {buildImpactWorld} from './impact-world.js?v=1.86';
-import {createImpactMission} from './impact-physics.js?v=1.70';
+import {buildImpactWorld} from './impact-world.js?v=1.88';
+import {loadOumuamua} from './meshopt-model188.js';
+import {createImpactMission} from './impact-physics.js?v=1.88';
 import {BARRINGER_RELIEF} from './barringer-relief170.js?v=1.70';
-import {makeTerrainRelief} from './level5-reliefs186.js';
-import {buildZurichComparison} from './zurich-comparison186.js';
-import {createMiniExplorer} from './mini-explorer186.js';
-import {FACTS} from './level5-facts186.js';
+import {makeTerrainRelief} from './level5-reliefs186.js?v=1.88';
+import {buildZurichComparison} from './zurich-comparison186.js?v=1.88';
+import {createMiniExplorer} from './mini-explorer186.js?v=1.88';
+import {FACTS} from './level5-facts186.js?v=1.88';
 export const PLACEHOLDER=false;
 export const INSTRUCTIONS='Untersuche die Meteoriten, Asteroiden und Kometen. Vergleiche ihre Grössen über Zürich. Klicke ein Versuchsfeld an, um es in Miniatur zu betreten (F oder Leertaste zum Verlassen). Starte je einen Einschlag auf der Erde und auf dem Mond und anschliessend den Zeitverlauf an beiden Modellen. Beobachte die Unterschiede. Am Fragezeichen neben der Ausgangstür kannst du danach dein Wissen prüfen.';
 const HALF=14.4,HALFX=15,DIR='./assets/models/meteorites/';
@@ -20,10 +21,9 @@ const EXHIBITS=[
  {name:'Rosetta · Philae-Landestelle',category:'Komet · Landestelle',file:ROSETTA_FILE,size:2.18,x:13.7,z:-9.0,face:-Math.PI/2,width:3.1,depth:2.15,preload:true,credit:'Steren · CC BY 4.0',info:'Dieses 3D-Modell zeigt den Kometen und die Landestelle der kleinen Raumsonde Philae, die von Rosetta zum Kometen 67P gebracht wurde. Betrachte die zerklüftete Oberfläche und vergleiche sie mit dem Kernmodell auf der gegenüberliegenden Seite. Die Oberflächenstruktur hilft uns, Kometen als reale Himmelskörper zu verstehen.'},
  {name:'Eros (433)',category:'Asteroid',file:DIR+'asteroid-433-eros.glb',size:1.85,x:-13.8,z:-4.3,face:Math.PI/2,width:2.9,depth:2.0,preload:true,credit:'Original-STL · Benutzerupload; zwei Druckhälften rekonstruiert',info:'Eros ist ein länglicher erdnaher Asteroid. Die Raumsonde NEAR Shoemaker umkreiste ihn und landete 2001 auf seiner Oberfläche. Das Modell zeigt seine unregelmässige Form und Krater.'},
  {name:'Vesta (4)',category:'Asteroid',file:DIR+'asteroid-4-vesta.glb',size:1.85,x:13.8,z:-4.3,face:-Math.PI/2,width:2.9,depth:2.0,preload:true,credit:'Original-STL · Benutzerupload',info:'Vesta ist einer der grössten Körper im Hauptasteroidengürtel. Die Raumsonde Dawn untersuchte seine Oberfläche. Ein gewaltiger Einschlag am Südpol erzeugte das Rheasilvia-Becken.'},
- {name:'Kleopatra (216)',category:'Asteroid',file:'./assets/models/mars/kleopatra.glb',size:1.9,x:-13.8,z:1,face:Math.PI/2,width:2.9,depth:2.0,credit:'Original-GLB · Benutzerupload',preload:true,info:'Kleopatra ist ein länglicher Asteroid des Hauptgürtels, dessen Form an einen Knochen erinnert. Zwei kleine Monde kreisen um ihn.'},
- {name:'Geographos (1620)',category:'Asteroid',file:'./assets/models/mars/geographos.glb',size:1.9,x:13.8,z:1,face:-Math.PI/2,width:2.9,depth:2.0,credit:'Original-GLB · Benutzerupload',preload:true,info:'Geographos ist ein länglicher erdnaher Asteroid. Asteroiden unterscheiden sich stark in Form und Oberfläche.'},
- {name:'Barringer-Krater',category:'Einschlagkrater · Erde',file:DIR+'barringer_meteorite_crater.glb',size:BARRINGER_RELIEF.diameter,x:BARRINGER_RELIEF.x,z:BARRINGER_RELIEF.z,relief:true,face:0,preload:true,credit:'origalde · CC BY 4.0',info:'Der Barringer-Krater in Arizona entstand vor rund 50’000 Jahren durch den Einschlag eines Eisenmeteoriten. Der Durchmesser beträgt etwa 1,2 km. Die trockene Umgebung hat den Krater gut erhalten; dennoch verändern Verwitterung und Erosion das Gelände.'},
- {name:'Linné · Mond',category:'Einschlagkrater · Mond',file:DIR+'linne-crater186.glb',size:4.0,x:7.05,z:-11.8,relief:true,preload:true,priority:1,credit:'Benutzerupload · Original-STL; 949’998 Dreiecke erhalten',info:'Linné ist ein junger, einfacher Mondkrater mit steilen Wänden und frisch ausgeworfenem Gestein. Sein wirkliches Höhenprofil stammt aus dem hochgeladenen STL. Das Relief steht direkt auf dem Boden.'},
+ {name:'1I/ʻOumuamua',category:'Interstellarer Himmelskörper',file:DIR+'oumuamua188.glb',size:1.9,x:-13.8,z:1,face:Math.PI/2,width:2.9,depth:2.0,preload:true,meshopt:true,credit:'fundacionastromania · CC BY 4.0',info:'ʻOumuamua wurde 2017 entdeckt. Sein Flugweg zeigte, dass er von ausserhalb des Sonnensystems kam. Die tatsächliche Form und Grösse sind nicht genau bekannt. Die längliche Form hier ist eine künstlerische Rekonstruktion; die reale Oberfläche wurde nie fotografiert.'},
+ {name:'Barringer-Krater',category:'Einschlagkrater · Erde',file:DIR+'barringer_meteorite_crater.glb',size:BARRINGER_RELIEF.diameter,x:BARRINGER_RELIEF.x,z:BARRINGER_RELIEF.z,relief:true,round:true,rotateY:-Math.atan2(.711,.703),face:0,preload:true,credit:'origalde · CC BY 4.0',info:'Der Barringer-Krater in Arizona entstand vor rund 50’000 Jahren durch den Einschlag eines Eisenmeteoriten. Der Durchmesser beträgt etwa 1,2 km. Die trockene Umgebung hat den Krater gut erhalten; dennoch verändern Verwitterung und Erosion das Gelände.'},
+ {name:'Linné · Mond',category:'Einschlagkrater · Mond',file:DIR+'linne-crater186.glb',size:4.0,x:7.05,z:-11.8,relief:true,round:true,preload:true,priority:1,credit:'Benutzerupload · Original-STL; 949’998 Dreiecke erhalten',info:'Linné ist ein junger, einfacher Mondkrater mit steilen Wänden und frisch ausgeworfenem Gestein. Sein wirkliches Höhenprofil stammt aus dem hochgeladenen STL. Das Relief steht direkt auf dem Boden.'},
  {name:'Copernicus · Mond',category:'Einschlagkrater · Mond',file:DIR+'copernicus_crater_on_the_moon_ca_100_km_diam..glb',size:3.2,x:11.65,z:-12.45,relief:true,preload:true,face:0,credit:'SebastianSosnowski · CC BY 4.0',info:'Copernicus ist ein grosser Mondkrater mit Terrassen, Zentralbergen und Auswurfstrahlen. Das ist ein anderer Krater als Linné: Am Einschlagmodell wird die Entstehung eines kleineren, einfachen Kraters veranschaulicht.'},
  {name:'Bennu (101955)',category:'Asteroid',file:DIR+'astroid_bennu.glb',preload:true,size:1.55,x:-10.65,z:12.6,face:Math.PI,credit:'Mieke Roth · CC BY 4.0',info:'Bennu ist ein erdnaher, rund 500 m grosser Trümmerhaufen-Asteroid. Seine Form erinnert an einen Kreisel. OSIRIS-REx brachte 2023 Proben zur Erde. Ein Asteroid ist ein Körper im Weltraum, ein Meteorit ein Rest, der eine Oberfläche erreicht.'},
  {name:'Hraschina',category:'Eisenmeteorit',file:HRASCHINA_FILE,size:.88,x:-3.55,z:12.6,face:Math.PI,credit:'Naturhistorisches Museum Wien · CC BY-NC 4.0',info:'Der Eisenmeteorit Hraschina fiel 1751 in Kroatien. Eisenmeteoriten bestehen vor allem aus Eisen und Nickel. Ihre Oberfläche kann Spuren der Ablation beim schnellen Atmosphäreneintritt tragen.'},
@@ -102,6 +102,27 @@ function makeExhibit(engine,root,meta){
  group.updateWorldMatrix(true,true);const bound=new THREE.Box3(new THREE.Vector3(-w/2,0,-d/2),new THREE.Vector3(w/2,h,d/2));bound.applyMatrix4(group.matrixWorld);engine.furniture.push(bound);
  return ex;
 }
+function makeExtinctionExhibit(engine,root){
+ const meta={name:'Tyrannosaurus rex',category:'Massenaussterben · vor 66 Millionen Jahren',file:DIR+'tyrannosaurus-rex188.glb',size:3.15,x:-4.28,z:-12.25,fit:'horizontal',lifeSize:true,groundModel:true,preload:true,priority:1,credit:'Thomas Flynn · CC BY-NC 4.0',info:'Vor rund 66 Millionen Jahren traf ein etwa zehn Kilometer grosser Asteroid die Erde bei Chicxulub im heutigen Mexiko. Beim Einschlag verdampfte und schmolz Gestein. Staub, Russ und schwefelhaltige Teilchen gelangten hoch in die Atmosphäre. Weniger Sonnenlicht erreichte die Erdoberfläche, es wurde deutlich kälter und Pflanzen konnten schlechter wachsen. Dadurch brachen viele Nahrungsketten zusammen. Ungefähr drei Viertel aller damaligen Arten starben aus; darunter alle Nichtvogel-Dinosaurier wie Tyrannosaurus rex. Nicht alle Tiere verschwanden: Unter anderem überlebten einige Säugetiere, Krokodile und Vögel. Vögel stammen von Dinosauriern ab und sind ihre heute lebenden Nachfahren. Dieses Ereignis markiert das Ende der Kreidezeit und den Beginn des Paläogens.',facts:{material:'3D-Scan eines montierten Skeletts',origin:'Späte Kreidezeit · Nordamerika',size:'Erwachsene Tiere bis rund 12 m lang; Ausstellungsmodell verkleinert',mass:'Je nach Tier mehrere Tonnen',event:'Kreide-Paläogen-Massenaussterben · vor etwa 66 Millionen Jahren · rund 75 % der Arten',source:'https://www.nhm.ac.uk/discover/how-an-asteroid-caused-extinction-of-dinosaurs.html'}};
+ const pivot=new THREE.Group();pivot.name='T. rex · Massenaussterben';pivot.position.set(meta.x,0,meta.z);root.add(pivot);
+ const sign=panel(2.2,.38,'Tyrannosaurus rex');sign.refresh(['TYRANNOSAURUS REX','Massenaussterben · 66 Millionen Jahre'],'#e8e3d7','#26333a');sign.mesh.position.set(meta.x,2.05,-HALF+.20);root.add(sign.mesh);
+ const light=new THREE.SpotLight(0xfff1df,68,8,.60,.32,1.65);light.position.set(meta.x+.35,5,meta.z+1.4);light.target.position.set(meta.x,1.0,meta.z);root.add(light,light.target);
+ const show=()=>openExhibitInfo(engine,meta,ex.loaded);
+ const ex={meta,pivot,started:false,loaded:false,status:{refresh(msg,error){if(error)sign.refresh(['Tyrannosaurus rex','Modell fehlt'],'#eee8db','#56332b');}},update(){},onModelLoaded(gltf){
+  const b=ex.modelBounds.getSize(V());
+  // Make the longest horizontal axis follow the wall-side aisle.
+  if(b.x>b.z)pivot.rotation.y=Math.PI/2;
+  pivot.updateWorldMatrix(true,true);
+  const bound=new THREE.Box3().setFromObject(ex.modelHolder),size=bound.getSize(V());
+  const k=Math.min(1,1.42/Math.max(.001,size.x),3.0/Math.max(.001,size.z));
+  ex.modelHolder.scale.multiplyScalar(k);ex.modelHolder.position.multiplyScalar(k);ex.modelScale*=k;
+  pivot.updateWorldMatrix(true,true);const finalBounds=new THREE.Box3().setFromObject(ex.modelHolder);engine.furniture.push(finalBounds.clone());
+  gltf.scene.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true;o.raycast=()=>{};}});
+  const bb=ex.modelBounds.getSize(V()).multiplyScalar(ex.modelScale),pick=new THREE.Mesh(new THREE.BoxGeometry(bb.x,bb.y,bb.z),new THREE.MeshBasicMaterial({visible:false}));pick.position.y=bb.y/2;pivot.add(pick);engine.register(pick,{solid:false,interactive:true,hoverHint:'Tyrannosaurus rex · Massenaussterben',onClick:show,interactionReach:5});
+ }};
+ engine.register(sign.mesh,{solid:false,interactive:true,hoverHint:'Tyrannosaurus rex · Massenaussterben',onClick:show,interactionReach:5});
+ return ex;
+}
 function setupMuseumReflections(engine,root){
  const scene=engine.scene,previous=scene.environment,previousIntensity=scene.environmentIntensity;
  // Soft reflected rectangular museum lights, no external HDR dependency.
@@ -126,20 +147,23 @@ function buildInterior(engine,root){
  // Independently lit tabletop simulations: broad daylight on Earth, low hard
  // key light on the lunar terrain. Both spotlights stay below the solid roof.
  for(const [x,px,py,pz,intensity,color] of [[-6.35,-11,6.7,3.5,380,0xffedda],[6.35,12.5,3.9,-3.7,340,0xffffff]]){
-  const l=new THREE.SpotLight(color,intensity,22,Math.PI/3,.18,1.55);l.position.set(px,py,pz);l.target.position.set(x,1.04,0);l.castShadow=true;l.shadow.mapSize.set(2048,2048);l.shadow.normalBias=.007;l.shadow.bias=-.0002;root.add(l,l.target);
+  const l=new THREE.SpotLight(color,intensity,22,Math.PI/3,.18,1.55);l.position.set(px,py,pz);l.target.position.set(x,0,0);l.castShadow=true;l.shadow.mapSize.set(2048,2048);l.shadow.normalBias=.007;l.shadow.bias=-.0002;root.add(l,l.target);
  }
  
  const title=panel(6.2,.55,'METEORITEN UND EINSCHLAGKRATER');title.mesh.position.set(0,3.45,HALF-.12);title.mesh.rotation.y=Math.PI;root.add(title.mesh);
- // A walkable viewing gallery behind both experiment tables.
- const deckY=.96,deckZ=6.15,deckD=1.7,deckW=22,metal=mat(0x798c96,{metalness:.6,roughness:.43});
- const deck=roundedSlab(deckW,.085,deckD,metal,.035);deck.position.set(0,deckY-.042,deckZ);root.add(deck);
- for(let x=-10;x<=10;x+=2)for(const z of [deckZ-.63,deckZ+.63])root.add(box(.055,deckY-.10,.055,trim,x,(deckY-.10)/2,z));
- for(const s of [-1,1])for(let i=0;i<6;i++){const y=.16*(6-i),x=s*(11+.39*(i+.5));root.add(box(.38,.048,deckD,metal,x,y-.024,deckZ));root.add(box(.04,Math.max(.04,y-.05),.04,trim,x,(y-.05)/2,deckZ-.65),box(.04,Math.max(.04,y-.05),.04,trim,x,(y-.05)/2,deckZ+.65));}
- // Rear slim guardrail (front is open to the broad, low experiment tables).
- for(let x=-10.7;x<10.8;x+=1.78)root.add(box(.034,1,.034,metal,x,deckY+.5,deckZ+.81));
- root.add(box(21.9,.038,.04,metal,0,deckY+.98,deckZ+.81));
- const ground=(x,z)=>{if(Math.abs(z-deckZ)>deckD/2)return 0;const a=Math.abs(x);if(a<=11)return deckY;if(a>=13.34)return 0;return .16*Math.max(0,6-Math.floor((a-11)/.39));};
- engine.groundHeight=ground;engine.walkBlocker=(x,z,ox,oz)=>Math.abs(ground(x,z)-ground(ox,oz))>.185;
+ // Pluck only the original floor mesh and replace it with five strips,
+ // keeping material, UV alignment and all other room geometry unchanged.
+ const oldFloor=root.children.find(o=>o.isMesh&&o.geometry?.parameters?.width===HALFX*2&&o.geometry.parameters.height===.20&&o.geometry.parameters.depth===HALF*2&&Math.abs(o.position.y+.1)<1e-6);
+ if(!oldFloor)throw Error('Level 5: Bodenfläche für Versuchsfelder nicht gefunden');
+ const floorMat=oldFloor.material;oldFloor.removeFromParent();oldFloor.geometry.dispose();
+ function floorPiece(x0,x1,z0,z1){const o=box(x1-x0,.20,z1-z0,floorMat,(x0+x1)/2,-.10,(z0+z1)/2);const pos=o.geometry.attributes.position,uv=o.geometry.attributes.uv,n=o.geometry.attributes.normal;
+  for(let i=0;i<uv.count;i++)if(Math.abs(n.getY(i))>.9)uv.setXY(i,(pos.getX(i)+o.position.x+HALFX)/(2*HALFX),(HALF-pos.getZ(i)-o.position.z)/(2*HALF));
+  uv.needsUpdate=true;o.castShadow=false;o.receiveShadow=true;root.add(o);}
+ floorPiece(-HALFX,HALFX,-HALF,-4.8);floorPiece(-HALFX,HALFX,4.8,HALF);
+ floorPiece(-HALFX,-11.15,-4.8,4.8);floorPiece(-1.55,1.55,-4.8,4.8);floorPiece(11.15,HALFX,-4.8,4.8);
+ engine.groundHeight=()=>0;
+ engine.walkBlocker=(x,z)=>Math.abs(z)<4.8+.20&&Math.abs(Math.abs(x)-6.35)<4.8+.20;
+
 }
 export function buildLevel(engine,{loadModels=startModelLoading}={}){
  const {root,restore}=room(engine,HALF,65,{halfX:HALFX});buildInterior(engine,root);const restoreReflections=setupMuseumReflections(engine,root);
@@ -147,6 +171,7 @@ export function buildLevel(engine,{loadModels=startModelLoading}={}){
  const mission=createImpactMission();
  const worlds=['earth','moon'].map((kind,i)=>buildImpactWorld(engine,root,kind,{x:i?6.35:-6.35,z:0,onObserved:k=>mission.mark(k),onWeathered:k=>mission.weather(k)}));
  const exhibits=EXHIBITS.map(m=>m.relief?makeTerrainRelief(engine,root,m,openExhibitInfo):makeExhibit(engine,root,m));
+ exhibits.push(makeExtinctionExhibit(engine,root));
  const comparison=buildZurichComparison(engine,root,openExhibitInfo),mini=createMiniExplorer(engine,worlds);
  const loadEntries=[...comparison.entries,...mini.entries,...exhibits];
  let pending=null,disposed=false,passed=false,clock=0;
@@ -179,7 +204,7 @@ export function buildLevel(engine,{loadModels=startModelLoading}={}){
   if(!passed)quizColor.color.setRGB(.35+.15*Math.sin(clock*3),.64+.20*Math.sin(clock*3),1);
   if(disposed||pending)return;const p=engine.camera.position;
   const next=loadEntries.filter(e=>!e.started&&(e.meta.preload||Math.hypot(p.x-e.meta.x,p.z-e.meta.z)<6.5)).sort((a,b)=>(a.meta.priority??4)-(b.meta.priority??4)||Math.hypot(p.x-a.meta.x,p.z-a.meta.z)-Math.hypot(p.x-b.meta.x,p.z-b.meta.z))[0];
-  if(next){next.started=true;const loading=loadModels([next],{concurrency:1,decoderWorkers:1});pending=loading;loading.settled.finally(()=>{if(pending===loading)pending=null;});}
+  if(next){next.started=true;const loading=next.meta.meshopt?loadOumuamua(next):loadModels([next],{concurrency:1,decoderWorkers:1});pending=loading;loading.settled.finally(()=>{if(pending===loading)pending=null;});}
  }
  const previousFrame=engine.surfaceFrame;engine.surfaceFrame=dt=>{previousFrame?.(dt);if(engine.dialogOpen||engine.state!=='playing')worlds.forEach(w=>w.pauseAudio(true));};
  engine.setUpdate(update);engine.setCleanup(()=>{disposed=true;mini.dispose();pending?.stop();worlds.forEach(w=>w.dispose());exhibits.forEach(e=>e.dispose?.());restoreReflections();restore();});

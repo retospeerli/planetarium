@@ -3,10 +3,10 @@
 import {THREE,box} from './engine.js?v=5.25';
 import {V,mat,panel,button} from './astro-room.js?v=1.68';
 import {roundedSlab,tableFrame} from './lab-furniture.js?v=1.27';
-import {WORLDS,FIELD_SIZE,IMPACT_R,modelScale,scaledGravity,craterSample,ejectaVelocity,ballistic,IMPACT_END,WEATHER_END,APPROACH_END,shockRadius,random,smooth,clamp} from './impact-physics.js?v=1.70';
+import {WORLDS,FIELD_SIZE,IMPACT_R,modelScale,scaledGravity,craterSample,ejectaVelocity,ballistic,IMPACT_END,WEATHER_END,APPROACH_END,shockRadius,random,smooth,clamp} from './impact-physics.js?v=1.88';
 import {makeEarthAtmosphere,makeImpactVegetation,createImpactAudio} from './impact-effects.js?v=1.70';
 import {impactTexture} from './impact-textures170.js?v=1.70';
-const TAU=2*Math.PI,H=FIELD_SIZE/2,DECK=1.04;
+const TAU=2*Math.PI,H=FIELD_SIZE/2,DECK=.006;
 function mesh(root,geometry,material,x=0,y=0,z=0){const o=new THREE.Mesh(geometry,material);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;root.add(o);return o;}
 function rockGeo(seed=2){
  const g=new THREE.IcosahedronGeometry(1,1),p=g.attributes.position;
@@ -52,28 +52,19 @@ function makeMeltMap(seed){
 export function buildImpactWorld(engine,parent,kind,{x,z,onObserved=()=>{},onWeathered=()=>{}}){
  const w=WORLDS[kind],earth=w.air,rng=random(w.seed),root=new THREE.Group();root.name=w.crater+' · Einschlagmodell';root.position.set(x,0,z);parent.add(root);
  const steel=mat(0x53616b,{metalness:.66,roughness:.43}),dark=mat(0x202a31,{metalness:.35,roughness:.67}),edge=mat(0x727e83,{metalness:.61,roughness:.4});
- // Low exhibition case with a recessed terrain, rounded edges and visible
- // metalwork. The entire surface remains behind a narrow real boundary.
- const base=roundedSlab(FIELD_SIZE+.28,.09,FIELD_SIZE+.28,dark,.15);base.position.y=.055;root.add(base);
- for(const s of [-1,1]){
-  root.add(box(.10,DECK-.22,FIELD_SIZE+.18,steel,s*(H+.06),.21+(DECK-.22)/2,0));
-  root.add(box(FIELD_SIZE+.28,DECK-.22,.10,steel,0,.21+(DECK-.22)/2,s*(H+.06)));
-  root.add(box(.15,.056,FIELD_SIZE+.27,edge,s*(H+.055),DECK+.014,0));
-  root.add(box(FIELD_SIZE+.28,.056,.15,edge,0,DECK+.014,s*(H+.055)));
- }
- // Recessed panels + horizontal cable trays + aluminium fasteners.
- for(const side of [-1,1])for(let a=-4;a<=4;a+=2){
-  root.add(box(.018,.42,1.67,dark,side*(H+.116),.56,a),box(1.67,.42,.018,dark,a,.56,side*(H+.116)));
-  for(const s of [-1,1]){
-   const b=mesh(root,new THREE.CylinderGeometry(.028,.028,.013,8),edge,side*(H+.13),.42,a+s*.72);b.rotation.z=Math.PI/2;
-   const c=mesh(root,new THREE.CylinderGeometry(.028,.028,.013,8),edge,a+s*.72,.42,side*(H+.13));c.rotation.x=Math.PI/2;
-  }
+ // Flush, recessed geological fields. The room floor has matching openings.
+ // Narrow retaining walls extend down, never upwards into the view.
+ for(const sign of [-1,1]){
+  root.add(box(.045,1.4,FIELD_SIZE+.09,steel,sign*(H+.0225),-.70,0));
+  root.add(box(FIELD_SIZE+.09,1.4,.045,steel,0,-.70,sign*(H+.0225)));
+  root.add(box(.042,.008,FIELD_SIZE+.09,edge,sign*(H+.0225),-.004,0));
+  root.add(box(FIELD_SIZE+.09,.008,.042,edge,0,-.004,sign*(H+.0225)));
  }
  root.updateWorldMatrix(true,true);
- engine.furniture.push(new THREE.Box3(V(x-H-.15,0,z-H-.15),V(x+H+.15,DECK+.05,z+H+.15)));
  const field=new THREE.Group();field.position.y=DECK;root.add(field);
  const soil=impactTexture('./assets/impact/'+kind+'-soil.webp',{kind,repeat:6}),normal=impactTexture('./assets/impact/'+kind+'-normal.webp',{kind,normal:true,repeat:10});
- const geo=new THREE.PlaneGeometry(FIELD_SIZE,FIELD_SIZE,144,144);geo.rotateX(-Math.PI/2);
+ const segments=earth?144:240;
+ const geo=new THREE.PlaneGeometry(FIELD_SIZE,FIELD_SIZE,segments,segments);geo.rotateX(-Math.PI/2);
  const pos=geo.attributes.position,colors=new Float32Array(pos.count*3);
  geo.setAttribute('color',new THREE.BufferAttribute(colors,3).setUsage(THREE.DynamicDrawUsage));pos.setUsage(THREE.DynamicDrawUsage);
  // The terrain always uses the exact same opaque, standard mesh pipeline
@@ -265,7 +256,7 @@ export function buildImpactWorld(engine,parent,kind,{x,z,onObserved=()=>{},onWea
    surfaceU.uMeltHeat.value=.22*(1-smooth(IMPACT_END[kind],IMPACT_END[kind]+7,t));
   }else if(phase==='weather'){
    // Multiple wet/dry cycles stand for many millennia of erosion.
-   age=smooth(0,WEATHER_END,t);surfaceU.uAge.value=age;changeTerrain(t>=WEATHER_END);
+   age=smooth(0,WEATHER_END,t);surfaceU.uAge.value=age;if(earth||t>=WEATHER_END)changeTerrain(t>=WEATHER_END);
    if(earth){wetness=atmosphere.weather(t);surfaceU.uWet.value=wetness;sound.weather(wetness);vegetation.set(20,age);}
    for(let i=0;i<ejecta.length;i++){
     const q=ejecta[i];if(!q.rest||q.out){dummy.scale.setScalar(0);}else{const p=q.rest,s=q.s*(1-age*(earth?.70:.02)*(q.s<.008?1:.40));dummy.position.set(p.x,height(p.x,p.z)+s*.22,p.z);dummy.rotation.set(0,q.yaw,.2);dummy.scale.setScalar(s);}
@@ -278,9 +269,9 @@ export function buildImpactWorld(engine,parent,kind,{x,z,onObserved=()=>{},onWea
  status.refresh([w.crater,`${format} · ca. 1:${Math.round(modelScale(kind))}`]);changeTerrain(true);renderSurface();
  // Sample the actual displaced mesh triangles, not a separate analytic height.
  function surfaceHeight(x,z){
-  const u=clamp((x/H+1)*72,0,144),v=clamp((z/H+1)*72,0,144);
-  const i=Math.min(143,Math.floor(u)),j=Math.min(143,Math.floor(v)),a=u-i,b=v-j;
-  const idx=j*145+i,y00=pos.getY(idx),y10=pos.getY(idx+1),y01=pos.getY(idx+145),y11=pos.getY(idx+146);
+  const u=clamp((x/H+1)*segments/2,0,segments),v=clamp((z/H+1)*segments/2,0,segments);
+  const i=Math.min(segments-1,Math.floor(u)),j=Math.min(segments-1,Math.floor(v)),a=u-i,b=v-j;
+  const stride=segments+1,idx=j*stride+i,y00=pos.getY(idx),y10=pos.getY(idx+1),y01=pos.getY(idx+stride),y11=pos.getY(idx+stride+1);
   return a+b<=1?y00+(y10-y00)*a+(y01-y00)*b:y11+(y01-y11)*(1-a)+(y10-y11)*(1-b);
  }
  return {root,field,ground,fieldSize:FIELD_SIZE,surfaceHeight,c,status,start,weather,update,pauseAudio(paused){if(paused)sound?.weather(0,false);},dispose(){sound?.dispose();atmosphere?.dispose();vegetation?.dispose();agedPhoto?.dispose();meltMap.dispose();soil.dispose();normal.dispose();},get phase(){return phase;},get observed(){return observed;},get aged(){return aged;},get busy(){return ['approach','impact','weather'].includes(phase);}};
