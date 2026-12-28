@@ -7,12 +7,13 @@ import {installPlanetPhysics} from './habitat-base.js?v=1.68';
 import {createKennedyNarration} from './moon-audio.js?v=1.53';
 import {createMarsKit,V,PI} from './mars-render.js?v=1.62';
 import {createKennedyMaterials,buildKennedyLandscape} from './kennedy-landscape201.js?v=2.01';
-import {detailKennedyStructures,detailModernLaunchStructures,batchKennedyStatics} from './kennedy-structures.js?v=1.62';
+import {detailKennedyStructures,detailModernLaunchStructures,batchKennedyStatics} from './kennedy-structures206.js?v=2.06';
 import {createLaunchPlume,launchStateAt,LAUNCH_END_SECONDS} from './launch-plume.js?v=1.96';
 import {prepareRocketMaterials,installLaunchVisuals} from './launch-visual201.js?v=2.01';
-import {createTransferAudio,liftTimeline,LIFT_SPEED,makeLiftDisplay} from './launch-audio196.js?v=1.96';
+import {createTransferAudio,liftTimeline,LIFT_SPEED} from './launch-audio196.js?v=1.96';
 import {colorShuttleExternalTank} from './shuttle-tank179.js?v=1.79';
 import {createRecordedRocketStartSound,createArtemisLaunchSound} from './launch-sound.js?v=1.79';
+import {buildLaunchTower206,buildIndustrialLift206,buildCrewBridge206} from './launch-tower206.js?v=2.06';
 export const RIDE_SECONDS=30, SATURN_HEIGHT=363*.3048, ROCKET_FILE='./assets/models/apollo/saturn_v_-_nasa.glb';
 // NASA nominal height, including the launch escape system. One scene unit = 1 m.
 // Reference body height is distinct from first-person eye height.
@@ -88,85 +89,18 @@ export function buildSaturnTransfer(engine,onBoard,{loadModels=startModelLoading
  // Single red launch umbilical tower, open steel sections, landings, ladder
  // rails, cable trays and articulated service arms based on the Apollo era.
  const tx=LIFT_X,tw=starship?9.0:falcon?3.8:7.1,td=starship?9.0:falcon?3.8:7.7,th=starship?145:shuttle?68:falcon?TOP+3:modern?113:116;
- const tower=group(root,tx,0,LIFT_Z);
- for(const x of [-tw/2,tw/2])for(const z of [-td/2,td/2]){
-  b(tower,.46,th,.46,red,x,th/2,z);b(tower,1.2,.25,1.2,galv,x,.13,z);
-  for(const dx of [-.40,.40])for(const dz of [-.40,.40])bolt(tower,x+dx,.28,z+dz,'y',.07);
- }
- for(let y=4;y<th;y+=4){
-  for(const s of [-1,1]){
-   b(tower,tw+.44,.33,.31,red,0,y,s*td/2);if(!(s===-1&&y>TOP-1&&y<TOP+2.7))b(tower,.31,.33,td+.44,red,s*tw/2,y,0);
-   if(y+4<th){
-    for(const q of [-1,1]){rod(tower,V(q*tw/2,y,s*td/2),V(-q*tw/2,y+4,s*td/2),.10,redDark);if(!(s===-1&&y>TOP-4.1&&y<TOP+2.7))rod(tower,V(s*tw/2,y,q*td/2),V(s*tw/2,y+4,-q*td/2),.095,redDark);}
-   }
-   b(tower,.60,.55,.60,redDark,s*tw/2,y,td/2);
-  }
-  if(!falcon&&y%12===4){
-   // Ring-shaped floor around the central elevator shaft.
-   for(const z of [-2.8,2.8])b(tower,tw+.4,.16,1.7,galv,0,y,z);
-   for(const x of [-2.8,2.8])b(tower,1.65,.16,4.0,galv,x,y,0);
-   for(const x of [-tw/2,tw/2]){rod(tower,V(x,y+1.06,-td/2),V(x,y+1.06,td/2),.035,galv);for(let z=-td/2;z<=td/2;z+=.8)rod(tower,V(x,y,z),V(x,y+1.06,z),.027,galv);}
-   const lm=M(0xf7ecd1,{emissive:0xffe5b7,emissiveIntensity:.8});b(tower,.28,.13,.15,lm,-tw/2+.28,y+.18,td/2-.25);
-  }
- }
- for(const y of starship||falcon?[]:shuttle?[13,48]:modern?[18,34,52,69,81]:[19,34,49,66,82,94]){
-  const len=modern?(y<52?7.2:12.3):(y<66?7.8:10.5);const a=group(tower,-tw/2+.05,y,-.24);
-  b(a,len,.35,1.16,red,-len/2,0,0);
-  for(const z of [-.55,.55]){rod(a,V(0,-1.28,z),V(-len,0,z),.075,redDark);rod(a,V(0,.95,z),V(-len,.95,z),.033,galv);for(let x=0;x>-len;x-=.9)rod(a,V(x,0,z),V(x,.95,z),.028,galv);}
- }
- for(const z of [-1.8,1.8]){rod(tower,V(tw/2+.20,0,z),V(tw/2+.20,th,z),.17,galv);}
- if(starship){
-  // The real Starbase tower has paired horizontal catch/stacking arms on
-  // a vertically guided carriage. This reconstruction stays parked clear
-  // of the flight path; it is not a duplicate Apollo umbilical arm array.
-  const carriage=group(tower,-tw/2-.85,mountY+62,0);
-  b(carriage,1.9,6.2,tw+1.1,galv);
-  for(const side of [-1,1]){
-   const arm=group(carriage,-.45,0,side*5.5);arm.rotation.y=side*.14;
-   b(arm,15.2,.85,1.2,galv,-7.6,.32,0);
-   b(arm,15.2,.58,1.0,redDark,-7.6,-1.5,0);
-   for(let x=-.7;x>-14.5;x-=1.65){
-    for(const z of [-.53,.53])rod(arm,V(x,-1.5,z),V(x-1.55,.32,z),.11,galv);
-    b(arm,.17,1.8,1.18,galv,x,-.55,0);
-   }
-   b(arm,4.3,.44,1.18,redDark,-12.5,.97,0);
-   rod(carriage,V(.2,-2.5,side*3.2),V(-4.3,-.7,side*5.5),.26,galv);
-  }
-  for(const z of [-3.05,3.05])rod(tower,V(-tw/2-.30,0,z),V(-tw/2-.30,th,z),.23,galv);
-  const feed=group(tower,-tw/2,mountY+68,-3.2);
-  b(feed,12,.92,1.35,redDark,-6,0,0);rod(feed,V(0,-2.4,0),V(-12,0,0),.21,galv);
-  b(feed,1.6,1.6,1.65,galv,-12.0,0,0);
-  // Narrow access bridge at the crew-entry level; no fictitious Apollo
-  // access arms across the lower booster.
- }else if(!falcon){
- // Mast crane on the top of the launch tower.
- b(tower,1.5,5,1.5,redDark,0,th+2.5,0);rod(tower,V(0,th+4,0),V(-15,th+4,0),.17,red);rod(tower,V(0,th+7,0),V(-15,th+4,0),.065,galv);rod(tower,V(-14.5,th+4,0),V(-14.5,th-2,0),.026,dark);
- }
- // Windowed car with actual rails. Doorways on opposite sides line up
- // with the ground entrance and the elevated bridge to the capsule.
- const car=group(root,tx,START,0),L=2.45,H=2.45;
- slab(car,L,.16,L,galv,0,-.08,0,.04);
- const glass=new THREE.MeshPhysicalMaterial({color:0xe8f7ff,transmission:.92,roughness:.05,thickness:.025,transparent:true,opacity:.72,depthWrite:false,side:THREE.DoubleSide});
- for(const z of [-L/2+.05,L/2-.05]){
-  b(car,L,.44,.08,galv,0,.22,z);b(car,L,.21,.08,galv,0,H-.105,z);b(car,L-.14,H-.68,.035,glass,0,1.35,z);
-  for(const x of [-L/2+.06,L/2-.06])b(car,.085,H,.085,redDark,x,H/2,z);
-  rod(car,V(-L/2+.08,1.0,z),V(L/2-.08,1.0,z),.030,galv);
- }
- b(car,L,.11,L,galv,0,H,0);
- const gates=[-1,1].map(s=>{const g=group(car,s*L/2,0,0);for(const yy of [.34,1.08,2.11])rod(g,V(0,yy,-L/2+.05),V(0,yy,L/2-.05),.035,galv);return g;});
- for(const x of [-1.43,1.43])for(const z of [-1.43,1.43])b(tower,.10,TOP+3,.10,galv,x,(TOP+3)/2,z);
+ const tower=buildLaunchTower206(root,k,historical,{tx,tw,td,th,TOP,modern,starship,shuttle,falcon,mountY});
+ const indicator=M(0x81ad80,{emissive:0x44c46d,emissiveIntensity:1.3});
+ const {car,L,H,gates,gate,control,display}=buildIndustrialLift206(root,k,historical,{tx,START,rocketName,indicator});
  // Ground entrance from the east, bridge extends west to the capsule.
  const bridgeMin=starship?5.0:shuttle?5.4:falcon?3.14:modern?2.55:2.25,bridgeMax=tx-L/2+.35,bridgeHalf=1.12;
- b(root,bridgeMax-bridgeMin,.17,2*bridgeHalf,galv,(bridgeMin+bridgeMax)/2,TOP-.085,0);
- for(const z of [-bridgeHalf,bridgeHalf]){rod(root,V(bridgeMin,TOP+1.05,z),V(bridgeMax,TOP+1.05,z),.049,galv);for(let x=bridgeMin;x<bridgeMax;x+=.62)rod(root,V(x,TOP,z),V(x,TOP+1.05,z),.035,galv);rod(root,V(bridgeMin,TOP-.35,z),V(bridgeMax,TOP-.35,z),.10,red);}
+ buildCrewBridge206(root,k,historical,{bridgeMin,bridgeMax,bridgeHalf,TOP,tx,tw,td,modern});
  const entry=group(root,bridgeMin+.10,TOP,0,PI/2);
  b(entry,2.25,.13,.20,galv,0,2.29,0);
  for(const x of [-1.05,1.05])b(entry,.14,2.3,.20,galv,x,1.15,0);
  const hatch=group(entry,-.94,0,0);slab(hatch,1.88,2.16,.10,w,.94,1.08,0,.06);
- const indicator=M(0x81ad80,{emissive:0x44c46d,emissiveIntensity:1.3});cyl(entry,.085,.058,indicator,.81,1.22,.14,'z');
- const control=group(car,.66,1.18,-1.10);b(control,.22,.32,.09,dark);cyl(control,.073,.06,indicator,0,.035,.074,'z');
- const display=makeLiftDisplay(car,rocketName),transferAudio=createTransferAudio(engine);let liftStatus="Bereit";
- function gate(o,closed){o.visible=closed>.005;o.scale.y=Math.max(.005,closed);o.position.y=H*(1-closed);}
+ cyl(entry,.085,.058,indicator,.81,1.22,.14,'z');
+ const transferAudio=createTransferAudio(engine);let liftStatus="Bereit";
  gate(gates[0],1);gate(gates[1],0);
  const inCar=(x,z)=>Math.abs(x-tx)<L/2-.20&&Math.abs(z)<L/2-.20;
  function beginLift(){if(phase!=='walk'||!inCar(engine.camera.position.x,engine.camera.position.z)||engine.airborne)return;phase='lift';liftFrom=liftHeight;liftTo=TOP;liftT=0;liftStamp=Number.isFinite(engine.lastFrame)?engine.lastFrame:null;gate(gates[0],1);gate(gates[1],0);}
