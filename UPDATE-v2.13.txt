@@ -1,0 +1,12 @@
+ASTRONOMIE ESCAPE ROOM – UPDATE 2.13
+Voraussetzung: bestehende Version 2.12 (mit den bisherigen Updates).
+Alle vier Dateien in den Hauptordner des bestehenden GitHub-Pages-Repository kopieren. index.html und level4.js ersetzen; die beiden neuen JS-Dateien hinzufügen. Keine Assets löschen; das originale Apollo-GLB bleibt unverändert. Kein Build-Step.
+
+Ausschliesslich Level 4 (Mond):
+- Vakuum-Sonnenlicht: reinweiss, 4.2, 25° Elevation bei bisherigem Azimut. 4096² PCFShadowMap, Bias -0.0002, kein Nebel.
+- Schwarzer Himmel / grauer Boden als gerichtetes indirektes Licht (0.65) und minimale Ambient-Beleuchtung (0.02); in Innenräumen abgeschaltet. ACESFilmic, aussen Exposure 1.08, innen bisherige Belichtung. Beim Verlassen werden die Renderer-Einstellungen wiederhergestellt.
+- Prozedurale HDR-PMREM-Reflexion: schwarzes All mit kleiner intensiver Sonne, körniger grauer Regolith. Nur lokal am LEM, keine Änderung der Umgebungstextur des Mondbodens.
+- Originale LEM-Materialien nach tatsächlichen GLB-Materialnamen: Kupfer-Gold-Folie mit PBR/1024er scharfkantiger Knitter-NormalMap, schwarze Thermalfolien, olivgraue Blechpaneele mit feinen Nähten und Nieten. Die originale US-Flagge und Beschriftung bleiben als UV-Texturen erhalten; lediglich der goldfarbene Hintergrund wird im Materialshader dunkel dargestellt.
+- Keine Änderungen an surface-world.js, Terrain-Geometrie, Terrain-Textur, Terrain-NormalMap, Terrain-Shader, Spiellogik, Mission, Kollisionssystem oder anderen Leveln. Keine weiteren Downloads oder externen Texturen.
+
+Prüfung: Browser-WebGL-Test mit dem originalen, Draco-komprimierten Apollo-Lunar-Module-GLB (Three.js r170): alle 157 Meshes unverändert, Original-UV-Farbkarten identisch, Shader ohne Fehler, 4096-Schatten/25°/4.2/ACES bestätigt, Materialreferenzen und Rendererzustand nach Cleanup wiederhergestellt. Sichttest aus zwei Perspektiven mit Referenzboden. Die vollständige bestehende Mondmission inklusive ihrer Terrain-Assets konnte in der lokalen Testumgebung nicht komplett ausgeführt werden; der Terrain-Code ist bewusst nicht Teil dieses Updates.

@@ -1,7 +1,8 @@
 import {APOLLO_EXHIBITS} from './exhibits.js?v=1.09';
 import {buildHabitatLevel} from './habitat-level.js?v=2.00';
 import {THREE} from './engine.js?v=5.25';
-import {createCraterFill} from './moon-shadow200.js';
+import {createMoonVacuumLighting} from './moon-light213.js';
+import {createApolloLemMaterials} from './lem-material213.js';
 import {createLunarExteriorReflection} from './lunar-exterior170.js';
 import {installLunarFootprints} from './lunar-footprints.js?v=1.53';
 import {BASE} from './habitat-base.js?v=1.99';
@@ -19,9 +20,9 @@ export function buildLevel(engine){
   ground:[{...lander,x:0,z:0,yaw:0,lifeSize:true,fit:'height',size:LUNAR_MODULE_HEIGHT,clearRadius:5.2,collisionCore:[4.6,4.6],kind:'Apollo-Mondlandefähre · Originalgrösse nach Höhe',credit:'Courtesy: NASA · Höhe rund 7 m'}],
   secondary,
   excluded:(x,z)=>z>3.5&&z<14&&Math.abs(x)<4});
- // Low ambient bounce for the airless exterior. Retain the direct Sun,
- // the hard cast-shadow shapes, sky, local GLB reflection and cabin lighting.
- const craterFill=createCraterFill(THREE,level,BASE);
+ // Only exterior lighting and the original Apollo GLB materials are upgraded.
+ const vacuum=createMoonVacuumLighting(engine,level,BASE);
+ const lemMaterials=createApolloLemMaterials(engine.renderer,vacuum.map);
  const reflection=createLunarExteriorReflection(level.world);
  reflection.attach(level.base.root,{marked:true});
  reflection.attach(level.departure.root,{marked:true});
@@ -38,8 +39,9 @@ export function buildLevel(engine){
   // even when their parent is world.root.
   if(ex!==level.farewell.entry&&ex.meta?.x>=-BASE.half&&ex.meta?.x<=BASE.half&&ex.meta?.z>=BASE.front&&ex.meta?.z<=BASE.back)inside=true;
   if(inside)continue;
-  const previous=ex.onModelLoaded;ex.onModelLoaded=gltf=>{previous?.(gltf);reflection.attach(ex.modelHolder??gltf.scene);};
-  if(ex.loaded)reflection.attach(ex.modelHolder);
+  const target=ex.meta?.name===lander.name&&ex.meta?.file===lander.file?lemMaterials:reflection;
+  const previous=ex.onModelLoaded;ex.onModelLoaded=gltf=>{previous?.(gltf);target.attach(ex.modelHolder??gltf.scene);};
+  if(ex.loaded)target.attach(ex.modelHolder);
  }
  // Armstrong is heard only on first contact with lunar soil. Preserve the habitat's
  // existing per-frame updates and cleanup; other levels need no changes.
@@ -47,13 +49,13 @@ export function buildLevel(engine){
  const footprints=installLunarFootprints(engine,level,BASE);level.footprints=footprints;
  const habitatFrame=engine.surfaceFrame,habitatCleanup=engine.levelCleanup;
  engine.surfaceFrame=dt=>{
-  habitatFrame?.(dt);reflection.update();craterFill.update(engine.camera.position,dt);
+  habitatFrame?.(dt);reflection.update();vacuum.update(engine.camera.position,dt);
   level.world.updateLunarRendering(dt);
   const active=engine.state==='playing'||engine.state==='escaping';
   const p=engine.camera.position;
   arrival.update(active,active);
   narration.update(active,active&&touchesMoonSoil(p,level.physics.feet,level.world.height(p.x,p.z),BASE.airlock));
  };
- engine.setCleanup(()=>{craterFill.dispose();reflection.dispose();footprints.dispose();arrival.dispose();narration.dispose();habitatCleanup?.();});
+ engine.setCleanup(()=>{lemMaterials.dispose();reflection.dispose();vacuum.dispose();footprints.dispose();arrival.dispose();narration.dispose();habitatCleanup?.();});
  return level;
 }
