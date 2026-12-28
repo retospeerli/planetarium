@@ -6,10 +6,11 @@ import {startModelLoading} from './model-loader.js?v=1.15';
 import {installPlanetPhysics} from './habitat-base.js?v=1.68';
 import {createKennedyNarration} from './moon-audio.js?v=1.53';
 import {createMarsKit,V,PI} from './mars-render.js?v=1.62';
-import {createKennedyMaterials,buildKennedyLandscape} from './kennedy-landscape.js?v=1.93';
+import {createKennedyMaterials,buildKennedyLandscape} from './kennedy-landscape.js?v=1.96';
 import {detailKennedyStructures,detailModernLaunchStructures,batchKennedyStatics} from './kennedy-structures.js?v=1.62';
-import {createLaunchPlume,launchStateAt,LAUNCH_END_SECONDS} from './launch-plume.js?v=1.93';
-import {prepareRocketMaterials,installLaunchVisuals} from './launch-visual193.js';
+import {createLaunchPlume,launchStateAt,LAUNCH_END_SECONDS} from './launch-plume.js?v=1.96';
+import {prepareRocketMaterials,installLaunchVisuals} from './launch-visual196.js?v=1.96';
+import {createTransferAudio,liftTimeline,LIFT_SPEED,makeLiftDisplay} from './launch-audio196.js?v=1.96';
 import {colorShuttleExternalTank} from './shuttle-tank179.js?v=1.79';
 import {createRecordedRocketStartSound,createArtemisLaunchSound} from './launch-sound.js?v=1.79';
 export const RIDE_SECONDS=30, SATURN_HEIGHT=363*.3048, ROCKET_FILE='./assets/models/apollo/saturn_v_-_nasa.glb';
@@ -45,7 +46,7 @@ export function buildSaturnTransfer(engine,onBoard,{loadModels=startModelLoading
  const red=modern?historical.galv:historical.red,redDark=modern?historical.dark:historical.redDark,galv=historical.galv,dark=historical.dark;
  const w=M(0xf2e9d5,{roughness:.69});
  const hemi=new THREE.HemisphereLight(0xdceeff,0x8e8870,1.12),sun=new THREE.DirectionalLight(0xfff4da,2.70);sun.position.set(-135,170,75);sun.target.position.set(0,40,0);root.add(hemi,sun,sun.target);
- sun.castShadow=true;Object.assign(sun.shadow.camera,{left:-85,right:85,top:105,bottom:-85,near:1,far:430});sun.shadow.camera.updateProjectionMatrix();sun.shadow.mapSize.set(4096,4096);sun.shadow.normalBias=.06;
+ sun.castShadow=true;Object.assign(sun.shadow.camera,{left:-85,right:85,top:105,bottom:-85,near:1,far:430});sun.shadow.camera.updateProjectionMatrix();sun.shadow.mapSize.set(4096,4096);sun.shadow.normalBias=.045;sun.shadow.bias=-.00012;
  const ride=t=>{if(!falcon)return ridePosition(t);const f=clamp(t/RIDE_SECONDS,0,1),u=f*f*(3-2*f);return V(82*(1-u)+20.5*u,0,188*(1-u)+16*u);};
  const start=ride(0),end=ride(RIDE_SECONDS);
  // The detailed material/terrain standard is shared by all three sites.
@@ -80,7 +81,7 @@ export function buildSaturnTransfer(engine,onBoard,{loadModels=startModelLoading
  for(let x=-9;x<=9;x+=1.5){b(root,.08,.20,.12,red,x,PLATFORM+.2,10.8);}
  }
  const rocket=group(root,0,mountY,0),padAnchor=group(root);rocket.name=rocketName;padAnchor.name="Originale Falcon-9-Startrampe";
- let phase='loading',error='',elapsed=0,disembarkT=0,disembarkFrom=null,liftHeight=START,liftFrom=START,liftTo=TOP,liftT=0;
+ let phase='loading',error='',elapsed=0,disembarkT=0,disembarkFrom=null,liftHeight=START,liftFrom=START,liftTo=TOP,liftT=0,liftStamp=null;
  const rocketVisualMaterials=prepareRocketMaterials(variant);
  const ex={pivot:rocket,meta:{name:rocketName,file:rocketFile,lifeSize:true,fit:'height',size:rocketHeight,groundModel:true,rotateY:shuttle?-PI/2:0,...(falcon?{worldScale:1}:{})},status:{refresh(msg,failed){if(failed){error=msg;phase='error';}}},onModelLoaded(gltf){if(shuttle)colorShuttleExternalTank(gltf);rocketVisualMaterials.apply(gltf);if(falcon){const flight=gltf.scene.getObjectByName('Falcon9_Rocket'),pad=gltf.scene.getObjectByName('Falcon9_LaunchPad');if(!flight||!pad)throw Error('Falcon 9: getrennte Flug- und Rampengruppen fehlen');rocket.add(flight);flight.position.set(0,0,0);padAnchor.add(pad);ex.modelHolder.removeFromParent();}phase='ride';}};
  const loading=loadModels([ex]);
@@ -164,9 +165,11 @@ export function buildSaturnTransfer(engine,onBoard,{loadModels=startModelLoading
  const hatch=group(entry,-.94,0,0);slab(hatch,1.88,2.16,.10,w,.94,1.08,0,.06);
  const indicator=M(0x81ad80,{emissive:0x44c46d,emissiveIntensity:1.3});cyl(entry,.085,.058,indicator,.81,1.22,.14,'z');
  const control=group(car,.66,1.18,-1.10);b(control,.22,.32,.09,dark);cyl(control,.073,.06,indicator,0,.035,.074,'z');
- const display=screen(car,.56,.23,0,1.96,-1.115,'LIFT',['0 m']);
+ const display=makeLiftDisplay(car,rocketName),transferAudio=createTransferAudio(engine);let liftStatus="Bereit";
+ function gate(o,closed){o.visible=closed>.005;o.scale.y=Math.max(.005,closed);o.position.y=H*(1-closed);}
+ gate(gates[0],1);gate(gates[1],0);
  const inCar=(x,z)=>Math.abs(x-tx)<L/2-.20&&Math.abs(z)<L/2-.20;
- function beginLift(){if(phase!=='walk'||!inCar(engine.camera.position.x,engine.camera.position.z)||engine.airborne)return;phase='lift';liftFrom=liftHeight;liftTo=TOP;liftT=0;gates.forEach(o=>o.visible=true);}
+ function beginLift(){if(phase!=='walk'||!inCar(engine.camera.position.x,engine.camera.position.z)||engine.airborne)return;phase='lift';liftFrom=liftHeight;liftTo=TOP;liftT=0;liftStamp=Number.isFinite(engine.lastFrame)?engine.lastFrame:null;gate(gates[0],1);gate(gates[1],0);}
  engine.register(control,{solid:false,interactive:true,hoverHint:'Aufzug starten',onClick:beginLift});
  const requiresHatch=sls;
  let hatchOpen=!requiresHatch,doorProgress=requiresHatch?0:1;
@@ -211,22 +214,23 @@ export function buildSaturnTransfer(engine,onBoard,{loadModels=startModelLoading
  engine.surfaceJump=()=>{if(phase==='walk'||phase==='top')jump();};
  engine.surfaceAirborne=()=>['walk','top'].includes(phase)&&airborne();
  engine.setTaskProvider(()=>phase==='loading'?rocketName+' wird geladen …':phase==='error'?error:phase==='ride'?'Schau dich während der Fahrt zur '+rocketName+' um.':phase==='disembark'?'Steige aus dem Fahrzeug.':phase==='walk'?(falcon?'Gehe ausserhalb der Startrampe zum Aufzug. Betritt ihn von rechts.':'Gehe um die Triebwerke herum zum Aufzug im Startturm.'):phase==='lift'?'Schau während der Fahrt zur Raketenspitze hinaus.':phase==='top'?(!modern?'Gehe über den Steg in die Saturn V.':hatchOpen?'Gehe über den Steg in die Rakete.':'Gehe über den Steg. Schau dir die Aussicht an und klicke auf die Einstiegstür.'):phase==='launch'?(starship?(destination==='finale'?'Starship-Start · Reise zu den Galaxien und zum Schwarzen Loch.':'Starship-Start von der Erde · anschliessend Marsmission.'):shuttle?'Space Shuttle · Start zur ISS.':falcon?'Falcon 9 · Start zur Marsmission.':'Artemis-Start (Orion) · Erdorbit.'):'');
- let launchT=0,launchStamp=null;const plume=modern?createLaunchPlume(root,rocket,{starship,shuttle,falcon,mountY}):null;
+ let launchT=0,launchStamp=null,soundDelay=0;const plume=modern?createLaunchPlume(root,rocket,{starship,shuttle,falcon,mountY}):null;
  const visuals=installLaunchVisuals(engine,root,{modern,mountY,variant,landscape});
  const launchSound=sls?createArtemisLaunchSound(engine):(starship||shuttle||falcon)?createRecordedRocketStartSound(engine):null;
  engine.surfaceFrame=dt=>{
-  if(engine.state!=='playing'){narration?.update(false,false);launchStamp=Number.isFinite(engine.lastFrame)?engine.lastFrame:null;launchSound?.update(launchT,false);return;}
-  landscape?.update(dt);
+  if(engine.state!=='playing'){narration?.update(false,false);transferAudio.update(null);liftStamp=Number.isFinite(engine.lastFrame)?engine.lastFrame:null;launchStamp=Number.isFinite(engine.lastFrame)?engine.lastFrame:null;launchSound?.update(launchT,false);return;}
+  landscape?.update(dt,phase==='launch'?launchStateAt(launchT):null);
+  if(phase!=='ride'&&phase!=='lift')transferAudio.update(null);
   if(phase==='ride'){
    launchSound?.prepare();
    // Give the local 27-second speech a chance to decode before departing.
    // A missing or slow audio file must never block the 30-second ride.
    if(elapsed===0&&narration&&!narration.ready&&audioWait<4){audioWait+=dt;return;}
-   narration?.update(true,true);
+   narration?.update(true,true);transferAudio.update('buggy',elapsed,.24*Math.min(1,elapsed*2+.1,(RIDE_SECONDS-elapsed)*.55));
    const old=cart.position.clone();elapsed=Math.min(RIDE_SECONDS,elapsed+dt);cart.position.copy(ride(elapsed));
    const d=cart.position.distanceTo(old);for(const w of wheels)w.rotation.x-=d/.43;
    const seat=V(.28,1.82+.017*Math.sin(elapsed*10),.12).applyAxisAngle(V(0,1,0),facing);engine.camera.position.copy(cart.position).add(seat);engine.applyView();
-   if(elapsed===RIDE_SECONDS){narration?.update(false,false);phase='disembark';disembarkFrom=engine.camera.position.clone();disembarkT=0;gates[1].visible=false;gates[0].visible=true;}
+   if(elapsed===RIDE_SECONDS){narration?.update(false,false);phase='disembark';disembarkFrom=engine.camera.position.clone();disembarkT=0;transferAudio.update(null);gate(gates[1],0);gate(gates[0],1);}
   }
   if(phase==='disembark'){
    disembarkT=Math.min(1,disembarkT+dt/1.15);const u=disembarkT*disembarkT*(3-2*disembarkT);
@@ -235,13 +239,17 @@ export function buildSaturnTransfer(engine,onBoard,{loadModels=startModelLoading
    if(disembarkT===1)phase='walk';
   }
   if(phase==='lift'){
-   liftT=Math.min(1,liftT+dt/22);const u=liftT*liftT*(3-2*liftT);const old=liftHeight;liftHeight=THREE.MathUtils.lerp(liftFrom,liftTo,u);car.position.y=liftHeight;engine.camera.position.y+=liftHeight-old;engine.applyView();
-   if(liftT===1){phase='top';gates[0].visible=false;gates[1].visible=true;}
+   const ls=engine.lastFrame;const ld=liftStamp!==null&&Number.isFinite(ls)?Math.max(0,(ls-liftStamp)/1000):dt;liftStamp=Number.isFinite(ls)?ls:null;liftT+=ld;const lift=liftTimeline(liftTo-liftFrom,liftT),old=liftHeight;liftHeight=liftFrom+lift.distance;
+   car.position.y=liftHeight;engine.camera.position.y+=liftHeight-old;engine.applyView();
+   gate(gates[1],lift.closing);gate(gates[0],1-lift.opening);
+   liftStatus=({close:'Tür schliesst',start:'Motor startet',travel:'Aufwärts · '+LIFT_SPEED+' m/s',brake:'Bremst',open:'Tür öffnet',done:'Angekommen'})[lift.phase];
+   transferAudio.update(lift.phase==='done'?null:lift.phase,lift.offset,.46);
+   if(lift.phase==='done'){phase='top';gate(gates[0],0);gate(gates[1],1);}
   }
-  display.set('LIFT',[Math.round(liftHeight)+' m']);
+  display.set(liftHeight,liftStatus);
   if(hatchOpen){doorProgress=Math.min(1,doorProgress+dt*.9);hatch.rotation.y=-PI/2*doorProgress;}
   if(phase==='top'&&(!requiresHatch||(hatchOpen&&doorProgress>.92))&&engine.camera.position.x<bridgeMin+(modern?.18:.11)&&Math.abs(engine.camera.position.z)<.82){
-   if(modern){phase='launch';launchT=0;launchStamp=Number.isFinite(engine.lastFrame)?engine.lastFrame:null;engine.camera.position.set(shuttle?84:falcon?76:96,7,shuttle?112:falcon?116:155);engine.camera.lookAt(0,mountY+rocketHeight*.50,0);engine.yaw=engine.camera.rotation.y;engine.pitch=engine.camera.rotation.x;return;}
+   if(modern){phase='launch';launchT=0;launchStamp=Number.isFinite(engine.lastFrame)?engine.lastFrame:null;engine.camera.position.set(shuttle?84:falcon?76:96,7,shuttle?112:falcon?116:155);soundDelay=engine.camera.position.distanceTo(V(0,mountY,0))/343;engine.camera.lookAt(0,mountY+rocketHeight*.50,0);engine.yaw=engine.camera.rotation.y;engine.pitch=engine.camera.rotation.x;return;}
    else{phase='boarded';engine.surfaceMovement=null;onBoard();}
   }
   if(phase==='launch'){
@@ -257,11 +265,11 @@ export function buildSaturnTransfer(engine,onBoard,{loadModels=startModelLoading
    while(sim<launchT-1e-9){const step=Math.min(.05,launchT-sim);sim+=step;plume.update(sim,step,engine.camera,sim>=launchT-1e-9);}
    if(sim===startSim)plume.update(launchT,0,engine.camera);
    visuals.update(launchT,state,plume);
-   launchSound.update(launchT,true);
+   launchSound.update(Math.max(0,launchT-soundDelay),true);
    if(state.finished){launchSound.update(launchT,false);phase='boarded';engine.surfaceMovement=null;onBoard();}
   }
  };
- engine.setCleanup(()=>{narration?.dispose();launchSound?.dispose();plume?.dispose();visuals.dispose();rocketVisualMaterials.dispose();landscape?.dispose();loading.stop();scene.background=old.bg;scene.fog=old.fog;engine.camera.far=old.far;engine.camera.updateProjectionMatrix();engine.ambientLight.intensity=old.a;engine.mainLight.intensity=old.m;engine.fillLight.intensity=old.f;engine.portalParts.forEach(({object})=>object.visible=true);});
+ engine.setCleanup(()=>{narration?.dispose();transferAudio.dispose();launchSound?.dispose();plume?.dispose();visuals.dispose();rocketVisualMaterials.dispose();landscape?.dispose();loading.stop();scene.background=old.bg;scene.fog=old.fog;engine.camera.far=old.far;engine.camera.updateProjectionMatrix();engine.ambientLight.intensity=old.a;engine.mainLight.intensity=old.m;engine.fillLight.intensity=old.f;engine.portalParts.forEach(({object})=>object.visible=true);});
  return {get phase(){return phase;},get elapsed(){return elapsed;},get liftHeight(){return liftHeight;},get launchTime(){return launchT;},get launchState(){return launchStateAt(launchT);}};
 }
 

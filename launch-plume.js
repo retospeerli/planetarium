@@ -8,26 +8,33 @@ export function launchStateAt(t){
  return {fire,airborne,height:1.4*flight*flight,finished:t>=LAUNCH_END_SECONDS,
   thrust:fire?Math.min(1,.32+(t-IGNITION_SECONDS)*.10):0};
 }
-const maxParticles=2400,TAU=Math.PI*2;
+const maxParticles=3200,TAU=Math.PI*2;
 export function createLaunchPlume(root,rocket,{starship=false,shuttle=false,falcon=false,mountY=2.68}={}){
  const atlas=makeDensityAtlas(193162);
  const geom=new THREE.PlaneGeometry(1,1),attrs={};
- for(const [key,size] of Object.entries({aTile:1,aAlpha:1,aHeat:1})){
+ for(const [key,size] of Object.entries({aTile:1,aAlpha:1,aHeat:1,aDust:1,aLamp:3})){
   const a=new THREE.InstancedBufferAttribute(new Float32Array(maxParticles*size),size);a.setUsage(THREE.DynamicDrawUsage);geom.setAttribute(key,a);attrs[key]=a;
  }
  const smokeMat=new THREE.ShaderMaterial({uniforms:{uAtlas:{value:atlas},uHaze:{value:new THREE.Color(0xb8cddd)},uFogDensity:{value:.00078}},transparent:true,depthWrite:false,depthTest:true,
  vertexShader:`
- attribute float aTile,aAlpha,aHeat;varying vec2 vUV;varying float vTile,vAlpha,vHeat,vDist;
- void main(){vUV=uv;vTile=aTile;vAlpha=aAlpha;vHeat=aHeat;
+ attribute float aTile,aAlpha,aHeat,aDust;attribute vec3 aLamp;varying vec2 vUV;varying float vTile,vAlpha,vHeat,vDist,vDust;varying vec3 vLamp,vSun;
+ void main(){vUV=uv;vTile=aTile;vAlpha=aAlpha;vHeat=aHeat;vDust=aDust;vLamp=normalize(mat3(viewMatrix)*aLamp);vSun=normalize(mat3(viewMatrix)*vec3(-.55,.65,.31));
  vec4 p=viewMatrix*modelMatrix*instanceMatrix[3];
  p.xy+=mat2(instanceMatrix[0].xy,instanceMatrix[1].xy)*(uv-.5);
  vDist=-p.z;gl_Position=projectionMatrix*p;}`,
  fragmentShader:`
- uniform sampler2D uAtlas;uniform vec3 uHaze;uniform float uFogDensity;varying vec2 vUV;varying float vTile,vAlpha,vHeat,vDist;
+ uniform sampler2D uAtlas;uniform vec3 uHaze;uniform float uFogDensity;varying vec2 vUV;varying float vTile,vAlpha,vHeat,vDist,vDust;varying vec3 vLamp,vSun;
  void main(){vec2 cell=vec2(mod(vTile,4.),3.-floor(vTile/4.));
  vec4 cloud=texture2D(uAtlas,(cell+clamp(vUV,.006,.994))/4.);
  float alpha=cloud.a*vAlpha;if(alpha<.006)discard;
- vec3 col=cloud.rgb*1.43+vHeat*vec3(1.85,.66,.085)*(.25+cloud.r);
+ vec2 q=vUV*2.-1.;float z=sqrt(max(.02,1.-dot(q,q)*.62));
+ vec2 ac=(cell+clamp(vUV,.015,.985))/4.;float dx=texture2D(uAtlas,ac+vec2(.0028,0.)).a-texture2D(uAtlas,ac-vec2(.0028,0.)).a;float dy=texture2D(uAtlas,ac+vec2(0.,.0028)).a-texture2D(uAtlas,ac-vec2(0.,.0028)).a;
+ vec3 N=normalize(vec3(q.x-dx*2.,q.y-dy*2.,z));float sun=max(0.,dot(N,vSun));
+ vec3 shadow=mix(vec3(.036,.043,.051),vec3(.050,.031,.020),vDust);vec3 bright=mix(vec3(.72,.75,.78),vec3(.51,.36,.22),vDust);
+ vec3 col=mix(shadow,bright,.14+.86*sun)*(.65+.35*cloud.r);
+ float interior=pow(max(0.,dot(N,vLamp)),1.6)*.85+.15*cloud.r;
+ col+=vHeat*interior*vec3(3.6,1.35,.30);col+=pow(vHeat,2.)*.12*vec3(3.,2.3,1.15);
+ 
  col=mix(col,uHaze,1.-exp(-pow(vDist*uFogDensity,2.)));
  gl_FragColor=vec4(col,alpha);
  #include <tonemapping_fragment>
@@ -39,9 +46,9 @@ export function createLaunchPlume(root,rocket,{starship=false,shuttle=false,falc
  // stationary relative to the nozzle, while gas turbulence advects through.
  const flameMaterial=new THREE.ShaderMaterial({uniforms:{uTime:{value:0},uPower:{value:0},uExpansion:{value:0}},transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,toneMapped:false,
  vertexShader:`varying vec2 vUV;varying vec3 n,v;uniform float uTime,uPower,uExpansion;
- void main(){vUV=uv;float y=1.-uv.y;float cell=.5+.5*cos(y*37.6991);float pulse=.032*sin(y*111.-uTime*38.);float envelope=(.58+.22*sin(y*3.14159))*(1.-smoothstep(.45,1.,y)*.80);envelope*=.76+.24*cell;envelope+=uExpansion*y*y*1.55;vec3 pos=position;pos.xz*=max(.035,envelope+pulse);vec4 mv=modelViewMatrix*vec4(pos,1.);n=normalize(normalMatrix*normal);v=normalize(-mv.xyz);gl_Position=projectionMatrix*mv;}`,
+ void main(){vUV=uv;float y=1.-uv.y;float cell=.5+.5*cos(y*37.6991);float pulse=.055*sin(y*111.-uTime*38.+uv.x*15.)+.021*sin(uTime*67.+uv.x*42.);float envelope=(.58+.22*sin(y*3.14159))*(1.-smoothstep(.45,1.,y)*.80);envelope*=.76+.24*cell;envelope+=uExpansion*y*y*1.55;vec3 pos=position;pos.xz*=max(.035,envelope+pulse);vec4 mv=modelViewMatrix*vec4(pos,1.);n=normalize(normalMatrix*normal);v=normalize(-mv.xyz);gl_Position=projectionMatrix*mv;}`,
  fragmentShader:`varying vec2 vUV;varying vec3 n,v;uniform float uTime,uPower,uExpansion;
- void main(){float y=1.-vUV.y;float cell=pow(.5+.5*cos(y*37.6991),4.5);float core=pow(abs(dot(normalize(n),normalize(v))),1.45);float turbulent=.80+.20*sin(y*100.-uTime*53.+vUV.x*22.);float envelope=smoothstep(-.025,.05,y)*(1.-smoothstep(.52,1.,y));float cold=smoothstep(.10,.85,y);vec3 inner=mix(vec3(12.,9.3,5.4),vec3(5.4,2.1,.48),cold);vec3 outer=mix(vec3(2.8,.74,.11),vec3(1.13,1.32,2.7),uExpansion);vec3 radiance=mix(outer,inner,core)*(.63+.55*cell)*(1.-.45*uExpansion);float alpha=envelope*(.12+.60*core)*turbulent*uPower;gl_FragColor=vec4(radiance,alpha);
+ void main(){float y=1.-vUV.y;float cell=pow(.5+.5*cos(y*37.6991),4.5);float core=pow(abs(dot(normalize(n),normalize(v))),1.45);float turbulent=.80+.20*sin(y*100.-uTime*53.+vUV.x*22.);float envelope=smoothstep(-.025,.05,y)*(1.-smoothstep(.52,1.,y));float cold=smoothstep(.10,.85,y);vec3 inner=mix(vec3(12.,9.3,5.4),vec3(5.4,2.1,.48),cold);vec3 outer=mix(vec3(2.8,.74,.11),vec3(1.13,1.32,2.7),uExpansion);vec3 radiance=mix(outer,inner,core)*(.55+1.15*cell)*(1.-.45*uExpansion);float alpha=envelope*(.12+.60*core)*turbulent*uPower;gl_FragColor=vec4(radiance,alpha);
  #include <colorspace_fragment>
  }`});
  const addJet=(x,z,width,len)=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(width*.5,width*.5,len,32,36,true),flameMaterial);m.position.set(x,-len*.5,z);m.renderOrder=3;fire.add(m);};
@@ -69,11 +76,11 @@ export function createLaunchPlume(root,rocket,{starship=false,shuttle=false,falc
   }else{
    // Deluge steam and exhaust run sideways from the flame trench, then rise.
    x=s*(4+rand()*9);z=(rand()-.50)*14;y=2+rand()*2.6;
-   vx=s*(6+rand()*10);vz=(rand()-.5)*11;vy=1.5+rand()*5;size=5+rand()*5;
+   const angle=a*.65+(s<0?Math.PI:0),pressure=12+rand()*20;vx=Math.cos(angle)*pressure;vz=Math.sin(angle)*pressure*.72;vy=1.5+rand()*5;size=4+rand()*6;
   }
   particles.push({x,y,z,vx,vy,vz,size,grow:trail?.62+rand()*.46:1.45+rand()*.85,
    age:0,life:trail?21+rand()*12:17+rand()*13,angle:(rand()-.5)*1.1,spin:(rand()-.5)*.10,
-   tile:Math.floor(rand()*16),ratio:.78+rand()*.42,alpha:(.54+rand()*.34)*(.6+.4*thrust),trail,heat:trail?.82:1});
+   tile:Math.floor(rand()*16),ratio:.78+rand()*.42,alpha:(.54+rand()*.34)*(.6+.4*thrust),trail,dust:trail?.14:rand()*.75+.22,heat:trail?.95:1});
  }
  function update(t,dt,camera,flush=true){
   const state=launchStateAt(t),{fire:lit,height,thrust}=state;
@@ -86,8 +93,8 @@ export function createLaunchPlume(root,rocket,{starship=false,shuttle=false,falc
 
   if(lit){
    const step=Math.max(0,Math.min(dt,t-IGNITION_SECONDS,.12));
-   const groundRate=156*Math.max(0,1-height/90);
-   const trailRate=height>9?82+Math.min(26,height*.08):0;
+   const groundRate=195*Math.max(0,1-height/90);
+   const trailRate=height>9?115+Math.min(26,height*.08):0;
    budgetGround+=step*groundRate;budgetTrail+=step*trailRate;
    while(budgetGround>=1){puff('ground',height,thrust);budgetGround--;}
    while(budgetTrail>=1){puff('trail',height,thrust);budgetTrail--;}
@@ -97,10 +104,10 @@ export function createLaunchPlume(root,rocket,{starship=false,shuttle=false,falc
    p.age+=step;if(p.age>=p.life)return false;
    p.vx+=(1.1-p.vx)*step*.20;p.vz+=(.55-p.vz)*step*.20;
    p.vy+=((p.trail?.52:3.15)-p.vy)*step*.28;
-   p.x+=(p.vx+Math.sin(p.age*1.6+p.tile)*.45)*step;
-   p.z+=(p.vz+Math.cos(p.age*1.1+p.tile)*.48)*step;
+   p.x+=(p.vx+Math.sin(p.z*.09+p.age*1.9+p.tile)*2.1)*step;
+   p.z+=(p.vz-Math.cos(p.x*.09+p.age*1.6+p.tile)*2.1)*step;
    p.size+=p.grow*step/(1+p.age*.085);p.y=Math.max(p.size*.30,p.y+p.vy*step);
-   p.angle+=p.spin*step;p.heat*=Math.exp(-step*1.5);return true;
+   p.angle+=p.spin*step;p.heat*=Math.exp(-step*.72);return true;
   });
   // Correct transparent compositing from the current camera, all sprites in
   // one draw call. Projected depth rather than distance for broad clouds.
@@ -110,7 +117,7 @@ export function createLaunchPlume(root,rocket,{starship=false,shuttle=false,falc
   for(let i=0;i<particles.length;i++){
    const p=particles[i],alpha=Math.min(1,p.age*4)*(1-THREE.MathUtils.smoothstep(p.age,p.life*.58,p.life))*p.alpha;
    dummy.position.set(p.x,p.y,p.z);dummy.rotation.set(0,0,p.angle);dummy.scale.set(p.size,p.size*p.ratio,1);dummy.updateMatrix();smoke.setMatrixAt(i,dummy.matrix);
-   attrs.aTile.setX(i,p.tile);attrs.aAlpha.setX(i,alpha);attrs.aHeat.setX(i,p.heat);
+   attrs.aTile.setX(i,p.tile);attrs.aAlpha.setX(i,alpha);attrs.aHeat.setX(i,p.heat);attrs.aDust.setX(i,p.dust);attrs.aLamp.setXYZ(i,-p.x,glow.position.y-p.y,-p.z);
   }
   smoke.count=particles.length;smoke.instanceMatrix.needsUpdate=true;for(const a of Object.values(attrs))a.needsUpdate=true;
   return state;

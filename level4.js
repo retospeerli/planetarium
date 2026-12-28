@@ -1,5 +1,5 @@
 import {APOLLO_EXHIBITS} from './exhibits.js?v=1.09';
-import {buildHabitatLevel} from './habitat-level.js?v=1.94';
+import {buildHabitatLevel} from './habitat-level.js?v=1.96';
 import {createLunarExteriorReflection} from './lunar-exterior170.js';
 import {installLunarFootprints} from './lunar-footprints.js?v=1.53';
 import {BASE} from './habitat-base.js?v=1.94';

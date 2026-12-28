@@ -482,7 +482,10 @@ export const MODEL_CREDITS=[
   "source": ""
  }
 ];
+MODEL_CREDITS.push({title:"Rust Space Suit",by:"Homless_Models (https://sketchfab.com/hl_models)",source:"https://sketchfab.com/3d-models/rust-space-suit-c9b05b4878d64c68945ba8858c523a68",license:"CC BY 4.0",modifications:"Massstab und Platzierung in der Mondschleuse."});
 export const MEDIA_CREDITS=[
+ {title:"Electric ferry motor sound atmo",by:"garuda1982 · Benutzerupload 528569",modifications:"Ausschnitt für Elektrobuggy; Mono-MP3",license:"Lizenz nicht mitgeliefert"},
+ {title:"Lift 4 engine",by:"himurakazuto · Benutzerupload 742725",modifications:"Fünf phasengenaue WAV-Ausschnitte; Fahrgeräusch in Schleife",license:"Lizenz nicht mitgeliefert"},
  {"title":"Jupiter und Saturn · Mondkarten (Io, Europa, Ganymed, Kallisto, Mimas, Enceladus, Tethys, Dione, Rhea, Iapetus)","by":"Benutzerupload; Urheber und Originallizenz nicht ausgewiesen","modifications":"Originalkarten in voller Auflösung verlustfrei als WebP konvertiert; Io in natürlich wirkender Farbvariante A."},
  {"title":"Titan – enhanced color map","by":"Askaniy (Angabe im Originaldateinamen)","modifications":"Original-WebP unverändert; Ausstellungsmodell von Titan."},
  {"title":"Hale-Bopp · Halebopp031197.webp","by":"Benutzerupload · Urheber nicht angegeben","source":"","license":""},

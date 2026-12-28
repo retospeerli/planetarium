@@ -142,7 +142,7 @@ export function buildHabitatLevel(engine,{kind,half,ground,secondary,exitTask,de
   bonusCase=buildBonusCase(engine,world,{bag,wearingSuit:()=>wearingSuit,notice:notify,pickup});
   flag=buildLunarFlag(engine,world,{wearingSuit:()=>wearingSuit,notice:notify});
   niche=buildSuitNiche(engine,base.root,BASE.floor);
-  const meta=secondary.find(m=>m.name==='Astronaut');
+  const meta={...secondary.find(m=>m.name==='Astronaut'),file:'./assets/models/apollo/rust_space_suit.glb',credit:'Homless_Models · Sketchfab · CC BY 4.0'};
   if(!meta)throw new Error('Raumanzug-Modell fehlt im Apollo-Katalog.');
   const safeToRemove=()=>inAirlock()&&base.air.safeToRemove;
   function equip(value){
