@@ -98,11 +98,23 @@ export function makeImpactForest(field,height,camera,bounds){
   }
  }
  const pivot=new THREE.Object3D(),dummy=new THREE.Object3D(),matrix=new THREE.Matrix4(),col=new THREE.Color(),burnt=new THREE.Color(0x201c18),axis=new THREE.Vector3(),up=new THREE.Vector3(0,1,0);
+ // The intact tree ceases to exist as soon as it is torn from the ground.
+ // Independent jagged splinters and ripped foliage spin about all three axes.
+ // Separate randomness means the original forest, fire and smoke are unchanged.
+ const splinterGeo=new THREE.CylinderGeometry(.044,.085,1,5,1,false);
+ const sp=splinterGeo.attributes.position;for(let i=0;i<sp.count;i++){const x=sp.getX(i),y=sp.getY(i),z=sp.getZ(i);sp.setXYZ(i,x*(1+.32*Math.sin(z*83+y*9)),y+.15*Math.sin(x*71+z*42),z*(1+.27*Math.cos(x*89)));}splinterGeo.computeVertexNormals();
+ const shredGeo=new THREE.IcosahedronGeometry(1,1),sh=shredGeo.attributes.position;for(let i=0;i<sh.count;i++){const x=sh.getX(i),y=sh.getY(i),z=sh.getZ(i),r=.76+.28*Math.sin(x*14+y*8+z*12)+.18*Math.cos(z*23-x*12);sh.setXYZ(i,x*r,y*r,z*r);}shredGeo.computeVertexNormals();
+ const splinters=new THREE.InstancedMesh(splinterGeo,bark,350*3),shreds=new THREE.InstancedMesh(shredGeo,leaves,350*5);
+ splinters.name='Druckwelle · zerrissene Stamm- und Astsplitter';shreds.name='Druckwelle · einzelne zerfetzte Kronenstücke';
+ for(const m of [splinters,shreds]){m.count=0;m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);m.frustumCulled=false;m.castShadow=m.receiveShadow=true;m.raycast=()=>{};field.add(m);}
+ const debrisRng=random(211970);
+ for(const p of items)if(p.throwDist)p.pieces=Array.from({length:8},(_,i)=>({a:debrisRng()*TAU,spread:.12+debrisRng()*.20,h:.12+debrisRng()*.30,spinX:(debrisRng()-.5)*30,spinY:(debrisRng()-.5)*38,spinZ:(debrisRng()-.5)*34,angle:debrisRng()*TAU,offset:(debrisRng()-.5)*.095,sz:.55+debrisRng()*.66,wood:i<3}));
+
  const brush=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,0),new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,flatShading:true}),680);
  brush.name='Mini-Wald · Unterholz und kleine Felsen';brush.frustumCulled=false;brush.raycast=()=>{};field.add(brush);
  const shrubs=Array.from({length:brush.count},()=>({x:(rng()-.5)*9.1,z:(rng()-.5)*9.1,s:.009+.025*rng(),tint:rng(),a:rng()*TAU}));for(let i=0;i<shrubs.length;i++){shrubs[i].arrival=frontArrival(Math.hypot(shrubs[i].x,shrubs[i].z));brush.setColorAt(i,new THREE.Color(shrubs[i].tint>.24?0x46572c:0x8b806c));}
  function set(t,age=0){
-  flameMat.uniforms.time.value=Math.max(0,t);const list=[];flames.visible=t>=0&&t<33&&age<.99;crowns.visible=trunks.visible=age<.999;
+  flameMat.uniforms.time.value=Math.max(0,t);const list=[];let woodCount=0,leafCount=0;flames.visible=t>=0&&t<33&&age<.99;crowns.visible=trunks.visible=age<.999;
   for(let i=0;i<count;i++){
    const p=items[i],elapsed=t-p.arrival,restAt=p.restAt??.63,
     burnElapsed=elapsed-restAt,inside=p.r<=vaporRadius;
@@ -121,11 +133,26 @@ export function makeImpactForest(field,height,camera,bounds){
     const xx=p.x+Math.sin(a)*q*.085,zz=p.z+Math.cos(a)*q*.085;
     pivot.position.set(xx,height(xx,zz),zz);
    }
-   axis.set(Math.cos(a),0,-Math.sin(a));pivot.quaternion.setFromAxisAngle(axis,q*(1.42+.13*p.variation));pivot.scale.setScalar(s);pivot.updateMatrix();
+   const torn=!!p.throwDist&&elapsed>=0&&t>=0;
+   axis.set(Math.cos(a),0,-Math.sin(a));pivot.quaternion.setFromAxisAngle(axis,q*(1.42+.13*p.variation));pivot.scale.setScalar(torn?0:s);pivot.updateMatrix();
    dummy.position.set(0,.48,0);dummy.rotation.set(0,p.angle,0);dummy.scale.set(1,.96,1);dummy.updateMatrix();matrix.multiplyMatrices(pivot.matrix,dummy.matrix);trunks.setMatrixAt(i,matrix);
    col.set(0x78533b).lerp(burnt,smooth(0,1.5,burnElapsed));trunks.setColorAt(i,col);
    dummy.position.set(0,0,0);dummy.rotation.set(0,p.angle,0);dummy.scale.setScalar(1-.32*smooth(.3,3,burnElapsed));dummy.updateMatrix();matrix.multiplyMatrices(pivot.matrix,dummy.matrix);crowns.setMatrixAt(i,matrix);
    col.setRGB(.045+.09*p.variation,.085+.15*p.variation,.026+.065*p.variation).lerp(burnt,smooth(.05,.8,burnElapsed));crowns.setColorAt(i,col);
+   if(torn&&s>.00001){
+    const flight=clamp(elapsed/p.flightTime),rest=elapsed>=p.restAt,spinTime=Math.min(elapsed,p.restAt),lift=Math.sin(Math.PI*flight);
+    for(const f of p.pieces){
+     const scatter=f.spread*smooth(0,.96,flight),wx=pivot.position.x+Math.cos(f.a)*scatter,wz=pivot.position.z+Math.sin(f.a)*scatter;
+     const groundY=Math.max(floorY,Math.abs(wx)<=H&&Math.abs(wz)<=H?height(wx,wz):floorY);
+     const wy=Math.max(groundY+s*.10,pivot.position.y+lift*f.h+(1-flight)*s*.38);
+     dummy.position.set(wx,wy,wz);
+     dummy.rotation.set(rest?Math.PI/2:f.angle+spinTime*f.spinX, f.a+spinTime*f.spinY, rest?f.offset:f.angle+spinTime*f.spinZ);
+     const k=s*f.sz;if(f.wood)dummy.scale.set(k*.75,k*.34,k*.72);else dummy.scale.set(k*.26,k*.14,k*.20);
+     dummy.updateMatrix();
+     if(f.wood){splinters.setMatrixAt(woodCount,dummy.matrix);col.set(0x78533b).lerp(burnt,smooth(0,1.5,burnElapsed));splinters.setColorAt(woodCount++,col);}
+     else{shreds.setMatrixAt(leafCount,dummy.matrix);col.setRGB(.045+.09*p.variation,.085+.15*p.variation,.026+.065*p.variation).lerp(burnt,smooth(.05,.8,burnElapsed));shreds.setColorAt(leafCount++,col);}
+    }
+   }
    if(i>=350)continue;
    const originalScale=p.s*(1-vanish)*(1-smooth(.18,.88,age));
    const fire=flames.visible&&!inside?smooth(.08,.55,burnElapsed)*(1-smooth(p.duration*.55,p.duration,burnElapsed))*(1-age)*originalScale:0;
@@ -133,9 +160,10 @@ export function makeImpactForest(field,height,camera,bounds){
    if(fire>.002)for(let j=0;j<3;j++){const life=((Math.max(0,burnElapsed)*.75+j*1.3+p.seed)%3.9),f=smooth(0,.18,life)*(1-smooth(2.1,3.9,life));list.push({x:pivot.position.x+.12*life,z:pivot.position.z-.065*life,y:pivot.position.y+.12+life*.29,w:.12+life*.20,h:.13+life*.24,rot:p.angle+life*.22,tile:(p.tile+j*3)%16,alpha:f*clamp(fire/.12)*.64,tint:2,heat:(1-smooth(0,.42,life))*fire});}
   }
   for(let i=0;i<shrubs.length;i++){const p=shrubs[i],q=t<0?0:smooth(0,.45,t-p.arrival);const sz=p.s*(1-q)*(1-age)*(t>=0&&Math.hypot(p.x,p.z)<=vaporRadius?0:1);dummy.position.set(p.x,height(p.x,p.z)+sz*.3,p.z);dummy.rotation.set(0,p.a,0);dummy.scale.set(sz,sz*.64,sz);dummy.updateMatrix();brush.setMatrixAt(i,dummy.matrix);}brush.instanceMatrix.needsUpdate=true;
+  splinters.count=woodCount;shreds.count=leafCount;for(const m of [splinters,shreds]){m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;}
   for(const m of [trunks,crowns,flames])m.instanceMatrix.needsUpdate=true;trunks.instanceColor.needsUpdate=crowns.instanceColor.needsUpdate=true;smoke.set(list);
  }
- set(-1);return {set,flames,smoke,dispose(){foliage.dispose();smoke.dispose();smoke.o.removeFromParent();for(const m of [trunks,crowns,flames,brush]){m.removeFromParent();m.geometry.dispose();m.material.dispose();}}};
+ set(-1);return {set,flames,smoke,dispose(){foliage.dispose();smoke.dispose();smoke.o.removeFromParent();for(const m of [trunks,crowns,flames,brush,splinters,shreds]){m.removeFromParent();m.geometry.dispose();m.material.dispose();}}};
 }
 export function makeMoonHorizon(world,soil,renderer){
  // Extend the miniature visually only. No collider and no change to the

@@ -190,7 +190,7 @@ function makeShards(field,kind,profile,height,{bounds,floorY,onLunarLanding=()=>
    if(q.consumed||(outsideOnly&&!q.outside))continue;
    const floorLife=q.outside&&!flying?offFieldLife(restAge,3.5,5.5):1;
    if(floorLife<=0)continue;
-   if(!earth&&!flying&&!q.outside&&!q.marked){
+   if(!flying&&!q.outside&&!q.marked){
     q.marked=true;if(q.size>=.014&&q.yaw<1.7&&onLunarLanding(q.point,q.size,q.yaw)){q.consumed=true;continue;}
    }
    if(flying)airborne++;else landed++;

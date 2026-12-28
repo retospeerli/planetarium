@@ -250,15 +250,28 @@ function consoleControl(engine,group,w,d,h,toggle){
  engine.register(control,{solid:false,interactive:true,hoverHint:'Rosetta · Kern / Sonnennähe umschalten',onClick:toggle,interactionReach:3.2});
  return {control,refresh,dispose(){control.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});texture.dispose();control.removeFromParent();}};
 }
-export function createRosettaSwitch(engine,group,pivot,w,d,h){
+export function createRosettaSwitch(engine,group,pivot,w,d,h,tableMaterials=[]){
  const root=group.parent,scene=engine.scene;let sun=false,ready=false,tail=null,records=[],canPresent=()=>true;
+ // Only the three private table/turntable materials are affected. Leave the
+ // light sources, kernel, plasma, dust, other exhibits and console untouched.
+ const suppressTable={value:0};
+ for(const m of new Set(tableMaterials)){
+  const prior=m.onBeforeCompile,cache=m.customProgramCacheKey();
+  m.onBeforeCompile=function(s,r){prior.call(this,s,r);s.uniforms.rosettaLocalTable=suppressTable;
+   s.fragmentShader='uniform float rosettaLocalTable;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+    float localTablePeak=max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));
+    outgoingLight*=mix(1.,min(1.,.035/max(.0001,localTablePeak)),rosettaLocalTable);
+    #include <opaque_fragment>`);
+  };m.customProgramCacheKey=()=>cache+'-rosetta-table211';m.needsUpdate=true;
+ }
+
  // Leave the existing exhibition spotlight alone in kernel mode. The sun
  // demonstration has its own controlled low-intensity key and fill.
  const localLights=new THREE.Group();localLights.name='Rosetta · Licht für Koma und Kern';localLights.visible=false;root.add(localLights);
  const key=new THREE.SpotLight(0xffe5bf,22,9,.39,.55,2),fill=new THREE.PointLight(0xa7cfff,4.0,4,2);
  localLights.add(key,key.target,fill);
  function refresh(){ui.refresh(sun);}
- function setSun(value){sun=!!value;tail?.visible(sun);localLights.visible=sun;refresh();}
+ function setSun(value){sun=!!value;suppressTable.value=sun?1:0;tail?.visible(sun);localLights.visible=sun;refresh();}
  function toggle(){if(!ready){engine.showInteractionNotice('Das Rosetta-Modell wird noch geladen.');return;}if(!sun&&!canPresent()){engine.showInteractionNotice('Beende zuerst den laufenden Einschlagversuch.');return;}setSun(!sun);}
  const ui=consoleControl(engine,group,w,d,h,toggle);
  refresh();

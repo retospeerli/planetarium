@@ -1,15 +1,15 @@
 import {THREE,box} from './engine.js?v=5.25';
 import {mat,panel,V} from './astro-room.js?v=1.68';
 // Cylindrical, UV-mapped placard: the entire surface follows the relief edge.
-function bendLabel(mesh,radius){
- const r=radius+.009,w=2.08,h=.31,n=64,p=[],uv=[],idx=[];
+function bendLabel(mesh,radius,w=2.08,h=.31,y=.56,offset=0){
+ const r=radius+.009,n=64,p=[],uv=[],idx=[];
  for(let i=0;i<=n;i++){
-  const u=i/n,a=(u-.5)*w/r,x=r*Math.sin(a),z=r*Math.cos(a);
+  const u=i/n,a=(u-.5)*w/r+offset,x=r*Math.sin(a),z=r*Math.cos(a);
   p.push(x,-h/2,z,x,h/2,z);uv.push(u,0,u,1);
   if(i<n){const j=i*2;idx.push(j,j+2,j+1,j+1,j+2,j+3);}
  }
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();g.computeBoundingSphere();
- mesh.geometry.dispose();mesh.geometry=g;mesh.position.set(0,.56,0);
+ mesh.geometry.dispose();mesh.geometry=g;mesh.position.set(0,y,0);
 }
 // Terrain blocks stand directly on the floor. There is no display table, turntable or platform beneath.
 export function makeTerrainRelief(engine,root,meta,openInfo){
@@ -97,27 +97,56 @@ export function makeTerrainRelief(engine,root,meta,openInfo){
  return ex;
 }
 
-// The 50 m impactor belongs to the Barringer exhibit, not the Zürich scale.
-// A compact stand preserves the crater relief, and its actual size is set
-// from the scan-measured crater diameter after both GLBs have arrived.
+// Exact orthographic silhouette of the original impactor, projected
+// vertically on the actual scanned crater, irrespective of model height.
 export function makeBarringerImpactor(engine,root,barringer,openInfo){
- const meta={name:'Barringer-Impaktor',category:'Asteroid · Einschlagkörper',file:'./assets/models/meteorites/asteroid.glb',size:.15,rotateX:Math.PI/2,x:barringer.meta.x+3.77,z:barringer.meta.z+.40,fit:'horizontal',lifeSize:true,groundModel:true,preload:true,priority:3,credit:'kayra23 · CC BY-SA 4.0; schematische Form',info:'Dieses Modell veranschaulicht einen etwa 50 m grossen Eisenasteroiden. Es steht im Grössenverhältnis zum benachbarten Barringer-Krater, dessen heutiger Durchmesser ungefähr 1,2 km beträgt. Die genaue Form des damaligen Körpers ist nicht bekannt.'};
- const group=new THREE.Group();group.name='Barringer-Impaktor · neben dem Kraterrelief';group.position.set(meta.x,0,meta.z);root.add(group);
- const metal=mat(0x424b50,{metalness:.55,roughness:.52}),deck=mat(0x333c41,{roughness:.85});
- const base=new THREE.Mesh(new THREE.CylinderGeometry(.33,.37,.075,48),metal);base.position.y=.0375;group.add(base);
- const stem=new THREE.Mesh(new THREE.CylinderGeometry(.058,.09,.86,32),metal);stem.position.y=.48;group.add(stem);
- const top=new THREE.Mesh(new THREE.CylinderGeometry(.36,.36,.04,64),deck);top.position.y=.92;group.add(top);
- const pivot=new THREE.Group();pivot.position.y=.94;group.add(pivot);
- const label=panel(.70,.22,meta.name);label.refresh([meta.name,'ca. 50 m'],'#eeeae0','#20313a');label.mesh.position.set(0,1.04,.34);label.mesh.rotation.x=-.34;group.add(label.mesh);
- const ex={meta,group,pivot,started:false,loaded:false,status:{refresh(msg,error){if(error)label.refresh([meta.name,'Modell fehlt'],'#eeeae0','#56332b');}},update(){},dispose(){},setDiameter(size){
+ const meta={name:'Barringer-Impaktor',category:'Asteroid · Einschlagkörper',file:'./assets/models/meteorites/asteroid.glb',size:.15,rotateX:Math.PI/2,x:barringer.meta.x,z:barringer.meta.z,fit:'horizontal',lifeSize:true,groundModel:true,preload:true,priority:3,credit:'kayra23 · CC BY-SA 4.0; schematische Form',info:'Dieses Modell veranschaulicht einen etwa 50 m grossen Eisenasteroiden. Es schwebt massstäblich über dem Barringer-Krater; sein senkrechter Schatten zeigt die tatsächliche Modellgrösse. Die genaue Form des damaligen Körpers ist nicht bekannt.'};
+ const group=new THREE.Group();group.name='Barringer-Impaktor · direkt über dem Kraterrelief';group.position.set(meta.x,0,meta.z);root.add(group);
+ const pivot=new THREE.Group();pivot.position.y=1.20;group.add(pivot);
+ const label=panel(1.32,.23,meta.name);label.refresh([meta.name,'ca. 50 m'],'#eeeae0','#20313a');group.add(label.mesh);bendLabel(label.mesh,barringer.meta.size/2,1.32,.23,.255);
+ const target=new THREE.WebGLRenderTarget(512,512,{depthBuffer:false,stencilBuffer:false,minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter});
+ const proxyScene=new THREE.Scene();proxyScene.background=new THREE.Color(0);
+ const silhouette=new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false,side:THREE.DoubleSide,depthTest:false,depthWrite:false}),span=.62;
+ const cam=new THREE.OrthographicCamera(-span/2,span/2,span/2,-span/2,.01,50);
+ const uCenter={value:new THREE.Vector2(meta.x,meta.z)},uMap={value:target.texture},uReady={value:0};let relief=null,dirty=true,model=null;
+ function update(){
+  if(!dirty||!model||!relief||engine.renderer.getRenderTarget())return;
+  proxyScene.clear();model.updateWorldMatrix(true,true);model.traverseVisible(o=>{if(!o.isMesh)return;const p=new THREE.Mesh(o.geometry,silhouette);p.matrixAutoUpdate=false;p.matrix.copy(o.matrixWorld);p.frustumCulled=false;proxyScene.add(p);});
+  cam.position.set(uCenter.value.x,25,uCenter.value.y);cam.up.set(0,0,-1);cam.lookAt(uCenter.value.x,0,uCenter.value.y);cam.updateMatrixWorld(true);
+  const r=engine.renderer,old=r.getRenderTarget();try{r.setRenderTarget(target);r.clear();r.render(proxyScene,cam);uReady.value=1;dirty=false;}finally{r.setRenderTarget(old);}
+ }
+ function install(mesh){
+  if(!mesh.isMesh)return;
+  for(const m of Array.isArray(mesh.material)?mesh.material:[mesh.material]){
+   if(!m||m.userData.barringerFootprint211)continue;
+   m.userData.barringerFootprint211=true;const prior=m.onBeforeCompile,cache=m.customProgramCacheKey();
+   m.onBeforeCompile=function(s,r){prior.call(this,s,r);
+    s.uniforms.barringerFootprint=uMap;s.uniforms.barringerFootprintCenter=uCenter;s.uniforms.barringerFootprintReady=uReady;
+    s.vertexShader='varying vec2 vBarringerFootprint;\n'+s.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvBarringerFootprint=(modelMatrix*vec4(transformed,1.)).xz;');
+    s.fragmentShader='varying vec2 vBarringerFootprint;uniform sampler2D barringerFootprint;uniform vec2 barringerFootprintCenter;uniform float barringerFootprintReady;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+     vec2 fp=(vBarringerFootprint-barringerFootprintCenter)/.62;
+     vec2 buv=vec2(fp.x+.5,.5-fp.y);
+     if(barringerFootprintReady>.5 && all(greaterThanEqual(buv,vec2(0.))) && all(lessThanEqual(buv,vec2(1.)))) outgoingLight*=mix(1.,.25,texture2D(barringerFootprint,buv).r);
+     #include <opaque_fragment>`);
+   };m.customProgramCacheKey=()=>cache+'-barringer-footprint211';m.needsUpdate=true;
+  }
+ }
+ const ex={meta,group,pivot,started:false,loaded:false,status:{refresh(msg,error){if(error)label.refresh([meta.name,'Modell fehlt'],'#eeeae0','#56332b');}},update,dispose(){proxyScene.clear();target.dispose();silhouette.dispose();},setDiameter(size){
   if(!Number.isFinite(size)||size<=0)return;meta.size=size;
   if(!ex.modelHolder)return;const b=ex.modelBounds.getSize(V()),k=size/(Math.max(b.x,b.y,b.z)*ex.modelScale);
-  ex.modelHolder.scale.multiplyScalar(k);ex.modelHolder.position.multiplyScalar(k);ex.modelScale*=k;
+  ex.modelHolder.scale.multiplyScalar(k);ex.modelHolder.position.multiplyScalar(k);ex.modelScale*=k;dirty=true;
   if(ex.pick){ex.pick.geometry.dispose();ex.pick.geometry=new THREE.BoxGeometry(b.x*ex.modelScale,b.y*ex.modelScale,b.z*ex.modelScale);ex.pick.position.y=b.y*ex.modelScale/2;}
+ },attachRelief(gltf){
+  relief=gltf.scene;const b=barringer.modelBounds.getSize(V()).multiplyScalar(barringer.modelScale);
+  const radius=.495*Math.min(b.x,b.z);bendLabel(label.mesh,radius,1.32,.23,.255);
+  // Hover immediately above the relief crest. Its XZ centre is the same
+  // as the crater's centred surveyed model, not the adjacent laboratory floor.
+  pivot.position.y=barringer.pivot.position.y+b.y+.12;
+  const c=pivot.getWorldPosition(V());uCenter.value.set(c.x,c.z);
+  relief.traverse(install);dirty=true;
  },onModelLoaded(gltf){
-  ex.setDiameter(meta.size);gltf.scene.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
-  const b=ex.modelBounds.getSize(V()).multiplyScalar(ex.modelScale);ex.pick=new THREE.Mesh(new THREE.BoxGeometry(b.x,b.y,b.z),new THREE.MeshBasicMaterial({visible:false}));ex.pick.position.y=b.y/2;pivot.add(ex.pick);engine.register(ex.pick,{solid:false,interactive:true,hoverHint:meta.name+' · Informationen',onClick:show,interactionReach:4});
+  model=gltf.scene;ex.setDiameter(meta.size);model.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=true;}});
+  const b=ex.modelBounds.getSize(V()).multiplyScalar(ex.modelScale);ex.pick=new THREE.Mesh(new THREE.BoxGeometry(b.x,b.y,b.z),new THREE.MeshBasicMaterial({visible:false}));ex.pick.position.y=b.y/2;pivot.add(ex.pick);engine.register(ex.pick,{solid:false,interactive:true,hoverHint:meta.name+' · Informationen',onClick:show,interactionReach:4});dirty=true;
  }};
- const show=()=>openInfo(engine,meta,ex.loaded);engine.register(top,{solid:false,interactive:true,hoverHint:meta.name+' · Informationen',onClick:show,interactionReach:4});engine.register(label.mesh,{solid:false,interactive:true,hoverHint:meta.name+' · Informationen',onClick:show,interactionReach:4});
- engine.furniture.push(new THREE.Box3(V(meta.x-.37,0,meta.z-.37),V(meta.x+.37,1.12,meta.z+.37)));return ex;
+ const show=()=>openInfo(engine,meta,ex.loaded);engine.register(label.mesh,{solid:false,interactive:true,hoverHint:meta.name+' · Informationen',onClick:show,interactionReach:4});return ex;
 }

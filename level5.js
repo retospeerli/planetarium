@@ -6,15 +6,15 @@ import {THREE,box,EYE} from './engine.js?v=5.25';
 import {room,V,mat,panel,question,button} from './astro-room.js?v=1.68';
 import {tableFrame,roundedSlab} from './lab-furniture.js?v=1.27';
 import {startModelLoading} from './model-loader.js?v=1.54';
-import {buildImpactWorld} from './impact-world.js?v=2.09';
-import {createRosettaSwitch} from './rosetta210.js?v=2.10';
+import {buildImpactWorld} from './impact-world.js?v=2.11';
+import {createRosettaSwitch} from './rosetta210.js?v=2.11';
 import {installCinematicRenderer} from './cinematic-render193.js';
 import {makeLocalPMREM} from './procedural-pbr193.js';
 import {installImpactModes} from './impact-light198.js?v=1.98';
 import {loadOumuamua} from './meshopt-model188.js';
 import {createImpactMission} from './impact-physics.js?v=1.88';
 import {BARRINGER_RELIEF} from './barringer-relief170.js?v=1.70';
-import {makeTerrainRelief,makeBarringerImpactor} from './level5-reliefs186.js?v=2.09';
+import {makeTerrainRelief,makeBarringerImpactor} from './level5-reliefs186.js?v=2.11';
 import {buildZurichComparison} from './zurich-comparison198.js?v=2.09';
 import {createMiniExplorer} from './mini-explorer186.js?v=1.88';
 import {FACTS} from './level5-facts186.js?v=1.91';
@@ -91,7 +91,7 @@ function makeExhibit(engine,root,meta){
  const icon=panel(.102,.102,'↻');icon.refresh('↻','#b82125','#ffffff');icon.mesh.rotation.x=-Math.PI/2;icon.mesh.position.y=.058;key.add(icon.mesh);
  const light=new THREE.SpotLight(0xfff7e7,16,5.7,.67,.35,1.8);light.position.set(0,3.35,1.22);light.target.position.set(0,1.05,-.16);group.add(light,light.target);
 
- const rosetta=meta.file===ROSETTA_FILE&&meta.name.startsWith('Rosetta')?createRosettaSwitch(engine,group,pivot,w,d,h):null;
+ const rosetta=meta.file===ROSETTA_FILE&&meta.name.startsWith('Rosetta')?createRosettaSwitch(engine,group,pivot,w,d,h,[top,frame,deck.material]):null;
  if(rosetta){
   // Keep the name and existing rotation button but free the tabletop's
   // entire front edge for the new flush mode console.
@@ -207,7 +207,7 @@ export function buildLevel(engine,{loadModels=startModelLoading}={}){
  if(barringer){
   const impactor=makeBarringerImpactor(engine,root,barringer,openExhibitInfo);exhibits.push(impactor);
   const original=barringer.onModelLoaded;barringer.onModelLoaded=gltf=>{
-   worlds[0].attachBarringer(gltf);original?.(gltf);
+   worlds[0].attachBarringer(gltf);original?.(gltf);impactor.attachRelief(gltf);
    const metrics=worlds[0].scan?.metrics;if(metrics){const b=barringer.modelBounds.getSize(V()),width=Math.min(b.x,b.z)*barringer.modelScale;const scanWidth=metrics.bounds.max.x-metrics.bounds.min.x;impactor.setDiameter((2*metrics.rimRadius/scanWidth)*width*50/1200);}
   };
  }
