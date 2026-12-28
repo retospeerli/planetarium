@@ -6,7 +6,7 @@ import {THREE,box,EYE} from './engine.js?v=5.25';
 import {room,V,mat,panel,question,button} from './astro-room.js?v=1.68';
 import {tableFrame,roundedSlab} from './lab-furniture.js?v=1.27';
 import {startModelLoading} from './model-loader.js?v=1.54';
-import {buildImpactWorld} from './impact-world.js?v=2.08';
+import {buildImpactWorld} from './impact-world.js?v=2.09';
 import {createRosettaSwitch} from './rosetta208.js';
 import {installCinematicRenderer} from './cinematic-render193.js';
 import {makeLocalPMREM} from './procedural-pbr193.js';
@@ -14,8 +14,8 @@ import {installImpactModes} from './impact-light198.js?v=1.98';
 import {loadOumuamua} from './meshopt-model188.js';
 import {createImpactMission} from './impact-physics.js?v=1.88';
 import {BARRINGER_RELIEF} from './barringer-relief170.js?v=1.70';
-import {makeTerrainRelief} from './level5-reliefs186.js?v=2.03';
-import {buildZurichComparison} from './zurich-comparison198.js?v=1.98';
+import {makeTerrainRelief,makeBarringerImpactor} from './level5-reliefs186.js?v=2.09';
+import {buildZurichComparison} from './zurich-comparison198.js?v=2.09';
 import {createMiniExplorer} from './mini-explorer186.js?v=1.88';
 import {FACTS} from './level5-facts186.js?v=1.91';
 export const PLACEHOLDER=false;
@@ -197,7 +197,13 @@ export function buildLevel(engine,{loadModels=startModelLoading}={}){
  const exhibits=EXHIBITS.map(m=>m.relief?makeTerrainRelief(engine,root,m,openExhibitInfo):makeExhibit(engine,root,m));
  exhibits.push(makeExtinctionExhibit(engine,root));
  const barringer=exhibits.find(e=>e.meta.name==='Barringer-Krater');
- if(barringer){const original=barringer.onModelLoaded;barringer.onModelLoaded=gltf=>{worlds[0].attachBarringer(gltf);original?.(gltf);};}
+ if(barringer){
+  const impactor=makeBarringerImpactor(engine,root,barringer,openExhibitInfo);exhibits.push(impactor);
+  const original=barringer.onModelLoaded;barringer.onModelLoaded=gltf=>{
+   worlds[0].attachBarringer(gltf);original?.(gltf);
+   const metrics=worlds[0].scan?.metrics;if(metrics){const b=barringer.modelBounds.getSize(V()),width=Math.min(b.x,b.z)*barringer.modelScale;const scanWidth=metrics.bounds.max.x-metrics.bounds.min.x;impactor.setDiameter((2*metrics.rimRadius/scanWidth)*width*50/1200);}
+  };
+ }
  const comparison=buildZurichComparison(engine,root,openExhibitInfo),mini=createMiniExplorer(engine,worlds),modes=installImpactModes(engine,root,worlds,mini);
  const hdr=installCinematicRenderer(engine,{threshold:1.05,strength:.8,radius:.32,exposure:.80});
  // A tiny, render-only jolt on crossing the air shock. Never modify yaw,

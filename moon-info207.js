@@ -2,7 +2,6 @@
 // Sachliche Grundlagen: https://science.nasa.gov/solar-system/moons/facts/
 // https://science.nasa.gov/mars/moons/ ; https://science.nasa.gov/jupiter/moons/
 // https://science.nasa.gov/saturn/moons/ ; https://ssd.jpl.nasa.gov/sats/elem/
-import {THREE} from './engine.js?v=5.25';
 const info=(planet,diameter,period,description,feature)=>Object.freeze({planet,diameter,period,description,feature});
 export const MOON_INFO=Object.freeze({
  Mond:info('Erde','3’475 km','27,3 Tage','Unser Mond ist ein felsiger Körper mit vielen Kratern. Er leuchtet nicht selbst, sondern wir sehen das Sonnenlicht, das er zurückwirft. Je nachdem, wo er auf seiner Umlaufbahn steht, sehen wir unterschiedlich viel von seiner hellen Seite.','Die Schwerkraft des Mondes ist eine wichtige Ursache für Ebbe und Flut auf der Erde.'),
@@ -24,61 +23,68 @@ export const MOON_INFO=Object.freeze({
 });
 function el(tag,text,style){const e=document.createElement(tag);if(text)e.textContent=text;if(style)e.style.cssText=style;return e;}
 /**
- * Split-view. The text never overlaps even one pixel of the WebGL viewport.
- * The original, enlarged rotating world model is rendered by an inspection
- * camera; the player camera, position, yaw, roll and jetpack are untouched.
+ * Non-modal split view. The original moon stays in the laboratory and is
+ * selected with the ordinary engine raycast a second time to close the info.
+ * Never change the camera orientation, pointer lock or dialog state.
  */
 export function createMoonInfo(engine,{onClose=()=>{}}={}){
  let active=null,closeActive=null;
  function open(item){
   const data=MOON_INFO[item.name];
   if(!data||engine.dialogOpen||engine.state!=='playing')return false;
-  const container=engine.container,renderer=engine.renderer,oldRender=renderer.render;
+  if(active===item){closeActive?.();return true;}
+  closeActive?.();
+  const container=engine.container;
   const keys=['width','height','right','bottom'],saved=Object.fromEntries(keys.map(k=>[k,container.style[k]]));
-  const pane=el('aside','', 'position:fixed;z-index:25;right:0;top:0;bottom:0;box-sizing:border-box;background:linear-gradient(155deg,#1c2b35,#111d26);color:#e8f2f4;border-left:1px solid #48616e;overflow:auto;padding:clamp(16px,2.2vw,27px);font:16px/1.58 system-ui,sans-serif;');
-  pane.className='moon-info197';pane.setAttribute('role','dialog');pane.setAttribute('aria-label',item.name+' · Mondinformationen');pane.setAttribute('aria-modal','true');
-  const heading=el('div','','display:flex;align-items:flex-start;gap:14px;justify-content:space-between;');
+  const pane=el('aside','', 'position:fixed;z-index:5;right:0;top:0;bottom:0;box-sizing:border-box;background:linear-gradient(155deg,#1c2b35,#111d26);color:#e8f2f4;border-left:1px solid #48616e;overflow:auto;padding:clamp(16px,2.2vw,27px);font:16px/1.58 system-ui,sans-serif;');
+  pane.className='moon-info197';pane.setAttribute('role','complementary');pane.setAttribute('aria-label',item.name+' · Mondinformationen');
   const titleBox=el('div');titleBox.append(el('div','Mond von '+data.planet,'color:#8cd6e3;font-size:13px;font-weight:650;letter-spacing:.03em;'),el('h2',item.name,'margin:2px 0 12px;font-size:clamp(23px,3vw,34px);line-height:1.15;'));
-  const closeButton=el('button','×','cursor:pointer;font-size:28px;font-weight:500;line-height:1;width:40px;height:40px;flex:none;padding:0;border:1px solid #5a7380;border-radius:8px;background:#253945;color:#edf7fc;');closeButton.type='button';closeButton.title='Schliessen (Esc)';closeButton.setAttribute('aria-label','Schliessen');heading.append(titleBox,closeButton);
   const facts=el('dl','','display:grid;grid-template-columns:1fr;gap:2px;margin:7px 0 18px;padding:12px 14px;border-radius:9px;background:#0c1922;border:1px solid #40535d;');
   facts.append(el('dt','Durchmesser','color:#9bb8c4;font-size:13px;'),el('dd',data.diameter,'margin:0 0 8px;font-weight:700;font-size:18px;'),el('dt','Ein Umlauf um den Planeten','color:#9bb8c4;font-size:13px;'),el('dd',data.period,'margin:0;font-weight:700;font-size:18px;'));
   const description=el('p',data.description,'margin:0 0 16px;line-height:1.58;');
   const highlight=el('div','','border-left:3px solid #6ac0e6;padding:6px 0 6px 13px;margin:0 0 15px;');highlight.append(el('strong','Wusstest du?','color:#addff1;display:block;margin-bottom:5px;'),el('p',data.feature,'margin:0;line-height:1.52;'));
-  pane.append(heading,facts,description,highlight);
-  const preview=new THREE.PerspectiveCamera(48,1,.035,engine.camera.far);
-  const center=new THREE.Vector3(),direction=new THREE.Vector3(),quat=new THREE.Quaternion();
+  const hint=el('p','Klicke erneut auf den Mond, um ihn zu verkleinern.','font-size:13px;color:#9bb8c4;line-height:1.45;margin:18px 0 0;');
+  pane.append(titleBox,facts,description,highlight,hint);
+  // HUD coordinates must follow the actual 3D viewport: the central
+  // raycast and crosshair remain perfectly aligned with each other.
+  const hudProps={
+   crosshair:['left','top'],reachHint:['left','top'],captureHint:['left','bottom','maxWidth'],
+   taskBanner:['left','width'],rideBanner:['left','width'],
+   reset:['right'],masterReturn:['right'],masterSkip:['right'],rewardHome:['right']
+  };
+  const hud=Object.entries(hudProps).flatMap(([id,props])=>{
+   const node=document.getElementById(id);return node?[{id,node,saved:Object.fromEntries(props.map(k=>[k,node.style[k]]))}]:[];
+  });
+  function changeHUD(id,values){const h=hud.find(o=>o.id===id);if(h)Object.assign(h.node.style,values);}
   function layout(){
    const w=window.innerWidth,h=window.innerHeight,stacked=w<680;
-   if(stacked){const ph=Math.min(Math.round(h*.47),375);Object.assign(pane.style,{top:'auto',width:'100%',height:ph+'px',borderLeft:'0',borderTop:'1px solid #48616e'});Object.assign(container.style,{width:w+'px',height:Math.max(1,h-ph)+'px',right:'0',bottom:ph+'px'});}
-   else{const pw=Math.min(385,Math.max(288,Math.round(w*.32)));Object.assign(pane.style,{top:'0',width:pw+'px',height:'auto',borderLeft:'1px solid #48616e',borderTop:'0'});Object.assign(container.style,{width:Math.max(1,w-pw)+'px',height:h+'px',right:pw+'px',bottom:'0'});}
+   const ph=stacked?Math.min(Math.round(h*.47),375):0;
+   const pw=stacked?0:Math.min(385,Math.max(288,Math.round(w*.32)));
+   if(stacked){Object.assign(pane.style,{top:'auto',width:'100%',height:ph+'px',borderLeft:'0',borderTop:'1px solid #48616e'});}
+   else{Object.assign(pane.style,{top:'0',width:pw+'px',height:'auto',borderLeft:'1px solid #48616e',borderTop:'0'});}
+   const vw=Math.max(1,w-pw),vh=Math.max(1,h-ph);
+   Object.assign(container.style,{width:vw+'px',height:vh+'px',right:pw+'px',bottom:ph+'px'});
+   const left=vw/2+'px';
+   changeHUD('crosshair',{left,top:vh/2+'px'});changeHUD('reachHint',{left,top:vh/2+23+'px'});
+   changeHUD('captureHint',{left,bottom:ph+24+'px',maxWidth:Math.max(1,vw-24)+'px'});
+   for(const id of ['taskBanner','rideBanner'])changeHUD(id,{left,width:Math.max(1,Math.min(640,vw-(vw>=680?340:24)))+'px'});
+   for(const id of ['reset','masterReturn','masterSkip','rewardHome'])changeHUD(id,{right:pw+16+'px'});
    engine.resize?.();
   }
-  function frameCamera(){
-   item.pivot.getWorldPosition(center);item.stand.getWorldQuaternion(quat);
-   // Look along the table's front normal, slightly from above; no player teleport.
-   direction.set(0,.23,1).applyQuaternion(quat).normalize();
-   preview.aspect=Math.max(.1,container.clientWidth/Math.max(1,container.clientHeight));
-   const vertical=THREE.MathUtils.degToRad(preview.fov)*.5,horizontal=Math.atan(Math.tan(vertical)*preview.aspect),half=Math.min(vertical,horizontal);
-   const radius=Math.max(.37,item.r*item.target*1.16);
-   const distance=radius/Math.sin(half*.76)+.08;
-   preview.position.copy(center).addScaledVector(direction,distance);
-   preview.lookAt(center);preview.updateProjectionMatrix();preview.updateMatrixWorld(true);
+  function onWheel(event){
+   if(!engine.held&&pane.scrollHeight>pane.clientHeight){event.preventDefault();pane.scrollTop+=event.deltaY;}
   }
-  const wrapped=function(scene,camera,...args){
-   if(active===item&&scene===engine.scene&&camera===engine.camera){frameCamera();return oldRender.call(this,scene,preview,...args);}
-   return oldRender.call(this,scene,camera,...args);
-  };
-  function onKey(event){if(event.key==='Escape'){event.preventDefault();event.stopImmediatePropagation();close();}else if(event.key==='Tab'){event.preventDefault();closeButton.focus();}}
-  function close(resume=true){
+  function close(){
    if(closeActive!==close)return;closeActive=null;active=null;
-   if(engine.researchClose===close)engine.researchClose=null;
-   if(renderer.render===wrapped)renderer.render=oldRender;
-   window.removeEventListener('resize',layout);document.removeEventListener('keydown',onKey,true);pane.remove();
-   for(const k of keys)container.style[k]=saved[k];engine.resize?.();onClose(item);
-   engine.dialogOpen=false;engine.syncHUD();if(resume&&engine.canMove)engine.captureMouse();
+   window.removeEventListener('resize',layout);engine.canvas.removeEventListener('wheel',onWheel);pane.remove();
+   for(const k of keys)container.style[k]=saved[k];
+   for(const h of hud)Object.assign(h.node.style,h.saved);
+   engine.resize?.();onClose(item);
   }
-  active=item;closeActive=close;engine.researchClose=close;engine.dialogOpen=true;engine.releaseMouse();engine.syncHUD();
-  document.body.append(pane);renderer.render=wrapped;layout();window.addEventListener('resize',layout);document.addEventListener('keydown',onKey,true);closeButton.onclick=()=>close();closeButton.focus({preventScroll:true});return true;
+  active=item;closeActive=close;
+  document.body.append(pane);layout();window.addEventListener('resize',layout);
+  engine.canvas.addEventListener('wheel',onWheel,{passive:false});
+  return true;
  }
- return {open,close:(resume=true)=>closeActive?.(resume),dispose(){closeActive?.(false);},get active(){return active;}};
+ return {open,close:()=>closeActive?.(),dispose(){closeActive?.();},get active(){return active;}};
 }

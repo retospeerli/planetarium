@@ -21,6 +21,23 @@ export function makeBarringerScan(field,gltf,height){
   const u=clamp((x/k+centre+8)/step,0,100),v=clamp((-z/k+centre+8)/step,0,100),i=Math.min(99,Math.floor(u)),j=Math.min(99,Math.floor(v)),s=u-i,t=v-j;
   const b=j*101+i;return (grid[b]*(1-s)+grid[b+1]*s)*(1-t)+(grid[b+101]*(1-s)+grid[b+102]*s)*t;
  }
+ // Measure the actual aligned GLB terrain, not the width of its square
+ // cutaway. The bounding box establishes centre and measurement extent;
+ // radial crest samples isolate the crater from the surrounding plateau.
+ const bb=geom.boundingBox.clone(),centreX=(bb.min.x+bb.max.x)/2,centreZ=(bb.min.z+bb.max.z)/2;
+ const extent=Math.min(bb.max.x-bb.min.x,bb.max.z-bb.min.z)/2;
+ let radiusSum=0,crestSum=0,bottom=Infinity;
+ for(let i=0;i<96;i++){
+  const a=i/96*Math.PI*2,dx=Math.cos(a),dz=Math.sin(a);let crest=-Infinity,rad=extent*.64;
+  for(let j=0;j<=96;j++){const rr=extent*(.45+.37*j/96),yy=sampled(centreX+dx*rr,centreZ+dz*rr);if(yy>crest){crest=yy;rad=rr;}}
+  radiusSum+=rad;crestSum+=crest;
+ }
+ for(let iz=0;iz<=100;iz++)for(let ix=0;ix<=100;ix++){
+  const xx=bb.min.x+(bb.max.x-bb.min.x)*ix/100,zz=bb.min.z+(bb.max.z-bb.min.z)*iz/100;
+  if(Math.hypot(xx-centreX,zz-centreZ)<extent*.34)bottom=Math.min(bottom,grid[(100-iz)*101+ix]);
+ }
+ const rimRadius=radiusSum/96,crest=crestSum/96,depth=crest-bottom;
+ const metrics={centerX:centreX,centerZ:centreZ,rimRadius,crest,bottom,depth,bounds:bb.clone(),freshRadius:rimRadius*.825,freshDepth:depth*1.30};
  const mat=source.material.clone();mat.color.setScalar(.62);mat.roughness=.96;mat.metalness=0;mat.envMapIntensity=.12;mat.emissive?.set(0);mat.emissiveIntensity=0;mat.transparent=true;mat.depthWrite=false;mat.opacity=0;mat.polygonOffset=true;mat.polygonOffsetFactor=-2;mat.polygonOffsetUnits=-3;
  mat.onBeforeCompile=shader=>{
   shader.vertexShader='varying vec2 scanXZ;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nscanXZ=position.xz;');
@@ -32,5 +49,5 @@ export function makeBarringerScan(field,gltf,height){
   for(let i=0;i<a.count;i++){const x=a.getX(i),z=a.getZ(i);a.setY(i,height(x,z)+.004);}
   a.needsUpdate=true;geom.computeVertexNormals();
  }
- return {mesh,weight,sampled,update,dispose(){mesh.removeFromParent();geom.dispose();mat.dispose();}};
+ return {mesh,weight,sampled,metrics,update,dispose(){mesh.removeFromParent();geom.dispose();mat.dispose();}};
 }

@@ -3,7 +3,7 @@
 import {THREE} from './engine.js?v=5.25';
 import {IMPACT_R,FIELD_SIZE,scaledGravity,ballistic,random,smooth,clamp} from './impact-physics.js?v=1.88';
 import {ejectaAngle,boundedRange,travelLimit,launchVelocity,flightVelocity,apexTime,descendingContact} from './impact-motion205.js';
-import {onMoonField,lunarRange,lunarLaunch,lunarGround,offFieldLife} from './lunar-ejecta208.js';
+import {onMoonField,lunarRange,lunarLaunch,lunarGround,offFieldLife} from './lunar-ejecta208.js?v=2.09';
 const TAU=Math.PI*2,H=FIELD_SIZE/2,PROFILE=96,RINGS=14;
 export const MELT_BURST=0.78;
 const SHARDS=3600;
@@ -36,8 +36,8 @@ function makeProfile(){
  texture.minFilter=texture.magFilter=THREE.NearestFilter;texture.wrapS=THREE.RepeatWrapping;texture.generateMipmaps=false;texture.needsUpdate=true;
  return {buf,texture,mean:0,bottom:0};
 }
-function sampleRim(profile,height,formation){
- const rad=IMPACT_R*(.13+.87*smooth(0,1,formation));let sum=0,low=height(0,0);
+function sampleRim(profile,height,formation,radius=IMPACT_R){
+ const rad=radius*(.13+.87*smooth(0,1,formation));let sum=0,low=height(0,0);
  for(let i=0;i<PROFILE;i++){
   const a=TAU*i/PROFILE,c=Math.cos(a),s=Math.sin(a);let best=-Infinity,rr=rad;
   // Search the surveyed or simulated crest, not a guessed spherical bowl.
@@ -132,10 +132,10 @@ function makeShards(field,kind,profile,height,{bounds,floorY,onLunarLanding=()=>
  const mesh=new THREE.InstancedMesh(geometry,mat,SHARDS);mesh.name='202 · 3600 ballistische Lavafetzen und Schweissfunken';mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);mesh.visible=false;mesh.frustumCulled=false;mesh.raycast=()=>{};mesh.count=0;field.add(mesh);
  // A separate soft radial spark layer on the Moon. The rough 3D fragments
  // are still visible underneath; no square points or hard billboard edges.
- const sparkGeo=earth?null:new THREE.BufferGeometry();
- const sparkXYZ=earth?null:new Float32Array(SHARDS*3),sparkHeat=earth?null:new Float32Array(SHARDS*3),sparkSize=earth?null:new Float32Array(SHARDS);
+ const sparkGeo=new THREE.BufferGeometry();
+ const sparkXYZ=new Float32Array(SHARDS*3),sparkHeat=new Float32Array(SHARDS*3),sparkSize=new Float32Array(SHARDS);
  let sparks=null;
- if(!earth){
+ {
   for(const [name,arr,n] of [['position',sparkXYZ,3],['sparkHeat',sparkHeat,3],['sparkSize',sparkSize,1]])sparkGeo.setAttribute(name,new THREE.BufferAttribute(arr,n).setUsage(THREE.DynamicDrawUsage));
   const sparkMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,depthTest:true,blending:THREE.AdditiveBlending,toneMapped:false,
    uniforms:{viewport:{value:720}},
@@ -143,7 +143,7 @@ function makeShards(field,kind,profile,height,{bounds,floorY,onLunarLanding=()=>
    fragmentShader:`varying vec3 heat;void main(){vec2 p=gl_PointCoord*2.-1.;float r2=dot(p,p);if(r2>=1.)discard;float a=(exp(-r2*5.5)-exp(-5.5))*(1.-smoothstep(.72,1.,r2));gl_FragColor=vec4(heat,a); #include <colorspace_fragment>
 }`.replace('; #include',';\n#include')
   });
-  sparks=new THREE.Points(sparkGeo,sparkMat);sparks.name='208 · Rund auslaufende Mond-Schmelzfunken';sparks.frustumCulled=false;sparks.raycast=()=>{};sparks.visible=false;sparks.renderOrder=8;
+  sparks=new THREE.Points(sparkGeo,sparkMat);sparks.name='209 · Rund auslaufende Schmelzfunken';sparks.frustumCulled=false;sparks.raycast=()=>{};sparks.visible=false;sparks.renderOrder=8;
   sparks.onBeforeRender=renderer=>{sparkMat.uniforms.viewport.value=renderer.getDrawingBufferSize(new THREE.Vector2()).y;};
   field.add(sparks);
  }
@@ -155,23 +155,22 @@ function makeShards(field,kind,profile,height,{bounds,floorY,onLunarLanding=()=>
   for(const q of seeds){
    const rim=rimAt(profile,q.a),rr=rim.r*q.u*.997;
    const start={x:Math.cos(q.a)*rr,y:poolY(profile,rim,q.u,MELT_BURST)+.013,z:Math.sin(q.a)*rr};
-   const dir=q.a+q.dir,c=Math.cos(dir),s=Math.sin(dir),limit=H-.085;
-   const maxD=travelLimit(start,c,s,limit),d=earth?boundedRange(maxD*(.30+.66*Math.pow(q.distance,.57)),q.angle,maxD,4.6):lunarRange(start,c,s,bounds,q.angle,q.distance,.7);
-   const tx=start.x+c*d,tz=start.z+s*d,ty=earth?height(tx,tz)+q.size*.55:lunarGround(tx,tz,q.size*.55,height,floorY);
-   let flight=Math.sqrt(2*d*Math.tan(q.angle)/g);
+   const dir=q.a+q.dir,c=Math.cos(dir),s=Math.sin(dir),d=lunarRange(start,c,s,bounds,q.angle,q.distance,.7);
+   const tx=start.x+c*d,tz=start.z+s*d,ty=lunarGround(tx,tz,q.size*.55,height,floorY);
+   let flight=earth?Math.sqrt(2*Math.max(.04,d*Math.tan(q.angle)-(ty-start.y))/g):Math.sqrt(2*d*Math.tan(q.angle)/g);
    const velocity=earth?launchVelocity(kind,start,{x:tx,y:ty,z:tz},flight,drag):lunarLaunch(start,c,s,d,q.angle,ty);
    if(!earth)flight=d/Math.hypot(velocity.x,velocity.z);
    // Determine first ground contact on the descending branch of the
    // arc; a fragment never teleports to the floor while still rising.
   let land=flight,point={x:tx,y:ty,z:tz};
-   const apex=apexTime(kind,velocity.y,drag),floor=(x,z)=>earth?height(x,z)+q.size*.55:lunarGround(x,z,q.size*.55,height,floorY);
+   const apex=apexTime(kind,velocity.y,drag),floor=(x,z)=>lunarGround(x,z,q.size*.55,height,floorY);
    let prior=apex;
    for(let n=1;n<=48;n++){
     const time=apex+(flight-apex)*n/48,hit=descendingContact(kind,start,velocity,drag,prior,time,floor);
     if(hit){land=hit.time;point=hit.point;break;}
     prior=time;
    }
-   const outside=!earth&&!onMoonField(point.x,point.z);
+   const outside=!onMoonField(point.x,point.z);
    shards.push({...q,start,velocity,land,point,outside,marked:false});allLandedAt=Math.max(allLandedAt,land+q.delay);allColdAt=Math.max(allColdAt,land+q.delay+q.cool);
   }
   prepared=true;
@@ -184,15 +183,15 @@ function makeShards(field,kind,profile,height,{bounds,floorY,onLunarLanding=()=>
   if(outsideOnly&&t>=allLandedAt+9.01){
    mesh.count=0;mesh.visible=false;if(sparks){sparkGeo.setDrawRange(0,0);sparks.visible=false;}return;
   }
-  const matrices=!earth||lastT<allLandedAt;let count=0,airborne=0,landed=0,glowingLanded=0,maxHeat=0;
+  const matrices=true;let count=0,airborne=0,landed=0,glowingLanded=0,maxHeat=0;
   for(const q of shards){
    const age=t-q.delay;if(age<0)continue;
    const flying=age<q.land,restAge=Math.max(0,age-q.land);
-   if(outsideOnly&&!q.outside)continue;
+   if(q.consumed||(outsideOnly&&!q.outside))continue;
    const floorLife=q.outside&&!flying?offFieldLife(restAge,3.5,5.5):1;
    if(floorLife<=0)continue;
    if(!earth&&!flying&&!q.outside&&!q.marked){
-    q.marked=true;if(q.size>=.014&&q.yaw<1.7)onLunarLanding(q.point,q.size,q.yaw);
+    q.marked=true;if(q.size>=.014&&q.yaw<1.7&&onLunarLanding(q.point,q.size,q.yaw)){q.consumed=true;continue;}
    }
    if(flying)airborne++;else landed++;
    const cool=flying?0:1-Math.exp(-3.8*restAge/q.cool);
@@ -204,13 +203,13 @@ function makeShards(field,kind,profile,height,{bounds,floorY,onLunarLanding=()=>
    emission(temp,intensity*floorLife,col);
    // Keep the true molten colour in flight, but move most of the airborne
    // brightness to the round spark shader rather than a sharp tiny mesh.
-   const solidGlow=!earth&&flying?.34:1;
+   const solidGlow=flying?.34:1;
    heatAttr.setXYZ(count,col.r*solidGlow,col.g*solidGlow,col.b*solidGlow);
    maxHeat=Math.max(maxHeat,col.r*mat.emissiveIntensity);
    if(!flying&&intensity>.002)glowingLanded++;
    if(matrices){
     const p=flying?ballistic(kind,age,q.start,q.velocity,{airDrag:drag}):q.point;
-    obj.position.set(p.x,!earth&&!flying&&!q.outside?height(p.x,p.z)+q.size*.55:p.y,p.z);
+    obj.position.set(p.x,!flying&&!q.outside?height(p.x,p.z)+q.size*.55:p.y,p.z);
     if(sparks){
      sparkXYZ.set([obj.position.x,obj.position.y,obj.position.z],count*3);
      const bright=flying?4.5:1.6;
@@ -225,13 +224,13 @@ function makeShards(field,kind,profile,height,{bounds,floorY,onLunarLanding=()=>
      obj.quaternion.setFromUnitVectors(up,vel.normalize());obj.scale.set(q.size,q.size*(1+q.stretch*Math.pow(ratio,1.45)),q.size);
     }
     else{obj.rotation.set(.16+q.spin*.073,q.yaw,q.spin*.2);obj.scale.set(q.size*1.06,q.size*.62,q.size*.94);}
-    if(!earth)obj.scale.multiplyScalar(floorLife);obj.updateMatrix();mesh.setMatrixAt(count,obj.matrix);
+    obj.scale.multiplyScalar(floorLife);obj.updateMatrix();mesh.setMatrixAt(count,obj.matrix);
    }
    count++;
   }
   mesh.count=count;mesh.visible=count>0;heatAttr.needsUpdate=true;
   if(sparks){sparkGeo.setDrawRange(0,count);sparks.visible=count>0;for(const id of ['position','sparkHeat','sparkSize'])sparkGeo.attributes[id].needsUpdate=true;}if(matrices)mesh.instanceMatrix.needsUpdate=true;
-  lastT=t;stats={airborne,landed,glowingLanded,visible:count,maxHeat,allLandedAt,allColdAt,...(!earth?{outside:shards.filter(q=>q.outside).length,outsideVisible:shards.filter(q=>q.outside&&t>=q.delay&&(t-q.delay<q.land||offFieldLife(Math.max(0,t-q.delay-q.land),3.5,5.5)>0)).length,floorError:Math.max(0,...shards.filter(q=>q.outside).map(q=>Math.abs(q.point.y-floorY-q.size*.55)))}:{})};
+  lastT=t;stats={airborne,landed,glowingLanded,visible:count,maxHeat,allLandedAt,allColdAt,...{consumed:shards.filter(q=>q.consumed).length,outside:shards.filter(q=>q.outside).length,outsideVisible:shards.filter(q=>q.outside&&t>=q.delay&&(t-q.delay<q.land||offFieldLife(Math.max(0,t-q.delay-q.land),3.5,5.5)>0)).length,floorError:Math.max(0,...shards.filter(q=>q.outside).map(q=>Math.abs(q.point.y-floorY-q.size*.55)))}};
  }
  return {mesh,update,reset,hide(){mesh.visible=false;if(sparks)sparks.visible=false;},get stats(){return stats;},dispose(){mesh.removeFromParent();geometry.dispose();mat.dispose();if(sparks){sparks.removeFromParent();sparkGeo.dispose();sparks.material.dispose();}}};
 }
@@ -242,14 +241,14 @@ export function makeImpactThermal(field,kind,groundGeo,height,options={}){
  function reset(){pool.mesh.visible=walls.mesh.visible=false;shards.reset();light.intensity=0;lastForm=-1;stats={};}
  function update(t,forming){
   if(t<0){reset();return;}
-  if(forming>.045&&lastForm!==forming){sampleRim(profile,height,forming);lastForm=forming;}
+  if(forming>.045&&lastForm!==forming){sampleRim(profile,height,forming,options.rimRadius?.());lastForm=forming;}
   const filled=forming>.045&&t<MELT_BURST;
   pool.mesh.visible=filled;if(filled)pool.update(t);
-  if(t>=MELT_BURST){if(lastForm<1){sampleRim(profile,height,1);lastForm=1;}const elapsed=t-MELT_BURST;shards.update(elapsed);walls.update(elapsed);}
+  if(t>=MELT_BURST){if(lastForm<1){sampleRim(profile,height,1,options.rimRadius?.());lastForm=1;}const elapsed=t-MELT_BURST;shards.update(elapsed);walls.update(elapsed);}
   else walls.mesh.visible=false;
   const elapsed=t-MELT_BURST,after=elapsed>=0?1-smooth(4,44,elapsed):0;
   light.intensity=filled?6.5:after*3.5+(elapsed>=0&&elapsed<.33?6*(1-smooth(0,.33,elapsed)):0);
   stats={filled,wallGlowing:walls.mesh.visible,elapsed,...shards.stats};
  }
- return {reset,update,updateOutside(t){if(kind!=='earth')shards.update(t-MELT_BURST,true);},hide(){pool.mesh.visible=walls.mesh.visible=false;shards.hide();light.intensity=0;},get stats(){return stats;},dispose(){pool.dispose();walls.dispose();shards.dispose();profile.texture.dispose();light.removeFromParent();}};
+ return {reset,update,updateOutside(t){shards.update(t-MELT_BURST,true);},hide(){pool.mesh.visible=walls.mesh.visible=false;shards.hide();light.intensity=0;},get stats(){return stats;},dispose(){pool.dispose();walls.dispose();shards.dispose();profile.texture.dispose();light.removeFromParent();}};
 }

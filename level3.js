@@ -1,4 +1,4 @@
-import {createMoonInfo} from './moon-info207.js?v=2.07';
+import {createMoonInfo} from './moon-info207.js?v=2.09';
 import {buildMoonOrbitSystems,advanceMoonClock} from './moon-orbits207.js?v=2.07';
 import {buildEarthMoonEstimate} from './earth-moon-estimate190.js?v=1.90';
 import {tableQuestionButton} from './table-buttons182.js';
@@ -25,8 +25,8 @@ export const INSTRUCTIONS='Ordne die acht Planetennamen zu und löse die neun H�
 export const PLACEHOLDER=false;
 // Keep the exact earlier, compressed motion-view distances and body sizes.
 export const ORBIT_VIEWS=Object.freeze({
- scale:Object.freeze({radii:ORBIT_RADII,models:ORBIT_MODEL_RADII,belt:BELT_RADII}),
- motion:Object.freeze({radii:Object.freeze([1.55,2.35,3.10,4.10,6.0,7.7,9.35,11.2]),models:Object.freeze([.115,.20,.21,.15,.41,.35,.26,.25]),belt:Object.freeze([4.68,5.25])})
+ scale:Object.freeze({radii:ORBIT_RADII,models:ORBIT_MODEL_RADII,belt:BELT_RADII,sunRadius:.105}),
+ motion:Object.freeze({radii:Object.freeze([1.55,2.35,3.10,4.10,6.0,7.7,9.35,11.2]),models:Object.freeze([.115,.20,.21,.15,.41,.35,.26,.25]),belt:Object.freeze([4.68,5.25]),sunRadius:.65})
 });
 
 function ringGeometry(inner,outer){
@@ -252,7 +252,7 @@ export function buildLevel(engine,{loadMoonModels=startModelLoading}={}){
  // and the earlier compressed movement view with enlarged models.
  // Floor tracks project the real ellipses into the common, eye-level exhibition plane.
  const orbitGroup=new THREE.Group();orbitGroup.name='Sonnensystem · Umlaufmodell';orbitGroup.position.set(ORBIT_CENTER[0],ORBIT_PLANE_Y,ORBIT_CENTER[2]);orbitGroup.visible=true;root.add(orbitGroup);
- const sun=solarVisual(.105,sunTex);sun.filter(true);orbitGroup.add(sun.root);
+ const sun=solarVisual(ORBIT_VIEWS.scale.sunRadius,sunTex);sun.filter(true);orbitGroup.add(sun.root);
  const orbiters=PLANETS.map((key,i)=>{
   const b=buildPlanet(orbitGroup,key,ORBIT_MODEL_RADII[i],images[key]);
   const track=line([],0x8ba1b3,.76),marker=new THREE.Mesh(new THREE.RingGeometry(.075,.14,24),new THREE.MeshBasicMaterial({color:0xc0e1e9,side:THREE.DoubleSide,toneMapped:false}));marker.rotation.x=-Math.PI/2;
@@ -279,6 +279,7 @@ export function buildLevel(engine,{loadMoonModels=startModelLoading}={}){
    o.scale=view.radii[i]/AXES[o.key];
    o.anchor.scale.setScalar(view.models[i]/o.r);
   });
+  sun.root.scale.setScalar(view.sunRadius/ORBIT_VIEWS.scale.sunRadius);
   asteroidBelt.setRadii(view.belt);
   // Force the orbit curves, markers and models to update immediately. Do not
   // reset either clock, the date, the playback speed or the angular phases.
@@ -310,7 +311,7 @@ export function buildLevel(engine,{loadMoonModels=startModelLoading}={}){
  // Nine listening desks together in solar order, plus the original Earth-day wall.
  const audio=createPlanetAudio();let pulse=0;
  const earthDemo=buildEarthDayModel(root,{...images.Earth,day:earthTextures.get(new Date(2004,2,21,12))},SIDEREAL_TRACK);
- function earthStart(){activeMoon=null;earthDemo.start();audio.startEarthDay();}
+ function earthStart(){moonInfo.close();earthDemo.start();audio.startEarthDay();}
  engine.register(earthDemo.earth,{interactive:true,solid:false,hoverHint:'Erdtag · Start am 21. März (Tagundnachtgleiche)',onClick:earthStart});
  function wallName(key,x,z,yaw,y=2.10){
   const label=panel(1.36,.35,QUIZZES[key].name);label.refresh(QUIZZES[key].name,'#26343e','#e9f3f7');label.mesh.position.set(x,y,z);label.mesh.rotation.y=yaw;label.mesh.visible=mission.named;root.add(label.mesh);return label.mesh;
@@ -381,7 +382,7 @@ export function buildLevel(engine,{loadMoonModels=startModelLoading}={}){
   const foot=new THREE.Mesh(new THREE.CylinderGeometry(.13,.16,.023,32),supportMat);foot.position.set(modelX,.819,modelZ);
   const stem=new THREE.Mesh(new THREE.CylinderGeometry(.025,.035,stemHeight,24),supportMat);stem.position.set(modelX,footTop+stemHeight/2,modelZ);desk.add(foot,stem);
   const preview={baseY:globeRoot.position.y,scale:1,angle:0,target:ROCKY.has(key)?Math.max(1,.48/radius):1};
-  engine.register(globeRoot,{interactive:true,solid:false,hoverHint:ROCKY.has(key)?'Hörtext und Grossansicht':'Hörtext abspielen / pausieren',onClick(){activeMoon=null;audio.toggle(key,QUIZZES[key].name);}});
+  engine.register(globeRoot,{interactive:true,solid:false,hoverHint:ROCKY.has(key)?'Hörtext und Grossansicht':'Hörtext abspielen / pausieren',onClick(){moonInfo.close();audio.toggle(key,QUIZZES[key].name);}});
   // Earth/Moon use a true mutual diameter scale; the tiny Martian moons
   // are enlarged together for inspection, explicitly marked on the worktop.
   function moonStand(name,x,z,diameter,file,map=moonTex){
@@ -397,11 +398,13 @@ export function buildLevel(engine,{loadMoonModels=startModelLoading}={}){
    pivot.position.y=item.baseY;moonDisplays.push(item);
    // Moon models remain permanently clickable after their preview is closed.
    const inspect=()=>{
-    if(!item.loaded||engine.dialogOpen)return;audio.pause();activeMoon=item;if(!moonInfo.open(item))activeMoon=null;
+    if(!item.loaded||engine.dialogOpen)return;
+    if(moonInfo.active===item){moonInfo.close();return;}
+    audio.pause();if(moonInfo.open(item))activeMoon=item;
    };
-   engine.register(pivot,{interactive:true,solid:false,hoverHint:name+' · Grossansicht und Information',onClick:inspect});
+   engine.register(pivot,{interactive:true,solid:false,hoverHint:name+' · Anklicken: Grossansicht / zurück',onClick:inspect});
    // Even tiny moons can be selected precisely via their flat name cards.
-   engine.register(label.mesh,{interactive:true,solid:false,hoverHint:name+' · Grossansicht und Information',onClick:inspect});
+   engine.register(label.mesh,{interactive:true,solid:false,hoverHint:name+' · Anklicken: Grossansicht / zurück',onClick:inspect});
    if(!file)pivot.add(sphere(r,new THREE.MeshBasicMaterial({map,toneMapped:false})));
    else moonModels.push({meta:{name,file,size:diameter,miniature:true,lifeSize:true},pivot,loaded:false,status:{refresh(message,error){if(error)label.refresh(name+' · fehlt','#ffd9d9','#572b29');}},onModelLoaded(){
      const holder=pivot.children[0];if(holder){pivot.updateWorldMatrix(true,true);const bounds=new THREE.Box3().setFromObject(holder,true);const center=bounds.getCenter(V());pivot.worldToLocal(center);holder.position.sub(center);item.baseY=.823+height+bounds.getSize(V()).y/2;pivot.position.y=item.baseY;
@@ -495,7 +498,9 @@ export function buildLevel(engine,{loadMoonModels=startModelLoading}={}){
  // Always advance preview rotation and audio synchronization even while a quiz
  // dialogue is open. Audio pause/end and level transition restore the model.
  engine.surfaceFrame=dt=>{
-  previousSurfaceFrame?.(dt);sunPreview.update();updatePreviews(dt);jetpack.update(dt);
+  previousSurfaceFrame?.(dt);sunPreview.update();
+  if(moonInfo.active&&(engine.dialogOpen||engine.state!=='playing'))moonInfo.close();
+  updatePreviews(dt);jetpack.update(dt);
   if(engine.dialogOpen){for(const q of quizTables)if(ROCKY.has(q.key)&&audio.key===q.key&&audio.playing){q.globe.body.rotateY(dt*.35);}}
  };
  function update(dt){

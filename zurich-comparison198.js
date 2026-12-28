@@ -18,15 +18,14 @@ export const COMPARISONS=[
  {name:'Chicxulub',category:'Asteroid · Einschlagkörper',file:DIR+'asteroid.glb',meters:10000,rotateX:Math.PI/2,x:CITY_X,z:CITY_Z,y:1.55,credit:'kayra23 · CC BY-SA 4.0',info:'So gross wäre ein etwa zehn Kilometer langer Asteroid über Zürich. Dies ist ein Grössenvergleich – der Chicxulub-Einschlag fand in Mexiko statt. Die historische Form des Körpers ist nicht bekannt; das Modell ist eine Veranschaulichung.'},
  {name:'Bennu (101955)',category:'Asteroid',file:DIR+'astroid_bennu.glb',meters:565,x:ADLISWIL.x,z:ADLISWIL.z,y:1.30,credit:'Mieke Roth · CC BY 4.0',info:'Bennu schwebt senkrecht über Adliswil am südlichen Rand des Reliefs. Die grösste Ausdehnung des Modells entspricht 565 m. Die grössere Version am Ausstellungstisch dient der genaueren Beobachtung.'},
  {name:'1I/ʻOumuamua',category:'Interstellarer Himmelskörper',file:DIR+'oumuamua188.glb',meshopt:true,meters:400,x:THALWIL_EDGE.x,z:THALWIL_EDGE.z,y:1.30,credit:'fundacionastromania · CC BY 4.0',info:'Das Modell schwebt am südlichen Reliefrand in Richtung Thalwil. Der erste bestätigte interstellare Besucher wurde 2017 entdeckt. Seine genaue Grösse, Zusammensetzung und Gestalt sind unbekannt. Dieses Modell verwendet als Vergleichsannahme eine Länge von 400 m. Der Himmelskörper wurde nie aus der Nähe fotografiert.'},
- {name:'Barringer-Impaktor',category:'Asteroid · Einschlagkörper',file:DIR+'asteroid.glb',meters:50,rotateX:Math.PI/2,x:-1.65,z:1.92,y:1.21,credit:'kayra23 · CC BY-SA 4.0; schematische Form',info:'Der kleine Körper veranschaulicht einen 50 m grossen Eisenasteroiden. Er ist im gleichen Massstab wie Zürich dargestellt. Am Modell des Barringer-Kraters siehst du die Folgen seines Einschlags.'}
 ];
 export function buildZurichComparison(engine,root,openInfo){
  const group=new THREE.Group();group.name='Zürich · Asteroiden im selben Massstab';group.position.set(0,0,MAP_Z);root.add(group);
  const depth=D+.66,width=W+.48;
  group.add(tableFrame(width,depth,H,{topMaterial:mat(0xc7c6bf,{roughness:.74}),frameMaterial:mat(0x515c61,{metalness:.6,roughness:.4}),thickness:.075}));
  engine.furniture.push(new THREE.Box3(V(-width/2,0,MAP_Z-depth/2),V(width/2,H,MAP_Z+depth/2)));
- const mapMeta={name:'Zürich',category:'Massstabsmodell · Erde',file:DIR+'zurich-stl188.glb',x:0,z:MAP_Z,worldScale:W/STL_WIDTH,preload:true,priority:0,credit:'Relief: Reto Speerli · Luftbild: © swisstopo (SWISSIMAGE)',info:'Das Relief zeigt Zürich und Umgebung. Alle vier Himmelskörper haben denselben horizontalen Massstab 1 : '+Math.round(1/SCALE).toLocaleString('de-CH')+'. Es sind Grössenvergleiche, keine Vorhersagen eines Einschlags.',facts:{material:'Original-STL mit entzerrtem SWISSIMAGE-Orthofoto',origin:'Zürich, Schweiz',size:'16,7 × 16,7 km; Massstab 1 : '+Math.round(1/SCALE),mass:'Nicht anwendbar',event:'Chicxulub schwebt nahe über Zürich, Bennu über Adliswil und ʻOumuamua am Südrand Richtung Thalwil. Das Höhenmodell und das Bild liegen in derselben Schweizer Landeskoordinate LV95.'}};
- // Lighting is independent of the four exact-scale vertical footprints.
+ const mapMeta={name:'Zürich',category:'Massstabsmodell · Erde',file:DIR+'zurich-stl188.glb',x:0,z:MAP_Z,worldScale:W/STL_WIDTH,preload:true,priority:0,credit:'Relief: Reto Speerli · Luftbild: © swisstopo (SWISSIMAGE)',info:'Das Relief zeigt Zürich und Umgebung. Alle drei Himmelskörper haben denselben horizontalen Massstab 1 : '+Math.round(1/SCALE).toLocaleString('de-CH')+'. Es sind Grössenvergleiche, keine Vorhersagen eines Einschlags.',facts:{material:'Original-STL mit entzerrtem SWISSIMAGE-Orthofoto',origin:'Zürich, Schweiz',size:'16,7 × 16,7 km; Massstab 1 : '+Math.round(1/SCALE),mass:'Nicht anwendbar',event:'Chicxulub schwebt nahe über Zürich, Bennu über Adliswil und ʻOumuamua am Südrand Richtung Thalwil. Das Höhenmodell und das Bild liegen in derselben Schweizer Landeskoordinate LV95.'}};
+ // Lighting is independent of the three exact-scale vertical footprints.
  const footprints=createFootprints(engine.renderer,W,D,MAP_Z);
  const sun=new THREE.SpotLight(0xfff9ef,1,12,.35,.14,2);sun.name='Zürich · umschaltbares Spotlight';sun.castShadow=false;group.add(sun,sun.target);
  const beamMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,toneMapped:false,
@@ -46,7 +45,7 @@ export function buildZurichComparison(engine,root,openInfo){
   footprints.update();
  }};
  const label=makeLabel(mapMeta,-1.22,-depth/2+.17,2.8,map);entries.push(map);
- const spots=[[-2.14,depth/2-.16,1.24],[-.75,depth/2-.16,1.34],[.62,depth/2-.16,1.31],[2.05,depth/2-.16,1.36]];
+ const spots=[[-1.94,depth/2-.16,1.74],[0,depth/2-.16,1.74],[1.94,depth/2-.16,1.74]];
  const bodies=[];
  for(const [i,original] of COMPARISONS.entries()){
   const meta={...original,x:original.x,z:MAP_Z+original.z,size:original.meters*SCALE,lifeSize:true,fit:'horizontal',groundModel:true,preload:true,priority:i===0?1:3};
