@@ -1,0 +1,12 @@
+Quelle: 824119__derjuli__electricmotor.wav (vom Nutzer hochgeladen).
+Stereo PCM, 48 kHz, 16 bit. Zeitbereiche im Original. Nur kurze Rand-Fades, DC-Korrektur und Pegelanpassung.
+motor-01.wav: 0.235–1.485 s (1.250 s)
+motor-02.wav: 1.675–2.335 s (0.660 s)
+motor-03.wav: 2.335–3.465 s (1.130 s)
+motor-04.wav: 3.470–3.995 s (0.525 s)
+motor-05.wav: 4.415–6.735 s (2.320 s)
+motor-06.wav: 6.825–7.535 s (0.710 s)
+motor-07.wav: 7.535–9.735 s (2.200 s)
+motor-08.wav: 10.420–11.235 s (0.815 s)
+motor-09.wav: 11.775–14.495 s (2.720 s)
+motor-10.wav: 15.215–17.390 s (2.175 s)
