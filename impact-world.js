@@ -3,14 +3,15 @@
 import {THREE,box} from './engine.js?v=5.25';
 import {V,mat,panel,button} from './astro-room.js?v=1.68';
 import {LINNE_EXTENT} from './linne-height188.js';
-import {createImpactConsole} from './impact-console198.js';
+import {createImpactConsole} from './impact-console198.js?v=2.05';
 import {makeDensePlume} from './impact-plume198.js';
-import {makeImpactThermal,MELT_BURST} from './impact-thermal202.js?v=2.02';
+import {makeImpactThermal,MELT_BURST} from './impact-thermal202.js?v=2.05';
 import {WORLDS,FIELD_SIZE,IMPACT_R,modelScale,scaledGravity,craterSample,ejectaVelocity,ballistic,IMPACT_END,WEATHER_END,APPROACH_END,shockRadius,random,smooth,clamp,groundNoise} from './impact-physics.js?v=1.88';
 import {makeEarthAtmosphere,createImpactAudio} from './impact-effects.js?v=2.03';
 import {makeProceduralPBR,makeMeltCracks} from './procedural-pbr193.js';
-import {makeImpactForest,makeShockDome,makeMoonHorizon} from './impact-visual198.js?v=2.03';
+import {makeImpactForest,makeShockDome,makeMoonHorizon} from './impact-visual198.js?v=2.05';
 import {surfaceMaps,burnMaterial,lunarSurfaceMaterial,frontRadius,regolithRay,noise,fbm} from './impact-material198.js?v=2.03';
+import {impactRate,ejectaAngle,boundedRange,travelLimit,descendingContact} from './impact-motion205.js';
 import {makeBarringerScan} from './barringer-scan195.js';
 const TAU=2*Math.PI,H=FIELD_SIZE/2,DECK=.006;
 function mesh(root,geometry,material,x=0,y=0,z=0){const o=new THREE.Mesh(geometry,material);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;root.add(o);return o;}
@@ -200,8 +201,10 @@ export function buildImpactWorld(engine,parent,kind,{x,z,onObserved=()=>{},onWea
  function initParticles(){
   const r=random(w.seed+113);ejecta.length=dustItems.length=0;
   for(let i=0;i<fragments.count;i++){
-   const a=r()*TAU,sector=earth?1:.78+.45*noise(Math.cos(a)*5,Math.sin(a)*5,w.seed+71),range=(1.1+8.9*r()**.62)*sector,angle=(.58+.41*r()),v=ejectaVelocity(kind,range,angle),sr=.065+.42*r(),s=earth?.004+.025*r()**2:.003+.027*r()**2;
-   ejecta.push({start:{x:sr*Math.cos(a),y:.035,z:sr*Math.sin(a)},vel:{x:Math.cos(a)*Math.cos(angle)*v,y:Math.sin(angle)*v,z:Math.sin(a)*Math.cos(angle)*v},delay:.025+r()*.16,s,yaw:r()*TAU,spin:(r()-.5)*7,rest:null,out:false,hot:r()<.055,cool:.8+2.8*r()});
+   const a=r()*TAU,sector=earth?1:.78+.45*noise(Math.cos(a)*5,Math.sin(a)*5,w.seed+71),spread=(1.1+8.9*r()**.62)*sector,angle=ejectaAngle(r()),sr=.065+.42*r(),s=earth?.004+.025*r()**2:.003+.027*r()**2;
+   const dx=Math.cos(a),dz=Math.sin(a),start={x:sr*dx,y:.035,z:sr*dz};
+   const range=boundedRange(spread,angle,travelLimit(start,dx,dz,H-.19),4.9),v=ejectaVelocity(kind,range,angle);
+   ejecta.push({start,vel:{x:dx*Math.cos(angle)*v,y:Math.sin(angle)*v,z:dz*Math.cos(angle)*v},delay:.025+r()*.16,s,yaw:r()*TAU,spin:(r()-.5)*7,rest:null,out:false,lastTime:0,hot:r()<.055,cool:.8+2.8*r()});
    col.set(earth?[0xcbb38f,0xd4bd99,0x907a65][Math.floor(r()*3)]:[0xb6b5ab,0x9c9a91,0xdbd9cd][Math.floor(r()*3)]);fragments.setColorAt(i,col);
   }
   for(let i=0;i<dust.count;i++){
@@ -232,15 +235,19 @@ export function buildImpactWorld(engine,parent,kind,{x,z,onObserved=()=>{},onWea
  }
  function formationSet(){forming=1;lastGeo=-10;changeTerrain(true);}
  function updateParticles(s){
+  let flying=0;
   fragments.visible=true;dust.o.visible=!earth;hot.visible=false;if(glowFragments)glowFragments.visible=s<4.7;hotMat.opacity=1-smooth(2.2,4.7,s);
   for(let i=0;i<ejecta.length;i++){
    const q=ejecta[i],time=s-q.delay;let p=q.rest;
    function hide(){dummy.scale.setScalar(0);dummy.updateMatrix();fragments.setMatrixAt(i,dummy.matrix);glowFragments?.setMatrixAt(i,dummy.matrix);hotPos.set([0,-100,0],i*3);}
-   if(time<0||q.out){hide();continue;}
+   if(time<0||q.out){if(time<0)flying++;hide();continue;}
    if(!p){
-    p=ballistic(kind,time,q.start,q.vel,{airDrag:earth?.13:0});
+    const drag=earth?.13:0;
+    const landed=descendingContact(kind,q.start,q.vel,drag,q.lastTime,time,(x,z)=>height(x,z)+q.s*.22);
+    p=landed?landed.point:ballistic(kind,time,q.start,q.vel,{airDrag:drag});
     if(Math.abs(p.x)>H-.08||Math.abs(p.z)>H-.08){q.out=true;hide();continue;}
-    if(time>.10&&p.y<=height(p.x,p.z)+q.s*.22)q.rest=p;
+    if(landed)q.rest=p;else flying++;
+    q.lastTime=time;
    }
    if(q.rest)p.y=height(p.x,p.z)+q.s*.24;
    const size=q.s*(1-age*(earth?.7:.02)*(q.s<.008?1:.40));
@@ -253,7 +260,7 @@ export function buildImpactWorld(engine,parent,kind,{x,z,onObserved=()=>{},onWea
   if(earth){atmosphere.impact(s);forest.set(s,0);const radius=frontRadius(s);shock.update(s,radius);
    const eye=engine.camera.position,dx=eye.x-x,dz=eye.z-z,dy=(eye.y-DECK)/.52;
    if(!shockHit&&radius>=Math.hypot(dx,dz,dy)){shockHit=true;shakePending=true;}
-   dustDensity=smooth(.02,.35,s)*(1-smooth(4,18,s));return;}
+   dustDensity=smooth(.02,.35,s)*(1-smooth(4,18,s));return flying;}
   // On the Moon, no atmospheric front or suspended billowing smoke.
   // Every visible dust grain follows an independent ballistic trajectory.
   for(let i=0;i<dustItems.length;i++){
@@ -264,7 +271,7 @@ export function buildImpactWorld(engine,parent,kind,{x,z,onObserved=()=>{},onWea
    const a=.35*smooth(0,.09,time)*(1-smooth(q.life*.42,q.life,time)),size=q.s*(1+time*.15);
    dust.set(i,p.x,Math.max(p.y,height(p.x,p.z)+.015),p.z,size,a);
   }
-  dust.flush();
+  dust.flush();return flying;
  }
  function update(dt,realDt=dt){
   if(phase==='countdown'){
@@ -274,7 +281,7 @@ export function buildImpactWorld(engine,parent,kind,{x,z,onObserved=()=>{},onWea
   }
   // A single clock drives EVERY impact element; weathering retains its
   // original speed so the approved end result and rain cycles stay intact.
-  if(['approach','impact','settled'].includes(phase)&&controlsState.slow)dt*=.15;
+  if(['approach','impact','settled'].includes(phase))dt*=impactRate(controlsState.slow);
   t+=dt;
   if(phase==='approach'){
    const u=clamp(t/APPROACH_END);meteor.position.copy(from).lerp(to,u);trail.position.copy(meteor.position);trail.scale.setScalar(Math.min(1,.12+u*2.4));
@@ -291,8 +298,8 @@ export function buildImpactWorld(engine,parent,kind,{x,z,onObserved=()=>{},onWea
    surfaceU.uMeltHeat.value=smooth(.05,.4,t)*(.22+.78*(1-smooth(2.35,IMPACT_END[kind]-.5,t)));
    changeTerrain(t>=.39&&t-dt<.39);
    const flashFade=1-smooth(.025,.43,t);flash.visible=flashFade>.005;flash.material.opacity=flashFade;flash.scale.setScalar(.14+2.8*smooth(0,.18,t));impactLight.intensity=(earth?3700:1800)*flashFade*(.82+.18*Math.sin(t*137)*Math.sin(t*81))+(earth?46*surfaceU.uMeltHeat.value:0);
-   thermal.update(t,forming);updateParticles(t);
-   if(t>=IMPACT_END[kind]){
+   thermal.update(t,forming);const airborne=updateParticles(t);
+   if(t>=IMPACT_END[kind]&&airborne===0&&(thermal.stats.airborne??0)===0){
     plume?.hide();meteor.visible=false;
     forming=1;age=0;changeTerrain(true);flash.visible=false;impactLight.intensity=0;hot.visible=false;if(glowFragments)glowFragments.visible=false;dust.hide();shock?.hide();surfaceU.uMeltHeat.value=.22;phase='settled';observed=true;onObserved(kind);
     status.refresh([w.crater,'Einschlag beobachtet · Zeitverlauf starten'],'#1a4738','#d9fff0');
@@ -320,5 +327,5 @@ export function buildImpactWorld(engine,parent,kind,{x,z,onObserved=()=>{},onWea
   const stride=segments+1,idx=j*stride+i,y00=pos.getY(idx),y10=pos.getY(idx+1),y01=pos.getY(idx+stride),y11=pos.getY(idx+stride+1);
   return a+b<=1?y00+(y10-y00)*a+(y01-y00)*b:y11+(y01-y11)*(1-a)+(y10-y11)*(1-b);
  }
- return {root,field,ground,horizon,captureRefraction(){shock?.capture();},attachBarringer(gltf){if(!earth||scan)return;scan=makeBarringerScan(field,gltf,height);if(scan){changeTerrain(true);renderSurface();}},get scan(){return scan;},get dustDensity(){return dustDensity;},get thermalStats(){return thermal.stats;},get waveRadius(){return earth&&phase==='impact'?frontRadius(t):0;},cameraShake(now=performance.now()){if(shakePending){shakePending=false;shakeAt=now-13;}const s=(now-shakeAt)/1000;return s>=0&&s<.23?{pitch:.0045*Math.sin(s*137)*(1-s/.23)**2,roll:.0025*Math.sin(s*181)*(1-s/.23)**2}:null;},fieldSize:FIELD_SIZE,surfaceHeight,c,status,start,weather,reset,update,setCountdown(n){if([5,10,15].includes(n)&&phase!=='countdown'){controlsState.delay=n;syncConsole();}},setSlow(v){controlsState.slow=!!v;syncConsole();},get timeScale(){return controlsState.slow?.15:1;},get countdown(){return remaining;},setRoomLightAction(fn){roomLightAction=fn;},setRoomDark(v){controlsState.roomDark=v;syncConsole();},pauseAudio(paused){if(paused)sound?.weather(0,false);},dispose(){terminal.dispose();plume?.dispose();thermal.dispose();lunarHeights?.dispose();sound?.dispose();atmosphere?.dispose();scan?.dispose();terrainMaps.dispose();scorchMaps?.dispose();desertMaps?.dispose();meltMap?.dispose();meltMaps?.dispose();shock?.dispose();forest?.dispose();horizon?.dispose();},get phase(){return phase;},get observed(){return observed;},get aged(){return aged;},get busy(){return ['countdown','approach','impact','weather'].includes(phase);}};
+ return {root,field,ground,horizon,captureRefraction(){shock?.capture();},attachBarringer(gltf){if(!earth||scan)return;scan=makeBarringerScan(field,gltf,height);if(scan){changeTerrain(true);renderSurface();}},get scan(){return scan;},get dustDensity(){return dustDensity;},get thermalStats(){return thermal.stats;},get waveRadius(){return earth&&phase==='impact'?frontRadius(t):0;},cameraShake(now=performance.now()){if(shakePending){shakePending=false;shakeAt=now-13;}const s=(now-shakeAt)/1000;return s>=0&&s<.23?{pitch:.0045*Math.sin(s*137)*(1-s/.23)**2,roll:.0025*Math.sin(s*181)*(1-s/.23)**2}:null;},fieldSize:FIELD_SIZE,surfaceHeight,c,status,start,weather,reset,update,setCountdown(n){if([5,10,15].includes(n)&&phase!=='countdown'){controlsState.delay=n;syncConsole();}},setSlow(v){controlsState.slow=!!v;syncConsole();},get timeScale(){return impactRate(controlsState.slow);},get countdown(){return remaining;},setRoomLightAction(fn){roomLightAction=fn;},setRoomDark(v){controlsState.roomDark=v;syncConsole();},pauseAudio(paused){if(paused)sound?.weather(0,false);},dispose(){terminal.dispose();plume?.dispose();thermal.dispose();lunarHeights?.dispose();sound?.dispose();atmosphere?.dispose();scan?.dispose();terrainMaps.dispose();scorchMaps?.dispose();desertMaps?.dispose();meltMap?.dispose();meltMaps?.dispose();shock?.dispose();forest?.dispose();horizon?.dispose();},get phase(){return phase;},get observed(){return observed;},get aged(){return aged;},get busy(){return ['countdown','approach','impact','weather'].includes(phase);}};
 }

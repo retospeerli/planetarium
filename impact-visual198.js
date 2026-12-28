@@ -1,6 +1,7 @@
 import {THREE} from './engine.js?v=5.25';
-import {FIELD_SIZE,IMPACT_R,random,smooth,clamp} from './impact-physics.js?v=1.88';
+import {FIELD_SIZE,IMPACT_R,random,smooth,clamp,ballistic} from './impact-physics.js?v=1.88';
 import {lunarSurfaceMaterial} from './impact-material198.js?v=2.03';
+import {launchVelocity} from './impact-motion205.js';
 import {frontArrival,waveExtent} from './impact-wave203.js';
 import {makeCloudField} from './impact-effects.js?v=2.03';
 const H=FIELD_SIZE/2,TAU=2*Math.PI;
@@ -83,7 +84,18 @@ export function makeImpactForest(field,height,camera,bounds){
   const tx=dx>0?(Math.min(bounds.maxX-.6,7.45)-p.x)/dx:dx<0?(bounds.minX+.6-p.x)/dx:Infinity;
   const tz=dz>0?(Math.min(bounds.maxZ-.6,7.8)-p.z)/dz:dz<0?(Math.max(bounds.minZ+.6,-7.8)-p.z)/dz:Infinity;
   const travel=Math.min(tx,tz,exit+.28+1.25*p.variation);
-  if(travel>exit)p.throwDist=travel;
+  if(travel>exit){
+   p.throwDist=travel;
+   // Flight ends off the field; a short frictional slide brings the
+   // uprooted tree to a true stop before combustion may start.
+   p.flightDist=exit+(travel-exit)*.58;
+   p.flightTime=.94+.23*p.variation;
+   p.slideTime=.26+.18*p.variation;
+   p.restAt=p.flightTime+p.slideTime;
+   p.launch={x:p.x,y:height(p.x,p.z),z:p.z};
+   p.land={x:p.x+dx*p.flightDist,y:floorY,z:p.z+dz*p.flightDist};
+   p.velocity=launchVelocity('earth',p.launch,p.land,p.flightTime);
+  }
  }
  const pivot=new THREE.Object3D(),dummy=new THREE.Object3D(),matrix=new THREE.Matrix4(),col=new THREE.Color(),burnt=new THREE.Color(0x201c18),axis=new THREE.Vector3(),up=new THREE.Vector3(0,1,0);
  const brush=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,0),new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,flatShading:true}),680);
@@ -92,24 +104,33 @@ export function makeImpactForest(field,height,camera,bounds){
  function set(t,age=0){
   flameMat.uniforms.time.value=Math.max(0,t);const list=[];flames.visible=t>=0&&t<33&&age<.99;crowns.visible=trunks.visible=age<.999;
   for(let i=0;i<count;i++){
-   const p=items[i],elapsed=t-p.arrival,q=t<0?0:smooth(0,.63,elapsed),inside=p.r<=vaporRadius;
-   // The rim and crater interior are vaporised the instant contact occurs.
-   const vanish=t<0?0:inside?1:p.throwDist?smooth(3.0,8.5,elapsed):smooth(p.duration*.42,p.duration,elapsed);
+   const p=items[i],elapsed=t-p.arrival,restAt=p.restAt??.63,
+    burnElapsed=elapsed-restAt,inside=p.r<=vaporRadius;
+   // The freshly uprooted trees remain green and unlit in flight. Burning,
+   // blackening, smoke and loss of mass share the time since coming to rest.
+   const vanish=t<0?0:inside?1:p.throwDist?smooth(3.0,8.5,burnElapsed):smooth(p.duration*.42,p.duration,burnElapsed);
    const s=p.s*.36*(1-vanish)*(1-smooth(.18,.88,age));
-   const a=Math.atan2(p.x,p.z),fly=clamp(elapsed/.95),slide=p.throwDist?p.throwDist*smooth(0,1,fly):q*.085;
-   const xx=p.x+Math.sin(a)*slide,zz=p.z+Math.cos(a)*slide;
-   const outside=Math.abs(xx)>H||Math.abs(zz)>H,base=outside?floorY:height(xx,zz);
-   pivot.position.set(xx,base+(p.throwDist&&t>=0?Math.sin(Math.PI*fly)*.39:0),zz);
+   const a=Math.atan2(p.x,p.z),q=t<0?0:smooth(0,restAt,elapsed);
+   if(p.throwDist&&elapsed>=0){
+    if(elapsed<p.flightTime){const f=ballistic('earth',elapsed,p.launch,p.velocity);pivot.position.set(f.x,f.y,f.z);}
+    else{
+     const u=clamp((elapsed-p.flightTime)/p.slideTime),slide=p.flightDist+(p.throwDist-p.flightDist)*(1-(1-u)*(1-u));
+     pivot.position.set(p.x+Math.sin(a)*slide,floorY,p.z+Math.cos(a)*slide);
+    }
+   }else{
+    const xx=p.x+Math.sin(a)*q*.085,zz=p.z+Math.cos(a)*q*.085;
+    pivot.position.set(xx,height(xx,zz),zz);
+   }
    axis.set(Math.cos(a),0,-Math.sin(a));pivot.quaternion.setFromAxisAngle(axis,q*(1.42+.13*p.variation));pivot.scale.setScalar(s);pivot.updateMatrix();
    dummy.position.set(0,.48,0);dummy.rotation.set(0,p.angle,0);dummy.scale.set(1,.96,1);dummy.updateMatrix();matrix.multiplyMatrices(pivot.matrix,dummy.matrix);trunks.setMatrixAt(i,matrix);
-   col.set(0x78533b).lerp(burnt,smooth(0,1.5,elapsed));trunks.setColorAt(i,col);
-   dummy.position.set(0,0,0);dummy.rotation.set(0,p.angle,0);dummy.scale.setScalar(1-.32*smooth(.3,3,elapsed));dummy.updateMatrix();matrix.multiplyMatrices(pivot.matrix,dummy.matrix);crowns.setMatrixAt(i,matrix);
-   col.setRGB(.045+.09*p.variation,.085+.15*p.variation,.026+.065*p.variation).lerp(burnt,smooth(.05,.8,elapsed));crowns.setColorAt(i,col);
+   col.set(0x78533b).lerp(burnt,smooth(0,1.5,burnElapsed));trunks.setColorAt(i,col);
+   dummy.position.set(0,0,0);dummy.rotation.set(0,p.angle,0);dummy.scale.setScalar(1-.32*smooth(.3,3,burnElapsed));dummy.updateMatrix();matrix.multiplyMatrices(pivot.matrix,dummy.matrix);crowns.setMatrixAt(i,matrix);
+   col.setRGB(.045+.09*p.variation,.085+.15*p.variation,.026+.065*p.variation).lerp(burnt,smooth(.05,.8,burnElapsed));crowns.setColorAt(i,col);
    if(i>=350)continue;
    const originalScale=p.s*(1-vanish)*(1-smooth(.18,.88,age));
-   const fire=flames.visible&&!inside?smooth(.08,.55,elapsed)*(1-smooth(p.duration*.55,p.duration,elapsed))*(1-age)*originalScale:0;
+   const fire=flames.visible&&!inside?smooth(.08,.55,burnElapsed)*(1-smooth(p.duration*.55,p.duration,burnElapsed))*(1-age)*originalScale:0;
    for(let j=0;j<3;j++){const fj=fire*(.72+.28*Math.sin(t*7+p.seed+j*3));dummy.position.set(pivot.position.x+Math.sin(a)*originalScale*(.22+j*.18),pivot.position.y+fj*.47,pivot.position.z+Math.cos(a)*originalScale*(.22+j*.18));dummy.rotation.set(0,0,0);dummy.scale.set(fj*.74,fj*(1.25+j*.26),fj);dummy.updateMatrix();flames.setMatrixAt(i*3+j,dummy.matrix);}
-   if(fire>.002)for(let j=0;j<3;j++){const life=((Math.max(0,elapsed)*.75+j*1.3+p.seed)%3.9),f=smooth(0,.18,life)*(1-smooth(2.1,3.9,life));list.push({x:pivot.position.x+.12*life,z:pivot.position.z-.065*life,y:pivot.position.y+.12+life*.29,w:.12+life*.20,h:.13+life*.24,rot:p.angle+life*.22,tile:(p.tile+j*3)%16,alpha:f*clamp(fire/.12)*.64,tint:2,heat:(1-smooth(0,.42,life))*fire});}
+   if(fire>.002)for(let j=0;j<3;j++){const life=((Math.max(0,burnElapsed)*.75+j*1.3+p.seed)%3.9),f=smooth(0,.18,life)*(1-smooth(2.1,3.9,life));list.push({x:pivot.position.x+.12*life,z:pivot.position.z-.065*life,y:pivot.position.y+.12+life*.29,w:.12+life*.20,h:.13+life*.24,rot:p.angle+life*.22,tile:(p.tile+j*3)%16,alpha:f*clamp(fire/.12)*.64,tint:2,heat:(1-smooth(0,.42,life))*fire});}
   }
   for(let i=0;i<shrubs.length;i++){const p=shrubs[i],q=t<0?0:smooth(0,.45,t-p.arrival);const sz=p.s*(1-q)*(1-age)*(t>=0&&Math.hypot(p.x,p.z)<=vaporRadius?0:1);dummy.position.set(p.x,height(p.x,p.z)+sz*.3,p.z);dummy.rotation.set(0,p.a,0);dummy.scale.set(sz,sz*.64,sz);dummy.updateMatrix();brush.setMatrixAt(i,dummy.matrix);}brush.instanceMatrix.needsUpdate=true;
   for(const m of [trunks,crowns,flames])m.instanceMatrix.needsUpdate=true;trunks.instanceColor.needsUpdate=crowns.instanceColor.needsUpdate=true;smoke.set(list);

@@ -2,6 +2,7 @@
 // clock and geological weathering remain owned by impact-world.js.
 import {THREE} from './engine.js?v=5.25';
 import {IMPACT_R,FIELD_SIZE,scaledGravity,ballistic,random,smooth,clamp} from './impact-physics.js?v=1.88';
+import {ejectaAngle,boundedRange,travelLimit,launchVelocity,flightVelocity,apexTime,descendingContact} from './impact-motion205.js';
 const TAU=Math.PI*2,H=FIELD_SIZE/2,PROFILE=96,RINGS=14;
 export const MELT_BURST=0.78;
 const SHARDS=3600;
@@ -128,7 +129,7 @@ function makeShards(field,kind,profile,height){
   s.fragmentShader='varying vec3 vTmHeat;\n'+s.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance*=vTmHeat;');
  };
  const mesh=new THREE.InstancedMesh(geometry,mat,SHARDS);mesh.name='202 · 3600 ballistische Lavafetzen und Schweissfunken';mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);mesh.visible=false;mesh.frustumCulled=false;mesh.raycast=()=>{};mesh.count=0;field.add(mesh);
- const seeds=Array.from({length:SHARDS},()=>({a:r()*TAU,u:Math.sqrt(r())*.965,dir:(r()-.5)*1.55,distance:r(),angle:.64+r()*.64,delay:r()*.038,size:.003+Math.pow(r(),2.55)*.018,stretch:2.0+r()*3.6,spin:r()*13,yaw:r()*TAU,cool:(earth?7:13)+(earth?12:15)*r(),temp:3650+850*r()}));
+ const seeds=Array.from({length:SHARDS},()=>({a:r()*TAU,u:Math.sqrt(r())*.965,dir:(r()-.5)*1.55,distance:r(),angle:ejectaAngle(r(),.64),delay:r()*.038,size:.003+Math.pow(r(),2.55)*.018,stretch:2.0+r()*3.6,spin:r()*13,yaw:r()*TAU,cool:(earth?7:13)+(earth?12:15)*r(),temp:3650+850*r()}));
  const shards=[],obj=new THREE.Object3D(),up=new THREE.Vector3(0,1,0),vel=new THREE.Vector3(),col=new THREE.Color();
  let prepared=false,lastT=-1,allLandedAt=0,allColdAt=0,stats={airborne:0,landed:0,glowingLanded:0,visible:0,maxHeat:0};
  function prepare(){
@@ -137,23 +138,20 @@ function makeShards(field,kind,profile,height){
    const rim=rimAt(profile,q.a),rr=rim.r*q.u*.997;
    const start={x:Math.cos(q.a)*rr,y:poolY(profile,rim,q.u,MELT_BURST)+.013,z:Math.sin(q.a)*rr};
    const dir=q.a+q.dir,c=Math.cos(dir),s=Math.sin(dir),limit=H-.085;
-   const maxX=Math.abs(c)<1e-7?1e6:(c>0?limit-start.x:-limit-start.x)/c;
-   const maxZ=Math.abs(s)<1e-7?1e6:(s>0?limit-start.z:-limit-start.z)/s;
-   const maxD=Math.max(.2,Math.min(maxX,maxZ)),d=maxD*(.30+.66*Math.pow(q.distance,.57));
+   const maxD=travelLimit(start,c,s,limit),d=boundedRange(maxD*(.30+.66*Math.pow(q.distance,.57)),q.angle,maxD,4.6);
    const tx=start.x+c*d,tz=start.z+s*d,ty=height(tx,tz)+q.size*.55;
    const flight=Math.sqrt(2*d*Math.tan(q.angle)/g);
-   const h=drag?(1-Math.exp(-drag*flight))/drag:flight;
-   const vy=drag?(ty-start.y+g*flight/drag)/h-g/drag:(ty-start.y+.5*g*flight*flight)/flight;
-   const speed=d/h,velocity={x:c*speed,y:vy,z:s*speed};
-   // Terrain contact on the actual mesh (including irregular rim/mound).
-   // Search only after the ascending part, which starts at the pool surface.
-   let land=flight,prior=0;
+   const velocity=launchVelocity(kind,start,{x:tx,y:ty,z:tz},flight,drag);
+   // Determine first ground contact on the descending branch of the
+   // arc; a fragment never teleports to the floor while still rising.
+  let land=flight,point={x:tx,y:ty,z:tz};
+   const apex=apexTime(kind,velocity.y,drag),floor=(x,z)=>height(x,z)+q.size*.55;
+   let prior=apex;
    for(let n=1;n<=48;n++){
-    const t=flight*n/48,p=ballistic(kind,t,start,velocity,{airDrag:drag});
-    if(t>Math.min(.10,flight*.06)&&p.y<=height(p.x,p.z)+q.size*.55){let lo=prior,hi=t;for(let j=0;j<8;j++){const m=(lo+hi)*.5,b=ballistic(kind,m,start,velocity,{airDrag:drag});if(b.y>height(b.x,b.z)+q.size*.55)lo=m;else hi=m;}land=hi;break;}
-    prior=t;
+    const time=apex+(flight-apex)*n/48,hit=descendingContact(kind,start,velocity,drag,prior,time,floor);
+    if(hit){land=hit.time;point=hit.point;break;}
+    prior=time;
    }
-   const point=ballistic(kind,land,start,velocity,{airDrag:drag});point.y=height(point.x,point.z)+q.size*.55;
    shards.push({...q,start,velocity,land,point});allLandedAt=Math.max(allLandedAt,land+q.delay);allColdAt=Math.max(allColdAt,land+q.delay+q.cool);
   }
   prepared=true;
@@ -180,7 +178,13 @@ function makeShards(field,kind,profile,height){
    if(matrices){
     const p=flying?ballistic(kind,age,q.start,q.velocity,{airDrag:drag}):q.point;
     obj.position.set(p.x,p.y,p.z);
-    if(flying){const decay=drag?Math.exp(-drag*age):1;vel.set(q.velocity.x*decay,drag?(q.velocity.y+g/drag)*decay-g/drag:q.velocity.y-g*age,q.velocity.z*decay);obj.quaternion.setFromUnitVectors(up,vel.normalize());obj.scale.set(q.size,q.size*(1+q.stretch*(1-smooth(.12,1,age/q.land))),q.size);}
+    if(flying){
+     const v=flightVelocity(kind,age,q.velocity,drag);vel.set(v.x,v.y,v.z);
+     // Luminous streak length follows actual speed: short at the apex,
+     // longer during acceleration on the way down.
+     const ratio=clamp(vel.length()/Math.max(.001,Math.hypot(q.velocity.x,q.velocity.y,q.velocity.z)),0,1.2);
+     obj.quaternion.setFromUnitVectors(up,vel.normalize());obj.scale.set(q.size,q.size*(1+q.stretch*Math.pow(ratio,1.45)),q.size);
+    }
     else{obj.rotation.set(.16+q.spin*.073,q.yaw,q.spin*.2);obj.scale.set(q.size*1.06,q.size*.62,q.size*.94);}
     obj.updateMatrix();mesh.setMatrixAt(count,obj.matrix);
    }

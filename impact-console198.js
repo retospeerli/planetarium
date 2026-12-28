@@ -1,3 +1,4 @@
+import {impactRateLabel} from './impact-motion205.js';
 import {THREE,box} from './engine.js?v=5.25';
 import {roundedSlab} from './lab-furniture.js?v=1.27';
 import {makeProceduralPBR} from './procedural-pbr193.js';
@@ -35,7 +36,7 @@ export function createImpactConsole(engine,parent,{x,z,title,kind,actions}){
   ctx.fillStyle='#83c9dc';ctx.font='500 28px system-ui';ctx.fillText(kind==='earth'?'ERDE · IMPAKTLABOR':'MOND · IMPAKTLABOR',40,49);
   ctx.fillStyle='#f0f6fa';ctx.font='650 51px system-ui';ctx.fillText(title,40,111);
   ctx.font='500 29px system-ui';ctx.fillStyle='#a7c1cd';ctx.fillText(message,40,155,1070);
-  ctx.textAlign='right';ctx.fillStyle=state.phase==='countdown'?'#ffc17a':'#83e0d7';ctx.font='600 68px monospace';ctx.fillText(state.phase==='countdown'?String(state.count).padStart(2,'0')+' s':state.slow?'0.15×':'1.00×',1494,108);ctx.textAlign='left';
+  ctx.textAlign='right';ctx.fillStyle=state.phase==='countdown'?'#ffc17a':'#83e0d7';ctx.font='600 68px monospace';ctx.fillText(state.phase==='countdown'?String(state.count).padStart(2,'0')+' s':impactRateLabel(state.slow),1494,108);ctx.textAlign='left';
   for(const b of zones){const disabled=b.disabled?.(state),active=b.active?.(state);ctx.beginPath();ctx.roundRect(b.x,b.y,b.w,b.h,17);ctx.fillStyle=disabled?'#17232c':active?'#155467':b.text==='Einschlag starten'?'#1c4650':'#203643';ctx.fill();ctx.strokeStyle=disabled?'#40515c':active?'#57dfee':'#577688';ctx.lineWidth=active?5:2;ctx.stroke();ctx.fillStyle=disabled?'#84939d':active?'#e2fdff':'#e0eff5';ctx.font='600 35px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(b.text,b.x+b.w/2,b.y+b.h/2,b.w-24);ctx.textAlign='left';ctx.textBaseline='alphabetic';}
   ctx.fillStyle='#638897';ctx.font='500 25px system-ui';ctx.fillText('Vorlaufzeit wählen · Zeitlupe wirkt auf die Einschlagsimulation',40,523);map.needsUpdate=true;
  }
