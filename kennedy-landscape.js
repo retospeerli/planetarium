@@ -1,30 +1,22 @@
-// Original photo-real material textures and an independently modelled coastal
+// Procedural PBR material textures and an independently modelled coastal
 // landscape shared by the three transfer experiences.
 import {THREE} from './engine.js?v=5.25';
 import {KSC_PAD,KSC_ROADS,KSC_WATER_Y,coastX,field,terrainHeight,plantAllowed,roadDistance,padDistance,smooth} from './kennedy-layout.js?v=1.52';
+import {makeProceduralPBR,makeScrubTexture} from './procedural-pbr193.js';
 const TAU=2*Math.PI;
 const V=(x,y,z)=>new THREE.Vector3(x,y,z);
 const color=n=>new THREE.Color(n);
 export const KSC_TEXTURES=['grass','asphalt','concrete','red-steel','coastal-scrub','galvanized-steel'].map(n=>'./assets/kennedy/'+n+'.webp');
 function random(seed){return ()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296;};}
-function texture(engine,file,repeat=true){
- // Headless geometry tests need no browser image decoding.
- const t=typeof document!=='undefined'&&typeof document.createElementNS==='function'
-  ? new THREE.TextureLoader().load(file,undefined,undefined,e=>console.error('Kennedy-Oberfläche:',file,e))
-  : new THREE.Texture();
- t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=repeat?THREE.RepeatWrapping:THREE.ClampToEdgeWrapping;
- t.anisotropy=Math.min(8,engine.renderer?.capabilities?.getMaxAnisotropy?.()??1);
- return t;
-}
 const NOISE=`
  float kHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
  float kNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(kHash(i),kHash(i+vec2(1,0)),f.x),mix(kHash(i+vec2(0,1)),kHash(i+vec2(1,1)),f.x),f.y);}
 `;
 // Blend randomly offset/rotated samples on a continuous grid. Each cell is
 // unique, all edges blend, and low-frequency world variation breaks up tiling.
-// Keeps the genuine fine-scale detail from the original photo swatch.
-function photoMaterial(map,{scale=3,roughness=.9,metalness=0,base=0xffffff,vertexColors=false,vertical=false,bump=0}={}){
- const mat=new THREE.MeshStandardMaterial({color:base,map,roughness,metalness,vertexColors});
+// Retains local synthetic microstructure without tiled patterns.
+function photoMaterial(maps,{scale=3,roughness=.9,metalness=0,base=0xffffff,vertexColors=false,vertical=false,bump=0}={}){
+ const {map,normalMap,roughnessMap}=maps;const mat=new THREE.MeshStandardMaterial({color:base,map,normalMap,roughnessMap,roughness,metalness,vertexColors,normalScale:new THREE.Vector2(.35,.35)});
  mat.customProgramCacheKey=()=>`KSC-photo-v3-${scale}-${vertical}-${bump}`;
  mat.onBeforeCompile=s=>{
   s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 kWorld; varying vec3 kNormal;')
@@ -57,7 +49,7 @@ function photoMaterial(map,{scale=3,roughness=.9,metalness=0,base=0xffffff,verte
     kPhoto*=mix(.76,1.15,kMacro);
     diffuseColor.rgb*=kPhoto;
     `).replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
-      roughnessFactor=clamp(roughnessFactor*(.83+.31*kNoise(kUV*7.0)),.12,1.0);`);
+      roughnessFactor=clamp(roughness*kNoTile(roughnessMap,kUV).g*(.91+.15*kNoise(kUV*7.0)),.12,1.0);`);
   // Photo luminance adds a restrained micro-normal perturbation, not giant
   // relief or baked lighting. Forward shadow and light calculations stay PBR.
   if(bump>0)s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
@@ -72,14 +64,15 @@ function photoMaterial(map,{scale=3,roughness=.9,metalness=0,base=0xffffff,verte
  return mat;
 }
 export function createKennedyMaterials(engine){
- const [grass,asphalt,concrete,red,scrub,galv]=KSC_TEXTURES.map((n,i)=>texture(engine,n,i!==4));
+ const make=(kind,seed)=>{const p=makeProceduralPBR(kind,{seed,size:512,repeat:2});for(const t of [p.map,p.normalMap,p.roughnessMap])t.repeat.set(1,1);return p;};
+ const grass=make('earth',19361),asphalt=make('concrete',19362),concrete=make('concrete',19363),red=make('metal',19364),galv=make('metal',19365),scrub=makeScrubTexture(19366);
  const ground=photoMaterial(grass,{scale:3.5,vertexColors:true,bump:.035});
- const road=photoMaterial(asphalt,{scale:1.5,roughness:.88,bump:.009});
+ const road=photoMaterial(asphalt,{scale:1.5,roughness:.88,bump:.009,base:0x46494d});
  const slab=photoMaterial(concrete,{scale:3.4,roughness:.87,bump:.018});
- const paint=photoMaterial(red,{scale:2.3,roughness:.53,metalness:.25,vertical:true,bump:.006,base:0xe1c1b0});
- const shade=photoMaterial(red,{scale:2.3,roughness:.61,metalness:.30,vertical:true,bump:.008,base:0xa77d72});
+ const paint=photoMaterial(red,{scale:2.3,roughness:.53,metalness:.25,vertical:true,bump:.006,base:0xa94a36});
+ const shade=photoMaterial(red,{scale:2.3,roughness:.61,metalness:.30,vertical:true,bump:.008,base:0x723529});
  const galvanized=photoMaterial(galv,{scale:1.7,roughness:.43,metalness:.72,vertical:true,bump:.004,base:0xc9cacf});
- const steel=new THREE.MeshStandardMaterial({color:0x465055,roughness:.47,metalness:.65});
+ const steel=new THREE.MeshStandardMaterial({color:0x465055,normalMap:galv.normalMap,roughnessMap:galv.roughnessMap,roughness:.60,metalness:.65});
  return {ground,road,concrete:slab,red:paint,redDark:shade,galv:galvanized,dark:steel,scrub};
 }
 function add(root,g,m,name){const o=new THREE.Mesh(g,m);o.name=name;root.add(o);o.receiveShadow=true;return o;}
@@ -145,9 +138,9 @@ function paved(root,m){
 }
 function sky(root,sun){
  const material=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,
-  uniforms:{sunDirection:{value:sun.position.clone().sub(sun.target.position).normalize()}},
+  uniforms:{sunDirection:{value:sun.position.clone().sub(sun.target.position).normalize()},uAscent:{value:0}},
   vertexShader:`varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-  fragmentShader:`uniform vec3 sunDirection;varying vec3 dir;${NOISE}
+  fragmentShader:`uniform vec3 sunDirection;uniform float uAscent;varying vec3 dir;${NOISE}
   void main(){
     vec3 v=normalize(dir);float h=max(0.0,v.y);
     vec3 sky=mix(vec3(.36,.50,.64),vec3(.045,.145,.34),pow(h,.55));
@@ -157,7 +150,7 @@ function sky(root,sun){
     sky=mix(sky,vec3(.79,.82,.84),clouds);
     float s=max(0.,dot(v,sunDirection));
     sky+=vec3(.85,.66,.36)*pow(s,48.)*.35+vec3(7.,6.2,4.5)*smoothstep(.99985,.99994,s);
-    gl_FragColor=vec4(sky,1.);
+    sky=mix(sky,sky*vec3(.50,.36,.37)+vec3(.085,.027,.012)*(1.-pow(h,.4)),smoothstep(0.,.42,uAscent));sky*=1.-smoothstep(.29,1.,uAscent);gl_FragColor=vec4(sky,1.);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }`});
@@ -291,5 +284,5 @@ export function buildKennedyLandscape(engine,root,sun,m){
   catch(e){console.warn('KSC: Reflexionsumgebung nicht verfügbar',e);}
   dome.geometry.dispose();
  }
- return {update(dt){waterMat.uniforms.time.value+=dt;},dispose(){engine.scene.environment=oldEnvironment;engine.scene.environmentIntensity=oldIntensity;target?.dispose();generator?.dispose();}};
+ return {update(dt){waterMat.uniforms.time.value+=dt;},setAscent(v){skyMat.uniforms.uAscent.value=v;},dispose(){engine.scene.environment=oldEnvironment;engine.scene.environmentIntensity=oldIntensity;target?.dispose();generator?.dispose();}};
 }

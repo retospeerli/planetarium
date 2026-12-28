@@ -6,9 +6,10 @@ import {startModelLoading} from './model-loader.js?v=1.15';
 import {installPlanetPhysics} from './habitat-base.js?v=1.68';
 import {createKennedyNarration} from './moon-audio.js?v=1.53';
 import {createMarsKit,V,PI} from './mars-render.js?v=1.62';
-import {createKennedyMaterials,buildKennedyLandscape} from './kennedy-landscape.js?v=1.62';
+import {createKennedyMaterials,buildKennedyLandscape} from './kennedy-landscape.js?v=1.93';
 import {detailKennedyStructures,detailModernLaunchStructures,batchKennedyStatics} from './kennedy-structures.js?v=1.62';
-import {createLaunchPlume,launchStateAt,LAUNCH_END_SECONDS} from './launch-plume.js?v=1.76';
+import {createLaunchPlume,launchStateAt,LAUNCH_END_SECONDS} from './launch-plume.js?v=1.93';
+import {prepareRocketMaterials,installLaunchVisuals} from './launch-visual193.js';
 import {colorShuttleExternalTank} from './shuttle-tank179.js?v=1.79';
 import {createRecordedRocketStartSound,createArtemisLaunchSound} from './launch-sound.js?v=1.79';
 export const RIDE_SECONDS=30, SATURN_HEIGHT=363*.3048, ROCKET_FILE='./assets/models/apollo/saturn_v_-_nasa.glb';
@@ -80,7 +81,8 @@ export function buildSaturnTransfer(engine,onBoard,{loadModels=startModelLoading
  }
  const rocket=group(root,0,mountY,0),padAnchor=group(root);rocket.name=rocketName;padAnchor.name="Originale Falcon-9-Startrampe";
  let phase='loading',error='',elapsed=0,disembarkT=0,disembarkFrom=null,liftHeight=START,liftFrom=START,liftTo=TOP,liftT=0;
- const ex={pivot:rocket,meta:{name:rocketName,file:rocketFile,lifeSize:true,fit:'height',size:rocketHeight,groundModel:true,rotateY:shuttle?-PI/2:0,...(falcon?{worldScale:1}:{})},status:{refresh(msg,failed){if(failed){error=msg;phase='error';}}},onModelLoaded(gltf){if(shuttle)colorShuttleExternalTank(gltf);if(falcon){const flight=gltf.scene.getObjectByName('Falcon9_Rocket'),pad=gltf.scene.getObjectByName('Falcon9_LaunchPad');if(!flight||!pad)throw Error('Falcon 9: getrennte Flug- und Rampengruppen fehlen');rocket.add(flight);flight.position.set(0,0,0);padAnchor.add(pad);ex.modelHolder.removeFromParent();}phase='ride';}};
+ const rocketVisualMaterials=prepareRocketMaterials(variant);
+ const ex={pivot:rocket,meta:{name:rocketName,file:rocketFile,lifeSize:true,fit:'height',size:rocketHeight,groundModel:true,rotateY:shuttle?-PI/2:0,...(falcon?{worldScale:1}:{})},status:{refresh(msg,failed){if(failed){error=msg;phase='error';}}},onModelLoaded(gltf){if(shuttle)colorShuttleExternalTank(gltf);rocketVisualMaterials.apply(gltf);if(falcon){const flight=gltf.scene.getObjectByName('Falcon9_Rocket'),pad=gltf.scene.getObjectByName('Falcon9_LaunchPad');if(!flight||!pad)throw Error('Falcon 9: getrennte Flug- und Rampengruppen fehlen');rocket.add(flight);flight.position.set(0,0,0);padAnchor.add(pad);ex.modelHolder.removeFromParent();}phase='ride';}};
  const loading=loadModels([ex]);
  // Single red launch umbilical tower, open steel sections, landings, ladder
  // rails, cable trays and articulated service arms based on the Apollo era.
@@ -210,6 +212,7 @@ export function buildSaturnTransfer(engine,onBoard,{loadModels=startModelLoading
  engine.surfaceAirborne=()=>['walk','top'].includes(phase)&&airborne();
  engine.setTaskProvider(()=>phase==='loading'?rocketName+' wird geladen …':phase==='error'?error:phase==='ride'?'Schau dich während der Fahrt zur '+rocketName+' um.':phase==='disembark'?'Steige aus dem Fahrzeug.':phase==='walk'?(falcon?'Gehe ausserhalb der Startrampe zum Aufzug. Betritt ihn von rechts.':'Gehe um die Triebwerke herum zum Aufzug im Startturm.'):phase==='lift'?'Schau während der Fahrt zur Raketenspitze hinaus.':phase==='top'?(!modern?'Gehe über den Steg in die Saturn V.':hatchOpen?'Gehe über den Steg in die Rakete.':'Gehe über den Steg. Schau dir die Aussicht an und klicke auf die Einstiegstür.'):phase==='launch'?(starship?(destination==='finale'?'Starship-Start · Reise zu den Galaxien und zum Schwarzen Loch.':'Starship-Start von der Erde · anschliessend Marsmission.'):shuttle?'Space Shuttle · Start zur ISS.':falcon?'Falcon 9 · Start zur Marsmission.':'Artemis-Start (Orion) · Erdorbit.'):'');
  let launchT=0,launchStamp=null;const plume=modern?createLaunchPlume(root,rocket,{starship,shuttle,falcon,mountY}):null;
+ const visuals=installLaunchVisuals(engine,root,{modern,mountY,variant,landscape});
  const launchSound=sls?createArtemisLaunchSound(engine):(starship||shuttle||falcon)?createRecordedRocketStartSound(engine):null;
  engine.surfaceFrame=dt=>{
   if(engine.state!=='playing'){narration?.update(false,false);launchStamp=Number.isFinite(engine.lastFrame)?engine.lastFrame:null;launchSound?.update(launchT,false);return;}
@@ -251,13 +254,14 @@ export function buildSaturnTransfer(engine,onBoard,{loadModels=startModelLoading
    // Observe the pad at ignition and follow the ascent only after T+15 s.
    engine.camera.lookAt(0,mountY+rocketHeight*.46+state.height*.94,0);
    const startSim=Math.max(previous,launchT-2);let sim=startSim;
-   while(sim<launchT-1e-9){const step=Math.min(.05,launchT-sim);sim+=step;plume.update(sim,step,engine.camera);}
+   while(sim<launchT-1e-9){const step=Math.min(.05,launchT-sim);sim+=step;plume.update(sim,step,engine.camera,sim>=launchT-1e-9);}
    if(sim===startSim)plume.update(launchT,0,engine.camera);
+   visuals.update(launchT,state,plume);
    launchSound.update(launchT,true);
    if(state.finished){launchSound.update(launchT,false);phase='boarded';engine.surfaceMovement=null;onBoard();}
   }
  };
- engine.setCleanup(()=>{narration?.dispose();launchSound?.dispose();plume?.dispose();landscape?.dispose();loading.stop();scene.background=old.bg;scene.fog=old.fog;engine.camera.far=old.far;engine.camera.updateProjectionMatrix();engine.ambientLight.intensity=old.a;engine.mainLight.intensity=old.m;engine.fillLight.intensity=old.f;engine.portalParts.forEach(({object})=>object.visible=true);});
+ engine.setCleanup(()=>{narration?.dispose();launchSound?.dispose();plume?.dispose();visuals.dispose();rocketVisualMaterials.dispose();landscape?.dispose();loading.stop();scene.background=old.bg;scene.fog=old.fog;engine.camera.far=old.far;engine.camera.updateProjectionMatrix();engine.ambientLight.intensity=old.a;engine.mainLight.intensity=old.m;engine.fillLight.intensity=old.f;engine.portalParts.forEach(({object})=>object.visible=true);});
  return {get phase(){return phase;},get elapsed(){return elapsed;},get liftHeight(){return liftHeight;},get launchTime(){return launchT;},get launchState(){return launchStateAt(launchT);}};
 }
 

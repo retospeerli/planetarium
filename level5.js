@@ -6,7 +6,10 @@ import {THREE,box,EYE} from './engine.js?v=5.25';
 import {room,V,mat,panel,question} from './astro-room.js?v=1.68';
 import {tableFrame,roundedSlab} from './lab-furniture.js?v=1.27';
 import {startModelLoading} from './model-loader.js?v=1.54';
-import {buildImpactWorld} from './impact-world.js?v=1.92';
+import {buildImpactWorld} from './impact-world.js?v=1.93';
+import {installCinematicRenderer} from './cinematic-render193.js';
+import {makeLocalPMREM} from './procedural-pbr193.js';
+import {installImpactModes} from './impact-visual193.js';
 import {loadOumuamua} from './meshopt-model188.js';
 import {createImpactMission} from './impact-physics.js?v=1.88';
 import {BARRINGER_RELIEF} from './barringer-relief170.js?v=1.70';
@@ -156,8 +159,8 @@ function buildInterior(engine,root){
  const light=new THREE.HemisphereLight(0xfff5e7,0x929c9f,1.24);root.add(light);
  // Independently lit tabletop simulations: broad daylight on Earth, low hard
  // key light on the lunar terrain. Both spotlights stay below the solid roof.
- for(const [x,px,py,pz,intensity,color] of [[-6.35,-11,6.7,3.5,380,0xffedda],[6.35,12.5,3.9,-3.7,340,0xffffff]]){
-  const l=new THREE.SpotLight(color,intensity,22,Math.PI/3,.18,1.55);l.position.set(px,py,pz);l.target.position.set(x,0,0);l.castShadow=true;l.shadow.mapSize.set(2048,2048);l.shadow.normalBias=.007;l.shadow.bias=-.0002;root.add(l,l.target);
+ for(const [x,px,py,pz,intensity,color] of [[-6.35,-11,6.7,3.5,93,0xffedda],[6.35,12.5,3.9,-3.7,78,0xffffff]]){
+  const l=new THREE.SpotLight(color,intensity,22,Math.PI/3,.18,2);l.position.set(px,py,pz);l.target.position.set(x,0,0);l.castShadow=true;l.shadow.mapSize.set(2048,2048);l.shadow.normalBias=.007;l.shadow.bias=-.0002;root.add(l,l.target);
  }
  
  const title=panel(6.2,.55,'METEORITEN UND EINSCHLAGKRATER');title.mesh.position.set(0,3.45,HALF-.12);title.mesh.rotation.y=Math.PI;root.add(title.mesh);
@@ -182,15 +185,16 @@ function buildInterior(engine,root){
 
 }
 export function buildLevel(engine,{loadModels=startModelLoading}={}){
- const {root,restore}=room(engine,DOOR_HALF,65,{halfX:HALFX});buildInterior(engine,root);const restoreReflections=setupMuseumReflections(engine,root);
+ const {root,restore}=room(engine,DOOR_HALF,65,{halfX:HALFX});buildInterior(engine,root);const restoreReflections=setupMuseumReflections(engine,root);const reflection=makeLocalPMREM(engine.renderer,engine.scene.environment);
  const mission=createImpactMission();
- const worlds=['earth','moon'].map((kind,i)=>buildImpactWorld(engine,root,kind,{x:i?6.35:-6.35,z:0,onObserved:k=>mission.mark(k),onWeathered:k=>mission.weather(k)}));
+ const worlds=['earth','moon'].map((kind,i)=>buildImpactWorld(engine,root,kind,{x:i?6.35:-6.35,z:0,reflection:reflection?.texture||null,onObserved:k=>mission.mark(k),onWeathered:k=>mission.weather(k)}));
  for(const [name,x,z,yaw,w] of [['ASTEROIDEN',-HALFX+.12,-2.1,Math.PI/2,4.5],['KOMETEN',HALFX-.12,-6.75,-Math.PI/2,3.75],['METEORITEN UND VERGLEICHSSTÜCKE',0,HALF-.12,Math.PI,6.2]]){
   const heading=panel(w,.44,name);heading.refresh(name,'#233a44','#e9f1f4');heading.mesh.position.set(x,2.78,z);heading.mesh.rotation.y=yaw;root.add(heading.mesh);
  }
  const exhibits=EXHIBITS.map(m=>m.relief?makeTerrainRelief(engine,root,m,openExhibitInfo):makeExhibit(engine,root,m));
  exhibits.push(makeExtinctionExhibit(engine,root));
- const comparison=buildZurichComparison(engine,root,openExhibitInfo),mini=createMiniExplorer(engine,worlds);
+ const comparison=buildZurichComparison(engine,root,openExhibitInfo),mini=createMiniExplorer(engine,worlds),modes=installImpactModes(engine,root,worlds,mini);
+ const hdr=installCinematicRenderer(engine,{threshold:1.05,strength:.22,radius:.37,exposure:.86});
  // All fixed obstacles are known now. Spawn only after furniture registration,
  // never inside the enlarged Zurich table. Late model insertion is guarded below.
  const safeWalk=createSafeWalk(engine,{isMiniature:()=>Boolean(mini.active)});safeWalk.spawn();
@@ -227,7 +231,7 @@ export function buildLevel(engine,{loadModels=startModelLoading}={}){
   const next=loadEntries.filter(e=>!e.started&&(e.meta.preload||Math.hypot(p.x-e.meta.x,p.z-e.meta.z)<6.5)).sort((a,b)=>(a.meta.priority??4)-(b.meta.priority??4)||Math.hypot(p.x-a.meta.x,p.z-a.meta.z)-Math.hypot(p.x-b.meta.x,p.z-b.meta.z))[0];
   if(next){next.started=true;const loading=next.meta.meshopt?loadOumuamua(next):loadModels([next],{concurrency:1,decoderWorkers:1});pending=loading;loading.settled.finally(()=>{if(pending===loading)pending=null;});}
  }
- const previousFrame=engine.surfaceFrame;engine.surfaceFrame=dt=>{previousFrame?.(dt);safeWalk.ensure();if(engine.dialogOpen||engine.state!=='playing')worlds.forEach(w=>w.pauseAudio(true));};
- engine.setUpdate(update);engine.setCleanup(()=>{disposed=true;mini.dispose();pending?.stop();worlds.forEach(w=>w.dispose());exhibits.forEach(e=>e.dispose?.());restoreReflections();restore();});
- return {root,mission,worlds,exhibits,update,comparison,mini,loadEntries,safeWalk};
+ const previousFrame=engine.surfaceFrame;engine.surfaceFrame=dt=>{previousFrame?.(dt);modes.update();hdr.setStrength(worlds.some(w=>w.phase==='impact')?.52:.18);safeWalk.ensure();if(engine.dialogOpen||engine.state!=='playing')worlds.forEach(w=>w.pauseAudio(true));};
+ engine.setUpdate(update);engine.setCleanup(()=>{disposed=true;mini.dispose();modes.dispose();hdr.dispose();pending?.stop();worlds.forEach(w=>w.dispose());exhibits.forEach(e=>e.dispose?.());reflection?.dispose();restoreReflections();restore();});
+ return {root,mission,worlds,exhibits,update,comparison,mini,loadEntries,safeWalk,hdr,modes};
 }
