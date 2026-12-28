@@ -7,7 +7,7 @@ import {room,V,mat,panel,question,button} from './astro-room.js?v=1.68';
 import {tableFrame,roundedSlab} from './lab-furniture.js?v=1.27';
 import {startModelLoading} from './model-loader.js?v=1.54';
 import {buildImpactWorld} from './impact-world.js?v=2.09';
-import {createRosettaSwitch} from './rosetta208.js';
+import {createRosettaSwitch} from './rosetta210.js?v=2.10';
 import {installCinematicRenderer} from './cinematic-render193.js';
 import {makeLocalPMREM} from './procedural-pbr193.js';
 import {installImpactModes} from './impact-light198.js?v=1.98';
@@ -23,7 +23,7 @@ export const INSTRUCTIONS='Untersuche die Meteoriten, Asteroiden und Kometen. Ve
 const HALF=14.4,DOOR_HALF=16.8,HALFX=15,DIR='./assets/models/meteorites/';
 const EXHIBITS=[
  {name:'67P/Churyumov–Gerasimenko',category:'Komet · Kern',file:COMET_FILE,size:2.18,x:13.7,z:-9.0,face:-Math.PI/2,width:3.1,depth:2.15,preload:true,credit:'Bruno · CC BY 4.0',info:'67P ist der Komet, den die Raumsonde Rosetta aus der Nähe untersuchte. Hier siehst du seinen unregelmässigen, zweilappigen Kern. Ein Komet besteht aus Eis, Staub und Gestein. In Sonnennähe entweichen Gase und Staub; so entstehen Koma und Schweife. Das Modell zeigt den festen Kern ohne die weit ausgedehnten Schweife.'},
- {name:'Rosetta · Philae-Landestelle',category:'Komet · Landestelle',file:ROSETTA_FILE,size:2.18,x:13.7,z:-4.5,face:-Math.PI/2,width:3.1,depth:2.15,preload:true,credit:'Steren · CC BY 4.0',info:'Dieses 3D-Modell zeigt den Kometen und die Landestelle der kleinen Raumsonde Philae, die von Rosetta zum Kometen 67P gebracht wurde. Betrachte die zerklüftete Oberfläche und vergleiche sie mit dem Kernmodell auf der gegenüberliegenden Seite. Die Oberflächenstruktur hilft uns, Kometen als reale Himmelskörper zu verstehen. Schalte zwischen dem dunklen, staubigen Kern und der hellen Darstellung in Sonnennähe um. Dort lässt die Sonnenwärme Eis sublimieren: Gas und Staub strömen aus und bilden Schweife, die von der Sonne weg zeigen. Das hier senkrechte Schweifmodell ist schematisch verkürzt.'},
+ {name:'Rosetta · Philae-Landestelle',category:'Komet · Landestelle',file:ROSETTA_FILE,size:2.18,x:13.7,z:-4.5,face:-Math.PI/2,width:3.1,depth:2.15,preload:true,credit:'Steren · CC BY 4.0',info:'Dieses 3D-Modell zeigt den Kometen und die Landestelle der kleinen Raumsonde Philae, die von Rosetta zum Kometen 67P gebracht wurde. Betrachte die zerklüftete Oberfläche und vergleiche sie mit dem Kernmodell auf der gegenüberliegenden Seite. Die Oberflächenstruktur hilft uns, Kometen als reale Himmelskörper zu verstehen. Schalte zwischen dem dunklen, staubigen Kern und der hellen Darstellung in Sonnennähe um. Dort lässt die Sonnenwärme Eis sublimieren: Gas und Staub strömen aus und bilden Schweife, die von der Sonne weg zeigen. Der bläuliche Ionenschweif zeigt gerade von der Sonne weg, der breite Staubschweif ist gekrümmt. Das diagonale 3D-Schweifmodell im Labor ist stark verkürzt.'},
  {name:'Eros (433)',category:'Asteroid',file:DIR+'asteroid-433-eros.glb',size:1.85,x:-13.8,z:-8.5,face:Math.PI/2,width:2.9,depth:2.0,preload:true,credit:'Original-STL · Benutzerupload; zwei Druckhälften rekonstruiert',info:'Eros ist ein länglicher erdnaher Asteroid. Die Raumsonde NEAR Shoemaker umkreiste ihn und landete 2001 auf seiner Oberfläche. Das Modell zeigt seine unregelmässige Form und Krater.'},
  {name:'Vesta (4)',category:'Asteroid',file:DIR+'asteroid-4-vesta.glb',size:1.85,x:-13.8,z:-4.2,face:Math.PI/2,width:2.9,depth:2.0,preload:true,credit:'Original-STL · Benutzerupload',info:'Vesta ist einer der grössten Körper im Hauptasteroidengürtel. Die Raumsonde Dawn untersuchte seine Oberfläche. Ein gewaltiger Einschlag am Südpol erzeugte das Rheasilvia-Becken.'},
  {name:'1I/ʻOumuamua',category:'Interstellarer Himmelskörper',file:DIR+'oumuamua188.glb',size:1.9,x:-13.8,z:4.7,face:Math.PI/2,width:2.9,depth:2.0,preload:true,meshopt:true,credit:'fundacionastromania · CC BY 4.0',info:'ʻOumuamua wurde 2017 entdeckt. Sein Flugweg zeigte, dass er von ausserhalb des Sonnensystems kam. Die tatsächliche Form und Grösse sind nicht genau bekannt. Die längliche Form hier ist eine künstlerische Rekonstruktion; die reale Oberfläche wurde nie fotografiert.'},
@@ -92,6 +92,13 @@ function makeExhibit(engine,root,meta){
  const light=new THREE.SpotLight(0xfff7e7,16,5.7,.67,.35,1.8);light.position.set(0,3.35,1.22);light.target.position.set(0,1.05,-.16);group.add(light,light.target);
 
  const rosetta=meta.file===ROSETTA_FILE&&meta.name.startsWith('Rosetta')?createRosettaSwitch(engine,group,pivot,w,d,h):null;
+ if(rosetta){
+  // Keep the name and existing rotation button but free the tabletop's
+  // entire front edge for the new flush mode console.
+  label.mesh.rotation.x=0;label.mesh.position.set(0,h-.17,d/2+.014);
+  labelBack.rotation.x=Math.PI/2;labelBack.position.set(0,h-.17,d/2+.004);
+  key.position.set(w/2-.14,h,d/2-.48);
+ }
  const ex={rosetta,meta:{...meta,fit:'horizontal',lifeSize:true,groundModel:true},pivot,group,key,label:label.mesh,stageRadius:r,started:false,loaded:false,rotating:false,status:{refresh(message,error){if(error)label.refresh([meta.category,meta.name,'Originalmodell fehlt'],'#eee8db','#382c29');else label.refresh([meta.category,meta.name],'#e7e2d5','#20313a');}},onModelLoaded(gltf){
   // A rotating rectangular GLB must also fit diagonally. The actual bound,
   // not the filename or a fixed guessed scale, determines safe clearance.
@@ -205,6 +212,8 @@ export function buildLevel(engine,{loadModels=startModelLoading}={}){
   };
  }
  const comparison=buildZurichComparison(engine,root,openExhibitInfo),mini=createMiniExplorer(engine,worlds),modes=installImpactModes(engine,root,worlds,mini);
+ const comet=exhibits.find(e=>e.rosetta)?.rosetta;
+ comet?.setAvailability(()=>!modes.mode&&!mini.active&&!worlds.some(w=>w.busy));
  const hdr=installCinematicRenderer(engine,{threshold:1.05,strength:.8,radius:.32,exposure:.80});
  // A tiny, render-only jolt on crossing the air shock. Never modify yaw,
  // pitch, movement, collision or the player's saved camera orientation.
@@ -212,7 +221,10 @@ export function buildLevel(engine,{loadModels=startModelLoading}={}){
  let previousRender=null,shakeRender=null,shakeDisposed=false;
  hdr.ready.then(()=>{if(shakeDisposed)return;previousRender=renderer.render;shakeRender=function(scene,view,...args){
   const jolt=scene===engine.scene&&view===camera&&!renderer.getRenderTarget()&&engine.state==='playing'&&!engine.dialogOpen?worlds[0].cameraShake():null;
-  if(!jolt)return previousRender.call(renderer,scene,view,...args);
+  if(!jolt){
+   const draw=()=>previousRender.call(renderer,scene,view,...args);
+   return comet?.sun&&scene===engine.scene&&view===camera&&!renderer.getRenderTarget()?comet.renderWithLighting(draw):draw();
+  }
   baseQ.copy(camera.quaternion);joltQ.setFromEuler(joltEuler.set(jolt.pitch,0,jolt.roll));camera.quaternion.multiply(joltQ);camera.updateMatrixWorld(true);
   try{return previousRender.call(renderer,scene,view,...args);}finally{camera.quaternion.copy(baseQ);camera.updateMatrixWorld(true);}
  };renderer.render=shakeRender;});
@@ -257,7 +269,7 @@ export function buildLevel(engine,{loadModels=startModelLoading}={}){
   const next=loadEntries.filter(e=>!e.started&&(e.meta.preload||Math.hypot(p.x-e.meta.x,p.z-e.meta.z)<6.5)).sort((a,b)=>(a.meta.priority??4)-(b.meta.priority??4)||Math.hypot(p.x-a.meta.x,p.z-a.meta.z)-Math.hypot(p.x-b.meta.x,p.z-b.meta.z))[0];
   if(next){next.started=true;const loading=next.meta.meshopt?loadOumuamua(next):loadModels([next],{concurrency:1,decoderWorkers:1});pending=loading;loading.settled.finally(()=>{if(pending===loading)pending=null;});}
  }
- let wasDark=null;const previousFrame=engine.surfaceFrame;engine.surfaceFrame=dt=>{previousFrame?.(dt);modes.update();const dark=!!modes.mode;if(dark!==wasDark){wasDark=dark;for(const w of worlds)w.setRoomDark(dark);}hdr.setStrength(.8);worlds[0].captureRefraction();safeWalk.ensure();if(engine.dialogOpen||engine.state!=='playing'){lastUpdate=performance.now();worlds.forEach(w=>w.pauseAudio(true));}};
+ let wasDark=null;const previousFrame=engine.surfaceFrame;engine.surfaceFrame=dt=>{previousFrame?.(dt);modes.update();comet?.prepareFrame();const dark=!!modes.mode;if(dark!==wasDark){wasDark=dark;for(const w of worlds)w.setRoomDark(dark);}hdr.setStrength(.8);worlds[0].captureRefraction();safeWalk.ensure();if(engine.dialogOpen||engine.state!=='playing'){lastUpdate=performance.now();worlds.forEach(w=>w.pauseAudio(true));}};
  engine.setUpdate(update);engine.setCleanup(()=>{disposed=true;comparison.dispose();mini.dispose();modes.dispose();releaseShake();hdr.dispose();pending?.stop();worlds.forEach(w=>w.dispose());exhibits.forEach(e=>e.dispose?.());reflection?.dispose();restoreReflections();restore();});
  return {root,mission,worlds,exhibits,update,comparison,mini,loadEntries,safeWalk,hdr,modes};
 }
