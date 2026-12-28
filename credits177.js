@@ -1,6 +1,11 @@
 // Original model credits extracted from project metadata; missing author names explicitly marked.
 export const MODEL_CREDITS=[
- {"title":"Linné-Krater · Relief","by":"Benutzerupload; Urheber und Lizenz im STL nicht ausgewiesen","source":"","license":"","modifications":"STL in GLB umgewandelt, sämtliche 949’998 ursprünglichen Dreiecke erhalten, Normalen und dezente Regolith-Vertexfarben ergänzt. Original-Höhenprofil zusätzlich für den animierten Mond-Einschlag abgetastet."},
+ {"title": "Tissint Meteorite (NHMW-MIN-N9388)", "by": "Natural History Museum Vienna (https://sketchfab.com/NHMWien)", "source": "https://sketchfab.com/3d-models/tissint-meteorite-nhmw-min-n9388-04ad9308732447a692da086150fd83dd", "license": "CC-BY-NC-4.0 (http://creativecommons.org/licenses/by-nc/4.0/)", "modifications": "Original-GLB unverändert; Ausstellungsgrösse und Position angepasst."},
+ {"title": "MET02 Meteor", "by": "Hodisfut (https://sketchfab.com/Hodisfut)", "source": "https://sketchfab.com/3d-models/met02-meteor-08ebcae74ce445348fda1acd37de682d", "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)", "modifications": "Original-GLB unverändert; Ausstellungsgrösse, Position und matte graue Darstellung angepasst."},
+ {"title": "Rock scan", "by": "laboratorija (https://sketchfab.com/laboratorija)", "source": "https://sketchfab.com/3d-models/rock-scan-d57fc168dfcb4a19b7bff3fe70c21bc9", "license": "CC-BY-NC-SA-4.0 (http://creativecommons.org/licenses/by-nc-sa/4.0/)", "modifications": "Original-GLB unverändert; Ausstellungsgrösse und Position angepasst."},
+ {"title": "Linné-Krater · echte LROC-NAC-Aufnahme", "by": "NASA/GSFC/Arizona State University", "source": "https://data.lroc.im-ldi.com/lroc/view_rdr/NAC_ROI_LINNECTRHIA", "license": "Courtesy: NASA/GSFC/ASU", "modifications": "Ausschnitt aus dem hochstehenden Sonnenmosaik, auf vorhandenes STL-Relief angepasst. Lokale Farbigkeit aus der vorhandenen LROC-Mondkarte."},
+
+ {"title":"Linné-Krater · Relief","by":"Benutzerupload; Urheber und Lizenz im STL nicht ausgewiesen","source":"","license":"","modifications":"STL in GLB umgewandelt, sämtliche 949’998 ursprünglichen Dreiecke erhalten, Normalen erhalten; Reliefoberfläche mit tatsächlichem LROC-Fotomosaik texturiert. Original-Höhenprofil zusätzlich für den animierten Mond-Einschlag abgetastet."},
  {"title":"Zürich · Relief und SWISSIMAGE","by":"Reto Speerli · © swisstopo (SWISSIMAGE)","source":"https://www.swisstopo.admin.ch/de/orthobilder-swissimage","license":"Offene Geobasisdaten swisstopo","modifications":"Original-STL (725’118 Dreiecke) ohne Geometrieverlust in GLB umgewandelt; LV95-Orthofoto 4096 × 4096 Pixel passgenau aufgebracht."},
  {"title":"Tyrannosaurus rex – AMNH quick scan","by":"Thomas Flynn","source":"https://sketchfab.com/3d-models/tyrannosaurus-rex-amnh-quick-scan-135a235bd3d743fbad55ab0919df23db","license":"CC BY-NC 4.0","modifications":"Originaldatei unverändert; Ausstellungsgrösse und Position angepasst."},
  {"title":"1I/ʻOumuamua","by":"fundacionastromania","source":"https://sketchfab.com/3d-models/1ioumuamua-9ab51f3a0f0b4ea09448880398d2fd96","license":"CC BY 4.0","modifications":"Alle Dreiecke und Vertexattribute erhalten; Original-JPEG erhalten; Meshopt-Kompression, Material auf Standard-PBR abgebildet."},
@@ -12,7 +17,6 @@ export const MODEL_CREDITS=[
  {"title":"67P/Churyumov–Gerasimenko","by":"Bruno (Tortillon)","source":"https://sketchfab.com/3d-models/67pchuryumovgerasimenko-593cdd9d19c44c93ac774c13392969b9","license":"CC BY 4.0","modifications":"Original-GLB unverändert; ausgerichtet und skaliert in Level 1 und 5. In Level 1 mit eigens berechnetem Staub- und Ionenschweif."},
  {"title":"ESA Rosetta: Comet and Philae’s landing site","by":"Steren","source":"https://sketchfab.com/3d-models/esa-rosetta-comet-and-philaes-landing-site-464c6be099f046bc9716a587c06a81b6","license":"CC BY 4.0","modifications":"Original-GLB unverändert; skaliert und positioniert."},
 
- {"title":"Black hole · galaktischer Orientierungspunkt","by":"Clockman (1266shin)","source":"https://sketchfab.com/3d-models/black-hole-e3399a5b2c6e4545bb229daa72e8b549","license":"CC BY 4.0","modifications":"Original-GLB unverändert; im Spiel verkleinert, ausgerichtet und platziert."},
  {"title":"Asteroid 433 Eros · STL","by":"Benutzerupload; Urheber nicht angegeben","source":"","license":"","modifications":"Druckhälften geometrisch ausgerichtet, zusammengefügt und als geschlossenes GLB exportiert."},
  {"title":"Asteroid 101955 Bennu · STL","by":"Vorhandene Projektdatei; Urheber nicht angegeben","source":"","license":"","modifications":"Original-STL in Level 1 unverändert geladen, skaliert und ausgerichtet."},
  {"title":"Asteroid 4 Vesta · STL","by":"Benutzerupload; Urheber nicht angegeben","source":"","license":""},
@@ -59,12 +63,6 @@ export const MODEL_CREDITS=[
   "by": "Natural History Museum Vienna (https://sketchfab.com/NHMWien)",
   "license": "CC-BY-NC-4.0 (http://creativecommons.org/licenses/by-nc/4.0/)",
   "source": "https://sketchfab.com/3d-models/hraschina-meteorite-nhmw-min-a2-52bbf1933af444d4adb2478d1bfafe0f"
- },
- {
-  "title": "Juncal meteorite",
-  "by": "Sara Carena (https://sketchfab.com/saracarena1)",
-  "license": "CC-BY-NC-4.0 (http://creativecommons.org/licenses/by-nc/4.0/)",
-  "source": "https://sketchfab.com/3d-models/juncal-meteorite-373c911153164c148aeaa0e1ce027d95"
  },
  {
   "title": "JWST (james webb space telescope)",

@@ -4,15 +4,29 @@ import {mat,panel,V} from './astro-room.js?v=1.68';
 export function makeTerrainRelief(engine,root,meta,openInfo){
  const group=new THREE.Group();group.name=meta.name+' · eigenständiger Geländekörper';group.position.set(meta.x,0,meta.z);root.add(group);
  const pivot=new THREE.Group();group.add(pivot);
- const material=mat(meta.name.includes('Barringer')?0x746655:0x565858,{roughness:.96});
+ const isLinne=meta.name==='Linné · Mond';
+ const material=mat(meta.name.includes('Barringer')?0x746655:isLinne?0x4b4a47:0x565858,{roughness:.96});
+ let lunarPhoto=null;
  const base=meta.round?new THREE.Mesh(new THREE.CylinderGeometry(meta.size/2,meta.size/2,.85,128),material):box(meta.size,.85,meta.size,material,0,.425,0);base.position.y=.425;group.add(base);
  const label=panel(1.65,.27,meta.name);label.refresh([meta.name,'Relief wird geladen …'],'#eeeae0','#20313a');label.mesh.position.set(0,.56,meta.size/2+.012);group.add(label.mesh);
- const light=new THREE.SpotLight(0xfff6e7,155,10,.75,.29,1.55);light.position.set(-1.35,5.2,2.9);light.target.position.set(0,.8,0);group.add(light,light.target);
+ const light=new THREE.SpotLight(isLinne?0xfffdf9:0xfff6e7,isLinne?72:155,10,.75,.29,1.55);light.position.set(-1.35,5.2,2.9);light.target.position.set(0,.8,0);group.add(light,light.target);
  const obstacle=new THREE.Box3(V(meta.x-meta.size/2,0,meta.z-meta.size/2),V(meta.x+meta.size/2,1.15,meta.z+meta.size/2));engine.furniture.push(obstacle);
  const show=()=>openInfo(engine,meta,ex.loaded);
  engine.register(base,{solid:false,interactive:true,hoverHint:meta.name+' · Informationen',onClick:show,interactionReach:4});
  engine.register(label.mesh,{solid:false,interactive:true,hoverHint:meta.name+' · Informationen',onClick:show,interactionReach:4});
- const ex={meta:{...meta,fit:'horizontal',lifeSize:true,groundModel:true},group,pivot,label:label.mesh,started:false,loaded:false,status:{refresh(msg,error){if(error)label.refresh([meta.name,'Modell nicht verfügbar'],'#eee8db','#56332b');else label.refresh([meta.category,meta.name],'#eeeae0','#20313a');}},update(){},onModelLoaded(gltf){
+ const ex={meta:{...meta,fit:'horizontal',lifeSize:true,groundModel:true},group,pivot,label:label.mesh,started:false,loaded:false,status:{refresh(msg,error){if(error)label.refresh([meta.name,'Modell nicht verfügbar'],'#eee8db','#56332b');else label.refresh([meta.category,meta.name],'#eeeae0','#20313a');}},update(){},dispose(){lunarPhoto?.dispose();},onModelLoaded(gltf){
+  if(isLinne){
+   // Preserve all survey geometry. A registered, real NAC image is projected
+   // vertically onto the STL's native horizontal coordinates ([-.5,.5]).
+   lunarPhoto=new THREE.TextureLoader().load('./assets/models/meteorites/linne-lroc191.webp');
+   lunarPhoto.colorSpace=THREE.SRGBColorSpace;
+   lunarPhoto.anisotropy=Math.min(8,engine.renderer?.capabilities?.getMaxAnisotropy?.()||4);
+   gltf.scene.traverse(o=>{if(!o.isMesh)return;const a=o.geometry.attributes.position,uv=new Float32Array(a.count*2);
+    for(let i=0;i<a.count;i++){uv[i*2]=a.getX(i)+.5;uv[i*2+1]=.5-a.getZ(i);}
+    o.geometry.setAttribute('uv',new THREE.BufferAttribute(uv,2));
+    o.material=new THREE.MeshStandardMaterial({map:lunarPhoto,color:0x626262,vertexColors:false,roughness:.98,metalness:0,envMapIntensity:.28});
+   });
+  }
   const b=ex.modelBounds.getSize(V()),k=ex.modelScale,w=b.x*k,d=b.z*k,h=b.y*k;
   // If a terrain relief already has a bottom and sides, extend only its own perimeter to the floor.
   const y=Math.max(.035,1.03-h);pivot.position.y=y;

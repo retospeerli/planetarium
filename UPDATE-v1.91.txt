@@ -1,0 +1,32 @@
+ASTRONOMIE ESCAPE ROOM – Update v1.91
+
+Voraussetzung: Repository-Stand v1.90. ZIP in der bestehenden Repository-Wurzel
+entpacken; vorhandene Versionen der enthaltenen Dateien ersetzen. Alle nicht
+enthaltenen Dateien unverändert belassen. Das ausgeschiedene Modell
+assets/models/meteorites/juncal_meteorite.glb kann im Repository gelöscht werden;
+Level 5 lädt es nicht mehr. Kein Löschvorgang wird durch das ZIP ausgeführt.
+
+Level 5:
+- Wirkliche LROC-NAC-Aufnahme von Linné (Produkt NAC_ROI_LINNECTRHIA_E279N0118,
+  1,1 m/Pixel); 2560 × 2560 Pixel grosse, an den Kraterrand geometrisch
+  angepasste Textur. Original-STL/GLB-Geometrie unverändert. Die NAC-Aufnahme
+  misst Helligkeit, nicht RGB-Farbe. Dezente natürliche Tönung aus der
+  vorhandenen LROC-Mondkarte am Ort von Linné, kein Falschfarben-Höhenbild.
+  Quelle: NASA/GSFC/Arizona State University:
+  https://data.lroc.im-ldi.com/lroc/view_rdr/NAC_ROI_LINNECTRHIA
+- Chicxulub 1,35 m abgesenkt (Unterkante neu 1,55 m), Bennu über Adliswil,
+  1I/ʻOumuamua am südlichen Kartenrand Richtung Thalwil (Ortszentrum liegt
+  südlich des tatsächlichen Reliefausschnitts). Unveränderte Objektmassstäbe.
+- Senkrechte, verstärkte Schatten ausschliesslich auf dem Zürich-Orthofoto.
+  Bisheriger Schalter für Chicxulub-Schatten bleibt erhalten.
+- Die neuen Original-GLB-Dateien Tissint, MET02 Meteor und Rock scan sind
+  unverändert. Das weisse MET02 erhält im Spiel lediglich eine matte graue
+  Materialfarbe. Die beiden nicht als Fundstücke belegten Modelle werden als
+  Anschauungs- beziehungsweise Vergleichsobjekt beschriftet.
+- Gruppierung: Asteroiden westlich, Kometen östlich, Meteoriten und
+  Vergleichsstücke südlich. ʻOumuamua bei den Kleinkörpern als interstellar
+  beschriftet. T. rex auf Wandregal (Skelettmitte 1,68 m über Boden).
+- V1.90-Schutz gegen Einschliessen des Spielers und die Einschlagversuche
+  bleiben unangetastet.
+- Nur Quellenangaben im Abspann ergänzt; dessen Animation und alle anderen
+  Spiellevels unverändert. Alle neuen Einzeldateien unter 25 MB.
