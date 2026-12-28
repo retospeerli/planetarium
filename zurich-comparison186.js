@@ -25,40 +25,46 @@ export function buildZurichComparison(engine,root,openInfo){
  group.add(tableFrame(width,depth,H,{topMaterial:mat(0xc7c6bf,{roughness:.74}),frameMaterial:mat(0x515c61,{metalness:.6,roughness:.4}),thickness:.075}));
  engine.furniture.push(new THREE.Box3(V(-width/2,0,MAP_Z-depth/2),V(width/2,H,MAP_Z+depth/2)));
  const mapMeta={name:'Zürich',category:'Massstabsmodell · Erde',file:DIR+'zurich-stl188.glb',x:0,z:MAP_Z,worldScale:W/STL_WIDTH,preload:true,priority:0,credit:'Relief: Reto Speerli · Luftbild: © swisstopo (SWISSIMAGE)',info:'Das Relief zeigt Zürich und Umgebung. Alle vier Himmelskörper haben denselben horizontalen Massstab 1 : '+Math.round(1/SCALE).toLocaleString('de-CH')+'. Es sind Grössenvergleiche, keine Vorhersagen eines Einschlags.',facts:{material:'Original-STL mit entzerrtem SWISSIMAGE-Orthofoto',origin:'Zürich, Schweiz',size:'16,7 × 16,7 km; Massstab 1 : '+Math.round(1/SCALE),mass:'Nicht anwendbar',event:'Chicxulub schwebt nahe über Zürich, Bennu über Adliswil und ʻOumuamua am Südrand Richtung Thalwil. Das Höhenmodell und das Bild liegen in derselben Schweizer Landeskoordinate LV95.'}};
- // Actual vertical sunlight, not baked-on shadow. Freeze the shadow map
- // once all stationary models load, and refresh on every asset insertion.
- const sun=new THREE.DirectionalLight(0xfff7e5,3.0);sun.name='Senkrechtes Vergleichslicht';sun.position.set(CITY_X,7.25,CITY_Z);sun.target.position.set(CITY_X,.1,CITY_Z);sun.castShadow=true;
- Object.assign(sun.shadow.camera,{left:-3.55,right:3.55,top:3.7,bottom:-3.7,near:.1,far:8});sun.shadow.camera.updateProjectionMatrix();
- sun.shadow.camera.up.set(0,0,-1);sun.shadow.mapSize.set(4096,4096);sun.shadow.bias=-.000015;sun.shadow.normalBias=.0006;sun.shadow.intensity=1;sun.shadow.autoUpdate=false;sun.shadow.needsUpdate=true;group.add(sun,sun.target);
+ // One physical, downward pointing spotlight. No changing model scale or
+ // position when a nameplate is pressed. Only its chosen body casts a shadow.
+ const sun=new THREE.SpotLight(0xfff9ef,1,12,.35,.13,2);sun.name='Zürich · wählbares senkrechtes Spotlight';sun.castShadow=true;
+ sun.shadow.camera.up.set(0,0,-1);sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.000012;sun.shadow.normalBias=.00012;sun.shadow.intensity=1;sun.shadow.autoUpdate=false;sun.shadow.needsUpdate=true;group.add(sun,sun.target);
  const refreshShadow=()=>{sun.shadow.needsUpdate=true;};
- const entries=[];
- const makeLabel=(meta,x,z,w,ex)=>{const label=panel(w,.25,meta.name);label.refresh([meta.name,meta.meters?((meta.meters>=1000?meta.meters/1000+' km':meta.meters+' m')):'Grössenvergleich  ·  1 : '+Math.round(1/SCALE)],'#f2efe6','#182d36');label.mesh.rotation.x=-Math.PI/2;label.mesh.position.set(x,H+.013,z);group.add(label.mesh);
-  engine.register(label.mesh,{solid:false,interactive:true,hoverHint:meta.name+' · Informationen',onClick:()=>openInfo(engine,meta,ex.loaded),interactionReach:7});return label;};
+ const entries=[];let selected=0;
+ const makeLabel=(meta,x,z,w,ex,index=null)=>{const label=panel(w,.25,meta.name);label.mesh.rotation.x=-Math.PI/2;label.mesh.position.set(x,H+.013,z);group.add(label.mesh);
+  const size=meta.meters?(meta.meters>=1000?meta.meters/1000+' km':meta.meters+' m'):'Grössenvergleich  ·  1 : '+Math.round(1/SCALE);
+  const refresh=()=>label.refresh([meta.name,size],index!==null&&selected===index?'#24566e':'#f2efe6',index!==null&&selected===index?'#ffffff':'#182d36');
+  refresh();label.refreshSelection=refresh;
+  engine.register(label.mesh,{solid:false,interactive:true,hoverHint:meta.name+(index===null?' · Informationen':' · Spotlight einschalten'),onClick:()=>index===null?openInfo(engine,meta,ex.loaded):select(index),interactionReach:7});return label;};
  const pivot=new THREE.Group();pivot.name='Zürich · georeferenziertes Modell';pivot.position.y=H;group.add(pivot);
  const map={meta:mapMeta,pivot,group,started:false,loaded:false,status:{refresh(msg,error){if(error)label.refresh(['Zürich','Originalrelief fehlt'],'#eee8db','#56332b');}},onModelLoaded(gltf){
   // Shadow receiving geometry is the genuine topographic surface.
   gltf.scene.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=true;o.raycast=()=>{};
-   // The real vertical shadow map modulates the orthophoto itself, not the rest
-   // of the museum. This preserves clear dark silhouettes despite room fill lights.
-   for(const m of Array.isArray(o.material)?o.material:[o.material])if(m?.map&&m.isMeshStandardMaterial&&!m.userData.zurichShadow191){
-    m.userData.zurichShadow191=true;
-    const original=m.onBeforeCompile;m.onBeforeCompile=shader=>{original?.call(m,shader);
-     shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
-#if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
- DirectionalLightShadow reliefSun=directionalLightShadows[0];
- float reliefShadow=getShadow(directionalShadowMap[0],reliefSun.shadowMapSize,reliefSun.shadowIntensity,reliefSun.shadowBias,reliefSun.shadowRadius,vDirectionalShadowCoord[0]);
- outgoingLight *= mix(0.25,1.0,reliefShadow);
+   // Directly sample the selected spotlight's shadow map. This remains
+   // correct even when the room's other shadow-casting lights change order.
+   for(const m of Array.isArray(o.material)?o.material:[o.material])if(m?.map&&m.isMeshStandardMaterial&&!m.userData.zurichShadow195){
+    m.userData.zurichShadow195=true;const uniforms={comparisonShadow:{value:null},comparisonMatrix:{value:sun.shadow.matrix},comparisonMapSize:{value:sun.shadow.mapSize},comparisonEnabled:{value:0}};
+    const prior=m.onBeforeCompile;m.onBeforeCompile=shader=>{prior?.call(m,shader);Object.assign(shader.uniforms,uniforms);
+     shader.vertexShader='uniform mat4 comparisonMatrix; varying vec4 comparisonCoord;\n'+shader.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\ncomparisonCoord=comparisonMatrix*modelMatrix*vec4(transformed,1.);');
+     shader.fragmentShader='uniform sampler2D comparisonShadow;uniform vec2 comparisonMapSize;uniform float comparisonEnabled;varying vec4 comparisonCoord;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+#if defined(USE_SHADOWMAP)
+ if(comparisonEnabled>.5){
+  float shadow=getShadow(comparisonShadow,comparisonMapSize,1.0,-.000015,1.0,comparisonCoord);
+  outgoingLight *= mix(.18,1.,shadow);
+ }
 #endif
 #include <opaque_fragment>`);
-    };m.customProgramCacheKey=()=> 'zurich-shadow191';m.needsUpdate=true;
+    };m.customProgramCacheKey=()=> 'zurich-shadow195';m.needsUpdate=true;
+    const beforeRender=o.onBeforeRender;o.onBeforeRender=function(...args){beforeRender?.apply(this,args);uniforms.comparisonShadow.value=sun.shadow.map?.texture||null;uniforms.comparisonEnabled.value=sun.visible&&sun.shadow.map?1:0;};
    }
+
   }});
   const pick=new THREE.Mesh(new THREE.BoxGeometry(W,.20,D),new THREE.MeshBasicMaterial({visible:false}));pick.position.y=.095;pivot.add(pick);engine.register(pick,{solid:false,interactive:true,hoverHint:'Zürich · Massstab und Relief',onClick:()=>openInfo(engine,mapMeta,true),interactionReach:7});
   refreshShadow();
  }};
  const label=makeLabel(mapMeta,-1.22,-depth/2+.17,2.8,map);entries.push(map);
  const spots=[[-2.14,depth/2-.16,1.24],[-.75,depth/2-.16,1.34],[.62,depth/2-.16,1.31],[2.05,depth/2-.16,1.36]];
- let giant=null,showGiantShadow=true;
+ const bodies=[];
  for(const [i,original] of COMPARISONS.entries()){
   const meta={...original,x:original.x,z:MAP_Z+original.z,size:original.meters*SCALE,lifeSize:true,fit:'horizontal',groundModel:true,preload:true,priority:i===0?1:3};
   const pivot=new THREE.Group();pivot.name=meta.name+' · gleicher Massstab';pivot.position.set(original.x,original.y,original.z);group.add(pivot);
@@ -67,20 +73,26 @@ export function buildZurichComparison(engine,root,openInfo){
    // the source orientation was different. Never enlarge small comparison objects.
    const b=ex.modelBounds.getSize(V()),k=Math.max(b.x,b.y,b.z)*ex.modelScale,fix=meta.size/k;
    ex.modelHolder.scale.multiplyScalar(fix);ex.modelHolder.position.multiplyScalar(fix);ex.modelScale*=fix;
-   gltf.scene.traverse(o=>{if(o.isMesh){o.castShadow=meta.name!=='Chicxulub'||showGiantShadow;o.receiveShadow=true;o.raycast=()=>{};}});
-   if(meta.name==='Chicxulub')giant=gltf.scene;
+   gltf.scene.traverse(o=>{if(o.isMesh){o.castShadow=selected===i;o.receiveShadow=true;o.raycast=()=>{};}});
+   ex.model=gltf.scene;
    const s=b.multiplyScalar(ex.modelScale);
    const pick=new THREE.Mesh(new THREE.BoxGeometry(s.x,s.y,s.z),new THREE.MeshBasicMaterial({visible:false}));pick.position.y=s.y/2;pivot.add(pick);
    engine.register(pick,{solid:false,interactive:true,hoverHint:meta.name+' · Informationen',onClick:()=>openInfo(engine,meta,true),interactionReach:9});
-   refreshShadow();
+   select(selected);
   }};
-  const [x,z,w]=spots[i],l=makeLabel(meta,x,z,w,ex);entries.push(ex);
+  const [x,z,w]=spots[i],l=makeLabel(meta,x,z,w,ex,i);bodies.push({ex,label:l,pivot,meta,original});entries.push(ex);
  }
- // Chicxulub would physically hide the tiny shadows directly under it.
- // Switch off only its shadow for a second comparison, preserving all scales.
- const key=panel(2.0,.25,'Schatten: alle');key.refresh('Schatten: alle','#e7f3f4','#20313a');key.mesh.rotation.x=-Math.PI/2;key.mesh.position.set(1.62,H+.014,-depth/2+.17);group.add(key.mesh);
- engine.register(key.mesh,{solid:false,interactive:true,hoverHint:'Chicxulub-Schatten ein-/ausblenden',interactionReach:7,onClick:()=>{
-  showGiantShadow=!showGiantShadow;giant?.traverse(o=>{if(o.isMesh)o.castShadow=showGiantShadow;});key.refresh(showGiantShadow?'Schatten: alle':'Schatten: kleine Körper','#e7f3f4','#20313a');refreshShadow();
- }});
- return {group,entries,sun,map,scale:SCALE};
+ function select(i){
+  if(!bodies[i])return;selected=i;
+  for(const [j,b] of bodies.entries()){b.label.refreshSelection();b.ex.model?.traverse(o=>{if(o.isMesh)o.castShadow=j===i;});}
+  const b=bodies[i],s=b.meta.size,base=b.original.y,top=base+s;
+  const distance=Math.max(.42,s*.90);
+  sun.position.set(b.original.x,top+distance,b.original.z);
+  sun.target.position.set(b.original.x,H-.06,b.original.z);
+  sun.angle=Math.min(.65,Math.atan2(s*.70+.028,distance+s*.34));sun.penumbra=.12;
+  sun.distance=top+distance+1.1;sun.intensity=5.0*(distance+s*.42)**2;
+  sun.shadow.camera.near=Math.max(.006,distance*.12);sun.shadow.camera.far=sun.distance;sun.shadow.camera.updateProjectionMatrix();refreshShadow();
+ }
+ select(0);
+ return {group,entries,sun,map,scale:SCALE,select,get selected(){return selected;}};
 }

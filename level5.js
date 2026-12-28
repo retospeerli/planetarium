@@ -3,18 +3,18 @@ import {COMET_FILE,ROSETTA_FILE} from './comet-exhibit183.js';
 import {HRASCHINA_FILE} from './asteroid-model182.js';
 // Level 5: Meteorites and impact geology. Old Mars level is now Level 6.
 import {THREE,box,EYE} from './engine.js?v=5.25';
-import {room,V,mat,panel,question} from './astro-room.js?v=1.68';
+import {room,V,mat,panel,question,button} from './astro-room.js?v=1.68';
 import {tableFrame,roundedSlab} from './lab-furniture.js?v=1.27';
 import {startModelLoading} from './model-loader.js?v=1.54';
-import {buildImpactWorld} from './impact-world.js?v=1.93';
+import {buildImpactWorld} from './impact-world.js?v=1.95';
 import {installCinematicRenderer} from './cinematic-render193.js';
 import {makeLocalPMREM} from './procedural-pbr193.js';
-import {installImpactModes} from './impact-visual193.js';
+import {installImpactModes} from './impact-light195.js';
 import {loadOumuamua} from './meshopt-model188.js';
 import {createImpactMission} from './impact-physics.js?v=1.88';
 import {BARRINGER_RELIEF} from './barringer-relief170.js?v=1.70';
-import {makeTerrainRelief} from './level5-reliefs186.js?v=1.91';
-import {buildZurichComparison} from './zurich-comparison186.js?v=1.91';
+import {makeTerrainRelief} from './level5-reliefs186.js?v=1.95';
+import {buildZurichComparison} from './zurich-comparison186.js?v=1.95';
 import {createMiniExplorer} from './mini-explorer186.js?v=1.88';
 import {FACTS} from './level5-facts186.js?v=1.91';
 export const PLACEHOLDER=false;
@@ -26,7 +26,7 @@ const EXHIBITS=[
  {name:'Eros (433)',category:'Asteroid',file:DIR+'asteroid-433-eros.glb',size:1.85,x:-13.8,z:-8.5,face:Math.PI/2,width:2.9,depth:2.0,preload:true,credit:'Original-STL · Benutzerupload; zwei Druckhälften rekonstruiert',info:'Eros ist ein länglicher erdnaher Asteroid. Die Raumsonde NEAR Shoemaker umkreiste ihn und landete 2001 auf seiner Oberfläche. Das Modell zeigt seine unregelmässige Form und Krater.'},
  {name:'Vesta (4)',category:'Asteroid',file:DIR+'asteroid-4-vesta.glb',size:1.85,x:-13.8,z:-4.2,face:Math.PI/2,width:2.9,depth:2.0,preload:true,credit:'Original-STL · Benutzerupload',info:'Vesta ist einer der grössten Körper im Hauptasteroidengürtel. Die Raumsonde Dawn untersuchte seine Oberfläche. Ein gewaltiger Einschlag am Südpol erzeugte das Rheasilvia-Becken.'},
  {name:'1I/ʻOumuamua',category:'Interstellarer Himmelskörper',file:DIR+'oumuamua188.glb',size:1.9,x:-13.8,z:4.7,face:Math.PI/2,width:2.9,depth:2.0,preload:true,meshopt:true,credit:'fundacionastromania · CC BY 4.0',info:'ʻOumuamua wurde 2017 entdeckt. Sein Flugweg zeigte, dass er von ausserhalb des Sonnensystems kam. Die tatsächliche Form und Grösse sind nicht genau bekannt. Die längliche Form hier ist eine künstlerische Rekonstruktion; die reale Oberfläche wurde nie fotografiert.'},
- {name:'Barringer-Krater',category:'Einschlagkrater · Erde',file:DIR+'barringer_meteorite_crater.glb',size:BARRINGER_RELIEF.diameter,x:BARRINGER_RELIEF.x,z:BARRINGER_RELIEF.z,relief:true,round:true,rotateY:-Math.atan2(.711,.703),face:0,preload:true,credit:'origalde · CC BY 4.0',info:'Der Barringer-Krater in Arizona entstand vor rund 50’000 Jahren durch den Einschlag eines Eisenmeteoriten. Der Durchmesser beträgt etwa 1,2 km. Die trockene Umgebung hat den Krater gut erhalten; dennoch verändern Verwitterung und Erosion das Gelände.'},
+ {name:'Barringer-Krater',category:'Einschlagkrater · Erde',file:DIR+'barringer_meteorite_crater.glb',size:BARRINGER_RELIEF.diameter,x:BARRINGER_RELIEF.x,z:BARRINGER_RELIEF.z,relief:true,round:true,rotateY:-Math.atan2(.711,.703),face:0,preload:true,priority:1,credit:'origalde · CC BY 4.0',info:'Der Barringer-Krater in Arizona entstand vor rund 50’000 Jahren durch den Einschlag eines Eisenmeteoriten. Der Durchmesser beträgt etwa 1,2 km. Die trockene Umgebung hat den Krater gut erhalten; dennoch verändern Verwitterung und Erosion das Gelände.'},
  {name:'Linné · Mond',category:'Einschlagkrater · Mond',file:DIR+'linne-crater186.glb',size:4.0,x:7.05,z:-11.8,relief:true,round:true,preload:true,priority:1,credit:'Benutzerupload · Original-STL; 949’998 Dreiecke erhalten · LROC NAC: NASA/GSFC/ASU',info:'Linné ist ein junger, einfacher Mondkrater mit steilen Wänden und frisch ausgeworfenem Gestein. Sein wirkliches Höhenprofil stammt aus dem hochgeladenen STL. Das Relief steht direkt auf dem Boden. Die Oberfläche zeigt einen Ausschnitt der echten LROC-NAC-Aufnahme von Linné, farblich an die lokale Mondkarte angeglichen.'},
  {name:'Copernicus · Mond',category:'Einschlagkrater · Mond',file:DIR+'copernicus_crater_on_the_moon_ca_100_km_diam..glb',size:3.2,x:11.65,z:-12.45,relief:true,preload:true,face:0,credit:'SebastianSosnowski · CC BY 4.0',info:'Copernicus ist ein grosser Mondkrater mit Terrassen, Zentralbergen und Auswurfstrahlen. Das ist ein anderer Krater als Linné: Am Einschlagmodell wird die Entstehung eines kleineren, einfachen Kraters veranschaulicht.'},
  {name:'Bennu (101955)',category:'Asteroid',file:DIR+'astroid_bennu.glb',preload:true,size:1.55,x:-13.8,z:0.25,face:Math.PI/2,credit:'Mieke Roth · CC BY 4.0',info:'Bennu ist ein erdnaher, rund 500 m grosser Trümmerhaufen-Asteroid. Seine Form erinnert an einen Kreisel. OSIRIS-REx brachte 2023 Proben zur Erde. Ein Asteroid ist ein Körper im Weltraum, ein Meteorit ein Rest, der eine Oberfläche erreicht.'},
@@ -88,7 +88,7 @@ function makeExhibit(engine,root,meta){
  const collar=new THREE.Mesh(new THREE.CylinderGeometry(.094,.094,.022,40),frame);collar.position.y=.011;key.add(collar);
  const knob=new THREE.Mesh(new THREE.CylinderGeometry(.075,.078,.042,40),red);knob.position.y=.036;key.add(knob);
  const icon=panel(.102,.102,'↻');icon.refresh('↻','#b82125','#ffffff');icon.mesh.rotation.x=-Math.PI/2;icon.mesh.position.y=.058;key.add(icon.mesh);
- const light=new THREE.SpotLight(0xfff7e7,38,5.7,.67,.35,1.8);light.position.set(0,3.35,1.22);light.target.position.set(0,1.05,-.16);group.add(light,light.target);
+ const light=new THREE.SpotLight(0xfff7e7,16,5.7,.67,.35,1.8);light.position.set(0,3.35,1.22);light.target.position.set(0,1.05,-.16);group.add(light,light.target);
 
  const ex={meta:{...meta,fit:'horizontal',lifeSize:true,groundModel:true},pivot,group,key,label:label.mesh,stageRadius:r,started:false,loaded:false,rotating:false,status:{refresh(message,error){if(error)label.refresh([meta.category,meta.name,'Originalmodell fehlt'],'#eee8db','#382c29');else label.refresh([meta.category,meta.name],'#e7e2d5','#20313a');}},onModelLoaded(gltf){
   // A rotating rectangular GLB must also fit diagonally. The actual bound,
@@ -118,7 +118,7 @@ function makeExtinctionExhibit(engine,root){
  // Only the shelf's wall-side footprint is solid; no invisible model-sized barrier in the aisle.
  const obstacle=new THREE.Box3(V(meta.x-shelfWidth/2,0,meta.z-shelfDepth/2),V(meta.x+shelfWidth/2,1.29,meta.z+shelfDepth/2));engine.furniture.push(obstacle);
  const sign=panel(2.2,.38,'Tyrannosaurus rex');sign.refresh(['TYRANNOSAURUS REX','Massenaussterben · 66 Millionen Jahre'],'#e8e3d7','#26333a');sign.mesh.position.set(meta.x,2.80,-DOOR_HALF+.20);root.add(sign.mesh);
- const light=new THREE.SpotLight(0xfff1df,68,8,.60,.32,1.65);light.position.set(meta.x+.35,5,meta.z+1.4);light.target.position.set(meta.x,1.72,meta.z);root.add(light,light.target);
+ const light=new THREE.SpotLight(0xfff1df,26,8,.60,.32,1.65);light.position.set(meta.x+.35,5,meta.z+1.4);light.target.position.set(meta.x,1.72,meta.z);root.add(light,light.target);
  const show=()=>openExhibitInfo(engine,meta,ex.loaded);
  const ex={meta,pivot,started:false,loaded:false,status:{refresh(msg,error){if(error)sign.refresh(['Tyrannosaurus rex','Modell fehlt'],'#eee8db','#56332b');}},update(){},onModelLoaded(gltf){
   const b=ex.modelBounds.getSize(V());
@@ -155,12 +155,12 @@ function buildInterior(engine,root){
  const lamp=mat(0xe8f3ff,{emissive:0xc8eaff,emissiveIntensity:1.4});
  for(const z of [-14.5,-10,0,10])for(const x of [-10,0,10]){root.add(box(4.4,.12,.32,trim,x,height-.2,z),box(4.15,.05,.20,lamp,x,height-.28,z));}
  // Keep room illumination subdued, without affecting later levels.
- engine.ambientLight.intensity=.80;engine.mainLight.intensity=30;engine.fillLight.intensity=20;
- const light=new THREE.HemisphereLight(0xfff5e7,0x929c9f,1.24);root.add(light);
+ engine.ambientLight.intensity=.70;engine.mainLight.intensity=24;engine.fillLight.intensity=15;
+ const light=new THREE.HemisphereLight(0xfff5e7,0x929c9f,.85);root.add(light);
  // Independently lit tabletop simulations: broad daylight on Earth, low hard
  // key light on the lunar terrain. Both spotlights stay below the solid roof.
  for(const [x,px,py,pz,intensity,color] of [[-6.35,-11,6.7,3.5,93,0xffedda],[6.35,12.5,3.9,-3.7,78,0xffffff]]){
-  const l=new THREE.SpotLight(color,intensity,22,Math.PI/3,.18,2);l.position.set(px,py,pz);l.target.position.set(x,0,0);l.castShadow=true;l.shadow.mapSize.set(2048,2048);l.shadow.normalBias=.007;l.shadow.bias=-.0002;root.add(l,l.target);
+  const l=new THREE.SpotLight(color,intensity,22,Math.PI/3,.18,2);l.position.set(px,py,pz);l.target.position.set(x,0,0);l.userData.impactField=x<0?'earth':'moon';l.castShadow=true;l.shadow.mapSize.set(2048,2048);l.shadow.normalBias=.007;l.shadow.bias=-.0002;root.add(l,l.target);
  }
  
  const title=panel(6.2,.55,'METEORITEN UND EINSCHLAGKRATER');title.mesh.position.set(0,3.45,HALF-.12);title.mesh.rotation.y=Math.PI;root.add(title.mesh);
@@ -193,8 +193,15 @@ export function buildLevel(engine,{loadModels=startModelLoading}={}){
  }
  const exhibits=EXHIBITS.map(m=>m.relief?makeTerrainRelief(engine,root,m,openExhibitInfo):makeExhibit(engine,root,m));
  exhibits.push(makeExtinctionExhibit(engine,root));
+ const barringer=exhibits.find(e=>e.meta.name==='Barringer-Krater');
+ if(barringer){const original=barringer.onModelLoaded;barringer.onModelLoaded=gltf=>{worlds[0].attachBarringer(gltf);original?.(gltf);};}
  const comparison=buildZurichComparison(engine,root,openExhibitInfo),mini=createMiniExplorer(engine,worlds),modes=installImpactModes(engine,root,worlds,mini);
- const hdr=installCinematicRenderer(engine,{threshold:1.05,strength:.22,radius:.37,exposure:.86});
+ const hdr=installCinematicRenderer(engine,{threshold:1.05,strength:.8,radius:.32,exposure:.80});
+ // A small light switch at the existing Earth console; the simulation still
+ // controls its own automatic blackout and restores the light at completion.
+ worlds[0].status.mesh.scale.x=.70;worlds[0].status.mesh.position.x=-.39;
+ const roomLightPanel=new THREE.Group();roomLightPanel.position.set(.99,.913,-.25);roomLightPanel.rotation.x=-Math.PI/2;worlds[0].c.add(roomLightPanel);
+ const roomLight=button(engine,roomLightPanel,0,0,'Raumlicht',()=>modes.toggleRoomLight(),{w:.69,h:.26});
  // All fixed obstacles are known now. Spawn only after furniture registration,
  // never inside the enlarged Zurich table. Late model insertion is guarded below.
  const safeWalk=createSafeWalk(engine,{isMiniature:()=>Boolean(mini.active)});safeWalk.spawn();
@@ -231,7 +238,7 @@ export function buildLevel(engine,{loadModels=startModelLoading}={}){
   const next=loadEntries.filter(e=>!e.started&&(e.meta.preload||Math.hypot(p.x-e.meta.x,p.z-e.meta.z)<6.5)).sort((a,b)=>(a.meta.priority??4)-(b.meta.priority??4)||Math.hypot(p.x-a.meta.x,p.z-a.meta.z)-Math.hypot(p.x-b.meta.x,p.z-b.meta.z))[0];
   if(next){next.started=true;const loading=next.meta.meshopt?loadOumuamua(next):loadModels([next],{concurrency:1,decoderWorkers:1});pending=loading;loading.settled.finally(()=>{if(pending===loading)pending=null;});}
  }
- const previousFrame=engine.surfaceFrame;engine.surfaceFrame=dt=>{previousFrame?.(dt);modes.update();hdr.setStrength(worlds.some(w=>w.phase==='impact')?.52:.18);safeWalk.ensure();if(engine.dialogOpen||engine.state!=='playing')worlds.forEach(w=>w.pauseAudio(true));};
+ let wasDark=null;const previousFrame=engine.surfaceFrame;engine.surfaceFrame=dt=>{previousFrame?.(dt);modes.update();const dark=!!modes.mode;if(dark!==wasDark){wasDark=dark;roomLight.refresh(dark?'Licht an':'Licht aus','#233b46','#e9f3fa');}hdr.setStrength(.8);worlds[0].captureRefraction();safeWalk.ensure();if(engine.dialogOpen||engine.state!=='playing')worlds.forEach(w=>w.pauseAudio(true));};
  engine.setUpdate(update);engine.setCleanup(()=>{disposed=true;mini.dispose();modes.dispose();hdr.dispose();pending?.stop();worlds.forEach(w=>w.dispose());exhibits.forEach(e=>e.dispose?.());reflection?.dispose();restoreReflections();restore();});
  return {root,mission,worlds,exhibits,update,comparison,mini,loadEntries,safeWalk,hdr,modes};
 }

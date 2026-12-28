@@ -4,17 +4,24 @@ import {mat,panel,V} from './astro-room.js?v=1.68';
 export function makeTerrainRelief(engine,root,meta,openInfo){
  const group=new THREE.Group();group.name=meta.name+' · eigenständiger Geländekörper';group.position.set(meta.x,0,meta.z);root.add(group);
  const pivot=new THREE.Group();group.add(pivot);
- const isLinne=meta.name==='Linné · Mond';
+ const isLinne=meta.name==='Linné · Mond',isBarringer=meta.name==='Barringer-Krater';
  const material=mat(meta.name.includes('Barringer')?0x746655:isLinne?0x4b4a47:0x565858,{roughness:.96});
  let lunarPhoto=null;
  const base=meta.round?new THREE.Mesh(new THREE.CylinderGeometry(meta.size/2,meta.size/2,.85,128),material):box(meta.size,.85,meta.size,material,0,.425,0);base.position.y=.425;group.add(base);
  const label=panel(1.65,.27,meta.name);label.refresh([meta.name,'Relief wird geladen …'],'#eeeae0','#20313a');label.mesh.position.set(0,.56,meta.size/2+.012);group.add(label.mesh);
- const light=new THREE.SpotLight(isLinne?0xfffdf9:0xfff6e7,isLinne?72:155,10,.75,.29,1.55);light.position.set(-1.35,5.2,2.9);light.target.position.set(0,.8,0);group.add(light,light.target);
+ const light=new THREE.SpotLight(isLinne?0xfffdf9:isBarringer?0xfffcf6:0xfff6e7,isLinne?72:isBarringer?46:155,10,.75,.29,1.55);light.position.set(-1.35,5.2,2.9);light.target.position.set(0,.8,0);group.add(light,light.target);
  const obstacle=new THREE.Box3(V(meta.x-meta.size/2,0,meta.z-meta.size/2),V(meta.x+meta.size/2,1.15,meta.z+meta.size/2));engine.furniture.push(obstacle);
  const show=()=>openInfo(engine,meta,ex.loaded);
  engine.register(base,{solid:false,interactive:true,hoverHint:meta.name+' · Informationen',onClick:show,interactionReach:4});
  engine.register(label.mesh,{solid:false,interactive:true,hoverHint:meta.name+' · Informationen',onClick:show,interactionReach:4});
  const ex={meta:{...meta,fit:'horizontal',lifeSize:true,groundModel:true},group,pivot,label:label.mesh,started:false,loaded:false,status:{refresh(msg,error){if(error)label.refresh([meta.name,'Modell nicht verfügbar'],'#eee8db','#56332b');else label.refresh([meta.category,meta.name],'#eeeae0','#20313a');}},update(){},dispose(){lunarPhoto?.dispose();},onModelLoaded(gltf){
+  if(isBarringer){
+   // The original texture supplies the colour; no emissive boost or pale
+   // overlay. Keep the original photo, UVs and geological mesh untouched.
+   gltf.scene.traverse(o=>{if(!o.isMesh)return;for(const m of Array.isArray(o.material)?o.material:[o.material]){
+    if(!m?.isMeshStandardMaterial)continue;m.color.multiplyScalar(.46);m.envMapIntensity=.12;m.roughness=Math.max(.9,m.roughness);m.metalness=0;m.emissive?.set(0);m.emissiveIntensity=0;
+   }});
+  }
   if(isLinne){
    // Preserve all survey geometry. A registered, real NAC image is projected
    // vertically onto the STL's native horizontal coordinates ([-.5,.5]).

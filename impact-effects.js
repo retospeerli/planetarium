@@ -3,6 +3,7 @@
 import {THREE} from './engine.js?v=5.25';
 import {makeDensityAtlas} from './procedural-pbr193.js';
 import {WORLDS,FIELD_SIZE,random,smooth,clamp,shockRadius,shockArrival,WEATHER_END} from './impact-physics.js?v=1.70';
+import {frontRadius} from './impact-material195.js';
 const TAU=2*Math.PI,H=FIELD_SIZE/2;
 export function makeCloudField(root,camera,max=280){
  const atlas=makeDensityAtlas(193164);
@@ -20,7 +21,8 @@ export function makeCloudField(root,camera,max=280){
   void main(){vec2 cell=vec2(mod(vTile,4.),3.-floor(vTile/4.));vec4 c=texture2D(atlas,(cell+clamp(vUV,.008,.992))/4.);
   float a=c.a*vAlpha;if(a<.006)discard;
   vec3 dusty=c.rgb*vec3(.72,.55,.38)*1.45;vec3 rainCloud=c.rgb*vec3(.72,.79,.84);
-  vec3 col=mix(dusty,rainCloud,vTint)+vHeat*vec3(1.7,.43,.07)*(.2+c.r);
+  vec3 soot=c.rgb*vec3(.18,.15,.12);
+  vec3 col=mix(mix(dusty,rainCloud,clamp(vTint,0.,1.)),soot,clamp(vTint-1.,0.,1.))+vHeat*vec3(2.5,.55,.09)*(.2+c.r);
   gl_FragColor=vec4(col,a);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -36,9 +38,9 @@ export function makeCloudField(root,camera,max=280){
  return {o,set,hide(){set([]);},dispose(){atlas.dispose();g.dispose();m.dispose();}};
 }
 export function makeEarthAtmosphere(field,camera,height){
- const cloud=makeCloudField(field,camera,300),rnd=random(164049);
- const front=Array.from({length:98},(_,i)=>({a:(i+rnd()*.7)*TAU/98,offset:(rnd()-.5)*.14,tile:Math.floor(rnd()*16),rot:(rnd()-.5)*.8,s:.65+rnd()*.55}));
- const plume=Array.from({length:135},(_,i)=>({a:rnd()*TAU,r:rnd(),delay:rnd()*.78,tile:Math.floor(rnd()*16),rot:(rnd()-.5)*1.7,s:rnd(),fast:rnd()}));
+ const cloud=makeCloudField(field,camera,920),rnd=random(164049);
+ const front=Array.from({length:190},(_,i)=>({a:(i+rnd()*.7)*TAU/190,offset:(rnd()-.5)*.14,tile:Math.floor(rnd()*16),rot:(rnd()-.5)*.8,s:.65+rnd()*.55}));
+ const plume=Array.from({length:580},(_,i)=>({a:rnd()*TAU,r:rnd(),delay:rnd()*.78,tile:Math.floor(rnd()*16),rot:(rnd()-.5)*1.7,s:rnd(),fast:rnd()}));
  const mist=Array.from({length:72},(_,i)=>({x:(rnd()-.5)*9,z:(rnd()-.5)*9,s:.7+rnd()*1.3,tile:Math.floor(rnd()*16),rot:(rnd()-.5)*.6,offset:rnd()*TAU}));
  const MAX=1450,rainPos=new Float32Array(MAX*6),rainG=new THREE.BufferGeometry();
  rainG.setAttribute('position',new THREE.BufferAttribute(rainPos,3).setUsage(THREE.DynamicDrawUsage));
@@ -46,10 +48,10 @@ export function makeEarthAtmosphere(field,camera,height){
  const rain=new THREE.LineSegments(rainG,rainM);rain.frustumCulled=false;rain.renderOrder=6;rain.visible=false;rain.raycast=()=>{};rain.name='Feine Regenfäden';field.add(rain);
  const rainItems=Array.from({length:MAX},()=>({x:(rnd()-.5)*9.4,z:(rnd()-.5)*9.4,offset:rnd(),speed:1.8+rnd()*2.7,scale:rnd()}));
  function impact(t){
-  rain.visible=false;const list=[],r=shockRadius(t);
+  rain.visible=false;const list=[],r=frontRadius(t);
   // Compression front sweeps outward, lifts dust, then fades at the table edge.
   for(const q of front){
-   const rr=r+q.offset,fade=(1-smooth(4.2,5.5,rr))*smooth(0,.07,t);
+   const rr=r+q.offset,fade=(1-smooth(6.0,6.95,rr))*smooth(0,.07,t);
    const x=rr*Math.cos(q.a),z=rr*Math.sin(q.a);
    if(Math.abs(x)>H-.12||Math.abs(z)>H-.12||fade<.01)continue;
    const s=(.34+rr*.12)*q.s;
@@ -58,14 +60,15 @@ export function makeEarthAtmosphere(field,camera,height){
   // Rapid excavation plume: luminous inner gas and thick, cool billows
   // that grow, separate, drift and settle rather than following rocks.
   for(const q of plume){
-   const s=t-q.delay;if(s<0||s>8.5)continue;
-   const spread=(.24+2.8*(1-Math.exp(-s*.80)))*q.r;
+   const s=t-q.delay;if(s<0||s>20)continue;
+   const rise=1-Math.exp(-s*.82), cap=smooth(.6,3.6,s);
+   const spread=(.16+2.8*rise)*q.r*(q.fast>.24?.40+.60*cap:.22);
    const x=Math.cos(q.a)*spread+.13*s,z=Math.sin(q.a)*spread-.06*s;
    if(Math.abs(x)>H-.3||Math.abs(z)>H-.3)continue;
-   const y=height(x,z)+.17+(1.9+q.fast*1.6)*(1-Math.exp(-s*1.8))*Math.exp(-s*.14)*(1-q.r*.58);
-   const size=(.30+.55*q.s)+s*.19;
-   const a=smooth(0,.13,s)*(1-smooth(2.4,8.3,s))*(.48+.45*q.s);
-   list.push({x,y,z,w:size*1.35,h:size,rot:q.rot+s*.07,tile:q.tile,alpha:a,heat:(1-smooth(.04,1.25,s))*(.8+.5*q.fast)});
+   const y=height(x,z)+.14+rise*(q.fast>.24?2.1+cap*(.9-q.r*.65):.3+q.s*2.15)*Math.exp(-s*.045);
+   const size=(.23+.47*q.s)+Math.min(2.0,s*.11);
+   const a=smooth(0,.13,s)*(1-smooth(3.5,19,s))*(.30+.36*q.s);
+   list.push({x,y,z,w:size*1.35,h:size,rot:q.rot+s*.07,tile:q.tile,alpha:a,heat:(1-smooth(.04,3.8,s))*(.35+.8*q.fast),tint:q.fast>.72?1.75:0});
   }
   cloud.set(list);
  }

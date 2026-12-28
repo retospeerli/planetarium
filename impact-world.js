@@ -4,9 +4,11 @@ import {THREE,box} from './engine.js?v=5.25';
 import {V,mat,panel,button} from './astro-room.js?v=1.68';
 import {roundedSlab,tableFrame} from './lab-furniture.js?v=1.27';
 import {WORLDS,FIELD_SIZE,IMPACT_R,modelScale,scaledGravity,craterSample,ejectaVelocity,ballistic,IMPACT_END,WEATHER_END,APPROACH_END,shockRadius,random,smooth,clamp} from './impact-physics.js?v=1.88';
-import {makeEarthAtmosphere,makeImpactVegetation,createImpactAudio} from './impact-effects.js?v=1.93';
+import {makeEarthAtmosphere,createImpactAudio} from './impact-effects.js?v=1.95';
 import {makeProceduralPBR,makeMeltCracks} from './procedural-pbr193.js';
-import {makeImpactForest,makeShockDome,makeMoonHorizon} from './impact-visual193.js';
+import {makeImpactForest,makeShockDome,makeMoonHorizon} from './impact-visual195.js';
+import {surfaceMaps,burnMaterial,lunarSurfaceMaterial,frontRadius,regolithRay,noise,fbm} from './impact-material195.js';
+import {makeBarringerScan} from './barringer-scan195.js';
 const TAU=2*Math.PI,H=FIELD_SIZE/2,DECK=.006;
 function mesh(root,geometry,material,x=0,y=0,z=0){const o=new THREE.Mesh(geometry,material);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;root.add(o);return o;}
 function rockGeo(seed=2){
@@ -49,34 +51,23 @@ export function buildImpactWorld(engine,parent,kind,{x,z,onObserved=()=>{},onWea
  }
  root.updateWorldMatrix(true,true);
  const field=new THREE.Group();field.position.y=DECK;root.add(field);
- const terrainMaps=makeProceduralPBR(kind,{size:768,seed:w.seed}),finalMaps=makeProceduralPBR(earth?'earth-final':'moon-final',{size:768,seed:w.seed+971});
- const fine=makeProceduralPBR(kind,{seed:w.seed+29,size:384,repeat:8}),soil=terrainMaps.map,normal=fine.normalMap;
- const segments=earth?144:240;
+ const terrainMaps=surfaceMaps(earth?'earth':'moon',earth?768:1024,w.seed),fine=terrainMaps,soil=terrainMaps.map,normal=terrainMaps.normalMap;
+ const scorchMaps=earth?surfaceMaps('char',512,w.seed+11):null,desertMaps=earth?surfaceMaps('desert',768,w.seed+42):null;
+ const segments=earth?144:256;
  const geo=new THREE.PlaneGeometry(FIELD_SIZE,FIELD_SIZE,segments,segments);geo.rotateX(-Math.PI/2);
- const pos=geo.attributes.position,colors=new Float32Array(pos.count*3);
- geo.setAttribute('color',new THREE.BufferAttribute(colors,3).setUsage(THREE.DynamicDrawUsage));pos.setUsage(THREE.DynamicDrawUsage);
- // The terrain always uses the exact same opaque, standard mesh pipeline
- // as the room and rocks. No custom fragment injection or shader cache key:
- // even an incompatible graphics driver cannot lose the entire landscape
- // because an optional crater effect failed to compile.
- const groundMat=new THREE.MeshStandardMaterial({color:0xffffff,map:soil,normalMap:normal,roughnessMap:fine.roughnessMap,normalScale:new THREE.Vector2(.55,.55),vertexColors:true,roughness:.96,metalness:0,envMapIntensity:earth?.10:0,side:THREE.DoubleSide});
- const ground=mesh(field,geo,groundMat);ground.name='Dynamische Oberfläche';ground.castShadow=ground.receiveShadow=true;ground.frustumCulled=false;ground.raycast=()=>{};
- // The basic fallback shares the live vertex buffer. It writes depth just
- // behind the lit surface; it is covered normally, but a failing PBR shader
- // still leaves visible relief, soil, crater and stratified vertex shading.
- const fallbackMat=new THREE.MeshBasicMaterial({map:soil,color:0xc7c7c7,vertexColors:true,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:2,toneMapped:false});
- const fallback=new THREE.Mesh(geo,fallbackMat);fallback.name='Dynamische Oberfläche · robuster Untergrund';fallback.frustumCulled=false;fallback.renderOrder=-1;fallback.raycast=()=>{};field.add(fallback);
-
- const agedPhoto=finalMaps.map;
+ const pos=geo.attributes.position,colors=new Float32Array(pos.count*3),burnMask=new Float32Array(pos.count);
+ geo.setAttribute('color',new THREE.BufferAttribute(colors,3).setUsage(THREE.DynamicDrawUsage));geo.setAttribute('impactBurn',new THREE.BufferAttribute(burnMask,1).setUsage(THREE.DynamicDrawUsage));pos.setUsage(THREE.DynamicDrawUsage);
+ const staticData=new Float32Array(pos.count*4);for(let i=0;i<pos.count;i++){const x=pos.getX(i),z=pos.getZ(i);staticData[i*4]=fbm(x*.72,z*.72,w.seed);staticData[i*4+1]=noise(x*23,z*23,w.seed+29);staticData[i*4+2]=noise(x*5.1,z*5.1,w.seed+5);staticData[i*4+3]=earth?0:regolithRay(x,z);}
  const surfaceU={uAge:{value:0},uMeltHeat:{value:0},uWet:{value:0},uForm:{value:0},uShock:{value:0}};
- let photoLayer=null;
- {
-  agedPhoto.wrapS=agedPhoto.wrapT=THREE.ClampToEdgeWrapping;agedPhoto.repeat.set(1,1);
-  // A separate stock material lays the real photographed crater over the
-  // changing terrain without ever being responsible for its visibility.
-  const m=new THREE.MeshStandardMaterial({map:agedPhoto,normalMap:normal,roughnessMap:finalMaps.roughnessMap,normalScale:new THREE.Vector2(.47,.47),vertexColors:earth,roughness:.95,metalness:0,transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});
-  photoLayer=new THREE.Mesh(geo,m);photoLayer.name=earth?'Barringer · prozedurale Verwitterung':'Linné · strahlenförmiger Regolith-Auswurf';photoLayer.receiveShadow=true;photoLayer.frustumCulled=false;photoLayer.raycast=()=>{};photoLayer.renderOrder=1;photoLayer.visible=false;field.add(photoLayer);
- }
+ const groundMat=new THREE.MeshStandardMaterial({color:0xffffff,map:soil,normalMap:normal,roughnessMap:fine.roughnessMap,normalScale:new THREE.Vector2(.67,.67),vertexColors:true,roughness:.96,metalness:0,envMapIntensity:earth?.12:0,side:THREE.DoubleSide});
+ // The micro-bump detail is included in the multi-octave tangent-space normal.
+ // Keep the independent height map as well (Three prioritises tangent normals).
+ if(!earth){groundMat.bumpMap=terrainMaps.bumpMap;groundMat.bumpScale=.025;}
+ if(earth)burnMaterial(groundMat,scorchMaps,desertMaps,surfaceU);else lunarSurfaceMaterial(groundMat);
+ const ground=mesh(field,geo,groundMat);ground.name='Dynamische Oberfläche';ground.castShadow=ground.receiveShadow=true;ground.frustumCulled=false;ground.raycast=()=>{};
+ const fallbackMat=new THREE.MeshBasicMaterial({map:soil,color:0x949494,vertexColors:true,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:2});
+ const fallback=new THREE.Mesh(geo,fallbackMat);fallback.name='Dynamische Oberfläche · robuster Untergrund';fallback.frustumCulled=false;fallback.renderOrder=-1;fallback.raycast=()=>{};field.add(fallback);
+ let scan=null;
  // Emissive melt is independent of the base material. A fixed, irregular
  // RGBA mask makes hot fissures and isolated pools in the excavated floor;
  // it follows every vertex deformation, never becoming a floating plane.
@@ -88,20 +79,20 @@ export function buildImpactWorld(engine,parent,kind,{x,z,onObserved=()=>{},onWea
  function renderSurface(){
   const heat=clamp(surfaceU.uMeltHeat.value)*smooth(.08,.9,surfaceU.uForm.value)*(1-surfaceU.uAge.value);
   if(meltLayer){meltLayer.visible=surfaceU.uForm.value>.14&&surfaceU.uAge.value<.995;meltMat.opacity=smooth(.13,.55,surfaceU.uForm.value)*(1-surfaceU.uAge.value)*.94;meltMat.emissiveIntensity=heat*12;meltMat.color.setRGB(.18+.48*heat,.13+.25*heat,.10+.05*heat);meltMat.roughness=.19+.51*surfaceU.uAge.value;}
-  if(photoLayer){photoLayer.material.opacity=earth?.82*surfaceU.uAge.value:smooth(.60,1,surfaceU.uForm.value);photoLayer.visible=photoLayer.material.opacity>.003;}
-  const wet=clamp(surfaceU.uWet.value);if(earth)groundMat.color.setRGB(1-wet*.21,1-wet*.23,1-wet*.27);else groundMat.color.setRGB(.46,.46,.46);groundMat.roughness=.96-wet*.23;
-  if(photoLayer){if(earth)photoLayer.material.color.copy(groundMat.color);else photoLayer.material.color.setRGB(.39,.39,.39);photoLayer.material.roughness=groundMat.roughness;}
+
+  const wet=clamp(surfaceU.uWet.value);if(earth)groundMat.color.setRGB(1-wet*.21,1-wet*.23,1-wet*.27);else groundMat.color.setRGB(.90,.90,.90);groundMat.roughness=.96-wet*.23;
+  scan?.update(surfaceU.uAge.value);
  }
- const rockMaterial=new THREE.MeshStandardMaterial({color:0xffffff,map:soil,roughness:.96,roughnessMap:fine.roughnessMap,normalMap:normal,normalScale:new THREE.Vector2(.32,.32),flatShading:true});
+ const rockMaterial=new THREE.MeshStandardMaterial({color:0xffffff,map:soil,roughness:.96,roughnessMap:fine.roughnessMap,normalMap:normal,normalScale:new THREE.Vector2(.32,.32),flatShading:true});if(!earth)lunarSurfaceMaterial(rockMaterial);
  // Existing scattered stones and dust-coated basalt/sandstone fragments.
- const rock=new THREE.InstancedMesh(rockGeo(7),rockMaterial,earth?160:240),original=[];
+ const rock=new THREE.InstancedMesh(rockGeo(7),rockMaterial,earth?420:1100),original=[];
  const dummy=new THREE.Object3D(),col=new THREE.Color();rock.castShadow=rock.receiveShadow=true;rock.frustumCulled=false;rock.raycast=()=>{};field.add(rock);
  for(let i=0;i<rock.count;i++){
-  const px=(rng()-.5)*(FIELD_SIZE-.45),pz=(rng()-.5)*(FIELD_SIZE-.45),r=.0015+.008*rng()**3;
+  const px=(rng()-.5)*(FIELD_SIZE-.45),pz=(rng()-.5)*(FIELD_SIZE-.45),r=earth?.002+.024*rng()**3:.003+.026*rng()**3;
   original.push({x:px,z:pz,r,yaw:rng()*TAU,roll:(rng()-.5)*.5});
   col.set(earth?[0xc1b09a,0xe4c5a3,0x8e7a65,0xb2a08a][Math.floor(rng()*4)]:[0xafafa8,0x797974,0xd2d0c6,0x92918d][Math.floor(rng()*4)]);rock.setColorAt(i,col);
  }
- const fragments=new THREE.InstancedMesh(rockGeo(11),rockMaterial,640);fragments.instanceMatrix.setUsage(THREE.DynamicDrawUsage);fragments.castShadow=fragments.receiveShadow=true;fragments.frustumCulled=false;fragments.raycast=()=>{};fragments.visible=false;field.add(fragments);
+ const fragments=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,0),rockMaterial,earth?1100:3000);fragments.instanceMatrix.setUsage(THREE.DynamicDrawUsage);fragments.castShadow=earth;fragments.receiveShadow=true;fragments.frustumCulled=false;fragments.raycast=()=>{};fragments.visible=false;field.add(fragments);
  const glowFragments=earth?new THREE.InstancedMesh(fragments.geometry,new THREE.MeshStandardMaterial({color:0x7b3311,emissive:0xff721d,emissiveIntensity:5.5,roughness:.45}),fragments.count):null;
  if(glowFragments){glowFragments.visible=false;glowFragments.frustumCulled=false;glowFragments.raycast=()=>{};glowFragments.instanceMatrix.setUsage(THREE.DynamicDrawUsage);glowFragments.name='Glühende ballistische Ejecta';field.add(glowFragments);}
  const ejecta=[],dustItems=[];
@@ -144,33 +135,53 @@ export function buildImpactWorld(engine,parent,kind,{x,z,onObserved=()=>{},onWea
  button(engine,controls,-.69,0,'Einschlag starten',()=>start(),{w:1.24,h:.27});
  button(engine,controls,.69,0,'Zeitverlauf',()=>weather(),{w:1.24,h:.27});
  c.updateWorldMatrix(true,true);engine.furniture.push(new THREE.Box3().setFromObject(c));
- const earthFresh=new THREE.Color(1.55,1.45,1.22),earthMelt=new THREE.Color(.73,.65,.51),moonFresh=new THREE.Color(1.42,1.39,1.32),moonMelt=new THREE.Color(.72,.71,.68),stripeColor=new THREE.Color();
- let lastForm=-1,lastAge=-1;
+ const tint=new THREE.Color(),ash=new THREE.Color(),before=new THREE.Color(),desert=new THREE.Color();
+ let lastForm=-1,lastAge=-1,lastShock=-1;
  let phase='ready',t=0,forming=0,age=0,lastGeo=-10,observed=false,aged=false,impactPlayed=false;
- const atmosphere=earth?makeEarthAtmosphere(field,engine.camera,height):null,vegetation=earth?makeImpactVegetation(field,height):null,sound=earth?createImpactAudio(engine):null;
- const shock=earth?makeShockDome(field):null,forest=earth?makeImpactForest(field,height):null;
+ const atmosphere=earth?makeEarthAtmosphere(field,engine.camera,height):null,sound=earth?createImpactAudio(engine):null;
+ const shock=earth?makeShockDome(field,engine):null,forest=earth?makeImpactForest(field,height,engine.camera):null;
  const horizon=earth?null:makeMoonHorizon({root},terrainMaps,engine.renderer);
  let wetness=0,dustDensity=0;
  const g=scaledGravity(kind),format=w.air?'Atmosphäre · 9,81 m/s²':'Vakuum · 1,62 m/s²';
- function height(x,z){return craterSample(kind,x,z,forming,age).y;}
+ function height(x,z,base=craterSample(kind,x,z,forming,age).y){
+  if(earth){const mixScan=scan?smooth(.45,1,age)*scan.weight(x,z):0;return scan?base*(1-mixScan)+scan.sampled(x,z)*mixScan:base;}
+  // Surveyed Linné remains the contour; nonperiodic millimetre-scale relief.
+  return base+(fbm(x*18,z*18,w.seed+90)-.48)*.021*(1-smooth(4.55,4.8,Math.max(Math.abs(x),Math.abs(z))));
+ }
  function changeTerrain(force=false){
-  if(!force&&((forming===lastForm&&age===lastAge)||Math.abs(t-lastGeo)<.055))return;lastGeo=t;lastForm=forming;lastAge=age;
+  const radius=surfaceU.uShock.value;
+  if(!force&&((forming===lastForm&&age===lastAge&&radius===lastShock)||Math.abs(t-lastGeo)<.085))return;
+  lastGeo=t;lastForm=forming;lastAge=age;lastShock=radius;
   for(let i=0;i<pos.count;i++){
-   const xx=pos.getX(i),zz=pos.getZ(i),s=craterSample(kind,xx,zz,forming,age);
-   pos.setY(i,s.y);
-   const shade=.92+.087*Math.sin(xx*1.72+zz*.91)+.060*Math.cos(zz*2.13-xx*.73)+.022*Math.sin(xx*17.3-zz*21.7);
-   // Pale ejecta, exposed bedding, darker impact melt and muted older dust.
-   if(earth){col.setRGB(shade,shade,shade);const patch=(.5+.5*Math.sin(xx*2.8+Math.sin(zz*3.2))*Math.cos(zz*2.5-xx*.7));col.lerp(stripeColor.setRGB(.71,.83,.50),smooth(.63,.92,patch)*.27*(1-forming*(1-smooth(2.1,3.8,Math.hypot(xx,zz)))));col.lerp(earthFresh,s.fresh*.87+s.ray*.17);if(s.wall>.02){const stripe=.5+.5*Math.sin(s.y*32+xx*.44+zz*.22);col.lerp(stripeColor.setRGB(.89+.18*stripe,.81+.16*stripe,.65+.14*stripe),s.wall*.65);}col.lerp(earthMelt,forming*(1-smooth(.0,.46,s.r))*.37);}
-   else{
-    col.setRGB(shade*.98,shade*.98,shade);col.lerp(moonFresh,s.fresh*.76+s.ray*.50);
-    // Narrow, broken radial streaks on the steep inner walls, as in Linné.
-    const a=Math.atan2(zz,xx),strata=.53+.21*Math.sin(a*68+3.8*s.y)+.13*Math.sin(a*117-4.5*s.y)+.13*Math.cos(a*39+8*s.y);
-    col.lerp(stripeColor.setRGB(.77+strata*.44,.77+strata*.44,.75+strata*.44),s.wall*.70);
-    col.lerp(moonMelt,forming*(1-smooth(.02,.44,s.r))*.22);
+   const xx=pos.getX(i),zz=pos.getZ(i),s=craterSample(kind,xx,zz,forming,age),dist=Math.hypot(xx,zz);
+   pos.setY(i,height(xx,zz,s.y));
+   const coarse=staticData[i*4],grain=staticData[i*4+1],detail=staticData[i*4+2];
+   const variegation=.73+.35*coarse+.17*grain;
+   if(earth){
+    // The whole terrain loses vegetation as the same slow pressure front
+    // reaches it. Age never restores green, even during the final fade.
+    const reached=smooth(0,.23,radius-dist+.13),destroyed=Math.max(reached,forming*(1-smooth(1.95,2.28,dist)),age);
+    burnMask[i]=destroyed;
+    const growth=smooth(.30,.65,coarse);
+    before.setRGB(.30,.225,.12).lerp(tint.setRGB(.10,.20,.052),growth*.88);
+    ash.setRGB(.013,.011,.009).lerp(tint.setRGB(.17,.136,.10),smooth(.38,.78,detail)*.7);
+    const ejecta=Math.max(s.fresh*.85,s.wall*.78)*(1-age);
+    ash.lerp(tint.setRGB(.32,.115,.042),ejecta*(.55+.45*grain));
+    ash.lerp(tint.setRGB(.070,.039,.023),forming*(1-smooth(.06,.62,s.r))*.80);
+    desert.setRGB(.34,.225,.125).lerp(tint.setRGB(.48,.34,.21),smooth(.3,.68,coarse)*.8);
+    desert.lerp(tint.setRGB(.30,.22,.14),s.wall*.36);
+    col.copy(before).lerp(ash,destroyed).lerp(desert,age).multiplyScalar(variegation);
+   }else{
+    const ray=staticData[i*4+3]*forming,blocks=smooth(.58,.90,grain);
+    col.setRGB(.32,.31,.29).multiplyScalar(variegation);
+    col.lerp(tint.setRGB(.51,.50,.47),s.fresh*.76+ray*.63);
+    col.lerp(tint.setRGB(.45,.44,.42),s.wall*(.22+.37*detail));
+    col.lerp(tint.setRGB(.60,.58,.55),blocks*ray*.55);
+    col.lerp(tint.setRGB(.24,.23,.22),forming*(1-smooth(.03,.46,s.r))*.35);
    }
    col.toArray(colors,i*3);
   }
-  pos.needsUpdate=true;geo.attributes.color.needsUpdate=true;geo.computeVertexNormals();geo.computeBoundingSphere();geo.computeBoundingBox();
+  pos.needsUpdate=true;geo.attributes.color.needsUpdate=true;geo.attributes.impactBurn.needsUpdate=true;geo.computeVertexNormals();geo.computeBoundingSphere();geo.computeBoundingBox();
   for(let i=0;i<original.length;i++){const q=original[i],r=Math.hypot(q.x,q.z);
    const sc=q.r*(1-forming*(1-smooth(1.8,2.65,r))*.92);
    dummy.position.set(q.x,height(q.x,q.z)+sc*.21,q.z);dummy.rotation.set(q.roll,q.yaw,0);dummy.scale.set(sc,sc,sc);dummy.updateMatrix();rock.setMatrixAt(i,dummy.matrix);
@@ -179,7 +190,7 @@ export function buildImpactWorld(engine,parent,kind,{x,z,onObserved=()=>{},onWea
  function initParticles(){
   const r=random(w.seed+113);ejecta.length=dustItems.length=0;
   for(let i=0;i<fragments.count;i++){
-   const a=r()*TAU,sector=earth?1:1+.21*Math.cos(9*a+.6),range=(1.1+8.9*r()**.62)*sector,angle=(.25+.82*r()),v=ejectaVelocity(kind,range,angle),sr=.065+.42*r(),s=.002+.013*r()**3;
+   const a=r()*TAU,sector=earth?1:.78+.45*noise(Math.cos(a)*5,Math.sin(a)*5,w.seed+71),range=(1.1+8.9*r()**.62)*sector,angle=(.25+.82*r()),v=ejectaVelocity(kind,range,angle),sr=.065+.42*r(),s=earth?.004+.025*r()**2:.003+.027*r()**2;
    ejecta.push({start:{x:sr*Math.cos(a),y:.035,z:sr*Math.sin(a)},vel:{x:Math.cos(a)*Math.cos(angle)*v,y:Math.sin(angle)*v,z:Math.sin(a)*Math.cos(angle)*v},delay:r()*.17,s,yaw:r()*TAU,spin:(r()-.5)*7,rest:null,out:false,hot:r()<.055,cool:.8+2.8*r()});
    col.set(earth?[0xcbb38f,0xd4bd99,0x907a65][Math.floor(r()*3)]:[0xb6b5ab,0x9c9a91,0xdbd9cd][Math.floor(r()*3)]);fragments.setColorAt(i,col);
   }
@@ -190,12 +201,12 @@ export function buildImpactWorld(engine,parent,kind,{x,z,onObserved=()=>{},onWea
  }
  function start(){
   if(phase==='approach'||phase==='impact'||phase==='weather')return;
-  atmosphere?.hide();sound?.stop();shock?.hide();if(glowFragments)glowFragments.visible=false;hot.visible=false;wetness=dustDensity=0;surfaceU.uAge.value=surfaceU.uWet.value=surfaceU.uMeltHeat.value=surfaceU.uForm.value=0;phase='approach';t=0;forming=age=0;lastGeo=-10;impactPlayed=false;meteor.visible=true;meteor.position.copy(from);trail.position.copy(from);trail.visible=earth;flash.visible=false;dust.hide();fragments.visible=false;impactLight.intensity=0;initParticles();changeTerrain(true);renderSurface();vegetation?.set(-1);forest?.set(-1);
+  atmosphere?.hide();sound?.stop();shock?.hide();if(glowFragments)glowFragments.visible=false;hot.visible=false;wetness=dustDensity=0;surfaceU.uAge.value=surfaceU.uWet.value=surfaceU.uMeltHeat.value=surfaceU.uForm.value=surfaceU.uShock.value=0;phase='approach';t=0;forming=age=0;lastGeo=-10;impactPlayed=false;meteor.visible=true;meteor.position.copy(from);trail.position.copy(from);trail.visible=earth;flash.visible=false;dust.hide();fragments.visible=false;impactLight.intensity=0;initParticles();changeTerrain(true);renderSurface();forest?.set(-1);
   status.refresh([w.crater,earth?'Eintritt in die Atmosphäre …':'Anflug ohne Atmosphäre …'],'#142f42','#dceefb');
  }
  function weather(){
   if(!observed||phase!=='settled'&&phase!=='aged'){engine.showInteractionNotice('Beobachte zuerst den vollständigen Einschlag.');return;}
-  phase='weather';t=0;age=0;if(glowFragments)glowFragments.visible=false;surfaceU.uAge.value=0;surfaceU.uMeltHeat.value=0;formationSet();status.refresh([w.crater,earth?'Wind, Regen und Verwitterung …':'Keine Verwitterung durch Wind und Regen'],'#142f42','#dceefb');
+  phase='weather';t=0;age=0;surfaceU.uShock.value=6.9;if(glowFragments)glowFragments.visible=false;surfaceU.uAge.value=0;formationSet();status.refresh([w.crater,earth?'Wind, Regen und Verwitterung …':'Keine Verwitterung durch Wind und Regen'],'#142f42','#dceefb');
  }
  function formationSet(){forming=1;lastGeo=-10;changeTerrain(true);}
  function updateParticles(s){
@@ -216,7 +227,7 @@ export function buildImpactWorld(engine,parent,kind,{x,z,onObserved=()=>{},onWea
    hotPos.set([0,-100,0],i*3);
   }
   fragments.instanceMatrix.needsUpdate=true;if(glowFragments){glowFragments.instanceMatrix.needsUpdate=true;glowFragments.material.emissiveIntensity=2.3+5.6*(1-smooth(.6,3.4,s));}hotGeo.attributes.position.needsUpdate=true;
-  if(earth){atmosphere.impact(s);vegetation.set(s,0);forest.set(s,0);shock.update(s,shockRadius(s));dustDensity=smooth(.02,.35,s)*(1-smooth(2.2,8.9,s));return;}
+  if(earth){atmosphere.impact(s);forest.set(s,0);shock.update(s,frontRadius(s));dustDensity=smooth(.02,.35,s)*(1-smooth(4,18,s));return;}
   // On the Moon, no atmospheric front or suspended billowing smoke.
   // Every visible dust grain follows an independent ballistic trajectory.
   for(let i=0;i<dustItems.length;i++){
@@ -234,31 +245,31 @@ export function buildImpactWorld(engine,parent,kind,{x,z,onObserved=()=>{},onWea
   if(phase==='approach'){
    const u=clamp(t/APPROACH_END);meteor.position.copy(from).lerp(to,u);trail.position.copy(meteor.position);trail.scale.setScalar(Math.min(1,.12+u*2.4));
    if(trail.userData.material)trail.userData.material.uniforms.uTime.value=t;
-   if(u===1){phase='impact';t=0;lastGeo=-10;meteor.visible=trail.visible=false;flash.visible=true;flash.material.color.set(earth?0xffe3ba:0xffffff);flash.scale.set(.13,.13,1);impactLight.intensity=earth?1800:140;if(earth&&!impactPlayed){sound.blast();impactPlayed=true;}status.refresh([w.crater,'Einschlag · Krater und Auswurf entstehen'],'#432f20','#fff1dc');}
+   if(u===1){phase='impact';t=0;lastGeo=-10;meteor.visible=trail.visible=false;flash.visible=true;flash.material.color.set(earth?0xffe3ba:0xffffff);flash.scale.set(.13,.13,1);impactLight.intensity=earth?3200:80;if(earth&&!impactPlayed){sound.blast();impactPlayed=true;}status.refresh([w.crater,'Einschlag · Krater und Auswurf entstehen'],'#432f20','#fff1dc');}
   }else if(phase==='impact'){
    // Rapid compression, excavation and modification. The later dust phase
    // is greatly slowed for observation, not a real-time hydrodynamic solver.
    forming=smooth(.01,.93,t);surfaceU.uForm.value=forming;
-   surfaceU.uShock.value=earth?shockRadius(t):0;
+   surfaceU.uShock.value=earth?frontRadius(t):0;
    surfaceU.uMeltHeat.value=smooth(.05,.4,t)*(.22+.78*(1-smooth(2.35,IMPACT_END[kind]-.5,t)));
    changeTerrain(t>=.93&&t-dt<.93);
-   const flashFade=1-smooth(.025,.31,t);flash.visible=flashFade>.005;flash.material.opacity=flashFade;flash.scale.setScalar(.18+4.3*smooth(0,.18,t));impactLight.intensity=(earth?2400:155)*flashFade+(earth?18*surfaceU.uMeltHeat.value:0);
+   const flashFade=1-smooth(.025,.43,t);flash.visible=flashFade>.005;flash.material.opacity=flashFade;flash.scale.setScalar(.14+2.8*smooth(0,.18,t));impactLight.intensity=(earth?3700:110)*flashFade*(.82+.18*Math.sin(t*137)*Math.sin(t*81))+(earth?46*surfaceU.uMeltHeat.value:0);
    updateParticles(t);
    if(t>=IMPACT_END[kind]){
-    forming=1;age=0;changeTerrain(true);flash.visible=false;impactLight.intensity=0;hot.visible=false;if(glowFragments)glowFragments.visible=false;dust.hide();atmosphere?.hide();shock?.hide();dustDensity=0;vegetation?.set(20);forest?.set(20);surfaceU.uMeltHeat.value=.22;phase='settled';observed=true;onObserved(kind);
+    forming=1;age=0;changeTerrain(true);flash.visible=false;impactLight.intensity=0;hot.visible=false;if(glowFragments)glowFragments.visible=false;dust.hide();shock?.hide();surfaceU.uMeltHeat.value=.22;phase='settled';observed=true;onObserved(kind);
     status.refresh([w.crater,'Einschlag beobachtet · Zeitverlauf starten'],'#1a4738','#d9fff0');
    }
   }else if(phase==='settled'){
-   surfaceU.uMeltHeat.value=.22*(1-smooth(IMPACT_END[kind],IMPACT_END[kind]+7,t));
+   surfaceU.uMeltHeat.value=.22*(1-smooth(IMPACT_END[kind],IMPACT_END[kind]+12,t));if(earth){if(t<33+dt)forest.set(t);if(t<21+dt)atmosphere.impact(t);dustDensity=1-smooth(8,19,t);impactLight.intensity=22*surfaceU.uMeltHeat.value;}
   }else if(phase==='weather'){
    // Multiple wet/dry cycles stand for many millennia of erosion.
-   age=smooth(0,WEATHER_END,t);surfaceU.uAge.value=age;if(earth||t>=WEATHER_END)changeTerrain(t>=WEATHER_END);
-   if(earth){wetness=atmosphere.weather(t);surfaceU.uWet.value=wetness;sound.weather(wetness);vegetation.set(20,age);forest.set(20,age);dustDensity=wetness*.35;}
+   age=smooth(0,WEATHER_END,t);surfaceU.uAge.value=age;surfaceU.uMeltHeat.value=.22*(1-age);if(earth||t>=WEATHER_END)changeTerrain(t>=WEATHER_END);
+   if(earth){wetness=atmosphere.weather(t);surfaceU.uWet.value=wetness;sound.weather(wetness);forest.set(14+t,age);dustDensity=wetness*.35;}
    for(let i=0;i<ejecta.length;i++){
     const q=ejecta[i];if(!q.rest||q.out){dummy.scale.setScalar(0);}else{const p=q.rest,s=q.s*(1-age*(earth?.70:.02)*(q.s<.008?1:.40));dummy.position.set(p.x,height(p.x,p.z)+s*.22,p.z);dummy.rotation.set(0,q.yaw,.2);dummy.scale.setScalar(s);}
     dummy.updateMatrix();fragments.setMatrixAt(i,dummy.matrix);
    }fragments.instanceMatrix.needsUpdate=true;
-   if(t>=WEATHER_END){age=1;surfaceU.uAge.value=1;surfaceU.uWet.value=0;changeTerrain(true);phase='aged';atmosphere?.hide();sound?.stop();aged=true;dustDensity=0;vegetation?.set(20,1);forest?.set(20,1);onWeathered(kind);status.refresh([w.crater,earth?'Verwitterter Krater nach geologischem Vorbild':'Rand und Auswurf weitgehend erhalten'],'#1a4738','#d9fff0');}
+   if(t>=WEATHER_END){age=1;surfaceU.uAge.value=1;surfaceU.uWet.value=0;changeTerrain(true);phase='aged';atmosphere?.hide();sound?.stop();aged=true;dustDensity=0;forest?.set(34,1);impactLight.intensity=0;onWeathered(kind);status.refresh([w.crater,earth?'Verwitterter Krater nach geologischem Vorbild':'Rand und Auswurf weitgehend erhalten'],'#1a4738','#d9fff0');}
   }
   renderSurface();
  }
@@ -270,5 +281,5 @@ export function buildImpactWorld(engine,parent,kind,{x,z,onObserved=()=>{},onWea
   const stride=segments+1,idx=j*stride+i,y00=pos.getY(idx),y10=pos.getY(idx+1),y01=pos.getY(idx+stride),y11=pos.getY(idx+stride+1);
   return a+b<=1?y00+(y10-y00)*a+(y01-y00)*b:y11+(y01-y11)*(1-a)+(y10-y11)*(1-b);
  }
- return {root,field,ground,horizon,get dustDensity(){return dustDensity;},fieldSize:FIELD_SIZE,surfaceHeight,c,status,start,weather,update,pauseAudio(paused){if(paused)sound?.weather(0,false);},dispose(){sound?.dispose();atmosphere?.dispose();vegetation?.dispose();terrainMaps.dispose();finalMaps.dispose();fine.dispose();meltMap?.dispose();meltMaps?.dispose();shock?.dispose();forest?.dispose();horizon?.dispose();},get phase(){return phase;},get observed(){return observed;},get aged(){return aged;},get busy(){return ['approach','impact','weather'].includes(phase);}};
+ return {root,field,ground,horizon,captureRefraction(){shock?.capture();},attachBarringer(gltf){if(!earth||scan)return;scan=makeBarringerScan(field,gltf,height);if(scan){changeTerrain(true);renderSurface();}},get scan(){return scan;},get dustDensity(){return dustDensity;},fieldSize:FIELD_SIZE,surfaceHeight,c,status,start,weather,update,pauseAudio(paused){if(paused)sound?.weather(0,false);},dispose(){sound?.dispose();atmosphere?.dispose();scan?.dispose();terrainMaps.dispose();scorchMaps?.dispose();desertMaps?.dispose();meltMap?.dispose();meltMaps?.dispose();shock?.dispose();forest?.dispose();horizon?.dispose();},get phase(){return phase;},get observed(){return observed;},get aged(){return aged;},get busy(){return ['approach','impact','weather'].includes(phase);}};
 }
