@@ -1,0 +1,113 @@
+import {THREE} from './engine.js?v=5.25';
+import {FIELD_SIZE,random,smooth,clamp} from './impact-physics.js?v=1.88';
+import {frontArrival,lunarSurfaceMaterial} from './impact-material198.js?v=1.98';
+import {makeCloudField} from './impact-effects.js?v=1.95';
+const H=FIELD_SIZE/2,TAU=2*Math.PI;
+export function makeShockDome(field,engine){
+ const uniform={alpha:{value:0},time:{value:0},background:{value:null},hasImage:{value:0}};
+ const material=new THREE.ShaderMaterial({uniforms:uniform,transparent:true,depthWrite:false,side:THREE.FrontSide,blending:THREE.NormalBlending,
+  vertexShader:`varying vec3 n,v,p;varying vec4 clip;void main(){vec4 mv=modelViewMatrix*vec4(position,1.);p=position;n=normalize(normalMatrix*normal);v=normalize(-mv.xyz);clip=projectionMatrix*mv;gl_Position=clip;}`,
+  fragmentShader:`uniform float alpha,time,hasImage;uniform sampler2D background;varying vec3 n,v,p;varying vec4 clip;
+   void main(){vec3 N=normalize(n);float fres=pow(1.-abs(dot(N,normalize(v))),3.);float foot=exp(-p.y*5.);float ripples=.78+.22*sin(p.y*65.+time*12.+p.x*8.);
+    float a=alpha*(.09+.44*fres+.19*foot)*ripples;vec2 uv=clip.xy/clip.w*.5+.5;vec2 offset=N.xy*(.004+.009*fres)*alpha;
+    vec3 refracted=texture2D(background,clamp(uv+offset,.002,.998)).rgb;
+    vec3 col=mix(vec3(.58,.47,.37),refracted,hasImage*.86)+fres*vec3(.18,.12,.06);
+    gl_FragColor=vec4(col,a);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+   }`});
+ const dome=new THREE.Mesh(new THREE.SphereGeometry(1,96,34,0,TAU,0,Math.PI*.5),material);dome.name='Kompressionsfront · Fresnel-Druckwelle';dome.position.y=.012;dome.visible=false;dome.raycast=()=>{};dome.renderOrder=4;field.add(dome);
+ let target=null;const size=new THREE.Vector2();
+ function capture(){
+  if(!dome.visible)return;
+  const r=engine.renderer,old=r.getRenderTarget();if(old)return;
+  // Real image behind the front: separate half-resolution target, never sample the active framebuffer.
+  r.getDrawingBufferSize(size);const w=Math.max(1,Math.round(size.x*.5)),h=Math.max(1,Math.round(size.y*.5));
+  if(!target){target=new THREE.WebGLRenderTarget(w,h,{type:THREE.HalfFloatType,depthBuffer:true});uniform.background.value=target.texture;}
+  else if(target.width!==w||target.height!==h)target.setSize(w,h);
+  const priorShadow=r.shadowMap.autoUpdate;dome.visible=false;
+  try{r.setRenderTarget(target);r.shadowMap.autoUpdate=false;r.render(engine.scene,engine.camera);uniform.hasImage.value=1;}
+  catch(e){uniform.hasImage.value=0;}finally{r.setRenderTarget(old);r.shadowMap.autoUpdate=priorShadow;dome.visible=true;}
+ }
+ return {dome,capture,update(t,r){const a=smooth(0,.04,t)*(1-smooth(6.0,6.9,r));dome.visible=a>.002;dome.scale.set(r,Math.max(.08,r*.52),r);uniform.alpha.value=a;uniform.time.value=t;},hide(){dome.visible=false;},dispose(){target?.dispose();dome.geometry.dispose();material.dispose();dome.removeFromParent();}};
+}
+// Five irregular whorls of branches with serrated, tapering needles.
+// Only two instanced draw calls for the whole forest; trunk/crown lean together.
+function pineGeometry(){
+ const verts=[],idx=[],uv=[],rings=13;
+ for(let tier=0;tier<8;tier++){
+  const y=.18+tier*.092,rad=.32*(1-tier*.107),angle=tier*1.93;
+  const base=verts.length/3;
+  for(let j=0;j<4;j++)for(let i=0;i<rings;i++){
+   const a=i/rings*TAU+angle,r=rad*[.32,1,.64,.035][j]*(.82+.18*Math.sin(i*4.2+tier*9.3));
+   verts.push(Math.cos(a)*r,y+[0,.04,.092,.22][j]+(j===1?.026*Math.sin(i*3.8+tier):0),Math.sin(a)*r);uv.push(i/rings,j/3);
+  }
+  for(let j=0;j<3;j++)for(let i=0;i<rings;i++){
+   const a=base+j*rings+i,b=base+j*rings+(i+1)%rings,c=b+rings,d=a+rings;idx.push(a,d,b,b,d,c);
+  }
+ }
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();return g;
+}
+export function makeImpactForest(field,height,camera){
+ const rng=random(195517),count=960,treeG=new THREE.CylinderGeometry(.026,.067,1,7),crownG=pineGeometry();
+ const c=document.createElement('canvas');c.width=c.height=256;const ctx=c.getContext('2d');ctx.fillStyle='#a2ad98';ctx.fillRect(0,0,256,256);
+ for(let j=0;j<2300;j++){const x=rng()*256,y=rng()*256,l=2+rng()*8;ctx.strokeStyle=rng()>.44?'#d2d7c7':'#606d59';ctx.lineWidth=.5+rng()*.75;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+(rng()-.5)*l,y-l);ctx.stroke();}
+ const foliage=new THREE.CanvasTexture(c);foliage.colorSpace=THREE.SRGBColorSpace;foliage.anisotropy=4;
+ const bark=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.97}),leaves=new THREE.MeshStandardMaterial({color:0xffffff,map:foliage,roughness:.96,side:THREE.DoubleSide,flatShading:true});
+ const trunks=new THREE.InstancedMesh(treeG,bark,count),crowns=new THREE.InstancedMesh(crownG,leaves,count);
+ trunks.name='Mini-Wald · Stämme';crowns.name='Mini-Wald · Nadelbaumkronen';for(const m of [trunks,crowns]){m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);m.frustumCulled=false;m.castShadow=m.receiveShadow=true;m.raycast=()=>{};field.add(m);}
+ const plane=new THREE.PlaneGeometry(1,1),flameMat=new THREE.ShaderMaterial({uniforms:{time:{value:0}},transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,
+ vertexShader:`varying vec2 p;varying float seed;void main(){p=uv;seed=instanceMatrix[3].x*17.1+instanceMatrix[3].z*9.1;vec4 mv=modelViewMatrix*instanceMatrix*vec4(0.,0.,0.,1.);mv.xy+=(position.xy)*vec2(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz));gl_Position=projectionMatrix*mv;}`,
+ fragmentShader:`uniform float time;varying vec2 p;varying float seed;void main(){float y=p.y;float turbulence=sin(y*19.-time*8.+seed)+.5*sin(y*39.-time*15.+seed*3.);
+ float x=abs(p.x-.5+.065*turbulence*y);float core=exp(-x*x/(.041*(1.-y)+.0009));float a=core*smoothstep(0.,.14,y)*(1.-smoothstep(.45,1.,y))*(.62+.38*sin(y*18.-time*11.+seed));
+ vec3 c=mix(vec3(3.8,.57,.035),vec3(6.,2.5,.62),core*(1.-y));gl_FragColor=vec4(c,a*.72);
+ #include <tonemapping_fragment>
+ #include <colorspace_fragment>
+ }`});
+ const flames=new THREE.InstancedMesh(plane,flameMat,350*3);flames.name='Waldbrand · mehrschichtige Flammen';flames.frustumCulled=false;flames.raycast=()=>{};flames.renderOrder=6;flames.instanceMatrix.setUsage(THREE.DynamicDrawUsage);field.add(flames);
+ const smoke=makeCloudField(field,camera,350*4);smoke.o.name='Waldbrand · aufsteigender Russ und Rauch';smoke.o.renderOrder=7;
+ const items=[];for(let i=0;i<count;i++){
+  let x,z;do{x=(rng()-.5)*9.12;z=(rng()-.5)*9.12;}while(rng()>.27+.68*Math.abs(Math.sin(x*1.45+z*.7)*Math.cos(z*1.51-x*.81)));
+  items.push({x,z,r:Math.hypot(x,z),s:.17+.24*rng()**1.4,variation:rng(),angle:rng()*TAU,seed:rng()*100,tile:Math.floor(rng()*16),duration:12+14*rng()});
+ }
+ const pivot=new THREE.Object3D(),dummy=new THREE.Object3D(),matrix=new THREE.Matrix4(),col=new THREE.Color(),burnt=new THREE.Color(0x201c18),axis=new THREE.Vector3(),up=new THREE.Vector3(0,1,0);
+ const brush=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,0),new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,flatShading:true}),680);
+ brush.name='Mini-Wald · Unterholz und kleine Felsen';brush.frustumCulled=false;brush.raycast=()=>{};field.add(brush);
+ const shrubs=Array.from({length:brush.count},()=>({x:(rng()-.5)*9.1,z:(rng()-.5)*9.1,s:.009+.025*rng(),tint:rng(),a:rng()*TAU}));for(let i=0;i<shrubs.length;i++)brush.setColorAt(i,new THREE.Color(shrubs[i].tint>.24?0x46572c:0x8b806c));
+ function set(t,age=0){
+  flameMat.uniforms.time.value=Math.max(0,t);const list=[];flames.visible=t>=0&&t<33&&age<.99;crowns.visible=trunks.visible=age<.999;
+  for(let i=0;i<count;i++){
+   const p=items[i],elapsed=t-frontArrival(p.r),q=t<0?0:smooth(0,.63,elapsed),inside=p.r<2.17;
+   const vanish=inside?smooth(.12,.9,q):smooth(.74,1,q)*.22;const s=p.s*.36*(1-vanish)*(1-smooth(.18,.88,age));
+   const a=Math.atan2(p.x,p.z),slide=q*.085;
+   pivot.position.set(p.x+Math.sin(a)*slide,height(p.x,p.z),p.z+Math.cos(a)*slide);
+   axis.set(Math.cos(a),0,-Math.sin(a));pivot.quaternion.setFromAxisAngle(axis,q*(1.42+.13*p.variation));pivot.scale.setScalar(s);pivot.updateMatrix();
+   dummy.position.set(0,.48,0);dummy.rotation.set(0,p.angle,0);dummy.scale.set(1,.96,1);dummy.updateMatrix();matrix.multiplyMatrices(pivot.matrix,dummy.matrix);trunks.setMatrixAt(i,matrix);
+   col.set(0x78533b).lerp(burnt,smooth(0,1.5,elapsed));trunks.setColorAt(i,col);
+   dummy.position.set(0,0,0);dummy.rotation.set(0,p.angle,0);dummy.scale.setScalar(1-.32*smooth(.3,3,elapsed));dummy.updateMatrix();matrix.multiplyMatrices(pivot.matrix,dummy.matrix);crowns.setMatrixAt(i,matrix);
+   col.setRGB(.045+.09*p.variation,.085+.15*p.variation,.026+.065*p.variation).lerp(burnt,smooth(.05,.8,elapsed));crowns.setColorAt(i,col);
+   if(i>=350)continue;
+   const originalScale=p.s*(1-vanish)*(1-smooth(.18,.88,age));
+   const fire=flames.visible&&!inside?smooth(.08,.55,elapsed)*(1-smooth(p.duration*.55,p.duration,elapsed))*(1-age)*originalScale:0;
+   for(let j=0;j<3;j++){const fj=fire*(.72+.28*Math.sin(t*7+p.seed+j*3));dummy.position.set(pivot.position.x+Math.sin(a)*originalScale*(.22+j*.18),pivot.position.y+fj*.47,pivot.position.z+Math.cos(a)*originalScale*(.22+j*.18));dummy.rotation.set(0,0,0);dummy.scale.set(fj*.74,fj*(1.25+j*.26),fj);dummy.updateMatrix();flames.setMatrixAt(i*3+j,dummy.matrix);}
+   if(fire>.002)for(let j=0;j<3;j++){const life=((Math.max(0,elapsed)*.75+j*1.3+p.seed)%3.9),f=smooth(0,.18,life)*(1-smooth(2.1,3.9,life));list.push({x:pivot.position.x+.12*life,z:pivot.position.z-.065*life,y:pivot.position.y+.12+life*.29,w:.12+life*.20,h:.13+life*.24,rot:p.angle+life*.22,tile:(p.tile+j*3)%16,alpha:f*clamp(fire/.12)*.64,tint:2,heat:(1-smooth(0,.42,life))*fire});}
+  }
+  for(let i=0;i<shrubs.length;i++){const p=shrubs[i],q=t<0?0:smooth(0,.45,t-frontArrival(Math.hypot(p.x,p.z)));const sz=p.s*(1-q)*(1-age);dummy.position.set(p.x,height(p.x,p.z)+sz*.3,p.z);dummy.rotation.set(0,p.a,0);dummy.scale.set(sz,sz*.64,sz);dummy.updateMatrix();brush.setMatrixAt(i,dummy.matrix);}brush.instanceMatrix.needsUpdate=true;
+  for(const m of [trunks,crowns,flames])m.instanceMatrix.needsUpdate=true;trunks.instanceColor.needsUpdate=crowns.instanceColor.needsUpdate=true;smoke.set(list);
+ }
+ set(-1);return {set,flames,smoke,dispose(){foliage.dispose();smoke.dispose();smoke.o.removeFromParent();for(const m of [trunks,crowns,flames,brush]){m.removeFromParent();m.geometry.dispose();m.material.dispose();}}};
+}
+export function makeMoonHorizon(world,soil,renderer){
+ // Extend the miniature visually only. No collider and no change to the
+ // walkable field or surveyed crater geometry.
+ const group=new THREE.Group();group.name='Mondhorizont · Miniaturansicht';world.root.add(group);group.visible=false;
+ const maps=[soil.map.clone(),soil.normalMap.clone(),soil.roughnessMap.clone()];for(const t of maps){t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(1,1);t.needsUpdate=true;}
+ const [map,normalMap,roughnessMap]=maps;
+ const mat=new THREE.MeshStandardMaterial({map,normalMap,roughnessMap,color:0x777570,roughness:1,envMapIntensity:0});lunarSurfaceMaterial(mat);
+ const geos=[];for(const [x0,x1,z0,z1] of [[-75,75,-75,-4.8],[-75,75,4.8,75],[-75,-4.8,-4.8,4.8],[4.8,75,-4.8,4.8]]){
+  const g=new THREE.PlaneGeometry(x1-x0,z1-z0,Math.ceil((x1-x0)/2),Math.ceil((z1-z0)/2));g.rotateX(-Math.PI/2);g.translate((x1+x0)/2,0,(z1+z0)/2);const p=g.attributes.position,uv=g.attributes.uv;
+  for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i),r=Math.max(Math.abs(x),Math.abs(z));p.setY(i,-.035+Math.min(1,Math.max(0,(r-5.2)/20))*(Math.sin(x*.19+z*.13)*.58+Math.cos(z*.17-x*.13)*.46));uv.setXY(i,x/9.6,z/9.6);}g.computeVertexNormals();
+  const o=new THREE.Mesh(g,mat);o.receiveShadow=true;o.raycast=()=>{};group.add(o);geos.push(g);
+ }
+ return {group,dispose(){geos.forEach(g=>g.dispose());mat.dispose();maps.forEach(t=>t.dispose());group.removeFromParent();}};
+}

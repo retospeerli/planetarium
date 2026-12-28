@@ -259,7 +259,7 @@
       preloadEarthImages().catch(()=>{});
       const levelResults = await Promise.allSettled([
         import('./level0.js?v=1.68'), import('./level1.js?v=1.87'), import('./level2.js?v=1.87'),
-        import('./level3.js?v=1.97'), import('./level4.js?v=1.96'), import('./level5.js?v=1.95'), import('./level6.js?v=1.87'), import('./level7-iss.js?v=1.74'), import('./level8.js?v=1.96')
+        import('./level3.js?v=1.97'), import('./level4.js?v=1.96'), import('./level5.js?v=1.98'), import('./level6.js?v=1.87'), import('./level7-iss.js?v=1.74'), import('./level8.js?v=1.96')
       ]);
       const levelModules = levelResults.map(result=>result.status==='fulfilled'?result.value:null);
       const LEVEL_BUILDERS = Object.freeze(levelModules.map((module, number) => {
