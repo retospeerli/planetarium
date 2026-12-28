@@ -452,7 +452,7 @@
         const revision=++fadeRevision;transferActive=true;blackout.classList.add('black');
         engine.audio.unlock();engine.stop();engine.clearLevel();engine.resetRoom();
         try{
-          const {buildSaturnTransfer,buildStarshipTransfer,buildShuttleTransfer,buildFalconTransfer}=await import('./launch-experience.js?v=1.96');
+          const {buildSaturnTransfer,buildStarshipTransfer,buildShuttleTransfer,buildFalconTransfer}=await import('./launch-experience.js?v=2.01');
           if(revision!==fadeRevision||!transferActive)return;
           engine.setLevelNumber(level);if(level>0)engine.sign.draw(`LABOR ${level} / ${LEVEL_COUNT}`);if(transferToFinale)buildStarshipTransfer(engine,finishTransfer,{destination:'finale'});else if(level===5)buildFalconTransfer(engine,finishTransfer);else if(level===6)buildShuttleTransfer(engine,finishTransfer);else buildSaturnTransfer(engine,finishTransfer);
           show(null);engine.start();engine.canvas.focus({preventScroll:true});
