@@ -4,7 +4,8 @@ import {THREE,box} from './engine.js?v=5.25';
 import {V,mat,panel,button} from './astro-room.js?v=1.68';
 import {LINNE_EXTENT} from './linne-height188.js';
 import {createImpactConsole} from './impact-console198.js';
-import {makeDensePlume,makeSparks} from './impact-plume198.js';
+import {makeDensePlume} from './impact-plume198.js';
+import {makeImpactThermal,MELT_BURST} from './impact-thermal202.js?v=2.02';
 import {WORLDS,FIELD_SIZE,IMPACT_R,modelScale,scaledGravity,craterSample,ejectaVelocity,ballistic,IMPACT_END,WEATHER_END,APPROACH_END,shockRadius,random,smooth,clamp,groundNoise} from './impact-physics.js?v=1.88';
 import {makeEarthAtmosphere,createImpactAudio} from './impact-effects.js?v=1.95';
 import {makeProceduralPBR,makeMeltCracks} from './procedural-pbr193.js';
@@ -83,7 +84,7 @@ export function buildImpactWorld(engine,parent,kind,{x,z,onObserved=()=>{},onWea
  if(meltLayer){meltLayer.name='Aufgeschmolzener Impaktit · PBR-Glas und Lavaglut';meltLayer.frustumCulled=false;meltLayer.raycast=()=>{};meltLayer.renderOrder=2;meltLayer.visible=false;field.add(meltLayer);}
  function renderSurface(){
   const heat=clamp(surfaceU.uMeltHeat.value)*smooth(.08,.9,surfaceU.uForm.value)*(1-surfaceU.uAge.value);
-  if(meltLayer){meltLayer.visible=surfaceU.uForm.value>.14&&surfaceU.uAge.value<.995;meltMat.opacity=smooth(.13,.55,surfaceU.uForm.value)*(1-surfaceU.uAge.value)*.94;meltMat.emissiveIntensity=heat*12;meltMat.color.setRGB(.18+.48*heat,.13+.25*heat,.10+.05*heat);meltMat.roughness=.19+.51*surfaceU.uAge.value;}
+  if(meltLayer){meltLayer.visible=(phase==='weather'||phase==='aged')&&surfaceU.uForm.value>.14&&surfaceU.uAge.value<.995;meltMat.opacity=smooth(.13,.55,surfaceU.uForm.value)*(1-surfaceU.uAge.value)*.94;meltMat.emissiveIntensity=heat*12;meltMat.color.setRGB(.18+.48*heat,.13+.25*heat,.10+.05*heat);meltMat.roughness=.19+.51*surfaceU.uAge.value;}
 
   const wet=clamp(surfaceU.uWet.value);if(earth)groundMat.color.setRGB(1-wet*.21,1-wet*.23,1-wet*.27);else groundMat.color.setRGB(.90,.90,.90);groundMat.roughness=.96-wet*.23;
   scan?.update(surfaceU.uAge.value);
@@ -143,7 +144,7 @@ export function buildImpactWorld(engine,parent,kind,{x,z,onObserved=()=>{},onWea
  let phase='ready',t=0,forming=0,age=0,lastGeo=-10,observed=false,aged=false,impactPlayed=false;
  const atmosphere=earth?makeEarthAtmosphere(field,engine.camera,height):null,sound=earth?createImpactAudio(engine):null;
  const shock=earth?makeShockDome(field,engine):null,forest=earth?makeImpactForest(field,height,engine.camera):null;
- const plume=earth?makeDensePlume(field,engine.camera):null,sparks=makeSparks(field,kind,height);
+ const plume=earth?makeDensePlume(field,engine.camera):null,thermal=makeImpactThermal(field,kind,geo,surfaceHeight);
  const horizon=earth?null:makeMoonHorizon({root},terrainMaps,engine.renderer);
  let wetness=0,dustDensity=0;
  const g=scaledGravity(kind),format=w.air?'Atmosphäre · 9,81 m/s²':'Vakuum · 1,62 m/s²';
@@ -208,7 +209,7 @@ export function buildImpactWorld(engine,parent,kind,{x,z,onObserved=()=>{},onWea
  }
  function syncConsole(){terminal.update({phase,seconds:controlsState.delay,count:Math.max(0,Math.ceil(remaining-1e-7)),slow:controlsState.slow,roomDark:controlsState.roomDark});}
  function reset(notify=true){
-  atmosphere?.hide();sound?.dispose();shock?.hide();plume?.hide();sparks.reset();if(glowFragments)glowFragments.visible=false;hot.visible=false;
+  atmosphere?.hide();sound?.dispose();shock?.hide();plume?.hide();thermal.reset();if(glowFragments)glowFragments.visible=false;hot.visible=false;
   wetness=dustDensity=0;surfaceU.uAge.value=surfaceU.uWet.value=surfaceU.uMeltHeat.value=surfaceU.uForm.value=surfaceU.uShock.value=0;
   phase='ready';t=0;forming=age=0;lastGeo=-10;impactPlayed=false;observed=aged=false;meteor.visible=trail.visible=flash.visible=false;dust.hide();fragments.visible=false;impactLight.intensity=0;remaining=0;
   initParticles();changeTerrain(true);renderSurface();forest?.set(-1);if(notify)onReset(kind);
@@ -225,7 +226,7 @@ export function buildImpactWorld(engine,parent,kind,{x,z,onObserved=()=>{},onWea
  }
  function weather(){
   if(!observed||phase!=='settled'&&phase!=='aged'){engine.showInteractionNotice('Beobachte zuerst den vollständigen Einschlag.');return;}
-  phase='weather';plume?.hide();sparks.hide();t=0;age=0;surfaceU.uShock.value=6.9;if(glowFragments)glowFragments.visible=false;surfaceU.uAge.value=0;formationSet();status.refresh([w.crater,earth?'Wind, Regen und Verwitterung …':'Keine Verwitterung durch Wind und Regen'],'#142f42','#dceefb');
+  phase='weather';plume?.hide();thermal.hide();t=0;age=0;surfaceU.uShock.value=6.9;if(glowFragments)glowFragments.visible=false;surfaceU.uAge.value=0;formationSet();status.refresh([w.crater,earth?'Wind, Regen und Verwitterung …':'Keine Verwitterung durch Wind und Regen'],'#142f42','#dceefb');
  }
  function formationSet(){forming=1;lastGeo=-10;changeTerrain(true);}
  function updateParticles(s){
@@ -246,7 +247,7 @@ export function buildImpactWorld(engine,parent,kind,{x,z,onObserved=()=>{},onWea
    hotPos.set([0,-100,0],i*3);
   }
   fragments.instanceMatrix.needsUpdate=true;if(glowFragments){glowFragments.instanceMatrix.needsUpdate=true;glowFragments.material.emissiveIntensity=2.3+5.6*(1-smooth(.6,3.4,s));}hotGeo.attributes.position.needsUpdate=true;
-  sparks.update(s);plume?.update(s);
+  plume?.update(s-MELT_BURST);
   if(earth){atmosphere.impact(s);forest.set(s,0);shock.update(s,frontRadius(s));dustDensity=smooth(.02,.35,s)*(1-smooth(4,18,s));return;}
   // On the Moon, no atmospheric front or suspended billowing smoke.
   // Every visible dust grain follows an independent ballistic trajectory.
@@ -285,13 +286,14 @@ export function buildImpactWorld(engine,parent,kind,{x,z,onObserved=()=>{},onWea
    surfaceU.uMeltHeat.value=smooth(.05,.4,t)*(.22+.78*(1-smooth(2.35,IMPACT_END[kind]-.5,t)));
    changeTerrain(t>=.39&&t-dt<.39);
    const flashFade=1-smooth(.025,.43,t);flash.visible=flashFade>.005;flash.material.opacity=flashFade;flash.scale.setScalar(.14+2.8*smooth(0,.18,t));impactLight.intensity=(earth?3700:1800)*flashFade*(.82+.18*Math.sin(t*137)*Math.sin(t*81))+(earth?46*surfaceU.uMeltHeat.value:0);
-   updateParticles(t);
+   thermal.update(t,forming);updateParticles(t);
    if(t>=IMPACT_END[kind]){
-    sparks.hide();plume?.hide();meteor.visible=false;
+    plume?.hide();meteor.visible=false;
     forming=1;age=0;changeTerrain(true);flash.visible=false;impactLight.intensity=0;hot.visible=false;if(glowFragments)glowFragments.visible=false;dust.hide();shock?.hide();surfaceU.uMeltHeat.value=.22;phase='settled';observed=true;onObserved(kind);
     status.refresh([w.crater,'Einschlag beobachtet · Zeitverlauf starten'],'#1a4738','#d9fff0');
    }
   }else if(phase==='settled'){
+   thermal.update(t,1);
    surfaceU.uMeltHeat.value=.22*(1-smooth(IMPACT_END[kind],IMPACT_END[kind]+12,t));if(earth){if(t<33+dt)forest.set(t);if(t<21+dt)atmosphere.impact(t);dustDensity=1-smooth(8,19,t);impactLight.intensity=22*surfaceU.uMeltHeat.value;}
   }else if(phase==='weather'){
    // Multiple wet/dry cycles stand for many millennia of erosion.
@@ -313,5 +315,5 @@ export function buildImpactWorld(engine,parent,kind,{x,z,onObserved=()=>{},onWea
   const stride=segments+1,idx=j*stride+i,y00=pos.getY(idx),y10=pos.getY(idx+1),y01=pos.getY(idx+stride),y11=pos.getY(idx+stride+1);
   return a+b<=1?y00+(y10-y00)*a+(y01-y00)*b:y11+(y01-y11)*(1-a)+(y10-y11)*(1-b);
  }
- return {root,field,ground,horizon,captureRefraction(){shock?.capture();},attachBarringer(gltf){if(!earth||scan)return;scan=makeBarringerScan(field,gltf,height);if(scan){changeTerrain(true);renderSurface();}},get scan(){return scan;},get dustDensity(){return dustDensity;},fieldSize:FIELD_SIZE,surfaceHeight,c,status,start,weather,reset,update,setCountdown(n){if([5,10,15].includes(n)&&phase!=='countdown'){controlsState.delay=n;syncConsole();}},setSlow(v){controlsState.slow=!!v;syncConsole();},get timeScale(){return controlsState.slow?.15:1;},get countdown(){return remaining;},setRoomLightAction(fn){roomLightAction=fn;},setRoomDark(v){controlsState.roomDark=v;syncConsole();},pauseAudio(paused){if(paused)sound?.weather(0,false);},dispose(){terminal.dispose();plume?.dispose();sparks.dispose();lunarHeights?.dispose();sound?.dispose();atmosphere?.dispose();scan?.dispose();terrainMaps.dispose();scorchMaps?.dispose();desertMaps?.dispose();meltMap?.dispose();meltMaps?.dispose();shock?.dispose();forest?.dispose();horizon?.dispose();},get phase(){return phase;},get observed(){return observed;},get aged(){return aged;},get busy(){return ['countdown','approach','impact','weather'].includes(phase);}};
+ return {root,field,ground,horizon,captureRefraction(){shock?.capture();},attachBarringer(gltf){if(!earth||scan)return;scan=makeBarringerScan(field,gltf,height);if(scan){changeTerrain(true);renderSurface();}},get scan(){return scan;},get dustDensity(){return dustDensity;},get thermalStats(){return thermal.stats;},fieldSize:FIELD_SIZE,surfaceHeight,c,status,start,weather,reset,update,setCountdown(n){if([5,10,15].includes(n)&&phase!=='countdown'){controlsState.delay=n;syncConsole();}},setSlow(v){controlsState.slow=!!v;syncConsole();},get timeScale(){return controlsState.slow?.15:1;},get countdown(){return remaining;},setRoomLightAction(fn){roomLightAction=fn;},setRoomDark(v){controlsState.roomDark=v;syncConsole();},pauseAudio(paused){if(paused)sound?.weather(0,false);},dispose(){terminal.dispose();plume?.dispose();thermal.dispose();lunarHeights?.dispose();sound?.dispose();atmosphere?.dispose();scan?.dispose();terrainMaps.dispose();scorchMaps?.dispose();desertMaps?.dispose();meltMap?.dispose();meltMaps?.dispose();shock?.dispose();forest?.dispose();horizon?.dispose();},get phase(){return phase;},get observed(){return observed;},get aged(){return aged;},get busy(){return ['countdown','approach','impact','weather'].includes(phase);}};
 }
