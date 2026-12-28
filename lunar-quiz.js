@@ -15,12 +15,18 @@ export const LUNAR_QUIZZES=[
   q('Was geschieht, wenn Hammer und Feder draussen gleichzeitig aus gleicher Höhe losgelassen werden?','Beide erreichen gleichzeitig den Boden.','Der Hammer erreicht den Boden zuerst.','Die Feder erreicht den Boden zuerst.'),
   q('Warum kannst du auf dem Mond bei gleicher Absprunggeschwindigkeit höher springen?','Die geringere Gravitation bremst dich beim Aufsteigen weniger stark.','Die geringere Gewichtskraft bewirkt, dass dein Körper weniger Masse hat.','Die Absprungkraft wirkt während des gesamten Flugs auf dem Mond weiter.')
  ]},
- {title:'Apollo und der Weg zum Mond',items:[
+ {title:'Apollo, Raumanzug und der Weg zum Mond',items:[
   q('Welcher US-Präsident machte die bemannte Mondlandung zum grossen nationalen Ziel?','John F. Kennedy','Lyndon B. Johnson','Richard Nixon'),
   q('Welche Mission brachte 1969 erstmals Menschen auf die Mondoberfläche?','Apollo 11','Apollo 10','Apollo 12'),
   q('Welche Astronauten betraten dabei den Mond?','Neil Armstrong und Buzz Aldrin','Neil Armstrong und Michael Collins','Buzz Aldrin und Michael Collins'),
   q('Welche Trägerrakete startete Apollo 11 von der Erde?','Saturn V','Saturn IB','Titan III'),
-  q('Wie viele erfolgreiche bemannte Mondlandungen gab es im Apollo-Programm?','Sechs','Fünf','Sieben')
+  q('Wie viele erfolgreiche bemannte Mondlandungen gab es im Apollo-Programm?','Sechs','Fünf','Sieben'),
+  q('Weshalb gibt es auf dem Mondglobus keinen Landepin für Apollo 13?','Die Landung wurde nach einem Unfall abgebrochen.','Apollo 13 war eine erfolgreiche Landemission auf der Mondrückseite.','Apollo 13 war nur für einen Test in der Erdumlaufbahn vorgesehen.'),
+  q('Welche Aufgabe erfüllte das Apollo-Servicemodul?','Es lieferte unter anderem Antrieb, Sauerstoff und elektrische Energie.','Es war der Wohnraum der drei Astronauten und landete mit Fallschirmen.','Es landete auf dem Mond und brachte zwei Astronauten zurück zur Umlaufbahn.'),
+  q('Welcher Teil des Apollo-Raumschiffs kehrte mit den drei Astronauten zur Erde zurück?','Die Kommandokapsel mit Hitzeschild.','Das ganze Kommando- und Servicemodul.','Die obere Stufe der Mondlandefähre.'),
+  q('Warum braucht ein Astronaut auf dem Mond einen druckdichten Raumanzug?','Er hält den nötigen Druck und Sauerstoff um den Körper und schützt vor der Umgebung.','Er erhöht den Luftdruck auf dem Mond in der direkten Umgebung des Astronauten.','Er hält den Sauerstoff in den Lungen, lässt aber das Vakuum an den übrigen Körper.'),
+  q('Ein Velopneu hat 3 bar Überdruck. Der Apollo-Raumanzug hatte auf dem Mond rund 0,25 bar Innendruck. Welcher Druckunterschied ist grösser?','Der Velopneu: 3 bar gegenüber etwa 0,25 bar beim Raumanzug.','Der Raumanzug: Auf dem Mond fehlt der Aussendruck vollständig.','Beide haben gleich viel Druckunterschied, weil beide gasdicht sind.'),
+  q('Warum platzt ein Mensch nicht wie ein Ballon, wenn der Aussendruck fehlt?','Haut, Gewebe und Blutgefässe halten ihn zusammen; das Vakuum ist dennoch lebensgefährlich.','Der Körper ist innen vollständig mit Luft gefüllt, die entweichen kann.','Die geringe Schwerkraft im Vakuum gleicht den Druckunterschied aus.')
  ]}
 ];
 export function createDepartureQuiz(){

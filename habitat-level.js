@@ -4,7 +4,7 @@ import {tableFrame,roundedSlab} from './lab-furniture.js?v=1.27';
 // No outdoor placards, platforms or switches: click the actual exhibit.
 import {THREE,EYE,box} from './engine.js?v=5.25';
 import {surfaceRoom,random} from './surface-world.js?v=1.70';
-import {BASE,buildHabitat,installPlanetPhysics} from './habitat-base.js?v=1.70';
+import {BASE,buildHabitat,installPlanetPhysics} from './habitat-base.js?v=1.94';
 import {startModelLoading} from './model-loader.js?v=1.15';
 import {addExhibit} from './museum.js?v=1.68';
 import {panel} from './astro-room.js?v=1.68';
@@ -17,10 +17,12 @@ import {buildGloveStation,createSampleMap,createMoonComputers} from './moon-lab.
 
 import {samplePositions,LAUNCH,LAUNCH_ZONES} from './lunar-expedition.js?v=1.26';
 import {buildBonusCase,buildSolarMission,detailMoonHabitat} from './lunar-expedition-world.js?v=1.55';
-import {buildLunarDeparture,buildLaunchPad} from './lunar-departure.js?v=1.70';
+import {buildLunarDeparture,buildLaunchPad} from './lunar-departure.js?v=1.94';
 
-import {buildLunarFarewell,FAREWELL_SITE} from './lunar-farewell.js?v=1.70';
+import {buildLunarFarewell,FAREWELL_SITE} from './lunar-farewell.js?v=1.94';
 import {buildLunarFlag,LUNAR_FLAG_SITE} from './lunar-flag170.js';
+
+import {buildApolloGlobe,showApolloExhibit} from './apollo-exhibits194.js';
 
 export const SAMPLE_MODELS={
  moon:[
@@ -193,8 +195,9 @@ export function buildHabitatLevel(engine,{kind,half,ground,secondary,exitTask,de
   const stand=new THREE.Group();stand.name=m.name+' · Innenvitrine';stand.position.set(x,BASE.floor,z);base.root.add(stand);
   stand.add(tableFrame(1.34,1.24,.72,{topMaterial:standMat,frameMaterial:standDark}));
   stand.updateWorldMatrix(true,true);engine.furniture.push(new THREE.Box3().setFromObject(stand));
+  if(!mars&&m.name==='Mond'){buildApolloGlobe(engine,stand,{x,z});return;}
   const meta={...m,x,z,yaw,lifeSize:false,worldScale:undefined,width:1.26,depth:1.18,size:Math.min(m.size??1.2, m.fit==='height'?1.25:1.03),height:0};
-  objects.push(makeModel(engine,world,meta,notice,{position:new THREE.Vector3(x,BASE.floor+.72,z),onClick(){notice.show(m.name,m.kind+' · '+(m.credit??'3D-Modell'));}}));
+  objects.push(makeModel(engine,world,meta,notice,{position:new THREE.Vector3(x,BASE.floor+.72,z),onClick(){if(!mars&&showApolloExhibit(engine,m))return;notice.show(m.name,m.kind+' · '+(m.credit??'3D-Modell'));}}));
  });
  // Samples are movable collection objects, not a geometric imitation. They
  // enter a sample bag, then the actual same fitted GLB is placed on the analyser.
@@ -271,7 +274,7 @@ export function buildHabitatLevel(engine,{kind,half,ground,secondary,exitTask,de
   if(!moonProgress.complete||!solar?.complete||!fall?.complete)tasks.push({x:0,z:BASE.front,text:'Gehe zur Luftschleuse, ziehe den Raumanzug an und erledige die noch offenen Aussenaufgaben.'});
   return nearestTask(p,tasks,'Gehe zum Treppenhaus und löse die drei Quiz im Druckgang.');
  });
- if(!mars){farewell=buildLunarFarewell(world,engine.camera,notify);objects.unshift(farewell.entry);}
+ if(!mars){farewell=buildLunarFarewell(world,engine.camera,notify,()=>departure?.quiz.solved[1]===true);objects.unshift(farewell.entry);}
  const loading=startModelLoading(objects);
  engine.setUpdate(dt=>{for(const ex of objects){if(ex.loaded&&ex.rotating)ex.pivot.rotation.y+=dt*.55;ex.animation?.update(dt);}});
  engine.surfaceFrame=dt=>{base.update(dt);departure?.update(dt);for(const hatch of transfers)hatch.update(dt);notice.update(dt);updateDust?.(dt);if(!mars){

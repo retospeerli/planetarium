@@ -1,6 +1,7 @@
 import {THREE,box} from './engine.js?v=5.25';
-import {LUNAR_QUIZZES,createDepartureQuiz} from './lunar-quiz.js?v=1.39';
+import {LUNAR_QUIZZES,createDepartureQuiz} from './lunar-quiz.js?v=1.94';
 import {shuffledOptions} from './solar-mission.js?v=1.29';
+import {tableQuestionButton} from './table-buttons182.js';
 import {buildDoorButton} from './moon-airlock-hardware.js?v=1.68';
 import {LAUNCH as L,departureContains,departureFloor,upperFloor,transferLock} from './lunar-expedition.js?v=1.26';
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),PI=Math.PI;
@@ -88,24 +89,22 @@ export function buildLunarDeparture(engine,world,base,{wearingSuit,notice,missio
  const canUse=i=>!wearingSuit()&&(i===0||passed[i-1])&&(engine.doorOpen||missionReady()&&quiz.solved[i]);
  // Each question mark is on the side wall, before its corresponding gate.
  // It never occupies or replaces the independently clickable door switch.
- const canvas=document.createElement('canvas');canvas.width=canvas.height=256;const cx=canvas.getContext('2d');
- cx.font='bold 224px system-ui';cx.textAlign='center';cx.textBaseline='middle';cx.fillStyle='#fff';cx.fillText('?',128,132);
- const texture=new THREE.CanvasTexture(canvas);
  const marks=axis.map((a,i)=>{
-  const material=new THREE.MeshBasicMaterial({map:texture,color:0x62bfff,transparent:true,depthWrite:false,toneMapped:false,side:THREE.DoubleSide});
-  const mark=new THREE.Mesh(new THREE.PlaneGeometry(.64,.64),material);mark.name='Quiz · '+LUNAR_QUIZZES[i].title;
-  if(i<2){mark.position.set(-h+.055,U+1.63,a.z-.85);mark.rotation.y=PI/2;}
-  else{mark.position.set(a.x-.90,U+1.63,zw-h+.055);}
-  root.add(mark);const halo=new THREE.PointLight(0x3e9fff,0,1.2,2);halo.position.copy(mark.position);root.add(halo);
-  engine.register(mark,{solid:false,interactive:false,hoverHint:'Lernquiz öffnen',onClick(){
+  const data=LUNAR_QUIZZES[i];
+  const pos=i<2?V(-h+.006,U+1.63,a.z-.85):V(a.x-.90,U+1.63,zw-h-.049);
+  const control=tableQuestionButton(engine,root,{x:pos.x,y:pos.y,z:pos.z,title:data.title,hoverHint:'Lernquiz · '+data.title,action:(source,markDone)=>{
    if(wearingSuit()||!quiz.available(i,missionReady(),passed))return;
-   const data=LUNAR_QUIZZES[i];
-   engine.requestQuiz({title:data.title,items:shuffledOptions(data.items),source:mark,checkQuestion:(j,answer)=>quiz.available(i,missionReady(),passed)&&data.items[j]?.correct===answer,completed:quiz.solved[i]?{ok:true,message:'Quiz bestanden.'}:null,check:answers=>{
+   engine.requestQuiz({title:data.title,items:shuffledOptions(data.items),source,checkQuestion:(j,answer)=>quiz.available(i,missionReady(),passed)&&data.items[j]?.correct===answer,completed:quiz.solved[i]?{ok:true,message:'Quiz bestanden.'}:null,check:answers=>{
     if(!quiz.submit(i,answers,missionReady(),passed))return {ok:false,message:'Noch nicht ganz richtig. Überprüfe deine Antworten.'};
-    return {ok:true,message:'Quiz bestanden. Betätige den Türschalter.'};
+    markDone();return {ok:true,message:'Quiz bestanden. Betätige den Türschalter.'};
    }});
   }});
-  return {mark,material,halo};
+  // Same housing, blue cap, question mark and pulse as Levels 1–3,
+  // rotated into the respective corridor wall; physical door buttons remain.
+  const mark=control.root;
+  if(i<2)mark.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(V(0,0,-1),V(1,0,0),V(0,-1,0)));else mark.rotation.x=PI/2;
+  mark.visible=false;engine.objects.get(mark).interactive=false;
+  return {...control,mark};
  });
  function task(){const i=quiz.solved.findIndex((s,j)=>!s||!passed[j]);return i<0?'Gehe in die Transferkabine zur Startrampe.':!missionReady()?'Erledige zuerst alle Pflichtmissionen in der Mondbasis.':quiz.solved[i]?'Öffne die nächste Drucktür mit dem Taster.':'Beantworte das Quiz am leuchtenden Fragezeichen.';}
  const gates=axis.map(({x,z,yaw},i)=>{
@@ -134,11 +133,10 @@ export function buildLunarDeparture(engine,world,base,{wearingSuit,notice,missio
  const along=(p,i)=>i===2?p.x-L.tubeEnd:p.z-axis[i].z;
  function blocked(x,z,feet){if(feet<U-.34)return false;return axis.some((_,i)=>transverse({x,z},i)<1.38&&Math.abs(along({x,z},i))<.36&&(lock.doors[i].open<.92||transverse({x,z},i)>.83));}
  function update(dt){
-  pulse+=dt;marks.forEach(({mark,material,halo},i)=>{
+  pulse+=dt;marks.forEach((control,i)=>{
    const visible=quiz.available(i,missionReady(),passed),done=quiz.solved[i];
-   mark.visible=visible;engine.objects.get(mark).interactive=visible;
-   material.color.setHex(done?0x54ef81:0x62bfff);material.opacity=done?1:.56+.44*(1+Math.sin(pulse*3.5))/2;
-   halo.color.setHex(done?0x54ef81:0x3e9fff);halo.intensity=visible?(done?.7:.35+.55*material.opacity):0;
+   control.mark.visible=visible;engine.objects.get(control.mark).interactive=visible;
+   control.update(pulse,done);if(!visible)control.halo.intensity=0;
   });
   // Finish only after the final quiz dialog has closed; keep the engine's
   // normal quiz submit / cancel lifecycle and physical final switch intact.
