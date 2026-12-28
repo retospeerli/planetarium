@@ -25,5 +25,5 @@ export function buildGalaxyDust(parent,bounds,sprite){
   const p=new THREE.Points(g,m);p.name=dark?'Durchscheinende dunkle Staubbänder':'Warmes Sternenlicht im Bulge';p.renderOrder=dark?2:1;p.frustumCulled=false;group.add(p);return p;
  }
  const clouds=[cloud(2500,false),cloud(1800,true)];
- return {group,dispose(){for(const p of clouds){p.geometry.dispose();p.material.dispose();}group.removeFromParent();}};
+ return {group,setAppearance(scale=1,fade=1){for(let i=0;i<clouds.length;i++){clouds[i].material.size=(i===0?34:48)*scale;clouds[i].material.opacity=(i===0?.10:.14)*fade;}group.visible=fade>.0001;},dispose(){for(const p of clouds){p.geometry.dispose();p.material.dispose();}group.removeFromParent();}};
 }

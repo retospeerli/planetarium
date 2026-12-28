@@ -3,7 +3,7 @@
 import {THREE} from './engine.js?v=5.25';
 import {makeDensityAtlas} from './procedural-pbr193.js';
 import {WORLDS,FIELD_SIZE,random,smooth,clamp,shockRadius,shockArrival,WEATHER_END} from './impact-physics.js?v=1.70';
-import {frontRadius} from './impact-material195.js';
+import {frontRadius,waveExtent,withinRoom} from './impact-wave203.js';
 const TAU=2*Math.PI,H=FIELD_SIZE/2;
 export function makeCloudField(root,camera,max=280){
  const atlas=makeDensityAtlas(193164);
@@ -37,7 +37,8 @@ export function makeCloudField(root,camera,max=280){
  }
  return {o,set,hide(){set([]);},dispose(){atlas.dispose();g.dispose();m.dispose();}};
 }
-export function makeEarthAtmosphere(field,camera,height){
+export function makeEarthAtmosphere(field,camera,height,bounds={minX:-H,maxX:H,minZ:-H,maxZ:H}){
+ const extent=waveExtent(bounds);
  const cloud=makeCloudField(field,camera,920),rnd=random(164049);
  const front=Array.from({length:190},(_,i)=>({a:(i+rnd()*.7)*TAU/190,offset:(rnd()-.5)*.14,tile:Math.floor(rnd()*16),rot:(rnd()-.5)*.8,s:.65+rnd()*.55}));
  const plume=Array.from({length:580},(_,i)=>({a:rnd()*TAU,r:rnd(),delay:rnd()*.78,tile:Math.floor(rnd()*16),rot:(rnd()-.5)*1.7,s:rnd(),fast:rnd()}));
@@ -49,13 +50,13 @@ export function makeEarthAtmosphere(field,camera,height){
  const rainItems=Array.from({length:MAX},()=>({x:(rnd()-.5)*9.4,z:(rnd()-.5)*9.4,offset:rnd(),speed:1.8+rnd()*2.7,scale:rnd()}));
  function impact(t){
   rain.visible=false;const list=[],r=frontRadius(t);
-  // Compression front sweeps outward, lifts dust, then fades at the table edge.
+  // The same front continues over the lab floor, all the way to the walls.
   for(const q of front){
-   const rr=r+q.offset,fade=(1-smooth(6.0,6.95,rr))*smooth(0,.07,t);
+   const rr=r+q.offset,fade=(1-smooth(extent,extent+1.4,rr))*smooth(0,.035,t);
    const x=rr*Math.cos(q.a),z=rr*Math.sin(q.a);
-   if(Math.abs(x)>H-.12||Math.abs(z)>H-.12||fade<.01)continue;
-   const s=(.34+rr*.12)*q.s;
-   list.push({x,y:height(x,z)+s*.28,z,w:s*1.6,h:s*.64,rot:q.rot,tile:q.tile,alpha:fade*.80,heat:(1-smooth(0,.36,t))*.6});
+   if(!withinRoom(x,z,bounds,.65)||fade<.01)continue;
+   const s=(.34+Math.min(rr,16)*.12)*q.s,base=Math.abs(x)<=H&&Math.abs(z)<=H?height(x,z):-field.position.y;
+   list.push({x,y:base+s*.28,z,w:s*1.6,h:s*.64,rot:q.rot,tile:q.tile,alpha:fade*.80,heat:(1-smooth(0,.36,t))*.6});
   }
   // Rapid excavation plume: luminous inner gas and thick, cool billows
   // that grow, separate, drift and settle rather than following rocks.

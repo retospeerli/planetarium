@@ -4,17 +4,17 @@ import {mat,panel,V} from './astro-room.js?v=1.68';
 export function makeTerrainRelief(engine,root,meta,openInfo){
  const group=new THREE.Group();group.name=meta.name+' · eigenständiger Geländekörper';group.position.set(meta.x,0,meta.z);root.add(group);
  const pivot=new THREE.Group();group.add(pivot);
- const isLinne=meta.name==='Linné · Mond',isBarringer=meta.name==='Barringer-Krater';
+ const isLinne=meta.name==='Linné-Krater'||meta.name==='Linné · Mond',isBarringer=meta.name==='Barringer-Krater';
  const material=mat(meta.name.includes('Barringer')?0x746655:isLinne?0x4b4a47:0x565858,{roughness:.96});
  let lunarPhoto=null;
  const base=meta.round?new THREE.Mesh(new THREE.CylinderGeometry(meta.size/2,meta.size/2,.85,128),material):box(meta.size,.85,meta.size,material,0,.425,0);base.position.y=.425;group.add(base);
- const label=panel(1.65,.27,meta.name);label.refresh([meta.name,'Relief wird geladen …'],'#eeeae0','#20313a');label.mesh.position.set(0,.56,meta.size/2+.012);group.add(label.mesh);
+ const label=panel(meta.round?2.08:1.65,meta.round?.31:.27,meta.name);const labelRows=meta.round?[meta.name,isLinne?'Mond · Einschlagkrater':'Erde · Arizona']: [meta.category,meta.name];label.refresh(meta.round?labelRows:[meta.name,'Relief wird geladen …'],'#eeeae0','#20313a');label.mesh.position.set(0,.56,meta.size/2+(meta.round?.045:.012));group.add(label.mesh);
  const light=new THREE.SpotLight(isLinne?0xfffdf9:isBarringer?0xfffcf6:0xfff6e7,isLinne?72:isBarringer?46:155,10,.75,.29,1.55);light.position.set(-1.35,5.2,2.9);light.target.position.set(0,.8,0);group.add(light,light.target);
  const obstacle=new THREE.Box3(V(meta.x-meta.size/2,0,meta.z-meta.size/2),V(meta.x+meta.size/2,1.15,meta.z+meta.size/2));engine.furniture.push(obstacle);
  const show=()=>openInfo(engine,meta,ex.loaded);
  engine.register(base,{solid:false,interactive:true,hoverHint:meta.name+' · Informationen',onClick:show,interactionReach:4});
  engine.register(label.mesh,{solid:false,interactive:true,hoverHint:meta.name+' · Informationen',onClick:show,interactionReach:4});
- const ex={meta:{...meta,fit:'horizontal',lifeSize:true,groundModel:true},group,pivot,label:label.mesh,started:false,loaded:false,status:{refresh(msg,error){if(error)label.refresh([meta.name,'Modell nicht verfügbar'],'#eee8db','#56332b');else label.refresh([meta.category,meta.name],'#eeeae0','#20313a');}},update(){},dispose(){lunarPhoto?.dispose();},onModelLoaded(gltf){
+ const ex={meta:{...meta,fit:'horizontal',lifeSize:true,groundModel:true},group,pivot,label:label.mesh,started:false,loaded:false,status:{refresh(msg,error){if(error)label.refresh([meta.name,'Modell nicht verfügbar'],'#eee8db','#56332b');else label.refresh(labelRows,'#eeeae0','#20313a');}},update(){},dispose(){lunarPhoto?.dispose();},onModelLoaded(gltf){
   if(isBarringer){
    // The original texture supplies the colour; no emissive boost or pale
    // overlay. Keep the original photo, UVs and geological mesh untouched.
@@ -75,7 +75,7 @@ export function makeTerrainRelief(engine,root,meta,openInfo){
    const skirt=new THREE.Mesh(geo,material.clone());skirt.material.side=THREE.DoubleSide;skirt.receiveShadow=true;group.add(skirt);
   }
   obstacle.min.set(meta.x-(meta.round?radius:w/2),0,meta.z-(meta.round?radius:d/2));obstacle.max.set(meta.x+(meta.round?radius:w/2),y+h,meta.z+(meta.round?radius:d/2));
-  label.mesh.position.set(0,.56,(meta.round?radius:d/2)+.012);
+  label.mesh.position.set(0,.56,(meta.round?radius:d/2)+(meta.round?.045:.012));
   // On very dense reliefs use a single accurate bounding-volume hit surface;
   // don't raycast nearly a million faces on each frame.
   const pick=new THREE.Mesh(meta.round?new THREE.CylinderGeometry(radius,radius,h,96):new THREE.BoxGeometry(w,h,d),new THREE.MeshBasicMaterial({visible:false}));pick.position.y=h/2;pivot.add(pick);

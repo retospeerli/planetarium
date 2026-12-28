@@ -1,11 +1,13 @@
 import {THREE} from './engine.js?v=5.25';
-import {FIELD_SIZE,random,smooth,clamp} from './impact-physics.js?v=1.88';
-import {frontArrival,lunarSurfaceMaterial} from './impact-material198.js?v=1.98';
-import {makeCloudField} from './impact-effects.js?v=1.95';
+import {FIELD_SIZE,IMPACT_R,random,smooth,clamp} from './impact-physics.js?v=1.88';
+import {lunarSurfaceMaterial} from './impact-material198.js?v=2.03';
+import {frontArrival,waveExtent} from './impact-wave203.js';
+import {makeCloudField} from './impact-effects.js?v=2.03';
 const H=FIELD_SIZE/2,TAU=2*Math.PI;
-export function makeShockDome(field,engine){
+export function makeShockDome(field,engine,bounds){
+ const extent=waveExtent(bounds);
  const uniform={alpha:{value:0},time:{value:0},background:{value:null},hasImage:{value:0}};
- const material=new THREE.ShaderMaterial({uniforms:uniform,transparent:true,depthWrite:false,side:THREE.FrontSide,blending:THREE.NormalBlending,
+ const material=new THREE.ShaderMaterial({uniforms:uniform,transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.NormalBlending,
   vertexShader:`varying vec3 n,v,p;varying vec4 clip;void main(){vec4 mv=modelViewMatrix*vec4(position,1.);p=position;n=normalize(normalMatrix*normal);v=normalize(-mv.xyz);clip=projectionMatrix*mv;gl_Position=clip;}`,
   fragmentShader:`uniform float alpha,time,hasImage;uniform sampler2D background;varying vec3 n,v,p;varying vec4 clip;
    void main(){vec3 N=normalize(n);float fres=pow(1.-abs(dot(N,normalize(v))),3.);float foot=exp(-p.y*5.);float ripples=.78+.22*sin(p.y*65.+time*12.+p.x*8.);
@@ -29,7 +31,7 @@ export function makeShockDome(field,engine){
   try{r.setRenderTarget(target);r.shadowMap.autoUpdate=false;r.render(engine.scene,engine.camera);uniform.hasImage.value=1;}
   catch(e){uniform.hasImage.value=0;}finally{r.setRenderTarget(old);r.shadowMap.autoUpdate=priorShadow;dome.visible=true;}
  }
- return {dome,capture,update(t,r){const a=smooth(0,.04,t)*(1-smooth(6.0,6.9,r));dome.visible=a>.002;dome.scale.set(r,Math.max(.08,r*.52),r);uniform.alpha.value=a;uniform.time.value=t;},hide(){dome.visible=false;},dispose(){target?.dispose();dome.geometry.dispose();material.dispose();dome.removeFromParent();}};
+ return {dome,capture,update(t,r){const a=smooth(0,.035,t)*(1-smooth(extent,extent+1.2,r));dome.visible=a>.002;dome.scale.set(r,Math.max(.08,r*.52),r);uniform.alpha.value=a;uniform.time.value=t;},hide(){dome.visible=false;},dispose(){target?.dispose();dome.geometry.dispose();material.dispose();dome.removeFromParent();}};
 }
 // Five irregular whorls of branches with serrated, tapering needles.
 // Only two instanced draw calls for the whole forest; trunk/crown lean together.
@@ -48,7 +50,7 @@ function pineGeometry(){
  }
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();return g;
 }
-export function makeImpactForest(field,height,camera){
+export function makeImpactForest(field,height,camera,bounds){
  const rng=random(195517),count=960,treeG=new THREE.CylinderGeometry(.026,.067,1,7),crownG=pineGeometry();
  const c=document.createElement('canvas');c.width=c.height=256;const ctx=c.getContext('2d');ctx.fillStyle='#a2ad98';ctx.fillRect(0,0,256,256);
  for(let j=0;j<2300;j++){const x=rng()*256,y=rng()*256,l=2+rng()*8;ctx.strokeStyle=rng()>.44?'#d2d7c7':'#606d59';ctx.lineWidth=.5+rng()*.75;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+(rng()-.5)*l,y-l);ctx.stroke();}
@@ -68,19 +70,36 @@ export function makeImpactForest(field,height,camera){
  const smoke=makeCloudField(field,camera,350*4);smoke.o.name='Waldbrand · aufsteigender Russ und Rauch';smoke.o.renderOrder=7;
  const items=[];for(let i=0;i<count;i++){
   let x,z;do{x=(rng()-.5)*9.12;z=(rng()-.5)*9.12;}while(rng()>.27+.68*Math.abs(Math.sin(x*1.45+z*.7)*Math.cos(z*1.51-x*.81)));
-  items.push({x,z,r:Math.hypot(x,z),s:.17+.24*rng()**1.4,variation:rng(),angle:rng()*TAU,seed:rng()*100,tile:Math.floor(rng()*16),duration:12+14*rng()});
+  items.push({x,z,r:Math.hypot(x,z),arrival:frontArrival(Math.hypot(x,z)),s:.17+.24*rng()**1.4,variation:rng(),angle:rng()*TAU,seed:rng()*100,tile:Math.floor(rng()*16),duration:12+14*rng()});
+ }
+ // Reuse the existing forest instances. Some outer trees are dragged clear
+ // of the field by the front; no trees or collider objects are added.
+ const floorY=-field.position.y, vaporRadius=IMPACT_R*1.16;
+ for(let i=0;i<items.length;i++){
+  const p=items[i],edge=Math.max(Math.abs(p.x),Math.abs(p.z));
+  p.throwDist=0;
+  if(i>=350||edge<3.15||p.variation<.35)continue;
+  const dx=p.x/p.r,dz=p.z/p.r,exit=(H+.25-edge)/Math.max(Math.abs(dx),Math.abs(dz));
+  const tx=dx>0?(Math.min(bounds.maxX-.6,7.45)-p.x)/dx:dx<0?(bounds.minX+.6-p.x)/dx:Infinity;
+  const tz=dz>0?(Math.min(bounds.maxZ-.6,7.8)-p.z)/dz:dz<0?(Math.max(bounds.minZ+.6,-7.8)-p.z)/dz:Infinity;
+  const travel=Math.min(tx,tz,exit+.28+1.25*p.variation);
+  if(travel>exit)p.throwDist=travel;
  }
  const pivot=new THREE.Object3D(),dummy=new THREE.Object3D(),matrix=new THREE.Matrix4(),col=new THREE.Color(),burnt=new THREE.Color(0x201c18),axis=new THREE.Vector3(),up=new THREE.Vector3(0,1,0);
  const brush=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,0),new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,flatShading:true}),680);
  brush.name='Mini-Wald · Unterholz und kleine Felsen';brush.frustumCulled=false;brush.raycast=()=>{};field.add(brush);
- const shrubs=Array.from({length:brush.count},()=>({x:(rng()-.5)*9.1,z:(rng()-.5)*9.1,s:.009+.025*rng(),tint:rng(),a:rng()*TAU}));for(let i=0;i<shrubs.length;i++)brush.setColorAt(i,new THREE.Color(shrubs[i].tint>.24?0x46572c:0x8b806c));
+ const shrubs=Array.from({length:brush.count},()=>({x:(rng()-.5)*9.1,z:(rng()-.5)*9.1,s:.009+.025*rng(),tint:rng(),a:rng()*TAU}));for(let i=0;i<shrubs.length;i++){shrubs[i].arrival=frontArrival(Math.hypot(shrubs[i].x,shrubs[i].z));brush.setColorAt(i,new THREE.Color(shrubs[i].tint>.24?0x46572c:0x8b806c));}
  function set(t,age=0){
   flameMat.uniforms.time.value=Math.max(0,t);const list=[];flames.visible=t>=0&&t<33&&age<.99;crowns.visible=trunks.visible=age<.999;
   for(let i=0;i<count;i++){
-   const p=items[i],elapsed=t-frontArrival(p.r),q=t<0?0:smooth(0,.63,elapsed),inside=p.r<2.17;
-   const vanish=inside?smooth(.12,.9,q):smooth(.74,1,q)*.22;const s=p.s*.36*(1-vanish)*(1-smooth(.18,.88,age));
-   const a=Math.atan2(p.x,p.z),slide=q*.085;
-   pivot.position.set(p.x+Math.sin(a)*slide,height(p.x,p.z),p.z+Math.cos(a)*slide);
+   const p=items[i],elapsed=t-p.arrival,q=t<0?0:smooth(0,.63,elapsed),inside=p.r<=vaporRadius;
+   // The rim and crater interior are vaporised the instant contact occurs.
+   const vanish=t<0?0:inside?1:p.throwDist?smooth(3.0,8.5,elapsed):smooth(p.duration*.42,p.duration,elapsed);
+   const s=p.s*.36*(1-vanish)*(1-smooth(.18,.88,age));
+   const a=Math.atan2(p.x,p.z),fly=clamp(elapsed/.95),slide=p.throwDist?p.throwDist*smooth(0,1,fly):q*.085;
+   const xx=p.x+Math.sin(a)*slide,zz=p.z+Math.cos(a)*slide;
+   const outside=Math.abs(xx)>H||Math.abs(zz)>H,base=outside?floorY:height(xx,zz);
+   pivot.position.set(xx,base+(p.throwDist&&t>=0?Math.sin(Math.PI*fly)*.39:0),zz);
    axis.set(Math.cos(a),0,-Math.sin(a));pivot.quaternion.setFromAxisAngle(axis,q*(1.42+.13*p.variation));pivot.scale.setScalar(s);pivot.updateMatrix();
    dummy.position.set(0,.48,0);dummy.rotation.set(0,p.angle,0);dummy.scale.set(1,.96,1);dummy.updateMatrix();matrix.multiplyMatrices(pivot.matrix,dummy.matrix);trunks.setMatrixAt(i,matrix);
    col.set(0x78533b).lerp(burnt,smooth(0,1.5,elapsed));trunks.setColorAt(i,col);
@@ -92,7 +111,7 @@ export function makeImpactForest(field,height,camera){
    for(let j=0;j<3;j++){const fj=fire*(.72+.28*Math.sin(t*7+p.seed+j*3));dummy.position.set(pivot.position.x+Math.sin(a)*originalScale*(.22+j*.18),pivot.position.y+fj*.47,pivot.position.z+Math.cos(a)*originalScale*(.22+j*.18));dummy.rotation.set(0,0,0);dummy.scale.set(fj*.74,fj*(1.25+j*.26),fj);dummy.updateMatrix();flames.setMatrixAt(i*3+j,dummy.matrix);}
    if(fire>.002)for(let j=0;j<3;j++){const life=((Math.max(0,elapsed)*.75+j*1.3+p.seed)%3.9),f=smooth(0,.18,life)*(1-smooth(2.1,3.9,life));list.push({x:pivot.position.x+.12*life,z:pivot.position.z-.065*life,y:pivot.position.y+.12+life*.29,w:.12+life*.20,h:.13+life*.24,rot:p.angle+life*.22,tile:(p.tile+j*3)%16,alpha:f*clamp(fire/.12)*.64,tint:2,heat:(1-smooth(0,.42,life))*fire});}
   }
-  for(let i=0;i<shrubs.length;i++){const p=shrubs[i],q=t<0?0:smooth(0,.45,t-frontArrival(Math.hypot(p.x,p.z)));const sz=p.s*(1-q)*(1-age);dummy.position.set(p.x,height(p.x,p.z)+sz*.3,p.z);dummy.rotation.set(0,p.a,0);dummy.scale.set(sz,sz*.64,sz);dummy.updateMatrix();brush.setMatrixAt(i,dummy.matrix);}brush.instanceMatrix.needsUpdate=true;
+  for(let i=0;i<shrubs.length;i++){const p=shrubs[i],q=t<0?0:smooth(0,.45,t-p.arrival);const sz=p.s*(1-q)*(1-age)*(t>=0&&Math.hypot(p.x,p.z)<=vaporRadius?0:1);dummy.position.set(p.x,height(p.x,p.z)+sz*.3,p.z);dummy.rotation.set(0,p.a,0);dummy.scale.set(sz,sz*.64,sz);dummy.updateMatrix();brush.setMatrixAt(i,dummy.matrix);}brush.instanceMatrix.needsUpdate=true;
   for(const m of [trunks,crowns,flames])m.instanceMatrix.needsUpdate=true;trunks.instanceColor.needsUpdate=crowns.instanceColor.needsUpdate=true;smoke.set(list);
  }
  set(-1);return {set,flames,smoke,dispose(){foliage.dispose();smoke.dispose();smoke.o.removeFromParent();for(const m of [trunks,crowns,flames,brush]){m.removeFromParent();m.geometry.dispose();m.material.dispose();}}};

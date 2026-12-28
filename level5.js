@@ -6,14 +6,14 @@ import {THREE,box,EYE} from './engine.js?v=5.25';
 import {room,V,mat,panel,question,button} from './astro-room.js?v=1.68';
 import {tableFrame,roundedSlab} from './lab-furniture.js?v=1.27';
 import {startModelLoading} from './model-loader.js?v=1.54';
-import {buildImpactWorld} from './impact-world.js?v=2.02';
+import {buildImpactWorld} from './impact-world.js?v=2.03';
 import {installCinematicRenderer} from './cinematic-render193.js';
 import {makeLocalPMREM} from './procedural-pbr193.js';
 import {installImpactModes} from './impact-light198.js?v=1.98';
 import {loadOumuamua} from './meshopt-model188.js';
 import {createImpactMission} from './impact-physics.js?v=1.88';
 import {BARRINGER_RELIEF} from './barringer-relief170.js?v=1.70';
-import {makeTerrainRelief} from './level5-reliefs186.js?v=1.95';
+import {makeTerrainRelief} from './level5-reliefs186.js?v=2.03';
 import {buildZurichComparison} from './zurich-comparison198.js?v=1.98';
 import {createMiniExplorer} from './mini-explorer186.js?v=1.88';
 import {FACTS} from './level5-facts186.js?v=1.91';
@@ -27,7 +27,7 @@ const EXHIBITS=[
  {name:'Vesta (4)',category:'Asteroid',file:DIR+'asteroid-4-vesta.glb',size:1.85,x:-13.8,z:-4.2,face:Math.PI/2,width:2.9,depth:2.0,preload:true,credit:'Original-STL · Benutzerupload',info:'Vesta ist einer der grössten Körper im Hauptasteroidengürtel. Die Raumsonde Dawn untersuchte seine Oberfläche. Ein gewaltiger Einschlag am Südpol erzeugte das Rheasilvia-Becken.'},
  {name:'1I/ʻOumuamua',category:'Interstellarer Himmelskörper',file:DIR+'oumuamua188.glb',size:1.9,x:-13.8,z:4.7,face:Math.PI/2,width:2.9,depth:2.0,preload:true,meshopt:true,credit:'fundacionastromania · CC BY 4.0',info:'ʻOumuamua wurde 2017 entdeckt. Sein Flugweg zeigte, dass er von ausserhalb des Sonnensystems kam. Die tatsächliche Form und Grösse sind nicht genau bekannt. Die längliche Form hier ist eine künstlerische Rekonstruktion; die reale Oberfläche wurde nie fotografiert.'},
  {name:'Barringer-Krater',category:'Einschlagkrater · Erde',file:DIR+'barringer_meteorite_crater.glb',size:BARRINGER_RELIEF.diameter,x:BARRINGER_RELIEF.x,z:BARRINGER_RELIEF.z,relief:true,round:true,rotateY:-Math.atan2(.711,.703),face:0,preload:true,priority:1,credit:'origalde · CC BY 4.0',info:'Der Barringer-Krater in Arizona entstand vor rund 50’000 Jahren durch den Einschlag eines Eisenmeteoriten. Der Durchmesser beträgt etwa 1,2 km. Die trockene Umgebung hat den Krater gut erhalten; dennoch verändern Verwitterung und Erosion das Gelände.'},
- {name:'Linné · Mond',category:'Einschlagkrater · Mond',file:DIR+'linne-crater186.glb',size:4.0,x:7.05,z:-11.8,relief:true,round:true,preload:true,priority:1,credit:'Benutzerupload · Original-STL; 949’998 Dreiecke erhalten · LROC NAC: NASA/GSFC/ASU',info:'Linné ist ein junger, einfacher Mondkrater mit steilen Wänden und frisch ausgeworfenem Gestein. Sein wirkliches Höhenprofil stammt aus dem hochgeladenen STL. Das Relief steht direkt auf dem Boden. Die Oberfläche zeigt einen Ausschnitt der echten LROC-NAC-Aufnahme von Linné, farblich an die lokale Mondkarte angeglichen.'},
+ {name:'Linné-Krater',category:'Einschlagkrater · Mond',file:DIR+'linne-crater186.glb',size:4.0,x:7.05,z:-11.8,relief:true,round:true,preload:true,priority:1,credit:'Benutzerupload · Original-STL; 949’998 Dreiecke erhalten · LROC NAC: NASA/GSFC/ASU',info:'Linné ist ein junger, einfacher Mondkrater mit steilen Wänden und frisch ausgeworfenem Gestein. Sein wirkliches Höhenprofil stammt aus dem hochgeladenen STL. Das Relief steht direkt auf dem Boden. Die Oberfläche zeigt einen Ausschnitt der echten LROC-NAC-Aufnahme von Linné, farblich an die lokale Mondkarte angeglichen.'},
  {name:'Copernicus · Mond',category:'Einschlagkrater · Mond',file:DIR+'copernicus_crater_on_the_moon_ca_100_km_diam..glb',size:3.2,x:11.65,z:-12.45,relief:true,preload:true,face:0,credit:'SebastianSosnowski · CC BY 4.0',info:'Copernicus ist ein grosser Mondkrater mit Terrassen, Zentralbergen und Auswurfstrahlen. Das ist ein anderer Krater als Linné: Am Einschlagmodell wird die Entstehung eines kleineren, einfachen Kraters veranschaulicht.'},
  {name:'Bennu (101955)',category:'Asteroid',file:DIR+'astroid_bennu.glb',preload:true,size:1.55,x:-13.8,z:0.25,face:Math.PI/2,credit:'Mieke Roth · CC BY 4.0',info:'Bennu ist ein erdnaher, rund 500 m grosser Trümmerhaufen-Asteroid. Seine Form erinnert an einen Kreisel. OSIRIS-REx brachte 2023 Proben zur Erde. Ein Asteroid ist ein Körper im Weltraum, ein Meteorit ein Rest, der eine Oberfläche erreicht.'},
  {name:'Hraschina',category:'Eisenmeteorit',file:HRASCHINA_FILE,size:.88,x:-11.0,z:12.6,face:Math.PI,credit:'Naturhistorisches Museum Wien · CC BY-NC 4.0',info:'Der Eisenmeteorit Hraschina fiel 1751 in Kroatien. Eisenmeteoriten bestehen vor allem aus Eisen und Nickel. Ihre Oberfläche kann Spuren der Ablation beim schnellen Atmosphäreneintritt tragen.'},
@@ -187,7 +187,7 @@ function buildInterior(engine,root){
 export function buildLevel(engine,{loadModels=startModelLoading}={}){
  const {root,restore}=room(engine,DOOR_HALF,65,{halfX:HALFX});buildInterior(engine,root);const restoreReflections=setupMuseumReflections(engine,root);const reflection=makeLocalPMREM(engine.renderer,engine.scene.environment);
  const mission=createImpactMission();
- const worlds=['earth','moon'].map((kind,i)=>buildImpactWorld(engine,root,kind,{x:i?6.35:-6.35,z:0,reflection:reflection?.texture||null,onObserved:k=>mission.mark(k),onWeathered:k=>mission.weather(k),onReset:k=>{mission.done[k]=false;mission.aged[k]=false;}}));
+ const worlds=['earth','moon'].map((kind,i)=>buildImpactWorld(engine,root,kind,{x:i?6.35:-6.35,z:0,roomBounds:{minX:-HALFX,maxX:HALFX,minZ:-DOOR_HALF,maxZ:HALF},reflection:reflection?.texture||null,onObserved:k=>mission.mark(k),onWeathered:k=>mission.weather(k),onReset:k=>{mission.done[k]=false;mission.aged[k]=false;}}));
  for(const [name,x,z,yaw,w] of [['ASTEROIDEN',-HALFX+.12,-2.1,Math.PI/2,4.5],['KOMETEN',HALFX-.12,-6.75,-Math.PI/2,3.75],['METEORITEN UND VERGLEICHSSTÜCKE',0,HALF-.12,Math.PI,6.2]]){
   const heading=panel(w,.44,name);heading.refresh(name,'#233a44','#e9f1f4');heading.mesh.position.set(x,2.78,z);heading.mesh.rotation.y=yaw;root.add(heading.mesh);
  }
@@ -197,6 +197,17 @@ export function buildLevel(engine,{loadModels=startModelLoading}={}){
  if(barringer){const original=barringer.onModelLoaded;barringer.onModelLoaded=gltf=>{worlds[0].attachBarringer(gltf);original?.(gltf);};}
  const comparison=buildZurichComparison(engine,root,openExhibitInfo),mini=createMiniExplorer(engine,worlds),modes=installImpactModes(engine,root,worlds,mini);
  const hdr=installCinematicRenderer(engine,{threshold:1.05,strength:.8,radius:.32,exposure:.80});
+ // A tiny, render-only jolt on crossing the air shock. Never modify yaw,
+ // pitch, movement, collision or the player's saved camera orientation.
+ const renderer=engine.renderer,camera=engine.camera,baseQ=new THREE.Quaternion(),joltQ=new THREE.Quaternion(),joltEuler=new THREE.Euler();
+ let previousRender=null,shakeRender=null,shakeDisposed=false;
+ hdr.ready.then(()=>{if(shakeDisposed)return;previousRender=renderer.render;shakeRender=function(scene,view,...args){
+  const jolt=scene===engine.scene&&view===camera&&!renderer.getRenderTarget()&&engine.state==='playing'&&!engine.dialogOpen?worlds[0].cameraShake():null;
+  if(!jolt)return previousRender.call(renderer,scene,view,...args);
+  baseQ.copy(camera.quaternion);joltQ.setFromEuler(joltEuler.set(jolt.pitch,0,jolt.roll));camera.quaternion.multiply(joltQ);camera.updateMatrixWorld(true);
+  try{return previousRender.call(renderer,scene,view,...args);}finally{camera.quaternion.copy(baseQ);camera.updateMatrixWorld(true);}
+ };renderer.render=shakeRender;});
+ function releaseShake(){shakeDisposed=true;if(renderer.render===shakeRender)renderer.render=previousRender;}
  for(const w of worlds)w.setRoomLightAction(()=>modes.toggleRoomLight());
  // All fixed obstacles are known now. Spawn only after furniture registration,
  // never inside the enlarged Zurich table. Late model insertion is guarded below.
@@ -238,6 +249,6 @@ export function buildLevel(engine,{loadModels=startModelLoading}={}){
   if(next){next.started=true;const loading=next.meta.meshopt?loadOumuamua(next):loadModels([next],{concurrency:1,decoderWorkers:1});pending=loading;loading.settled.finally(()=>{if(pending===loading)pending=null;});}
  }
  let wasDark=null;const previousFrame=engine.surfaceFrame;engine.surfaceFrame=dt=>{previousFrame?.(dt);modes.update();const dark=!!modes.mode;if(dark!==wasDark){wasDark=dark;for(const w of worlds)w.setRoomDark(dark);}hdr.setStrength(.8);worlds[0].captureRefraction();safeWalk.ensure();if(engine.dialogOpen||engine.state!=='playing'){lastUpdate=performance.now();worlds.forEach(w=>w.pauseAudio(true));}};
- engine.setUpdate(update);engine.setCleanup(()=>{disposed=true;comparison.dispose();mini.dispose();modes.dispose();hdr.dispose();pending?.stop();worlds.forEach(w=>w.dispose());exhibits.forEach(e=>e.dispose?.());reflection?.dispose();restoreReflections();restore();});
+ engine.setUpdate(update);engine.setCleanup(()=>{disposed=true;comparison.dispose();mini.dispose();modes.dispose();releaseShake();hdr.dispose();pending?.stop();worlds.forEach(w=>w.dispose());exhibits.forEach(e=>e.dispose?.());reflection?.dispose();restoreReflections();restore();});
  return {root,mission,worlds,exhibits,update,comparison,mini,loadEntries,safeWalk,hdr,modes};
 }

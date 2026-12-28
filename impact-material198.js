@@ -6,8 +6,7 @@ const mix=(a,b,t)=>a+(b-a)*t;
 function hash(x,y,seed){let h=Math.imul(x|0,374761393)^Math.imul(y|0,668265263)^Math.imul(seed|0,1274126177);h=Math.imul(h^(h>>>13),1274126177);return ((h^(h>>>16))>>>0)/4294967295;}
 export function noise(x,y,seed=195){const ix=Math.floor(x),iy=Math.floor(y),u=x-ix,v=y-iy,a=u*u*(3-2*u),b=v*v*(3-2*v);return mix(mix(hash(ix,iy,seed),hash(ix+1,iy,seed),a),mix(hash(ix,iy+1,seed),hash(ix+1,iy+1,seed),a),b);}
 export function fbm(x,z,seed=195){let s=0,w=.54;for(let i=0;i<5;i++){s+=w*noise(x,z,seed+i*89);x=x*2.07+19.5;z=z*2.07-13.4;w*=.49;}return s;}
-export const frontRadius=t=>t<=0?0:6.9*Math.pow(clamp(t/4.8),.72);
-export const frontArrival=r=>4.8*Math.pow(clamp(r/6.9),1/.72);
+export {frontRadius,frontArrival} from './impact-wave203.js';
 export function regolithRay(x,z){
  // Nonperiodic, fragmented lobes. No regular angular sine waves.
  const r=Math.hypot(x,z),a=Math.atan2(z,x);

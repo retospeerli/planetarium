@@ -48,6 +48,6 @@ export function setGalaxyAppearance(ex,scale=1,fade=1){
  for(const p of ex.galaxyVisuals||[]){
   p.material.size=p.size*scale;p.material.opacity=p.opacity*fade;
  }
- ex.dust?.setAppearance(scale,fade);
+ ex.dust?.setAppearance?.(scale,fade);
  ex.pivot.visible=fade>.0001;
 }
