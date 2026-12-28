@@ -1,0 +1,31 @@
+ESCAPE THE LAB – Astronomie | Update 2.14 (nur Level 4)
+Voraussetzung: vollständiger GitHub-Pages-Projektstand 2.13.
+
+Installation
+1. ZIP entpacken.
+2. Die fünf enthaltenen JS-/HTML-Dateien ins Hauptverzeichnis des bestehenden
+   Repositories kopieren. index.html und level4.js ersetzen; die drei
+   moon-*214.js-Dateien hinzufügen.
+3. Alle bestehenden Dateien (auch moon-light213.js und lem-material213.js)
+   und den gesamten assets-Ordner behalten.
+4. GitHub Pages aktualisieren, anschliessend Browser mit Strg+F5 neu laden.
+   Kein Build-Step und keine neuen externen Bilder oder Bibliotheken nötig.
+
+Neuerungen
+- Organische, geometrisch verfeinerte InstancedMesh-Mondsteine; 1024er
+  prozedurale Farb-, Normal- und Rauheitskarten; bodennahe Setzung der Felsen.
+- Druckmodule, äussere Hauptschleuse und technischer Transferbau mit
+  prozeduralen PBR-Paneelen, MLI, Wartungsplatten, Leitungen/Flanschen,
+  Radiatoren, Schutzplatten, Schrauben, Typenschildern und Positionsmarkern.
+- Drei Probenkammern mit Metalleinfassung, O-Ring, transparentem Bullauge,
+  Handrad und LCD (live vom bestehenden Probenstatus gespeist).
+- Vorhandene Scharniere, Abgabelogik, Trigger, Kapazitäten und Kollisionen
+  bleiben unverändert. Geländegeometrie, Bodenmaterialien, Fussabdrücke,
+  vorhandene Vakuumbeleuchtung und die übrigen Level werden nicht bearbeitet.
+
+Prüfung: Syntax sämtlicher neuer/angepasster JS-Module; isolierter WebGL-
+Browsertest mit ursprünglichen Habitat-, Transfer- und Probenluken-Bauern
+und ursprünglicher Mondmissionslogik, repräsentativen Felsinstanzen und
+Ersatzboden. Keine Änderung des Bodenmaterial-/Geometrieobjekts oder der
+registrierten Interaktions-/Kollisionslisten in diesem Test.
+Nicht geprüft: vollständiger Spieldurchlauf auf dem produktiven GitHub Pages.
