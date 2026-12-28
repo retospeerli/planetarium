@@ -1,3 +1,4 @@
+import {createSafeWalk} from './level5-safe-walk190.js?v=1.90';
 import {COMET_FILE,ROSETTA_FILE} from './comet-exhibit183.js';
 import {HRASCHINA_FILE} from './asteroid-model182.js';
 // Level 5: Meteorites and impact geology. Old Mars level is now Level 6.
@@ -167,12 +168,14 @@ function buildInterior(engine,root){
 }
 export function buildLevel(engine,{loadModels=startModelLoading}={}){
  const {root,restore}=room(engine,HALF,65,{halfX:HALFX});buildInterior(engine,root);const restoreReflections=setupMuseumReflections(engine,root);
- engine.camera.position.set(0,EYE,-6.43);engine.yaw=0;engine.pitch=0;engine.applyView();
  const mission=createImpactMission();
  const worlds=['earth','moon'].map((kind,i)=>buildImpactWorld(engine,root,kind,{x:i?6.35:-6.35,z:0,onObserved:k=>mission.mark(k),onWeathered:k=>mission.weather(k)}));
  const exhibits=EXHIBITS.map(m=>m.relief?makeTerrainRelief(engine,root,m,openExhibitInfo):makeExhibit(engine,root,m));
  exhibits.push(makeExtinctionExhibit(engine,root));
  const comparison=buildZurichComparison(engine,root,openExhibitInfo),mini=createMiniExplorer(engine,worlds);
+ // All fixed obstacles are known now. Spawn only after furniture registration,
+ // never inside the enlarged Zurich table. Late model insertion is guarded below.
+ const safeWalk=createSafeWalk(engine,{isMiniature:()=>Boolean(mini.active)});safeWalk.spawn();
  const loadEntries=[...comparison.entries,...mini.entries,...exhibits];
  let pending=null,disposed=false,passed=false,clock=0;
  const terminal=new THREE.Group();terminal.position.set(2.45,1.50,-HALF+.20);root.add(terminal);
@@ -206,7 +209,7 @@ export function buildLevel(engine,{loadModels=startModelLoading}={}){
   const next=loadEntries.filter(e=>!e.started&&(e.meta.preload||Math.hypot(p.x-e.meta.x,p.z-e.meta.z)<6.5)).sort((a,b)=>(a.meta.priority??4)-(b.meta.priority??4)||Math.hypot(p.x-a.meta.x,p.z-a.meta.z)-Math.hypot(p.x-b.meta.x,p.z-b.meta.z))[0];
   if(next){next.started=true;const loading=next.meta.meshopt?loadOumuamua(next):loadModels([next],{concurrency:1,decoderWorkers:1});pending=loading;loading.settled.finally(()=>{if(pending===loading)pending=null;});}
  }
- const previousFrame=engine.surfaceFrame;engine.surfaceFrame=dt=>{previousFrame?.(dt);if(engine.dialogOpen||engine.state!=='playing')worlds.forEach(w=>w.pauseAudio(true));};
+ const previousFrame=engine.surfaceFrame;engine.surfaceFrame=dt=>{previousFrame?.(dt);safeWalk.ensure();if(engine.dialogOpen||engine.state!=='playing')worlds.forEach(w=>w.pauseAudio(true));};
  engine.setUpdate(update);engine.setCleanup(()=>{disposed=true;mini.dispose();pending?.stop();worlds.forEach(w=>w.dispose());exhibits.forEach(e=>e.dispose?.());restoreReflections();restore();});
- return {root,mission,worlds,exhibits,update,comparison,mini,loadEntries};
+ return {root,mission,worlds,exhibits,update,comparison,mini,loadEntries,safeWalk};
 }

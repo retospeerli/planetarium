@@ -18,6 +18,8 @@ export const ROW_LOWER_EDGE=2.25,ORBIT_PLANE_Y=1.70;
 export const SIDEREAL_DESK=Object.freeze({x:-HALF+.15,z:HALF_DEPTH-1.35,yaw:Math.PI/2});
 export const SIDEREAL_TRACK=Object.freeze({x:-HALF+.54,y:EARTH_TRACK_Y,z:HALF_DEPTH-2.3-MODEL_ORBIT_LENGTH,yaw:0});
 export const REAR_JETPACK_DOCK=Object.freeze({x:HALF-1.50,z:HALF_DEPTH-1.15,yaw:Math.PI});
-export const DISTANCE_DESK=Object.freeze({x:-HALF+1.10,z:-HALF_DEPTH+1.15+EARTH_MOON_DISTANCE/2,yaw:Math.PI/2});
+export const DISTANCE_TABLE_LENGTH=12.65,DISTANCE_TABLE_DEPTH=1.15;
+// Keep the Earth end beside the door; lengthen the table towards the room centre.
+export const DISTANCE_DESK=Object.freeze({x:-HALF+1.10,z:-HALF_DEPTH+.475+DISTANCE_TABLE_LENGTH/2,yaw:Math.PI/2});
 export const DISTANCE_BEARING=0;
-export const DISTANCE_MOON_DESK=Object.freeze({x:DISTANCE_DESK.x,z:DISTANCE_DESK.z+EARTH_MOON_DISTANCE/2,yaw:DISTANCE_DESK.yaw});
+export const DISTANCE_MOON_DESK=Object.freeze({x:DISTANCE_DESK.x,z:DISTANCE_DESK.z-(DISTANCE_TABLE_LENGTH/2-.65)+EARTH_MOON_DISTANCE,yaw:DISTANCE_DESK.yaw});

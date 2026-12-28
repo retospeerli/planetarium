@@ -1,0 +1,22 @@
+ASTRONOMIE ESCAPE ROOM – Update v1.90
+
+Die Dateien aus diesem ZIP direkt im bisherigen Repository ersetzen bzw.
+hinzufügen (gleiche Verzeichnisebene wie index.html). Keine anderen Dateien löschen.
+Das Update setzt den bisherigen Stand v1.89 und dessen Assets voraus.
+
+Level 3
+- Planetentisch-Namensschilder erst nach korrekter Zuordnung der acht grossen Planeten.
+- Beide Erdmond-Darstellungen verwenden die vorhandene gemeinsame Mondkarte
+  assets/level1/lroc_color_poles_2k.webp.
+- Massstäblicher Schätztisch: Erde Ø 30 cm, Mond Ø 8,18 cm, Abstand von Mitte
+  zu Mitte 9,05 m. 10-cm-Messband. Mond aufnehmen, absetzen, ✓ drücken.
+  Abweichung > 10 %: transparenter Mond am geschätzten Ort samt Prozentangabe.
+  Die Schätzung zählt nach Prüfung als erledigt, auch bei grösserer Abweichung.
+
+Level 5
+- Start im freien Mittelgang statt innerhalb des Zürich-Reliefs.
+- Kollisionsprüfung und automatische Rückkehr an eine nahe freie Position,
+  falls der Spieler in ein Objekt gerät. Im Miniaturmodus nicht aktiv.
+- Normale Kollisionen und die Ausgangstür bleiben erhalten.
+
+Unveränderte Dateien/Assets und alle übrigen Levels bleiben im Repository.

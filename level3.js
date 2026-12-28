@@ -1,3 +1,4 @@
+import {buildEarthMoonEstimate} from './earth-moon-estimate190.js?v=1.90';
 import {tableQuestionButton} from './table-buttons182.js';
 import {createEarthTextures} from './earth-textures-v168.js';
 import {createSolarScopePC} from './solar-scope-pc.js?v=1.59';
@@ -8,7 +9,7 @@ import {createPlanetAudio} from './planet-audio.js?v=1.75';
 import {buildEarthDayModel} from './earth-day-model.js?v=1.87';
 import {tableFrame,roundedSlab} from './lab-furniture.js?v=1.59';
 import {installWallVideo} from './wall-video.js?v=1.59';
-import {EARTH_DESK,QUIZ_DESKS,VIDEO_SCREEN,FALL_STATION,EARTH_MOON_DIAMETER,EARTH_MOON_DISTANCE,EARTH_MOON_MOON_DIAMETER,ROW_LOWER_EDGE,ORBIT_PLANE_Y,SIDEREAL_DESK,SIDEREAL_TRACK,REAR_JETPACK_DOCK,DISTANCE_DESK,DISTANCE_MOON_DESK,DISTANCE_BEARING} from './level3-layout.js?v=1.87';
+import {EARTH_DESK,QUIZ_DESKS,VIDEO_SCREEN,FALL_STATION,EARTH_MOON_DIAMETER,EARTH_MOON_DISTANCE,EARTH_MOON_MOON_DIAMETER,ROW_LOWER_EDGE,ORBIT_PLANE_Y,SIDEREAL_DESK,SIDEREAL_TRACK,REAR_JETPACK_DOCK,DISTANCE_DESK,DISTANCE_TABLE_LENGTH,DISTANCE_TABLE_DEPTH} from './level3-layout.js?v=1.90';
 import {MODEL_ORBIT_LENGTH} from './earth-day-physics.js?v=1.59';
 import {startModelLoading} from './model-loader.js?v=1.59';
 import {THREE,box} from './engine.js?v=5.25';
@@ -18,7 +19,7 @@ import {buildDropChambers} from './drop-experiment.js?v=1.68';
 import {PLANETS,DAY,SOLAR_MAX,historicalDate,historicalFields,historicalText,validSolarDate,advanceSolar,longPlanetPosition} from './solar-long-ephemeris.js?v=1.59';
 import {RADII,AXES,HALF,HALF_DEPTH,ROW_Z,ROW_Y,SIZE_SCALE,shapeFactors,LINE_X,ORBIT_RADII,ORBIT_MODEL_RADII,ORBIT_CENTER,BELT_RADII,LABEL_START_Z,LABEL_SLOT_Z,labelOrder,createSolarMission,QUIZZES,shuffledOptions,STATION_KEYS,REAL_SPEED,spinSpeed} from './solar-mission.js?v=1.82';
 export {RADII,AXES} from './solar-mission.js?v=1.82';
-export const INSTRUCTIONS='Ordne die acht Planetennamen zu und löse die neun Hörquiz. Klicke auf die Gesteinsplaneten, um sie während des Hörtexts gross zu sehen. Mit dem Jetpack hinten rechts kannst du die grossen Planeten frei erkunden. F bringt dich zurück zur Ablage. Erkunde auch den Erdtag und den Erde-Mond-Abstand. Zum Schluss folgt der Fallversuch.';
+export const INSTRUCTIONS='Ordne die acht Planetennamen zu und löse die neun Hörquiz. Klicke auf die Gesteinsplaneten, um sie während des Hörtexts gross zu sehen. Mit dem Jetpack hinten rechts kannst du die grossen Planeten frei erkunden. F bringt dich zurück zur Ablage. Erkunde auch den Erdtag. Schätze den Erde-Mond-Abstand, indem du den Mond am Messband absetzt und ✓ drückst. Zum Schluss folgt der Fallversuch.';
 export const PLACEHOLDER=false;
 // Keep the exact earlier, compressed motion-view distances and body sizes.
 export const ORBIT_VIEWS=Object.freeze({
@@ -154,7 +155,7 @@ export function buildLevel(engine,{loadMoonModels=startModelLoading}={}){
  const images=Object.fromEntries(PLANETS.map(key=>{
   const info=PLANET_INFO[key];return [key,{day:key==='Earth'?earthTextures.get(now):texture(info.texture),...(key==='Earth'?{seasons:earthTextures,cloud:earthTextures.clouds()}:{}),...(key==='Venus'?{atmosphere:texture(info.atmosphere)}:{}),...(key==='Saturn'?{ring:texture(info.ring)}:{})}];
  }));
- const moonTex=texture('./assets/level3-moon.jpg'),moonModels=[];
+ const moonTex=texture('./assets/level1/lroc_color_poles_2k.webp'),moonModels=[];
  const sunTex=texture('./assets/level3-sun.jpg'),row=new THREE.Group();row.name='Massstäbliche Planetengrössen';root.add(row);
  const planets=PLANETS.map((key,i)=>{
   const b=buildPlanet(row,key,RADII[key]*SIZE_SCALE,images[key],{exhibit:true});
@@ -299,43 +300,28 @@ export function buildLevel(engine,{loadMoonModels=startModelLoading}={}){
  function earthStart(){activeMoon=null;earthDemo.start();audio.startEarthDay();}
  engine.register(earthDemo.earth,{interactive:true,solid:false,hoverHint:'Erdtag · Start am 21. März (Tagundnachtgleiche)',onClick:earthStart});
  function wallName(key,x,z,yaw,y=2.10){
-  const label=panel(1.36,.35,QUIZZES[key].name);label.refresh(QUIZZES[key].name,'#26343e','#e9f3f7');label.mesh.position.set(x,y,z);label.mesh.rotation.y=yaw;root.add(label.mesh);return label.mesh;
+  const label=panel(1.36,.35,QUIZZES[key].name);label.refresh(QUIZZES[key].name,'#26343e','#e9f3f7');label.mesh.position.set(x,y,z);label.mesh.rotation.y=yaw;label.mesh.visible=mission.named;root.add(label.mesh);return label.mesh;
  }
  // A real round push-button, glowing blue until its quiz is solved.
  function questionButton(parent,key,i,{x=.58,y=.805,z=.19}={}){
   return tableQuestionButton(engine,parent,{x,y,z,title:QUIZZES[key].name,hoverHint:'Hörquiz öffnen',action(question){
    const q=QUIZZES[key];engine.requestQuiz({title:q.name,description:'Hast du gut zugehört?',items:shuffledOptions(q.items),source:question,completed:mission.quizzes[i]?{ok:true,message:q.fact}:null,check:answers=>{
     if(!mission.quiz(i,answers,q.items))return {ok:false,message:'Noch nicht richtig. Höre den Steckbrief nochmals.'};
-    if(mission.ready)fall.enable();return {ok:true,message:q.fact};
+    updateTask();return {ok:true,message:q.fact};
    }});
   }});
  }
  // Independent Earth–Moon distance demonstration in the opposite front corner.
  // The listening globe at the Earth quiz desk remains separate.
  let activeMoon=null;
- const d=EARTH_MOON_DISTANCE/2;
- const distanceDesk=makeDesk(engine,root,DISTANCE_DESK.x,DISTANCE_DESK.z,DISTANCE_DESK.yaw,EARTH_MOON_DISTANCE+1.35,1.15);
- distanceDesk.name='Erde–Mond · ein langer Massstabstisch';
+ const distanceDesk=makeDesk(engine,root,DISTANCE_DESK.x,DISTANCE_DESK.z,DISTANCE_DESK.yaw,DISTANCE_TABLE_LENGTH,DISTANCE_TABLE_DEPTH);
+ distanceDesk.name='Erde–Mond · Schätzaufgabe';
  const distanceMoonDesk=distanceDesk;
  const distanceEarth=buildPlanet(distanceDesk,'Earth',EARTH_MOON_DIAMETER/2,images.Earth,{exhibit:true});
- distanceEarth.anchor.name='Erde · 30 cm';distanceEarth.anchor.position.set(d,1.20,0);
- const distanceMoon=sphere(EARTH_MOON_MOON_DIAMETER/2,new THREE.MeshBasicMaterial({map:moonTex,toneMapped:false}));
- distanceMoon.name='Mond · 8,18 cm';distanceMoon.position.set(-d,1.20,0);distanceDesk.add(distanceMoon);
- const scaleSupport=mat(0x75858e,{roughness:.38,metalness:.53});
- for(const [x,r] of [[d,EARTH_MOON_DIAMETER/2],[-d,EARTH_MOON_MOON_DIAMETER/2]]){
-  const stemH=1.20-r-.825;const stem=new THREE.Mesh(new THREE.CylinderGeometry(.015,.022,stemH,28),scaleSupport);stem.position.set(x,.825+stemH/2,0);distanceDesk.add(stem);
-  const foot=new THREE.Mesh(new THREE.CylinderGeometry(.095,.11,.02,28),scaleSupport);foot.position.set(x,.815,0);distanceDesk.add(foot);
- }
- const distanceLabel=panel(1.73,.22,['Erde Ø 30 cm · Mond Ø 8,18 cm','384 400 km → 9,05 m · gleicher Massstab']);distanceLabel.mesh.rotation.x=-Math.PI/2;distanceLabel.mesh.position.set(0,.814,-.32);distanceDesk.add(distanceLabel.mesh);
- const moonLabel=panel(.55,.13,'Mond · Ø 8,18 cm');moonLabel.mesh.rotation.x=-Math.PI/2;moonLabel.mesh.position.set(-d,.811,-.20);distanceDesk.add(moonLabel.mesh);
- const earthLabel=panel(.55,.13,'Erde · Ø 30 cm');earthLabel.mesh.rotation.x=-Math.PI/2;earthLabel.mesh.position.set(d,.811,-.20);distanceDesk.add(earthLabel.mesh);
- const measure=new THREE.Group();measure.name='Erde–Mond · mittlere Entfernung im Massstab';root.add(measure);
- measure.position.set(DISTANCE_DESK.x,0,DISTANCE_DESK.z-d);
- const mx=.32,z1=0,z2=EARTH_MOON_DISTANCE;
- measure.add(box(.024,.009,EARTH_MOON_DISTANCE,mat(0x7ea5b7,{emissive:0x476478,emissiveIntensity:.28}),mx,.811,(z1+z2)/2));
- for(const z of [z1,z2])measure.add(box(.40,.009,.027,mat(0x9bc8d5,{emissive:0x436778,emissiveIntensity:.3}),mx-.14,.812,z));
- const floorDistance=panel(1.55,.15,'9,05 m · Mitte zu Mitte');floorDistance.mesh.rotation.set(-Math.PI/2,0,Math.PI/2);floorDistance.mesh.position.set(.45,.822,(z1+z2)/2);measure.add(floorDistance.mesh);
- const distanceTitle=panel(2.7,.33,'Erde–Mond · Entfernung im Massstab');distanceTitle.mesh.position.set(-HALF+.09,2.05,DISTANCE_DESK.z);distanceTitle.mesh.rotation.y=Math.PI/2;root.add(distanceTitle.mesh);
+ const distanceTask=buildEarthMoonEstimate(engine,distanceDesk,{earth:distanceEarth,moonTexture:moonTex,length:DISTANCE_TABLE_LENGTH,depth:DISTANCE_TABLE_DEPTH,
+  earthRadius:EARTH_MOON_DIAMETER/2,moonRadius:EARTH_MOON_MOON_DIAMETER/2,distance:EARTH_MOON_DISTANCE,onCheck:updateTask});
+ const distanceMoon=distanceTask.moon;
+ const distanceTitle=panel(2.7,.33,'Erde–Mond · Abstand schätzen');distanceTitle.mesh.position.set(-HALF+.09,2.05,DISTANCE_DESK.z);distanceTitle.mesh.rotation.y=Math.PI/2;root.add(distanceTitle.mesh);
  function addEarthDayButton(desk){
    const control=new THREE.Group();control.name='Erdtag starten';control.position.set(-.43,1.28,.04);control.rotation.x=Math.PI/2;desk.add(control);
    const rim=new THREE.Mesh(new THREE.CylinderGeometry(.105,.115,.036,40),mat(0x314953,{metalness:.75,roughness:.32}));control.add(rim);
@@ -363,7 +349,7 @@ export function buildLevel(engine,{loadMoonModels=startModelLoading}={}){
   // Saturn's full ring system needs a deeper worktop, not a smaller,
   // incorrectly scaled planet. Keep all station centre lines in order.
   const desk=makeDesk(engine,root,saturn?HALF-SATURN_DESK.wallOffset:loc.x,loc.z,loc.yaw,saturn?SATURN_DESK.width:2.55,saturn?SATURN_DESK.depth:1.15);
-  desk.name='Hörstation '+QUIZZES[key].name;wallName(key,HALF-.13,loc.z,loc.yaw);
+  desk.name='Hörstation '+QUIZZES[key].name;const wallLabel=wallName(key,HALF-.13,loc.z,loc.yaw);
   const globeRoot=new THREE.Group();globeRoot.name=QUIZZES[key].name+' · Hörtext';desk.add(globeRoot);
   const radius=deskPlanetRadius(key);let globe;
   if(key==='Sun'){globe=sphere(radius,new THREE.MeshBasicMaterial({map:sunTex,toneMapped:false}));globeRoot.add(globe);}
@@ -381,7 +367,7 @@ export function buildLevel(engine,{loadMoonModels=startModelLoading}={}){
   const foot=new THREE.Mesh(new THREE.CylinderGeometry(.13,.16,.023,32),supportMat);foot.position.set(modelX,.819,modelZ);
   const stem=new THREE.Mesh(new THREE.CylinderGeometry(.025,.035,stemHeight,24),supportMat);stem.position.set(modelX,footTop+stemHeight/2,modelZ);desk.add(foot,stem);
   const preview={baseY:globeRoot.position.y,scale:1,angle:0,target:ROCKY.has(key)?Math.max(1,.48/radius):1};
-  engine.register(globeRoot,{interactive:true,solid:false,hoverHint:QUIZZES[key].name+(ROCKY.has(key)?' · Hörtext und Grossansicht':' · Hörtext abspielen / pausieren'),onClick(){activeMoon=null;audio.toggle(key,QUIZZES[key].name);}});
+  engine.register(globeRoot,{interactive:true,solid:false,hoverHint:ROCKY.has(key)?'Hörtext und Grossansicht':'Hörtext abspielen / pausieren',onClick(){activeMoon=null;audio.toggle(key,QUIZZES[key].name);}});
   // Earth/Moon use a true mutual diameter scale; the tiny Martian moons
   // are enlarged together for inspection, explicitly marked on the worktop.
   function moonStand(name,x,z,diameter,file){
@@ -412,7 +398,7 @@ export function buildLevel(engine,{loadMoonModels=startModelLoading}={}){
    moonStand('Deimos',.48,-.25,.058,'./assets/mars/24879_Deimos_1_1000.glb');
    const scale=panel(.65,.08,'Marsmonde vergrössert');scale.mesh.rotation.x=-Math.PI/2;scale.mesh.position.set(.28,.809,-.44);desk.add(scale.mesh);
   }
-  return {key,desk,globe,globeRoot,preview,...questionButton(desk,key,i,saturn?{x:SATURN_DESK.quizX}:undefined)};
+  return {key,desk,wallLabel,globe,globeRoot,preview,...questionButton(desk,key,i,saturn?{x:SATURN_DESK.quizX}:undefined)};
  });
  const moonLoading=loadMoonModels(moonModels,{concurrency:1,decoderWorkers:1});
  // Optional research PC on the front wall, left of the existing beamer.
@@ -433,18 +419,20 @@ export function buildLevel(engine,{loadMoonModels=startModelLoading}={}){
  const scopePC=createSolarScopePC(engine,scopeMonitor);
  engine.register(scopeMonitor,{interactive:true,solid:false,allowAfterComplete:true,hoverHint:'Solar System Scope · Lern-PC im Vollbild öffnen',onClick:()=>scopePC.open()});
  const media=installWallVideo(engine,{videoSrc:'./assets/video3a.mp4',videoTitle:'VIDEO 3a',wallZ:VIDEO_SCREEN.z,wallX:VIDEO_SCREEN.x,wallYaw:VIDEO_SCREEN.yaw});
- const fall=buildDropChambers(engine,root,{...FALL_STATION,lockedMessage:'Ordne zuerst die acht Namensschilder zu und löse die neun Hörquiz.',onComplete:()=>engine.completeLevel()});
+ const fall=buildDropChambers(engine,root,{...FALL_STATION,lockedMessage:'Ordne die acht Namensschilder zu, löse die neun Hörquiz und prüfe deine Erde-Mond-Schätzung.',onComplete:()=>engine.completeLevel()});
  const flightBodies=[...planets,...orbiters,distanceEarth,...quizTables.filter(q=>q.key!=='Sun').map(q=>q.globe)];
  const collision=createFlightCollision({engine,planets:flightBodies,sunObjects:[rowSun,sun.surface,quizTables.find(q=>q.key==='Sun').globe],extraBodies:()=>{
-  const entries=[{center:distanceMoon.getWorldPosition(V()),r:EARTH_MOON_MOON_DIAMETER/2}];
+  const entries=engine.held===distanceTask.carrier?[]:[{center:distanceMoon.getWorldPosition(V()),r:EARTH_MOON_MOON_DIAMETER/2}];
   if(compareGroup.visible)for(const p of comparePlanets)entries.push({center:p.anchor.getWorldPosition(V()),r:p.r*shapeFactors(p.key)[0]});
   for(const m of moonDisplays)if(m.loaded)entries.push({center:m.pivot.getWorldPosition(V()),r:m.r*m.scale});
   return entries;
  }});
  const jetpack=installJetpack(engine,root,collision,{halfX:HALF,halfZ:HALF_DEPTH,dock:REAR_JETPACK_DOCK});
- function updateTask(){if(mission.ready)fall.enable();}
+ const levelReady=()=>mission.ready&&distanceTask.state.checked;
+ function updateTask(){if(levelReady())fall.enable();}
  function reveal(){
   for(const plate of plates){const o=engine.objects.get(plate);o.draggable=false;o.hoverHint='';o.solid=false;engine.solids.delete(plate);}
+  for(const q of quizTables){q.wallLabel.visible=true;engine.objects.get(q.globeRoot).hoverHint=QUIZZES[q.key].name+' · '+(ROCKY.has(q.key)?'Hörtext und Grossansicht':'Hörtext abspielen / pausieren');}
   engine.audio.play('confirm');updateTask();
  }
  engine.setTaskProvider(p=>{
@@ -456,10 +444,11 @@ export function buildLevel(engine,{loadMoonModels=startModelLoading}={}){
    if(earthDemo.started&&(earthDemo.waiting||earthDemo.running))return earthDemo.info;
    if(!siderealSolved)return 'Siderischer Tag: Starte den Erdtag-Versuch und löse das Quiz an der Wand.';
   }
-  const distanceLocal=measure.worldToLocal(V(p.x,p.y,p.z));
-  if(Math.abs(distanceLocal.x)<2.1&&distanceLocal.z>-1.7&&distanceLocal.z<EARTH_MOON_DISTANCE+1.3&&!mission.quizzes[STATION_KEYS.indexOf('Earth')])return 'Erde–Mond: Beobachte die beiden Kugeln im selben Massstab. Wie weit ist der Mond von der Erde entfernt?';
+  const distanceLocal=distanceDesk.worldToLocal(V(p.x,p.y,p.z));
+  if(Math.abs(distanceLocal.z)<2.5&&Math.abs(distanceLocal.x)<DISTANCE_TABLE_LENGTH/2+1.2&&!distanceTask.state.checked)return distanceTask.state.placed?'Erde–Mond: Drücke ✓, um deine Schätzung zu prüfen.':'Erde–Mond: Nimm den Mond per Linksklick auf und setze ihn am Messband ab. Schätze den Abstand von Mitte zu Mitte.';
   const tasks=[{x:0,z:ROW_Z,done:()=>mission.named,text:()=>`Lege die acht Namensschilder unter die passenden Planeten · ${mission.placed}/8`},
-   ...quizTables.map((q,i)=>({x:q.desk.position.x,z:q.desk.position.z,done:()=>mission.quizzes[i],text:q.key==='Earth'?'Erde: Klicke den Globus für Hörtext und Grossansicht, danach das Fragezeichen. Der Erdtag-Versuch befindet sich hinten links.':`${QUIZZES[q.key].name}: Klicke den Globus für den Hörtext und danach auf das blaue Fragezeichen.`}))];
+   {x:distanceDesk.position.x,z:distanceDesk.position.z,done:()=>distanceTask.state.checked,text:()=>distanceTask.state.placed?'Erde–Mond: Drücke ✓, um deine Schätzung zu prüfen.':'Erde–Mond: Schätze den Abstand am Messband.'},
+   ...quizTables.map((q,i)=>({x:q.desk.position.x,z:q.desk.position.z,done:()=>mission.quizzes[i],text:!mission.named?'Hörstation: Beschrifte zuerst die grossen Planeten, damit die Stationsnamen erscheinen.':q.key==='Earth'?'Erde: Klicke den Globus für Hörtext und Grossansicht, danach das Fragezeichen. Der Erdtag-Versuch befindet sich hinten links.':`${QUIZZES[q.key].name}: Klicke den Globus für den Hörtext und danach auf das blaue Fragezeichen.`}))];
   return nearestTask(p,tasks,fall.state.air?'Schalte die Vakuumpumpe ein und wiederhole den Fallversuch.':'Führe zum Schluss den Fallversuch mit Luft und im Vakuum durch.');
  });
  const lightDir=V(.30,.48,1).normalize();let exhibitTime=+now,clock=0;
@@ -487,7 +476,7 @@ export function buildLevel(engine,{loadMoonModels=startModelLoading}={}){
   fall.update(dt);earthDemo.update(audio.earthDayTime,dt,audio.earthDayEnded);exhibitTime+=dt*900000;pulse+=dt;
   const exDate=new Date(exhibitTime);
   for(const p of planets)p.update(exDate,lightDir,engine.camera.position,new Date());
-  orientBody(rowSun,'Sun',exDate);layoutSunComparison(exDate);sunHint.update(pulse);siderealQuiz.update(pulse,siderealSolved);distanceEarth.update(exDate,lightDir,engine.camera.position,new Date());distanceMoon.rotation.y+=dt*.085;
+  orientBody(rowSun,'Sun',exDate);layoutSunComparison(exDate);sunHint.update(pulse);siderealQuiz.update(pulse,siderealSolved);distanceEarth.update(exDate,lightDir,engine.camera.position,new Date());distanceTask.update(dt);
   for(const [i,q] of quizTables.entries()){
    if(q.key==='Sun')orientBody(q.globe,'Sun',exDate);else {q.globe?.update(exDate,lightDir,engine.camera.position,new Date());if(ROCKY.has(q.key))q.globe.body.rotateY(q.preview.angle);}
    const solved=mission.quizzes[i],value=solved?1:.62+.38*Math.sin(pulse*3.5);q.markMat.color.setHex(solved?0x4de88a:0x55b7ff).multiplyScalar(value);q.halo.color.setHex(solved?0x38e987:0x3e9fff);q.halo.intensity=solved?.18:.24*value;q.capMat.emissive.setHex(solved?0x38e987:0x3e9fff);q.capMat.emissiveIntensity=solved?.55:.6*value;
@@ -495,6 +484,6 @@ export function buildLevel(engine,{loadMoonModels=startModelLoading}={}){
   if(state.running){orbitClock=Math.min(SOLAR_MAX,orbitClock+dt*state.speed*DAY);spinClock=Math.min(SOLAR_MAX,spinClock+dt*spinSpeed(state.speed)*DAY);state.date=new Date(orbitClock);state.spinDate=new Date(spinClock);layoutOrbit();clock+=dt;if(clock>.18){clock=0;dateDisplay.refresh(historicalText(state.date));}}
  }
  refresh(true);updateTask();planets.forEach(p=>p.update(now,lightDir,engine.camera.position));engine.setUpdate(update);
-  engine.setCleanup(()=>{jetpack.dispose();moonLoading.stop();moonTex.dispose();scopePC.dispose();audio.dispose();earthDemo.dispose();media.dispose();fall.dispose();sunTex.dispose();earthTextures.dispose();Object.entries(images).forEach(([key,o])=>Object.entries(o).forEach(([prop,t])=>{if(t.isTexture&&!(key==='Earth'&&['day','cloud'].includes(prop)))t.dispose();}));restore();});
- return {scopePC,scopeDesk,media,fall,state,mission,planets,plates,slots,quizTables,orbitGroup,orbiters,asteroidBelt,orbitControl,modeButtons,setOrbitMode,siderealDesk,compareGroup,comparePlanets,sunHint,refresh,update,rowSun,sunPreview,earthDemo,earthDayButton,distanceEarth,distanceMoon,distanceDesk,distanceMoonDesk,moonDisplays,jetpack,collision,audio};
+  engine.setCleanup(()=>{jetpack.dispose();moonLoading.stop();distanceTask.dispose();moonTex.dispose();scopePC.dispose();audio.dispose();earthDemo.dispose();media.dispose();fall.dispose();sunTex.dispose();earthTextures.dispose();Object.entries(images).forEach(([key,o])=>Object.entries(o).forEach(([prop,t])=>{if(t.isTexture&&!(key==='Earth'&&['day','cloud'].includes(prop)))t.dispose();}));restore();});
+ return {scopePC,scopeDesk,media,fall,state,mission,planets,plates,slots,quizTables,orbitGroup,orbiters,asteroidBelt,orbitControl,modeButtons,setOrbitMode,siderealDesk,compareGroup,comparePlanets,sunHint,refresh,update,rowSun,sunPreview,earthDemo,earthDayButton,distanceEarth,distanceMoon,distanceDesk,distanceMoonDesk,distanceTask,moonDisplays,jetpack,collision,audio};
 }
