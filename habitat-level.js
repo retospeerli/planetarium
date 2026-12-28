@@ -4,7 +4,7 @@ import {tableFrame,roundedSlab} from './lab-furniture.js?v=1.27';
 // No outdoor placards, platforms or switches: click the actual exhibit.
 import {THREE,EYE,box} from './engine.js?v=5.25';
 import {surfaceRoom,random} from './surface-world.js?v=1.70';
-import {BASE,buildHabitat,installPlanetPhysics} from './habitat-base.js?v=1.94';
+import {BASE,buildHabitat,installPlanetPhysics} from './habitat-base.js?v=1.99';
 import {startModelLoading} from './model-loader.js?v=1.15';
 import {addExhibit} from './museum.js?v=1.68';
 import {panel} from './astro-room.js?v=1.68';

@@ -3,16 +3,18 @@ import {THREE,EYE} from './engine.js?v=5.25';
 import {FLOOR,CEILING,LOCK,SUIT_NICHE,ROOMS,MARS_WORKBENCH,indoors,inLock,inRamp,roomAt,floorAt} from './mars-layout.js?v=1.67';
 import {V,PI,ease} from './mars-render.js?v=1.61';
 import {lunarAirlockState} from './moon-airlock.js?v=1.48';
-import {buildRoundPressureDoor,buildDoorButton,buildPressureLever} from './moon-airlock-hardware.js?v=1.68';
+import {buildRoundPressureDoor,buildDoorButton,buildPressureLever} from './moon-airlock-hardware.js?v=1.99';
 import {buildSuitNiche,createVisor,createPressureSound,createVentSound} from './moon-base.js?v=1.68';
+import {missionLCDs} from './mission-displays199.js';
+import {makeSoilRoof} from './mars-roof199.js';
 const Y=FLOOR,H=CEILING;
 export function buildMarsHabitat(engine,world,k,notice,objects,makeModel){
  const {mat,mesh,b,slab,cyl,ring,rod,tube,group,collider,aabb,bolt,light,screen,table,keyboard,chair}=k;
  const root=group(world.root);root.name='Marsbasis · in Sedimentkliff eingelassen';
  const air=lunarAirlockState(),visor=createVisor(),pressure=createPressureSound(()=>engine.audio.ctx),vent=createVentSound(()=>engine.audio.ctx);
  let worn=false,lockIntent='out',lastZone='inside',oldInner=0;const buttons=[],walls=[],monitors=[],plantSites=[];
- const pos=()=>engine.camera.position, inCabin=()=>indoors(pos().x,pos().z)&&!inLock(pos().x,pos().z);
- const lockNow=()=>inLock(pos().x,pos().z);
+ const pos=()=>engine.camera.position, atCabinHeight=()=>pos().y-EYE<Y+H-.05, inCabin=()=>atCabinHeight()&&indoors(pos().x,pos().z)&&!inLock(pos().x,pos().z);
+ const lockNow=()=>atCabinHeight()&&inLock(pos().x,pos().z);
  function wall(x,z,w,yaw=0,windowXs=[],outsideSide=0){
   const g=group(root,x,Y,z,yaw),shape=new THREE.Shape();shape.moveTo(-w/2,0);shape.lineTo(w/2,0);shape.lineTo(w/2,H);shape.lineTo(-w/2,H);shape.closePath();
   for(const xx of windowXs){const p=new THREE.Path();p.absarc(xx,1.58,.70,0,2*PI,true);shape.holes.push(p);}
@@ -80,32 +82,10 @@ export function buildMarsHabitat(engine,world,k,notice,objects,makeModel){
  }
  // Habitat roof is an actual soil-covered escarpment. The rock skin rises
  // over the separate pressure shell and joins the ridge at the rear.
- const cap=world.terrain.material.clone();cap.vertexColors=false;cap.side=THREE.DoubleSide;
- const roofMeshes=[],P=[],U=[],I=[],nx=176,nz=124,roofRooms=ROOMS.filter(r=>r.id!=='airlock'&&r.id!=='suit');
- const smooth=(a,b,x)=>THREE.MathUtils.smoothstep(x,a,b);
- function front(x){return 13.84+2.0*smooth(5.15,5.52,Math.abs(x));}
- function distance(x,z){let d=100;for(const r of roofRooms)d=Math.min(d,Math.hypot(Math.max(r.x0-.16-x,0,x-r.x1-.16),Math.max(r.z0-.16-z,0,z-r.z1-.16)));return d;}
- function top(x,z){const d=distance(x,z),a=1-smooth(.0,5.5,d),f=smooth(front(x),front(x)+4.0,z);
-  const ridge=Y+H+.57+f*(1.38+.26*Math.sin(x*.78+z*.2))+.12*Math.sin(x*1.45+z*.9)*f+.09*Math.cos(x*3.3+z*1.2);
-  return THREE.MathUtils.lerp(world.height(x,z)-.20,Math.max(Y+H+.27,ridge),a);}
- for(let j=0;j<=nz;j++)for(let i=0;i<=nx;i++){
-  const x=-21.2+42.4*i/nx,z=front(x)+(43.0-front(x))*j/nz;
-  P.push(x,top(x,z),z);U.push(x/4.6,z/4.6);
-  if(i<nx&&j<nz){const a=j*(nx+1)+i,c=a+nx+1;I.push(a,c,a+1,a+1,c,c+1);}
- }
- const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(P,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));geo.setIndex(I);geo.computeVertexNormals();const roof=mesh(root,geo,cap);roof.name='Regolithdach · verbundenes Kliff';roofMeshes.push(roof);
- // Close the front face against the shell, or against the soil beyond its
- // side walls. No open underside, unsupported wings or floating cliff edge.
- const fp=[],fu=[],fi=[];
- for(let i=0;i<=nx;i++){
-  const x=P[i*3],y=P[i*3+1],z=P[i*3+2],outside=smooth(15.12,15.8,Math.abs(x));
-  const bottom=THREE.MathUtils.lerp(Y+H-.04,world.height(x,z)-.18,outside);
-  fp.push(x,y,z,x,Math.min(y,bottom),z+.12);
-  fu.push(x/4.6,y/4.6,x/4.6,bottom/4.6);
-  if(i<nx){const a=i*2;fi.push(a,a+1,a+2,a+2,a+1,a+3);}
- }
- const fascia=new THREE.BufferGeometry();fascia.setAttribute('position',new THREE.Float32BufferAttribute(fp,3));fascia.setAttribute('uv',new THREE.Float32BufferAttribute(fu,2));fascia.setIndex(fi);fascia.computeVertexNormals();const fasciaMesh=mesh(root,fascia,cap);fasciaMesh.name='Geschlossene Regolithkante';roofMeshes.push(fasciaMesh);
- aabb(-16.15,1.6,25,1.9,3.2,20);aabb(16.15,1.6,25,1.9,3.2,20);aabb(0,2.1,33.2,12.0,4.2,2.2);
+ const cap=world.terrain.material.clone();cap.vertexColors=false;
+ const soil=makeSoilRoof(THREE,world.height,ROOMS,Y,H);
+ const roof=mesh(root,soil.geometry,cap);roof.name='Geschlossenes Regolithdach';const roofMeshes=[roof];
+
  // Airlock, deliberately narrow and visibly separated from the living area.
  wz(-1.31,10,14,-1);wz(1.31,9.20,10,1);wz(-1.31,14,14.86);wz(1.31,10,10.68,1);wz(1.31,13.32,14,1);wz(SUIT_NICHE.wall,10.68,13.32,1);wx(10.68,1.31,SUIT_NICHE.wall,[],-1);wx(13.32,1.31,SUIT_NICHE.wall,[],1);
  for(let z=10.45;z<14;z+=.55){b(root,.05,.01,.39,mat.orange,-1.18,Y+.008,z);b(root,.05,.01,.39,mat.orange,1.18,Y+.008,z);}
@@ -120,7 +100,7 @@ export function buildMarsHabitat(engine,world,k,notice,objects,makeModel){
  const inner=group(root,0,Y,LOCK.inner);for(const side of [-1,1])b(inner,.22,H,.31,mat.edge,side*1.20,H/2,0);b(inner,2.62,.52,.34,mat.shell,0,2.76,0);
  const leaves=[-1,1].map(side=>{const g=group(inner,side*.605,0,0);b(g,1.21,2.45,.16,mat.steel,0,1.225,0);for(const s of [-1,1])b(g,1.06,2.18,.035,mat.shell,0,1.225,s*.09);return g;});
  const gateZ=[LOCK.outer,LOCK.inner];
- const lockDisplay=screen(root,.70,.35,-1.12,Y+1.92,11.85,'DRUCKAUSGLEICH',['101.33 kPa']);lockDisplay.root.rotation.y=PI/2;
+
  function request(i){
   if(air.doors[i].target===0&&i===0&&!worn){notice('Luftschleuse','Ziehe den Raumanzug an.');return;}
   if(air.doors[i].target===0&&i===1&&worn){notice('Luftschleuse','Lege den Raumanzug erst bei Kabinendruck in der Nische ab.');return;}
@@ -132,7 +112,7 @@ export function buildMarsHabitat(engine,world,k,notice,objects,makeModel){
   const outside=i===0&&s===-1,x=outside?1.124:-1.124,z=gateZ[i]+s*.58,yaw=outside?-PI/2:PI/2;
   const g=buildDoorButton(engine,root,{x,y:Y+1.39,z,yaw,label:'Drucktür-Taster',door:air.doors[i],allowed:()=>!air.cycle&&(i===0?air.pressure<.001&&worn:air.pressure>.999&&!worn)&&air.doors[1-i].open<.001,action:()=>{engine.audio.play('click');request(i);}});buttons.push(g);engine.objects.get(g.root).allowAfterComplete=true;
  }
- const leverParent=group(root,0,0,12.77-18.83);const lever=buildPressureLever(engine,leverParent,{floor:Y,air,environment:f=>pressureAt(f).toFixed(2)+' kPa',action(){const a=air.togglePressure({inside:lockNow(),worn});if(!a.ok)notice('Druckausgleich',a.reason);}});
+ const leverParent=root;const lever=buildPressureLever(engine,leverParent,{floor:Y,air,mount:{wallX:-1.16,leverX:-1.13,leverZ:12.77,displayZ:11.58,beaconZ:12.77,ceiling:Y+H},environment:f=>pressureAt(f).toFixed(2)+' kPa',action(){const a=air.togglePressure({inside:lockNow(),worn});if(!a.ok)notice('Druckausgleich',a.reason);}});
  engine.objects.get(lever.root).allowAfterComplete=true;
  const niche=buildSuitNiche(engine,root,Y,SUIT_NICHE);
  const suit=makeModel({name:'Raumanzug',file:'./assets/models/meteorites/astronaut_by_jungle_jim.glb',x:SUIT_NICHE.x,z:SUIT_NICHE.z,lifeSize:true,size:1.85,fit:'height',yaw:niche.yaw},{parent:root,position:niche.position,onClick(){if(lockNow()&&!worn){worn=true;suit.pivot.visible=false;notice('Raumanzug','Angezogen. Druckausgleich mit dem roten Hebel.');}}});
@@ -141,7 +121,7 @@ export function buildMarsHabitat(engine,world,k,notice,objects,makeModel){
  engine.register(niche.root,{interactive:true,solid:false,allowAfterComplete:true,hoverHint:'Raumanzug-Nische',onClick(){if(worn&&lockNow()&&air.safeToRemove){worn=false;suit.pivot.visible=true;notice('Raumanzug','Im sicheren Kabinendruck abgelegt.');}else if(worn)notice('Luftschleuse','Erst beide Türen schliessen und belüften.');else if(suit.loaded&&lockNow()){worn=true;suit.pivot.visible=false;}}});
  for(const y of [Y+2.77]){b(root,2.18,.045,.12,mat.grow,0,y,12);light(root,0,y-.20,12,11,0xe3f5ff,4);}
  // Command centre: recessed workstations, displays, keyboards, chairs, cables.
- function console(x,z,w,title,rows,yaw=0){const g=group(root,x,Y,z,yaw);slab(g,w,.09,.82,mat.white,0,.85,0,.07);for(const sx of [-1,1]){b(g,.17,.77,.66,mat.dark,sx*(w/2-.19),.41,0);b(g,.075,.055,.72,mat.steel,sx*(w/2-.19),.055,0);}collider(g);const s=screen(g,w-.24,.57,0,1.25,-.32,title,rows);s.keyboard=keyboard(g,0,.914,.18);
+ function console(x,z,w,title,rows,yaw=0){const g=group(root,x,Y,z,yaw);slab(g,w,.09,.82,mat.white,0,.85,0,.07);for(const sx of [-1,1]){b(g,.17,.77,.66,mat.dark,sx*(w/2-.19),.41,0);b(g,.075,.055,.72,mat.steel,sx*(w/2-.19),.055,0);}collider(g);const s=title==='BASIS · TELEMETRIE'?missionLCDs(g):screen(g,w-.24,.57,0,1.25,-.32,title,rows);if(title==='BASIS · TELEMETRIE'){s.atmosphere=screen(g,1.65,.46,0,1.99,-.33,'KABINE · ATMOSPHÄRE',rows);for(const dx of [-.65,.65]){b(g,.055,1.14,.055,mat.steel,dx,1.44,-.39);b(g,.12,.025,.18,mat.edge,dx,.92,-.33);}}s.keyboard=keyboard(g,0,.914,.18);
   for(let i=0;i<4;i++){cyl(g,.025,.035,i===1?mat.orange:mat.teal,-w/2+.15+i*.10,.93,.19);rod(g,V(w/2-.13,.91,.15),V(w/2-.13,1.04,.15),.018);}
   tube(g,[V(-w/2+.15,1.12,-.36),V(-w/2+.13,.64,-.38),V(-w/2+.16,.14,-.31)],.018,mat.gasket);return {g,s};}
  const command=console(-4.1,16.65,2.3,'BASIS · TELEMETRIE',atmosphereRows(CABIN),PI/2);
@@ -281,17 +261,17 @@ export function buildMarsHabitat(engine,world,k,notice,objects,makeModel){
   return air.pressure>.01?'Schliesse beide Türen und betätige den roten Druckhebel.':'Öffne die runde Aussentür mit dem Taster.';
  }
  function update(dt){
-  const p=pos(),zone=inLock(p.x,p.z)?'lock':indoors(p.x,p.z)?'inside':'outside';if(zone==='lock'&&lastZone!=='lock')lockIntent=lastZone==='outside'?'in':'out';lastZone=zone;
+  const p=pos(),zone=lockNow()?'lock':inCabin()?'inside':'outside';if(zone==='lock'&&lastZone!=='lock')lockIntent=lastZone==='outside'?'in':'out';lastZone=zone;
   air.update(dt,i=>Math.abs(p.x)<1.37&&Math.abs(p.z-gateZ[i])<.53,p,gateZ);
   round.update(air.doors[0].open);for(let i=0;i<2;i++)leaves[i].position.x=(i===0?-1:1)*(.605+1.18*air.doors[1].open);
-  buttons.forEach(o=>o.update(dt));lever.update(dt);lockDisplay.set('DRUCKAUSGLEICH',[pressureAt(air.pressure).toFixed(2)+' kPa',air.cycle?'AUSGLEICH LÄUFT':air.pressure<.001?'MARSDRUCK':'KABINENDRUCK']);
+  buttons.forEach(o=>o.update(dt));lever.update(dt);
   const active=engine.state==='playing'||engine.state==='escaping';
   pressure.update(active&&(lockNow()||inCabin())?air.doors[1].open-oldInner:0);oldInner=air.doors[1].open;
   vent.update(active&&lockNow()&&!!air.cycle,air.pressure,air.cycle?.to===0);visor.show(worn&&active);globe.rotation.y+=dt*.10;
  }
  return {root,roofMeshes,air,pc:pc.s,command:command.s,plantSites,sampleTray,task,update,get worn(){return worn;},inCabin,lockNow,
-  floorAt:(x,z)=>floorAt(world.height,x,z),ceilingAt:(x,z)=>indoors(x,z)?Y+H-.06:Infinity,
-  blocked(x,z,feet){if(Math.abs(x)<1.45){for(let i=0;i<2;i++){if(Math.abs(z-gateZ[i])<.34&&(air.doors[i].open<.92||(i===0&&!worn)||(i===1&&worn)||i===0&&Math.abs(x)>.73))return true;}}return false;},
+  floorAt:(x,z)=>floorAt(world.height,x,z),ceilingAt:(x,z)=>indoors(x,z)?Y+H-.06:Infinity,soil,
+  blocked(x,z,feet){if(feet>=Y+H+.18)return false;if(Math.abs(x)<1.45){for(let i=0;i<2;i++){if(Math.abs(z-gateZ[i])<.34&&(air.doors[i].open<.92||(i===0&&!worn)||(i===1&&worn)||i===0&&Math.abs(x)>.73))return true;}}return false;},
   dispose(){visor.dispose();pressure.dispose();vent.dispose();}
  };
 }

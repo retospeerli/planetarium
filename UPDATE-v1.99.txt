@@ -1,0 +1,10 @@
+ASTRONOMIE ESCAPE ROOM – UPDATE 1.99
+Voraussetzung: bestehende Installation 1.98.
+Alle Dateien inklusive assets/audio/cobot/ in das vorhandene GitHub-Pages-Repository kopieren. Dateien mit gleichen Namen ersetzen. Keine anderen Dateien löschen. index.html lädt Level 4 und Level 6 mit Cache-Version 1.99.
+Nur Level 4 (Mondschleuse) und Level 6 (Mars) wurden gezielt verändert.
+
+Mond: Wandleuchte mit Montageplatte und Konsole knapp unter der Decke. Grosses Druck- und Temperatur-LCD; im Vakuum wird die Kammertemperatur der Wand, nicht eine Lufttemperatur, bezeichnet.
+Mars: geschlossener Regolith-Dachkörper (88'496 Dreiecke), geschlossenes Hauptterrain; getrennte Innen-/Dachkollisionen, exakte Dreiecksinterpolation der Dachoberfläche, kleinschrittige Kollisionsprüfung. Drucktür-Interlock bleibt bestehen. Zwei Gewächshäuser mit getrennten Hebeln, Displays und festen Warnleuchten.
+Kommandopult: Klima/Marszeit, Solar/Funk/Rückflug, bestehende Atmosphärendaten. SOL zählt ab Missionsbeginn (08:00). Temperaturwerte sind repräsentative Simulationswerte (+21 °C und −63 °C). Die Funkanzeige 0/100 % bildet den noch nicht bzw. erfolgreich abgeschlossenen Funkauftrag ab, Solar zeigt Anteil geprüfter Stationen. READY folgt ausschliesslich dem bestehenden mission.complete.
+Cobot: zehn isolierte WAV-Motorgeräusche aus dem vom Nutzer bereitgestellten Original; siehe Schnittliste. Je bewegter Achse startet eine eigene Stimme, mit Abstandsdämpfung und Ausblenden beim Halt. Wenn die WAV-Dateien nicht verfügbar sind, bleibt der bestehende Motorsound als Fallback.
+Tests: Syntaxprüfung aller geänderten Module, Geometrietest (Dach und Gelände: jede Kante genau zwei gegenläufig orientierte Flächen), exakte Dachabtastung gegen Raycast, Landung und Sprung auf Dach, Innenraumsprung, Luftschleusendach und Wand-Sweep. Separater WebGL-Test realer Leuchten-, Hebel- und Anzeigegeometrien. Vollständiger Level-6-Durchlauf in der Testumgebung nicht möglich, da mehrere unveränderte Mars-Missionsmodule/Assets dort fehlen. Die geänderten Dateien enthalten keine Teststubs.

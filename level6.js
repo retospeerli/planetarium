@@ -6,16 +6,17 @@ import {buildCobot,openProgram} from './mars-cobot.js?v=1.74';
 import {THREE,EYE} from './engine.js?v=5.25';
 import {createMastAnimation,MAST_END} from './perseverance-mast.js?v=1.43';
 import {MARS_EXHIBITS} from './exhibits.js?v=1.09';
-import {surfaceRoom,wheelTracks,createSiteFalloff} from './surface-world.js?v=1.68';
+import {surfaceRoom,wheelTracks,createSiteFalloff} from './mars-surface199.js';
 import {installMarsFootprints} from './mars-footprints.js?v=1.67';
-import {installPlanetPhysics} from './habitat-base.js?v=1.68';
+import {installMarsPhysics} from './mars-physics199.js';
+import {createCobotSamples} from './cobot-audio199.js';
 import {startModelLoading} from './model-loader.js?v=1.61';
 import {nearestTask} from './task-guidance.js?v=1.29';
 import {shuffledOptions} from './solar-mission.js?v=1.33';
-import {MARS_HALF,FLOOR,MARS_WORKBENCH,ROVER_LAYOUT,ROCKS,FACTS,SOLAR_SITES,DOMES,LAUNCH,LANDER,ROOMS,LOCK,indoors,inLock,inRamp,marsRelief,solarHillHeight,RADIO_SITE,MARS_PALETTE,ENERGY_ITEMS,SOJOURNER_RETURN,marsEntranceClear} from './mars-layout.js?v=1.67';
+import {MARS_HALF,FLOOR,CEILING,MARS_WORKBENCH,ROVER_LAYOUT,ROCKS,FACTS,SOLAR_SITES,DOMES,LAUNCH,LANDER,ROOMS,LOCK,indoors,inLock,inRamp,marsRelief,solarHillHeight,RADIO_SITE,MARS_PALETTE,ENERGY_ITEMS,SOJOURNER_RETURN,marsEntranceClear} from './mars-layout.js?v=1.67';
 import {createMarsKit,V,PI} from './mars-render.js?v=1.77';
-import {buildMarsHabitat} from './mars-habitat.js?v=1.87';
-import {buildGreenhouses,buildMarsSolar,buildMarsLaunch} from './mars-field.js?v=1.77';
+import {buildMarsHabitat} from './mars-habitat.js?v=1.99';
+import {buildGreenhouses,buildMarsSolar,buildMarsLaunch} from './mars-field.js?v=1.99';
 import {createMarsExpedition,STAGE} from './mars-mission.js?v=1.62';
 import {createMarsWeather} from './mars-weather.js?v=1.68';
 import {cartography} from './mars-map.js?v=1.62';
@@ -173,9 +174,9 @@ export function buildLevel(engine){
   if(layout.name==='Sojourner')sojournerEx=ex;if(layout.name==='Perseverance')mastEx=ex;
   ex.deferred=true;ex.pivot.visible=false;ex.status.message='Rover wird während des Aufenthalts im Schutzraum vorbereitet.';deferredRovers.push(ex);objects.push(ex);
  }
- let cobotMoving=false,cobotSpeed=0;
+ let cobotMoving=false,cobotSpeed=0,cobotAxes=[];
  function updateSojourner(dt){
-  cobotMoving=false;cobotSpeed=0;
+  cobotMoving=false;cobotSpeed=0;cobotAxes=[];
   if(!sojournerEx?.loaded)return;const rover=sojournerEx.pivot;
   if(groundDrop){groundDrop.t+=dt;rover.position.copy(groundDrop.from).lerp(groundDrop.to,THREE.MathUtils.smoothstep(groundDrop.t,0,.55));if(groundDrop.t>=.55){sound.contact('drop');groundDrop=null;restoreCollider(sojournerEx);mission.roverPosition={x:rover.position.x,z:rover.position.z};}return;}
   if(programClose&&!engine.dialogOpen)programClose=null;
@@ -187,7 +188,7 @@ export function buildLevel(engine){
    dropTime=Math.min(.55,dropTime+dt);rover.position.copy(dropStart).lerp(dock,THREE.MathUtils.smoothstep(dropTime,0,.55));rover.rotation.y=PI;
    if(dropTime>=.55){sound.contact('drop');dropStart=null;if(sojournerEx.proxy?.userData.savedRaycast)sojournerEx.proxy.raycast=sojournerEx.proxy.userData.savedRaycast;}
   }
-  if(mission.sojourner==='repairing'){const before=cobot.actuatorPose;cobot.update(dt);const change=cobot.actuatorPose.map((a,i)=>Math.abs(a-before[i]));cobotSpeed=Math.max(...change)/Math.max(.001,dt);cobotMoving=change.some(a=>a>1e-5);lampMat.emissiveIntensity=1.0+.6*Math.sin(performance.now()/100);}
+  if(mission.sojourner==='repairing'){const before=(cobot.actuatorPose??cobot.angles??[]).slice();cobot.update(dt);const change=(cobot.actuatorPose??cobot.angles??[]).map((a,i)=>Math.abs(a-(before[i]??a)));cobotAxes=change.map(a=>a/Math.max(.001,dt));cobotSpeed=Math.max(0,...change)/Math.max(.001,dt);cobotMoving=change.some(a=>a>1e-5);lampMat.emissiveIntensity=1.0+.6*Math.sin(performance.now()/100);}
   else if(mission.sojourner!=='repaired')status.set('ROVER · SERVICE',[mission.sojourner==='bench'?'COBOT PROGRAMMIEREN':'SOJOURNER','SERVICEBEREITSCHAFT']);
 
  }
@@ -233,17 +234,18 @@ export function buildLevel(engine){
  const collisionIndex=createMarsColliderIndex(engine.furniture);
  const lights=createMarsLightBudget(world.root,engine.camera);
  const restoreHover=createMarsHoverBudget(engine);
- const physics=installPlanetPhysics(engine,world,{...base,departure:true,collisionCandidates:(x,z,r)=>collisionIndex.query(x,z,r),blocked(x,z,y){return base.blocked(x,z,y)||launch.blocked(x,z,y)||radio.blocked(x,z,y)||greenhouses.blocked(x,z,y);},floorAt:exposedFloor},{gravity:3.72,half:MARS_HALF});
+ const physics=installMarsPhysics(engine,world,{...base,departure:true,collisionCandidates:(x,z,r)=>collisionIndex.query(x,z,r),blocked(x,z,y){return base.blocked(x,z,y)||launch.blocked(x,z,y)||radio.blocked(x,z,y)||greenhouses.blocked(x,z,y);},floorAt:exposedFloor,ceilingAt(x,z,y){return Math.min(indoors(x,z)&&y<FLOOR+CEILING-.07?base.ceilingAt(x,z):Infinity,...greenhouses.access.map(a=>a.ceilingAt?.(x,z,y)??Infinity));}},{gravity:3.72,half:MARS_HALF});
+ const cobotAudio=createCobotSamples(engine);let missionSeconds=0;
  const sound=createMarsSound(engine,{
   pressure(){const p=engine.camera.position;return base.lockNow()?base.air.pressure:base.inCabin()?1:(greenhouses.zone(p.x,p.z)?.pressure??0);},
   grounded:()=>!engine.surfaceAirborne?.(),
   surface(){const p=engine.camera.position,x=p.x,z=p.z;
-   if(indoors(x,z)||inRamp(x,z)||greenhouses.zone(x,z)||DOMES.some(d=>Math.abs(x-d.x)<1.0&&z>=d.z-d.r-3.9&&z<=d.z-d.r-2.8)||exposedFloor(x,z)>world.height(x,z)+.045)return 'metal';
+   if(base.inCabin()||base.lockNow()||inRamp(x,z)||greenhouses.zone(x,z)||DOMES.some(d=>Math.abs(x-d.x)<1.0&&z>=d.z-d.r-3.9&&z<=d.z-d.r-2.8)||exposedFloor(x,z)>world.height(x,z)+.045)return 'metal';
    return world.rockAt(x,z,.12)?'stone':marsSoilType(x,z);
   },
   doors:()=>[...base.air.doors.map((door,i)=>({door,position:V(0,FLOOR+1.35,i?LOCK.inner:LOCK.outer),inner:!!i,cycle:base.air.cycle})),...greenhouses.access.flatMap(a=>a.air.doors.map((door,i)=>({door,position:a.doorPositions[i],inner:!!i,cycle:a.air.cycle})))],
   motors:()=>[
-   {id:'cobot',type:'cobot',moving:cobotMoving,strength:cobotSpeed,position:V(station.x,FLOOR+1.0,station.z)},
+   {id:'cobot',type:'cobot',moving:cobotMoving&&!cobotAudio.ready,strength:cobotSpeed,position:V(station.x,FLOOR+1.0,station.z)},
    ...solar.motorStates(),radio.motorState(),...launch.motorStates(),...greenhouses.access.map(a=>a.motorState()),
    {id:'perseverance-mast',type:'mast',moving:!!mastEx?.animation&&Math.abs(mastEx.animation.target-mastEx.animation.time)>1e-6,position:mastEx?.pivot.position.clone().add(V(0,1.6,0))??V()},
    {id:'base-pressure-pump',type:'pump',moving:!!base.air.cycle,position:V(0,FLOOR+1,12)},
@@ -272,8 +274,8 @@ export function buildLevel(engine){
   Math.hypot(Math.max(ex.collider.min.x-x,0,x-ex.collider.max.x),Math.max(ex.collider.min.z-z,0,z-ex.collider.max.z))<=r);
  const footprints=installMarsFootprints(engine,{world,physics,rockModelAt,worn:()=>base.worn,floorAt:exposedFloor,excluded:(x,z)=>indoors(x,z)||inRamp(x,z)||!!greenhouses.zone(x,z)||Math.hypot(x-LAUNCH.x,z-LAUNCH.z)<LAUNCH.r+.7});
  engine.setTaskProvider(p=>{
-  const phase=mission.phase,inside=indoors(p.x,p.z);
-  if(inLock(p.x,p.z))return base.task();
+  const phase=mission.phase,inside=base.inCabin()||base.lockNow();
+  if(base.lockNow())return base.task();
   if(phase===STAGE.OUTBOUND)return inside?'Ziehe den Raumanzug in der Schleuse an und gehe zu den Treibhäusern.':'Gehe zu den beiden Treibhäusern. M öffnet die Karte.';
   if(phase===STAGE.WARNING||phase===STAGE.STORM)return inside?'Bleibe in der Basis, bis der Sandsturm vorüber ist.':'Sandsturm! Kehre SOFORT zur Basis zurück. M öffnet die Karte.';
   if(phase===STAGE.CLEAR)return 'Warte auf die Entwarnung.';
@@ -297,7 +299,7 @@ export function buildLevel(engine){
  engine.surfaceFrame=dt=>{
   const p=engine.camera.position,active=engine.state==='playing'||engine.state==='escaping';
   base.update(dt);returnMark.visible=mission.repaired&&mission.sojourner!=='returned';
-  if(active)mission.update(dt,{outside:!indoors(p.x,p.z),worn:base.worn,greenhouse:DOMES.some(d=>Math.hypot(p.x-d.x,p.z-d.z)<d.r+3.2),safe:base.inCabin()&&!base.worn&&base.air.doors.every(d=>d.open<.05)});
+  if(active)mission.update(dt,{outside:!base.inCabin()&&!base.lockNow(),worn:base.worn,greenhouse:DOMES.some(d=>Math.hypot(p.x-d.x,p.z-d.z)<d.r+3.2),safe:base.inCabin()&&!base.worn&&base.air.doors.every(d=>d.open<.05)});
   if(((mission.phase===STAGE.STORM||mission.phase===STAGE.CLEAR)&&base.inCabin()&&!base.worn||mission.phase===STAGE.RETURN||mission.phase===STAGE.FIELD)&&!loading.deferredReleased){
    for(const ex of deferredRovers)if(!ex.status.failed)ex.status.message='Modell wird geladen …';
    loading.releaseDeferred();
@@ -306,11 +308,11 @@ export function buildLevel(engine){
    if(ex.loaded&&!ex.shown){ex.shown=true;ex.pivot.visible=true;if(ex.collider&&!engine.furniture.includes(ex.collider))engine.furniture.push(ex.collider);ex.showTracks?.();}
   }
   if(active){world.regolith?.wind(dt,mission.stormStrength);world.updateMarsRendering(dt);}
-  lights.update(dt);solar.update(dt);launch.update(dt);greenhouses.update(dt);hud.update(dt);map.update(dt);weather.update(dt);radio.update(dt);updateSojourner(dt);atmosphere.update(dt);sound.update(dt);
+  lights.update(dt);solar.update(dt);launch.update(dt);greenhouses.update(dt);hud.update(dt);map.update(dt);weather.update(dt);radio.update(dt);updateSojourner(dt);cobotAudio.update(cobotAxes,V(station.x,FLOOR+1.0,station.z),active,dt);atmosphere.update(dt);sound.update(dt);
   const phase=mission.phase,report=phase===STAGE.WARNING||phase===STAGE.STORM?'SANDSTURM · ALARM':phase===STAGE.CLEAR?'ENTWARNUNG':phase===STAGE.OUTBOUND?'TREIBHÄUSER PRÜFEN':phase===STAGE.RETURN?'AUSSENMISSION FREI':mission.complete?'TRANSFER FREI':mission.fieldReady?'AUSWERTUNG STARTEN':'FELDMISSION AKTIV';
   base.pc.set('ROVER · MISSION',['ROVER '+mission.seen.size+' / 6 · MAST '+(mission.mastRaised?'OK':'–'),'SOLAR '+mission.solar.filter(Boolean).length+' / 3 · FUNK '+(mission.radioReady?'OK':'–'),'SOJOURNER '+(mission.sojourner==='repaired'?'REPARIERT':mission.sojourner.toUpperCase()),'WASSER '+mission.irrigation.filter(Boolean).length+' / 2 · '+report]);
-  base.command.set('BASIS · TELEMETRIE',[...atmosphereRows(CABIN),report]);
+  if(active)missionSeconds+=dt;base.command.setTelemetry(mission,missionSeconds,report);base.command.atmosphere.set('KABINE · ATMOSPHÄRE',atmosphereRows(CABIN));
  };
- engine.setCleanup(()=>{programClose?.();restoreHover();lights.dispose();sound.dispose();footprints.dispose();atmosphere.dispose();base.dispose();map.dispose();hud.dispose();weather.dispose();loading.stop();kit.exterior.dispose();for(const ex of objects)ex.animation?.dispose();world.restore();engine.portalParts.forEach(({object})=>object.visible=true);});
+ engine.setCleanup(()=>{programClose?.();restoreHover();lights.dispose();sound.dispose();cobotAudio.dispose();footprints.dispose();atmosphere.dispose();base.dispose();map.dispose();hud.dispose();weather.dispose();loading.stop();kit.exterior.dispose();for(const ex of objects)ex.animation?.dispose();world.restore();engine.portalParts.forEach(({object})=>object.visible=true);});
  return {world,base,solar,radio,launch,greenhouses,mission,objects,loading,physics,footprints};
 }

@@ -1,6 +1,7 @@
 // Physical buttons, pressure wheel door, and pressure lever. Lunar only.
 import {THREE,box} from './engine.js?v=5.25';
 import {panel} from './astro-room.js?v=1.68';
+import {airlockDisplay,cabinTemperature,marsExteriorTemperature} from './mission-displays199.js';
 const mat=(color,extra={})=>new THREE.MeshStandardMaterial({color,roughness:.55,...extra});
 const PI=Math.PI;
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
@@ -52,8 +53,8 @@ export function buildDoorButton(engine,root,{x,y,z,yaw,label,action,door,allowed
   const busy=Math.abs(door.open-door.target)>.001,ok=allowed();green.color.setHex(busy?0xe6a640:ok?0x43ad7b:0xbf4e3c);green.emissive.setHex(busy?0xb8791a:ok?0x1f8353:0x7b231a);
  }};
 }
-export function buildPressureLever(engine,root,{floor,air,action,environment=null}){
- const g=new THREE.Group();g.name='Druckhebel · Be- und Entlüftung';g.position.set(-1.19,floor+1.31,18.83);g.rotation.y=PI/2;root.add(g);
+export function buildPressureLever(engine,root,{floor,air,action,environment=null,mount={}}){
+ const g=new THREE.Group();g.name='Druckhebel · Be- und Entlüftung';g.position.set(mount.leverX??-1.19,floor+1.31,mount.leverZ??18.83);g.rotation.y=PI/2;root.add(g);
  const dark=mat(0x243239,{metalness:.34}),steel=mat(0x909fa5,{metalness:.78,roughness:.32}),polished=mat(0xc3ccd1,{metalness:.87,roughness:.25}),red=mat(0xb51d20,{metalness:.12,roughness:.36}),black=mat(0x161b1d,{roughness:.86});
  // Recessed, bevelled steel faceplate with mounting screws and a
  // transverse, mechanically supported spindle. Motion is in the vertical
@@ -84,8 +85,12 @@ export function buildPressureLever(engine,root,{floor,air,action,environment=nul
  for(let j=0;j<7;j++){const o=new THREE.Mesh(new THREE.TorusGeometry(.040,.0017,8,28),mat(0x8c181b,{roughness:.76}));o.rotation.y=PI/2;o.position.set((j-3)*.021,.285,0);lever.add(o);}
  for(const y of [-.285,.285]){const stop=box(.105,.030,.073,black,0,y,.12);g.add(stop);}
  plaque(g,.36,.074,'BELÜFTEN',0,.383,.096);plaque(g,.36,.074,'ENTLÜFTEN',0,-.383,.096);
- const status=plaque(g,.42,.16,['DRUCK','100 %'],0,-.55,.077);let old='';
- const beacon=new THREE.Group();beacon.name='Oranges Drehwarnlicht';beacon.position.set(-.95,floor+2.24,18.83);root.add(beacon);
+ const wallX=mount.wallX??-1.215,leverZ=mount.leverZ??18.83,ceiling=mount.ceiling??floor+2.405;
+ const lcd=airlockDisplay(root,{x:wallX+.052,y:floor+1.54,z:mount.displayZ??leverZ-1.02,yaw:PI/2});
+ const beacon=new THREE.Group();beacon.name='Oranges Drehwarnlicht';beacon.position.set(wallX+.235,ceiling-.27,mount.beaconZ??leverZ);root.add(beacon);
+ // Vertical wall plate and load-bearing L bracket; lamp is below the ceiling.
+ beacon.add(box(.045,.30,.30,steel,-.21,-.095,0),box(.24,.065,.19,dark,-.10,-.075,0));
+ for(const z of [-.10,.10])for(const y of [-.19,.005]){const screw=new THREE.Mesh(new THREE.CylinderGeometry(.015,.015,.012,16),polished);screw.rotation.z=PI/2;screw.position.set(-.18,y,z);beacon.add(screw);}
  const base=new THREE.Mesh(new THREE.CylinderGeometry(.15,.17,.08,24),dark);beacon.add(base);
  const lens=new THREE.Mesh(new THREE.CylinderGeometry(.13,.13,.21,40),mat(0xd68022,{transparent:true,opacity:.52,metalness:.1,roughness:.19}));lens.position.y=.14;beacon.add(lens);
  const rotor=new THREE.Group();rotor.position.y=.14;beacon.add(rotor);const lamp=mat(0xffb42b,{emissive:0xff8b1f,emissiveIntensity:0});rotor.add(box(.15,.12,.055,lamp,0,0,.045));const reflector=box(.19,.14,.04,steel,0,0,-.025);rotor.add(reflector);
@@ -100,6 +105,8 @@ export function buildPressureLever(engine,root,{floor,air,action,environment=nul
   if(targetAngle!==to){from=angle;to=targetAngle;motion=0;}
   motion=Math.min(1,motion+Math.max(0,dt)/.65);angle=THREE.MathUtils.lerp(from,to,smooth(motion));lever.rotation.x=angle;
   if(cycle){rotor.rotation.y+=dt*5.2;lamp.emissiveIntensity=3.2;light.intensity=19;lens.material.emissive.setHex(0xf78a12);lens.material.emissiveIntensity=.55;}else{lamp.emissiveIntensity=0;light.intensity=0;lens.material.emissive.setHex(0x000000);lens.material.emissiveIntensity=0;}
-  const text=cycle?(cycle.to===0?'ENTLÜFTEN …':'BELÜFTEN …'):air.pressure<.001?(environment?'MARSDRUCK':'VAKUUM'):'KABINENDRUCK';const value=environment?environment(air.pressure):Math.round(air.pressure*100)+' %';const key=text+value;if(key!==old){old=key;status.refresh([text,value]);}
+  const kpa=environment?Number.parseFloat(environment(air.pressure)):101.33*air.pressure;
+  const temperature=environment?THREE.MathUtils.lerp(marsExteriorTemperature,cabinTemperature,air.pressure):cabinTemperature;
+  lcd.update(air,kpa,temperature,!environment);
  }};
 }

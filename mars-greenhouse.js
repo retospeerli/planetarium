@@ -1,7 +1,7 @@
 import {THREE} from './engine.js?v=5.25';
 import {V,PI} from './mars-render.js?v=1.67';
 import {lunarAirlockState} from './moon-airlock.js?v=1.48';
-import {buildDoorButton,buildPressureLever} from './moon-airlock-hardware.js?v=1.68';
+import {buildDoorButton,buildPressureLever} from './moon-airlock-hardware.js?v=1.99';
 import {pressureAt} from './mars-atmosphere.js?v=1.46';
 // Surface paint: the label is part of the existing lintel's outward
 // face material (no plate, post, separate board or collision).
@@ -36,7 +36,7 @@ export function greenhouseAccess(engine,world,k,g,r,di,mission,notice,wearing){
  b(vestibule,1.96,.15,depth+1.80,mat.shell,0,2.66,0);
  for(const s of [-1,1]){b(vestibule,.15,2.4,depth+1.80,mat.shell,s*.93,1.49,0);rod(vestibule,V(s*.97,.42,-depth/2),V(s*.97,.42,depth/2),.038,mat.steel);}
  const ramp=b(g,1.72,.10,1.10,mat.edge,0,.15,outer-.55);ramp.rotation.x=-Math.atan2(.36,1.1);
- const doors=[],controls=[],display=screen(vestibule,.59,.36,-.80,1.9,0,'DRUCK',['101.33 kPa']);display.root.rotation.y=PI/2;
+ const doors=[],controls=[];
  for(const [i,z] of [outer,inner].entries()){
   const frame=group(g,0,.36,z);for(const s of [-1,1])b(frame,.16,2.34,.22,mat.edge,s*.91,1.17,0);
   const header=b(frame,1.99,.31,.25,mat.shell,0,2.255,0);
@@ -50,8 +50,8 @@ export function greenhouseAccess(engine,world,k,g,r,di,mission,notice,wearing){
    engine.objects.get(button.root).allowAfterComplete=true;controls.push(button);
   }
  }
- const leverParent=group(g,.36,0,(outer+inner)/2-18.83);
- const lever=buildPressureLever(engine,leverParent,{floor:.36,air,environment:f=>pressureAt(f).toFixed(2)+' kPa',action(){const p=engine.camera.position,q=air.togglePressure({inside:inLock(p.x,p.z),worn:wearing()});if(!q.ok)notice('Gewächshaus-Schleuse',q.reason);}});
+ const leverParent=vestibule;
+ const lever=buildPressureLever(engine,leverParent,{floor:.36,air,mount:{wallX:-.855,leverX:-.83,leverZ:.68,displayZ:-.50,beaconZ:.68,ceiling:2.585},environment:f=>pressureAt(f).toFixed(2)+' kPa',action(){const p=engine.camera.position,q=air.togglePressure({inside:inLock(p.x,p.z),worn:wearing()});if(!q.ok)notice('Gewächshaus-Schleuse',q.reason);}});
  engine.objects.get(lever.root).allowAfterComplete=true;
  light(vestibule,0,2.45,0,5,0xdef2ff,3);
  // Central aisle terminates at an irrigation manifold with pressure, flow
@@ -67,18 +67,24 @@ export function greenhouseAccess(engine,world,k,g,r,di,mission,notice,wearing){
  function floorAt(x,z,h){const p=local(x,z);if(inDome(x,z)||inLock(x,z))return y+.36;if(Math.abs(p.x)<half&&p.z>=outer-1.1&&p.z<outer)return Math.max(h,y+.36*(p.z-outer+1.1)/1.1);return h;}
  function blocked(x,z,feet){
   const p=local(x,z),d=Math.hypot(p.x,p.z),corridor=Math.abs(p.x)<half-.10&&p.z>=outer-.95&&p.z<=inner+.95;
-  if(feet>y+2.95)return false;
+  if(feet>y+2.95){const shell=y+.36+Math.sqrt(Math.max(0,r*r-d*d));return d<r&&Math.abs(feet-shell)<.31;}
   if(p.z>outer-.90&&p.z<inner+.90&&Math.abs(p.x)>=half-.10&&Math.abs(p.x)<1.19)return true;
   if(Math.abs(d-r)<.24&&!corridor)return true;
   if(corridor)for(const [i,z] of [outer,inner].entries())if(Math.abs(p.z-z)<.28&&(air.doors[i].open<.94||!wearing()))return true;
   return false;
  }
+ function ceilingAt(x,z,feet){
+  const p=local(x,z),d=Math.hypot(p.x,p.z);
+  if(Math.abs(p.x)<1.0&&p.z>=outer-.90&&p.z<=inner+.90&&feet<y+2.585)return y+2.585;
+  if(d<r-.04&&feet<y+.36+Math.sqrt(Math.max(0,r*r-d*d)))return y+.36+Math.sqrt(Math.max(0,r*r-d*d))-.035;
+  return Infinity;
+ }
  function update(dt){
   const p=engine.camera.position,q=local(p.x,p.z);air.update(dt,i=>Math.abs(q.x)<1.1&&Math.abs(q.z-[outer,inner][i])<.48,q,[outer,inner]);
   doors.forEach((leaves,i)=>leaves.forEach((o,j)=>o.position.x=(j?1:-1)*(.43+.89*air.doors[i].open)));
-  lever.update(dt);display.set('DRUCK',[pressureAt(air.pressure).toFixed(2)+' kPa',air.cycle?'AUSGLEICH LÄUFT':air.pressure<.001?'MARSDRUCK':'KULTURDRUCK']);
+  lever.update(dt);
   for(const button of controls)button.update(dt);
   if(testing){testing+=dt;monitor.set('BEWÄSSERUNG',['DURCHFLUSS '+Math.min(100,Math.round(testing/3*100))+' %','DRUCK  160 kPa']);for(const {drop,phase} of water){drop.visible=true;drop.position.y=.99-((testing*1.8+phase)%1)*.16;}if(testing>=3){testing=0;mission.checkIrrigation(di);for(const {drop} of water)drop.visible=false;led.emissive.setHex(0x27bd79);led.color.setHex(0x37c989);monitor.set('BEWÄSSERUNG',['DURCHFLUSS OK','DRUCK  160 kPa']);notice('Gewächshaus '+(di+1),'Bewässerung geprüft.');}}
  }
- return {air,motorState:()=>({id:"irrigation-"+di,type:"pump",moving:testing>0,position:pump.getWorldPosition(V())}),doorPositions:[V(g.position.x,y+1.35,g.position.z+outer),V(g.position.x,y+1.35,g.position.z+inner)],controls,update,floorAt,blocked,inLock,inDome,zone(x,z){return inLock(x,z)?{pressure:air.pressure}:inDome(x,z)?{pressure:1}:null;},task(x,z){if(inDome(x,z))return mission.irrigation[di]?'Verlasse das Gewächshaus durch die Schleuse.':'Prüfe die Bewässerung am Pumpenmodul.';if(inLock(x,z))return 'Schliesse beide Türen, gleiche den Druck an und öffne den passenden Taster.';return null;}};
+ return {air,motorState:()=>({id:"irrigation-"+di,type:"pump",moving:testing>0,position:pump.getWorldPosition(V())}),doorPositions:[V(g.position.x,y+1.35,g.position.z+outer),V(g.position.x,y+1.35,g.position.z+inner)],controls,update,floorAt,blocked,ceilingAt,inLock,inDome,zone(x,z){return inLock(x,z)?{pressure:air.pressure}:inDome(x,z)?{pressure:1}:null;},task(x,z){if(inDome(x,z))return mission.irrigation[di]?'Verlasse das Gewächshaus durch die Schleuse.':'Prüfe die Bewässerung am Pumpenmodul.';if(inLock(x,z))return 'Schliesse beide Türen, gleiche den Druck an und öffne den passenden Taster.';return null;}};
 }
