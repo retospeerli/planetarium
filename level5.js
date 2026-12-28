@@ -7,7 +7,7 @@ import {room,V,mat,panel,question,button} from './astro-room.js?v=1.68';
 import {tableFrame,roundedSlab} from './lab-furniture.js?v=1.27';
 import {startModelLoading} from './model-loader.js?v=1.54';
 import {buildImpactWorld} from './impact-world.js?v=2.11';
-import {createRosettaSwitch} from './rosetta210.js?v=2.11';
+import {createRosettaSwitch} from './rosetta210.js?v=2.15';
 import {installCinematicRenderer} from './cinematic-render193.js';
 import {makeLocalPMREM} from './procedural-pbr193.js';
 import {installImpactModes} from './impact-light198.js?v=1.98';

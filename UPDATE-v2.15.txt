@@ -1,0 +1,49 @@
+ESCAPE THE LAB – Astronomie | Version 2.15
+Nur Level 5 · Rosetta / Philae-Landestelle · Sonnennähe.
+
+INSTALLATION
+Voraussetzung: Projektstand 2.14 (Level 5 auf Stand 2.11).
+Die vier JS-/HTML-Dateien aus dem ZIP direkt in das Hauptverzeichnis
+des vorhandenen GitHub-Pages-Repositories kopieren:
+- index.html, level5.js, rosetta210.js ersetzen
+- rosetta-effects215.js neu hinzufügen
+Alle bisherigen Dateien und Assets behalten; kein Build-Step.
+Nach der GitHub-Pages-Aktualisierung Strg+F5 drücken.
+
+UMSETZUNG
+Der bisherige Kernshader, Kernmodell, Modus-Konsole, lokale Lichtquellen
+(mit identischen Positionen), Raumabdunklung, sonstige Exponate und
+die komplette übrige Spiellogik bleiben unverändert.
+
+Schweifachse: normierter Vektor vom Kernzentrum zur entferntesten
+oberen Raumecke; Sonnenrichtung exakt entgegengesetzt.
+22 aktive Flächenstellen aus 31'455 geprüften GLB-Dreiecken. Gewichtung
+nach Fläche, Sonnenwinkel und topographischem Hals-/Konkavitätsproxy.
+Austritt exakt im Dreieck, entlang seiner Flächennormalen mit
+kleiner thermischer Winkelstreuung. Bei Drehung werden Tagseitenstellen
+neu bestimmt; bereits freigesetzte Teilchen bleiben im Schweifsystem.
+7'200 Gas- und 14'000 Staubteilchen. Analytische Bewegung p=p0+v0*t+
+a*t^2/2; sanftes Ein-/Ausblenden über die Lebensdauer.
+Separat integrierte 3D-Dichtevolumen, regulierter Haser-Dichteabfall
+1/(r^2+r_core^2), paraboloidförmiger Bug bei -1.4 R, weiche Ausblendung,
+bewegte 3D-Simplex-Filamente sowie wärmere Staubwolke.
+Staub: beta=0.24..0.96, a=beta*GM_sun/r^2 bei angenommener Entfernung
+1 AU, gemeinsame Zeit- und Wegkompression für die Partikel. Die
+seitliche Krümmung benutzt die führende lokale Kepler-/Coriolis-
+Näherung; der Ionentransport nutzt eine effektive Beschleunigung.
+Dies ist eine wissenschaftlich motivierte, stark verkürzte
+didaktische Visualisierung, keine vollständige MHD-/N-Körper-Simulation
+oder Messdatenrekonstruktion. Die Kernansicht ist absichtlich vergrössert;
+Konkavität ist eine topographische Gewichtung, keine Thermalanalyse.
+Die begrenzte optische Dichte hält den Kern auch aus der Schweifrichtung
+sichtbar. Keine externen neuen Assets.
+
+PRÜFUNG
+Lokaler WebGL-Test mit dem Original-67P-GLB und originalem Level-5-Bau:
+Kernmodus-Screenshot entspricht exakt Version 2.11; Schalter, Licht-
+transaktion und Konflikt mit dem Einschlagsversuch weiterhin funktionsfähig.
+Gas: alle 7'200 Startgeschwindigkeiten sonnenwärts, keine ungültigen
+Lebensdauern oder vorzeitigen Bahnenden. Schweifachse endet exakt in
+der berechneten Raumecke. Tagseitenfilter nach Drehung erneut geprüft.
+Keine JS-/GLSL-Kompilierungsfehler im Test. Kein produktiver GitHub-
+Pages-Durchlauf und kein FPS-Benchmark auf den Schulgeräten.
