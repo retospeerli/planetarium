@@ -62,7 +62,8 @@ export function buildImpactWorld(engine,parent,kind,{x,z,onObserved=()=>{},onWea
  }
  root.updateWorldMatrix(true,true);
  const field=new THREE.Group();field.position.y=DECK;root.add(field);
- const soil=impactTexture('./assets/impact/'+kind+'-soil.webp',{kind,repeat:6}),normal=impactTexture('./assets/impact/'+kind+'-normal.webp',{kind,normal:true,repeat:10});
+ const soil=impactTexture(earth?'./assets/impact/earth-soil.webp':'./assets/impact/moon-soil192.webp',{kind,repeat:earth?6:1}),normal=impactTexture('./assets/impact/'+kind+'-normal.webp',{kind,normal:true,repeat:10});
+ if(!earth)soil.wrapS=soil.wrapT=THREE.ClampToEdgeWrapping;
  const segments=earth?144:240;
  const geo=new THREE.PlaneGeometry(FIELD_SIZE,FIELD_SIZE,segments,segments);geo.rotateX(-Math.PI/2);
  const pos=geo.attributes.position,colors=new Float32Array(pos.count*3);
@@ -79,15 +80,15 @@ export function buildImpactWorld(engine,parent,kind,{x,z,onObserved=()=>{},onWea
  const fallbackMat=new THREE.MeshBasicMaterial({map:soil,color:0xc7c7c7,vertexColors:true,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:2,toneMapped:false});
  const fallback=new THREE.Mesh(geo,fallbackMat);fallback.name='Dynamische Oberfläche · robuster Untergrund';fallback.frustumCulled=false;fallback.renderOrder=-1;fallback.raycast=()=>{};field.add(fallback);
 
- const agedPhoto=earth?impactTexture('./assets/impact/barringer164.webp',{kind,photo:true}):null;
+ const agedPhoto=impactTexture(earth?'./assets/impact/barringer164.webp':'./assets/impact/moon-linne192.webp',{kind,photo:true});
  const surfaceU={uAge:{value:0},uMeltHeat:{value:0},uWet:{value:0},uForm:{value:0},uShock:{value:0}};
  let photoLayer=null;
- if(earth){
+ {
   agedPhoto.wrapS=agedPhoto.wrapT=THREE.ClampToEdgeWrapping;agedPhoto.repeat.set(1,1);
   // A separate stock material lays the real photographed crater over the
   // changing terrain without ever being responsible for its visibility.
-  const m=new THREE.MeshStandardMaterial({map:agedPhoto,normalMap:normal,normalScale:new THREE.Vector2(.40,.40),vertexColors:true,roughness:.95,metalness:0,transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});
-  photoLayer=new THREE.Mesh(geo,m);photoLayer.name='Barringer · Fotoauflage im Zeitverlauf';photoLayer.receiveShadow=true;photoLayer.frustumCulled=false;photoLayer.raycast=()=>{};photoLayer.renderOrder=1;photoLayer.visible=false;field.add(photoLayer);
+  const m=new THREE.MeshStandardMaterial({map:agedPhoto,normalMap:normal,normalScale:new THREE.Vector2(.40,.40),vertexColors:earth,roughness:.95,metalness:0,transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});
+  photoLayer=new THREE.Mesh(geo,m);photoLayer.name=earth?'Barringer · Fotoauflage im Zeitverlauf':'Linné · echtes LROC-Fotomosaik';photoLayer.receiveShadow=true;photoLayer.frustumCulled=false;photoLayer.raycast=()=>{};photoLayer.renderOrder=1;photoLayer.visible=false;field.add(photoLayer);
  }
  // Emissive melt is independent of the base material. A fixed, irregular
  // RGBA mask makes hot fissures and isolated pools in the excavated floor;
@@ -97,9 +98,9 @@ export function buildImpactWorld(engine,parent,kind,{x,z,onObserved=()=>{},onWea
  function renderSurface(){
   const heat=clamp(surfaceU.uMeltHeat.value)*smooth(.08,.9,surfaceU.uForm.value)*(1-surfaceU.uAge.value);
   meltLayer.visible=heat>.002;meltMat.opacity=heat;
-  if(photoLayer){photoLayer.material.opacity=.82*surfaceU.uAge.value;photoLayer.visible=photoLayer.material.opacity>.003;}
-  const wet=clamp(surfaceU.uWet.value);groundMat.color.setRGB(1-wet*.21,1-wet*.23,1-wet*.27);groundMat.roughness=.96-wet*.23;
-  if(photoLayer){photoLayer.material.color.copy(groundMat.color);photoLayer.material.roughness=groundMat.roughness;}
+  if(photoLayer){photoLayer.material.opacity=earth?.82*surfaceU.uAge.value:smooth(.60,1,surfaceU.uForm.value);photoLayer.visible=photoLayer.material.opacity>.003&&(earth||agedPhoto.userData.assetState==='loaded');}
+  const wet=clamp(surfaceU.uWet.value);if(earth)groundMat.color.setRGB(1-wet*.21,1-wet*.23,1-wet*.27);else groundMat.color.setRGB(.38,.38,.38);groundMat.roughness=.96-wet*.23;
+  if(photoLayer){if(earth)photoLayer.material.color.copy(groundMat.color);else photoLayer.material.color.setRGB(.20,.20,.20);photoLayer.material.roughness=groundMat.roughness;}
  }
  const rockMaterial=new THREE.MeshStandardMaterial({color:0xffffff,map:soil,roughness:.96,normalMap:normal,normalScale:new THREE.Vector2(.32,.32),flatShading:true});
  // Existing scattered stones and dust-coated basalt/sandstone fragments.

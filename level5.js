@@ -6,7 +6,7 @@ import {THREE,box,EYE} from './engine.js?v=5.25';
 import {room,V,mat,panel,question} from './astro-room.js?v=1.68';
 import {tableFrame,roundedSlab} from './lab-furniture.js?v=1.27';
 import {startModelLoading} from './model-loader.js?v=1.54';
-import {buildImpactWorld} from './impact-world.js?v=1.88';
+import {buildImpactWorld} from './impact-world.js?v=1.92';
 import {loadOumuamua} from './meshopt-model188.js';
 import {createImpactMission} from './impact-physics.js?v=1.88';
 import {BARRINGER_RELIEF} from './barringer-relief170.js?v=1.70';
@@ -16,7 +16,7 @@ import {createMiniExplorer} from './mini-explorer186.js?v=1.88';
 import {FACTS} from './level5-facts186.js?v=1.91';
 export const PLACEHOLDER=false;
 export const INSTRUCTIONS='Untersuche die Meteoriten, Asteroiden und Kometen. Vergleiche ihre Grössen über Zürich. Klicke ein Versuchsfeld an, um es in Miniatur zu betreten (F oder Leertaste zum Verlassen). Starte je einen Einschlag auf der Erde und auf dem Mond und anschliessend den Zeitverlauf an beiden Modellen. Beobachte die Unterschiede. Am Fragezeichen neben der Ausgangstür kannst du danach dein Wissen prüfen.';
-const HALF=14.4,HALFX=15,DIR='./assets/models/meteorites/';
+const HALF=14.4,DOOR_HALF=16.8,HALFX=15,DIR='./assets/models/meteorites/';
 const EXHIBITS=[
  {name:'67P/Churyumov–Gerasimenko',category:'Komet · Kern',file:COMET_FILE,size:2.18,x:13.7,z:-9.0,face:-Math.PI/2,width:3.1,depth:2.15,preload:true,credit:'Bruno · CC BY 4.0',info:'67P ist der Komet, den die Raumsonde Rosetta aus der Nähe untersuchte. Hier siehst du seinen unregelmässigen, zweilappigen Kern. Ein Komet besteht aus Eis, Staub und Gestein. In Sonnennähe entweichen Gase und Staub; so entstehen Koma und Schweife. Das Modell zeigt den festen Kern ohne die weit ausgedehnten Schweife.'},
  {name:'Rosetta · Philae-Landestelle',category:'Komet · Landestelle',file:ROSETTA_FILE,size:2.18,x:13.7,z:-4.5,face:-Math.PI/2,width:3.1,depth:2.15,preload:true,credit:'Steren · CC BY 4.0',info:'Dieses 3D-Modell zeigt den Kometen und die Landestelle der kleinen Raumsonde Philae, die von Rosetta zum Kometen 67P gebracht wurde. Betrachte die zerklüftete Oberfläche und vergleiche sie mit dem Kernmodell auf der gegenüberliegenden Seite. Die Oberflächenstruktur hilft uns, Kometen als reale Himmelskörper zu verstehen.'},
@@ -106,7 +106,7 @@ function makeExhibit(engine,root,meta){
  return ex;
 }
 function makeExtinctionExhibit(engine,root){
- const meta={name:'Tyrannosaurus rex',category:'Massenaussterben · vor 66 Millionen Jahren',file:DIR+'tyrannosaurus-rex188.glb',size:2.60,x:-4.28,z:-13.70,fit:'horizontal',lifeSize:true,groundModel:true,preload:true,priority:1,credit:'Thomas Flynn · CC BY-NC 4.0',info:'Vor rund 66 Millionen Jahren traf ein etwa zehn Kilometer grosser Asteroid die Erde bei Chicxulub im heutigen Mexiko. Beim Einschlag verdampfte und schmolz Gestein. Staub, Russ und schwefelhaltige Teilchen gelangten hoch in die Atmosphäre. Weniger Sonnenlicht erreichte die Erdoberfläche, es wurde deutlich kälter und Pflanzen konnten schlechter wachsen. Dadurch brachen viele Nahrungsketten zusammen. Ungefähr drei Viertel aller damaligen Arten starben aus; darunter alle Nichtvogel-Dinosaurier wie Tyrannosaurus rex. Nicht alle Tiere verschwanden: Unter anderem überlebten einige Säugetiere, Krokodile und Vögel. Vögel stammen von Dinosauriern ab und sind ihre heute lebenden Nachfahren. Dieses Ereignis markiert das Ende der Kreidezeit und den Beginn des Paläogens.',facts:{material:'3D-Scan eines montierten Skeletts',origin:'Späte Kreidezeit · Nordamerika',size:'Erwachsene Tiere bis rund 12 m lang; Ausstellungsmodell verkleinert',mass:'Je nach Tier mehrere Tonnen',event:'Kreide-Paläogen-Massenaussterben · vor etwa 66 Millionen Jahren · rund 75 % der Arten',source:'https://www.nhm.ac.uk/discover/how-an-asteroid-caused-extinction-of-dinosaurs.html'}};
+ const meta={name:'Tyrannosaurus rex',category:'Massenaussterben · vor 66 Millionen Jahren',file:DIR+'tyrannosaurus-rex188.glb',size:2.60,x:-4.28,z:-DOOR_HALF+.70,fit:'horizontal',lifeSize:true,groundModel:true,preload:true,priority:1,credit:'Thomas Flynn · CC BY-NC 4.0',info:'Vor rund 66 Millionen Jahren traf ein etwa zehn Kilometer grosser Asteroid die Erde bei Chicxulub im heutigen Mexiko. Beim Einschlag verdampfte und schmolz Gestein. Staub, Russ und schwefelhaltige Teilchen gelangten hoch in die Atmosphäre. Weniger Sonnenlicht erreichte die Erdoberfläche, es wurde deutlich kälter und Pflanzen konnten schlechter wachsen. Dadurch brachen viele Nahrungsketten zusammen. Ungefähr drei Viertel aller damaligen Arten starben aus; darunter alle Nichtvogel-Dinosaurier wie Tyrannosaurus rex. Nicht alle Tiere verschwanden: Unter anderem überlebten einige Säugetiere, Krokodile und Vögel. Vögel stammen von Dinosauriern ab und sind ihre heute lebenden Nachfahren. Dieses Ereignis markiert das Ende der Kreidezeit und den Beginn des Paläogens.',facts:{material:'3D-Scan eines montierten Skeletts',origin:'Späte Kreidezeit · Nordamerika',size:'Erwachsene Tiere bis rund 12 m lang; Ausstellungsmodell verkleinert',mass:'Je nach Tier mehrere Tonnen',event:'Kreide-Paläogen-Massenaussterben · vor etwa 66 Millionen Jahren · rund 75 % der Arten',source:'https://www.nhm.ac.uk/discover/how-an-asteroid-caused-extinction-of-dinosaurs.html'}};
  const shelf=new THREE.Group();shelf.name='Wandregal · Tyrannosaurus rex';shelf.position.set(meta.x,1.29,meta.z);root.add(shelf);
  const shelfWidth=2.85,shelfDepth=1.15,wood=mat(0x9b9c91,{roughness:.68}),metal=mat(0x444f55,{metalness:.66,roughness:.38});
  const board=roundedSlab(shelfWidth,.085,shelfDepth,wood,.025);board.position.y=-.043;shelf.add(board);
@@ -114,7 +114,7 @@ function makeExtinctionExhibit(engine,root){
  const pivot=new THREE.Group();pivot.name='T. rex · Massenaussterben';shelf.add(pivot);
  // Only the shelf's wall-side footprint is solid; no invisible model-sized barrier in the aisle.
  const obstacle=new THREE.Box3(V(meta.x-shelfWidth/2,0,meta.z-shelfDepth/2),V(meta.x+shelfWidth/2,1.29,meta.z+shelfDepth/2));engine.furniture.push(obstacle);
- const sign=panel(2.2,.38,'Tyrannosaurus rex');sign.refresh(['TYRANNOSAURUS REX','Massenaussterben · 66 Millionen Jahre'],'#e8e3d7','#26333a');sign.mesh.position.set(meta.x,2.80,-HALF+.20);root.add(sign.mesh);
+ const sign=panel(2.2,.38,'Tyrannosaurus rex');sign.refresh(['TYRANNOSAURUS REX','Massenaussterben · 66 Millionen Jahre'],'#e8e3d7','#26333a');sign.mesh.position.set(meta.x,2.80,-DOOR_HALF+.20);root.add(sign.mesh);
  const light=new THREE.SpotLight(0xfff1df,68,8,.60,.32,1.65);light.position.set(meta.x+.35,5,meta.z+1.4);light.target.position.set(meta.x,1.72,meta.z);root.add(light,light.target);
  const show=()=>openExhibitInfo(engine,meta,ex.loaded);
  const ex={meta,pivot,started:false,loaded:false,status:{refresh(msg,error){if(error)sign.refresh(['Tyrannosaurus rex','Modell fehlt'],'#eee8db','#56332b');}},update(){},onModelLoaded(gltf){
@@ -142,14 +142,15 @@ function setupMuseumReflections(engine,root){
 }
 function buildInterior(engine,root){
  const walls=mat(0xc0c6c5,{roughness:.8,metalness:.08}),trim=mat(0x48555b,{roughness:.5,metalness:.6}),ceiling=mat(0xc1c8c9),height=7.8;
- root.add(box(.16,height,HALF*2,walls,-HALFX,height/2,0),box(.16,height,HALF*2,walls,HALFX,height/2,0),box(HALFX*2,height,.18,walls,0,height/2,HALF));
- for(const s of [-1,1])root.add(box(HALFX-1.5,height,.18,walls,s*(HALFX+1.5)/2,height/2,-HALF));
- root.add(box(3,height-3.95,.18,walls,0,3.95+(height-3.95)/2,-HALF),box(HALFX*2,.20,HALF*2,ceiling,0,height,0));
+ const depth=HALF+DOOR_HALF,midZ=(HALF-DOOR_HALF)/2;
+ root.add(box(.16,height,depth,walls,-HALFX,height/2,midZ),box(.16,height,depth,walls,HALFX,height/2,midZ),box(HALFX*2,height,.18,walls,0,height/2,HALF));
+ for(const s of [-1,1])root.add(box(HALFX-1.5,height,.18,walls,s*(HALFX+1.5)/2,height/2,-DOOR_HALF));
+ root.add(box(3,height-3.95,.18,walls,0,3.95+(height-3.95)/2,-DOOR_HALF),box(HALFX*2,.20,depth,ceiling,0,height,midZ));
  // Panel seams, brushed steel foot trims and overhead continuous light fixtures.
- for(let z=-12;z<=12;z+=3)for(const s of [-1,1])root.add(box(.055,height,.035,trim,s*(HALFX-.12),height/2,z));
+ for(let z=-15;z<=12;z+=3)for(const s of [-1,1])root.add(box(.055,height,.035,trim,s*(HALFX-.12),height/2,z));
  for(let x=-12;x<=12;x+=3)root.add(box(.035,height,.055,trim,x,height/2,HALF-.12));
  const lamp=mat(0xe8f3ff,{emissive:0xc8eaff,emissiveIntensity:1.4});
- for(const z of [-10,0,10])for(const x of [-10,0,10]){root.add(box(4.4,.12,.32,trim,x,height-.2,z),box(4.15,.05,.20,lamp,x,height-.28,z));}
+ for(const z of [-14.5,-10,0,10])for(const x of [-10,0,10]){root.add(box(4.4,.12,.32,trim,x,height-.2,z),box(4.15,.05,.20,lamp,x,height-.28,z));}
  // Keep room illumination subdued, without affecting later levels.
  engine.ambientLight.intensity=.80;engine.mainLight.intensity=30;engine.fillLight.intensity=20;
  const light=new THREE.HemisphereLight(0xfff5e7,0x929c9f,1.24);root.add(light);
@@ -162,20 +163,26 @@ function buildInterior(engine,root){
  const title=panel(6.2,.55,'METEORITEN UND EINSCHLAGKRATER');title.mesh.position.set(0,3.45,HALF-.12);title.mesh.rotation.y=Math.PI;root.add(title.mesh);
  // Pluck only the original floor mesh and replace it with five strips,
  // keeping material, UV alignment and all other room geometry unchanged.
- const oldFloor=root.children.find(o=>o.isMesh&&o.geometry?.parameters?.width===HALFX*2&&o.geometry.parameters.height===.20&&o.geometry.parameters.depth===HALF*2&&Math.abs(o.position.y+.1)<1e-6);
+ const oldFloor=root.children.find(o=>o.isMesh&&o.geometry?.parameters?.width===HALFX*2&&o.geometry.parameters.height===.20&&o.geometry.parameters.depth===DOOR_HALF*2&&Math.abs(o.position.y+.1)<1e-6);
  if(!oldFloor)throw Error('Level 5: Bodenfläche für Versuchsfelder nicht gefunden');
+ // Adapt the room helper's original symmetric skirting to the extended door bay.
+ for(const o of root.children){const p=o.geometry?.parameters;
+  if(!p||p.height!==.85)continue;
+  if(p.width===.14&&p.depth===DOOR_HALF*2){o.scale.z=depth/(DOOR_HALF*2);o.position.z=midZ;}
+  else if(p.width===HALFX*2&&p.depth===.14)o.position.z=HALF-.05;
+ }
  const floorMat=oldFloor.material;oldFloor.removeFromParent();oldFloor.geometry.dispose();
  function floorPiece(x0,x1,z0,z1){const o=box(x1-x0,.20,z1-z0,floorMat,(x0+x1)/2,-.10,(z0+z1)/2);const pos=o.geometry.attributes.position,uv=o.geometry.attributes.uv,n=o.geometry.attributes.normal;
   for(let i=0;i<uv.count;i++)if(Math.abs(n.getY(i))>.9)uv.setXY(i,(pos.getX(i)+o.position.x+HALFX)/(2*HALFX),(HALF-pos.getZ(i)-o.position.z)/(2*HALF));
   uv.needsUpdate=true;o.castShadow=false;o.receiveShadow=true;root.add(o);}
- floorPiece(-HALFX,HALFX,-HALF,-4.8);floorPiece(-HALFX,HALFX,4.8,HALF);
+ floorPiece(-HALFX,HALFX,-DOOR_HALF,-4.8);floorPiece(-HALFX,HALFX,4.8,HALF);
  floorPiece(-HALFX,-11.15,-4.8,4.8);floorPiece(-1.55,1.55,-4.8,4.8);floorPiece(11.15,HALFX,-4.8,4.8);
  engine.groundHeight=()=>0;
- engine.walkBlocker=(x,z)=>Math.abs(z)<4.8+.20&&Math.abs(Math.abs(x)-6.35)<4.8+.20;
+ engine.walkBlocker=(x,z)=>z>HALF-.36||(Math.abs(z)<4.8+.20&&Math.abs(Math.abs(x)-6.35)<4.8+.20);
 
 }
 export function buildLevel(engine,{loadModels=startModelLoading}={}){
- const {root,restore}=room(engine,HALF,65,{halfX:HALFX});buildInterior(engine,root);const restoreReflections=setupMuseumReflections(engine,root);
+ const {root,restore}=room(engine,DOOR_HALF,65,{halfX:HALFX});buildInterior(engine,root);const restoreReflections=setupMuseumReflections(engine,root);
  const mission=createImpactMission();
  const worlds=['earth','moon'].map((kind,i)=>buildImpactWorld(engine,root,kind,{x:i?6.35:-6.35,z:0,onObserved:k=>mission.mark(k),onWeathered:k=>mission.weather(k)}));
  for(const [name,x,z,yaw,w] of [['ASTEROIDEN',-HALFX+.12,-2.1,Math.PI/2,4.5],['KOMETEN',HALFX-.12,-6.75,-Math.PI/2,3.75],['METEORITEN UND VERGLEICHSSTÜCKE',0,HALF-.12,Math.PI,6.2]]){
@@ -189,7 +196,7 @@ export function buildLevel(engine,{loadModels=startModelLoading}={}){
  const safeWalk=createSafeWalk(engine,{isMiniature:()=>Boolean(mini.active)});safeWalk.spawn();
  const loadEntries=[...comparison.entries,...mini.entries,...exhibits];
  let pending=null,disposed=false,passed=false,clock=0;
- const terminal=new THREE.Group();terminal.position.set(2.45,1.50,-HALF+.20);root.add(terminal);
+ const terminal=new THREE.Group();terminal.position.set(2.45,1.50,-DOOR_HALF+.20);root.add(terminal);
  terminal.add(box(.62,.64,.10,mat(0x263842),0,0,-.045));
  const quizFace=panel(.48,.48,'?');quizFace.mesh.position.z=.025;terminal.add(quizFace.mesh);
  const quizColor=quizFace.mesh.material;quizColor.color.set(0x75d7ff);

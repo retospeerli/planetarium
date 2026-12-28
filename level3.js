@@ -2,7 +2,7 @@ import {buildEarthMoonEstimate} from './earth-moon-estimate190.js?v=1.90';
 import {tableQuestionButton} from './table-buttons182.js';
 import {createEarthTextures} from './earth-textures-v168.js';
 import {createSolarScopePC} from './solar-scope-pc.js?v=1.59';
-import {deskPlanetRadius,SATURN_DESK,ROW_SUN_DEFAULT_RADIUS,ROW_SUN_TRUE_RADIUS,ROW_SUN_DEFAULT_POSITION,ROW_SUN_TRUE_POSITION,createSunPreview} from './planet-exhibit-scale.js?v=1.82';
+import {deskPlanetRadius,ROW_SUN_DEFAULT_RADIUS,ROW_SUN_TRUE_RADIUS,ROW_SUN_DEFAULT_POSITION,ROW_SUN_TRUE_POSITION,createSunPreview} from './planet-exhibit-scale.js?v=1.82';
 import {nearestTask} from './task-guidance.js?v=1.59';
 import {createFlightCollision,installJetpack} from './planet-jetpack175.js?v=1.82';
 import {createPlanetAudio} from './planet-audio.js?v=1.75';
@@ -156,6 +156,13 @@ export function buildLevel(engine,{loadMoonModels=startModelLoading}={}){
   const info=PLANET_INFO[key];return [key,{day:key==='Earth'?earthTextures.get(now):texture(info.texture),...(key==='Earth'?{seasons:earthTextures,cloud:earthTextures.clouds()}:{}),...(key==='Venus'?{atmosphere:texture(info.atmosphere)}:{}),...(key==='Saturn'?{ring:texture(info.ring)}:{})}];
  }));
  const moonTex=texture('./assets/level1/lroc_color_poles_2k.webp'),moonModels=[];
+ // Original photographic maps are distinct from the terrestrial Moon map.
+ // Load each once; the magnified exhibit uses the very same material.
+ const giantMoonSpecs={
+  Jupiter:[['Io','io',3643.2],['Europa','europa',3121.6],['Ganymed','ganymed',5268.2],['Kallisto','kallisto',4820.6]],
+  Saturn:[['Mimas','mimas',396.4],['Enceladus','enceladus',504.2],['Tethys','tethys',1062.2],['Dione','dione',1122.8],['Rhea','rhea',1527.6],['Titan','titan',5149.5],['Iapetus','iapetus',1468.6]]
+ };
+ const giantMoonTextures=Object.fromEntries(Object.values(giantMoonSpecs).flat().map(([,id])=>[id,texture('./assets/level3/moons/'+id+'.webp')]));
  const sunTex=texture('./assets/level3-sun.jpg'),row=new THREE.Group();row.name='Massstäbliche Planetengrössen';root.add(row);
  const planets=PLANETS.map((key,i)=>{
   const b=buildPlanet(row,key,RADII[key]*SIZE_SCALE,images[key],{exhibit:true});
@@ -345,16 +352,16 @@ export function buildLevel(engine,{loadMoonModels=startModelLoading}={}){
  siderealQuiz.question.rotation.x=Math.PI/2;
  const ROCKY=new Set(['Mercury','Venus','Earth','Mars']),moonDisplays=[];
  const quizTables=STATION_KEYS.map((key,i)=>{
-  const loc=QUIZ_DESKS.find(q=>q.key===key),saturn=key==='Saturn';
+  const loc=QUIZ_DESKS.find(q=>q.key===key),saturn=key==='Saturn',jupiter=key==='Jupiter';
   // Saturn's full ring system needs a deeper worktop, not a smaller,
   // incorrectly scaled planet. Keep all station centre lines in order.
-  const desk=makeDesk(engine,root,saturn?HALF-SATURN_DESK.wallOffset:loc.x,loc.z,loc.yaw,saturn?SATURN_DESK.width:2.55,saturn?SATURN_DESK.depth:1.15);
+  const desk=makeDesk(engine,root,saturn?HALF-1.43:jupiter?HALF-1.10:loc.x,loc.z,loc.yaw,saturn?3.45:jupiter?3.00:2.55,saturn?2.55:jupiter?1.70:1.15);
   desk.name='Hörstation '+QUIZZES[key].name;const wallLabel=wallName(key,HALF-.13,loc.z,loc.yaw);
   const globeRoot=new THREE.Group();globeRoot.name=QUIZZES[key].name+' · Hörtext';desk.add(globeRoot);
   const radius=deskPlanetRadius(key);let globe;
   if(key==='Sun'){globe=sphere(radius,new THREE.MeshBasicMaterial({map:sunTex,toneMapped:false}));globeRoot.add(globe);}
   else{globe=buildPlanet(globeRoot,key,radius,images[key],{exhibit:true});orientBody(globe.body,key,now);}
-  const modelX=saturn?SATURN_DESK.modelX:(key==='Earth'||key==='Mars')?-.69:-.55,modelZ=saturn?SATURN_DESK.modelZ:(key==='Jupiter'||key==='Sun')?0:-.08;
+  const modelX=saturn?-.60:jupiter?-.74:(key==='Earth'||key==='Mars')?-.69:-.55,modelZ=saturn?-.12:jupiter?-.14:key==='Sun'?0:-.08;
   globeRoot.position.set(modelX,0,modelZ);globeRoot.updateWorldMatrix(true,true);
   const bodyBottom=new THREE.Box3().setFromObject(key==='Sun'?globe:globe.mesh,true).min.y;
   const ringBottom=saturn?new THREE.Box3().setFromObject(globe.ring,true).min.y:0;
@@ -370,7 +377,7 @@ export function buildLevel(engine,{loadMoonModels=startModelLoading}={}){
   engine.register(globeRoot,{interactive:true,solid:false,hoverHint:ROCKY.has(key)?'Hörtext und Grossansicht':'Hörtext abspielen / pausieren',onClick(){activeMoon=null;audio.toggle(key,QUIZZES[key].name);}});
   // Earth/Moon use a true mutual diameter scale; the tiny Martian moons
   // are enlarged together for inspection, explicitly marked on the worktop.
-  function moonStand(name,x,z,diameter,file){
+  function moonStand(name,x,z,diameter,file,map=moonTex){
    const stand=new THREE.Group();stand.name=name;stand.position.set(x,0,z);desk.add(stand);
    const r=diameter/2,foot=new THREE.Mesh(new THREE.CylinderGeometry(.048,.057,.018,24),supportMat);
    foot.position.y=.814;stand.add(foot);
@@ -382,10 +389,13 @@ export function buildLevel(engine,{loadMoonModels=startModelLoading}={}){
    const item={name,pivot,stand,baseY:.823+height+r,r,scale:1,angle:0,target:.35/r,loaded:!file};
    pivot.position.y=item.baseY;moonDisplays.push(item);
    // Moon models remain permanently clickable after their preview is closed.
-   engine.register(pivot,{interactive:true,solid:false,hoverHint:name+' · Grossansicht ein-/ausschalten',onClick(){
+   const inspect=()=>{
     if(!item.loaded)return;const was=activeMoon===item;audio.pause();activeMoon=was?null:item;
-   }});
-   if(!file)pivot.add(sphere(r,new THREE.MeshBasicMaterial({map:moonTex,toneMapped:false})));
+   };
+   engine.register(pivot,{interactive:true,solid:false,hoverHint:name+' · Grossansicht ein-/ausschalten',onClick:inspect});
+   // Even tiny moons can be selected precisely via their flat name cards.
+   if(map!==moonTex)engine.register(label.mesh,{interactive:true,solid:false,hoverHint:name+' · Grossansicht ein-/ausschalten',onClick:inspect});
+   if(!file)pivot.add(sphere(r,new THREE.MeshBasicMaterial({map,toneMapped:false})));
    else moonModels.push({meta:{name,file,size:diameter,miniature:true,lifeSize:true},pivot,loaded:false,status:{refresh(message,error){if(error)label.refresh(name+' · fehlt','#ffd9d9','#572b29');}},onModelLoaded(){
      const holder=pivot.children[0];if(holder){pivot.updateWorldMatrix(true,true);const bounds=new THREE.Box3().setFromObject(holder,true);const center=bounds.getCenter(V());pivot.worldToLocal(center);holder.position.sub(center);item.baseY=.823+height+bounds.getSize(V()).y/2;pivot.position.y=item.baseY;
       holder.traverse(o=>{if(o.isMesh)o.raycast=THREE.Mesh.prototype.raycast;});}
@@ -398,7 +408,15 @@ export function buildLevel(engine,{loadMoonModels=startModelLoading}={}){
    moonStand('Deimos',.48,-.25,.058,'./assets/mars/24879_Deimos_1_1000.glb');
    const scale=panel(.65,.08,'Marsmonde vergrössert');scale.mesh.rotation.x=-Math.PI/2;scale.mesh.position.set(.28,.809,-.44);desk.add(scale.mesh);
   }
-  return {key,desk,wallLabel,globe,globeRoot,preview,...questionButton(desk,key,i,saturn?{x:SATURN_DESK.quizX}:undefined)};
+  if(giantMoonSpecs[key]){
+   // Common scale for the largest moons, with a minimum display size for
+   // the small icy satellites. Deliberately separate from the planet scale.
+   const positions=saturn?[[.56,-.69],[.88,-.69],[1.20,-.69],[1.52,-.69],[.78,.25],[.20,.43],[1.39,.25]]:[[.15,-.16],[.53,-.16],[.91,-.16],[1.29,-.16]];
+   giantMoonSpecs[key].forEach(([name,id,km],j)=>moonStand(name,...positions[j],Math.max(.095,.30*km/5268.2),null,giantMoonTextures[id]));
+   const note=panel(saturn?1.02:1.15,.105,'Monde vergrössert');note.mesh.rotation.x=-Math.PI/2;note.mesh.position.set(saturn?1.05:.39,.809,saturn?.79:.58);desk.add(note.mesh);
+   note.refresh('Monde vergrössert','#eef4f6','#26343e');
+  }
+  return {key,desk,wallLabel,globe,globeRoot,preview,...questionButton(desk,key,i,saturn?{x:1.47,z:1.03}:jupiter?{x:1.30,z:.66}:undefined)};
  });
  const moonLoading=loadMoonModels(moonModels,{concurrency:1,decoderWorkers:1});
  // Optional research PC on the front wall, left of the existing beamer.
@@ -484,6 +502,6 @@ export function buildLevel(engine,{loadMoonModels=startModelLoading}={}){
   if(state.running){orbitClock=Math.min(SOLAR_MAX,orbitClock+dt*state.speed*DAY);spinClock=Math.min(SOLAR_MAX,spinClock+dt*spinSpeed(state.speed)*DAY);state.date=new Date(orbitClock);state.spinDate=new Date(spinClock);layoutOrbit();clock+=dt;if(clock>.18){clock=0;dateDisplay.refresh(historicalText(state.date));}}
  }
  refresh(true);updateTask();planets.forEach(p=>p.update(now,lightDir,engine.camera.position));engine.setUpdate(update);
-  engine.setCleanup(()=>{jetpack.dispose();moonLoading.stop();distanceTask.dispose();moonTex.dispose();scopePC.dispose();audio.dispose();earthDemo.dispose();media.dispose();fall.dispose();sunTex.dispose();earthTextures.dispose();Object.entries(images).forEach(([key,o])=>Object.entries(o).forEach(([prop,t])=>{if(t.isTexture&&!(key==='Earth'&&['day','cloud'].includes(prop)))t.dispose();}));restore();});
+  engine.setCleanup(()=>{jetpack.dispose();moonLoading.stop();distanceTask.dispose();moonTex.dispose();Object.values(giantMoonTextures).forEach(t=>t.dispose());scopePC.dispose();audio.dispose();earthDemo.dispose();media.dispose();fall.dispose();sunTex.dispose();earthTextures.dispose();Object.entries(images).forEach(([key,o])=>Object.entries(o).forEach(([prop,t])=>{if(t.isTexture&&!(key==='Earth'&&['day','cloud'].includes(prop)))t.dispose();}));restore();});
  return {scopePC,scopeDesk,media,fall,state,mission,planets,plates,slots,quizTables,orbitGroup,orbiters,asteroidBelt,orbitControl,modeButtons,setOrbitMode,siderealDesk,compareGroup,comparePlanets,sunHint,refresh,update,rowSun,sunPreview,earthDemo,earthDayButton,distanceEarth,distanceMoon,distanceDesk,distanceMoonDesk,distanceTask,moonDisplays,jetpack,collision,audio};
 }
