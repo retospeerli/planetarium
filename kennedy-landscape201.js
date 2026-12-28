@@ -68,19 +68,31 @@ function pave(root,m,net){
   add(root,g,m.road,'KSC · Asphalt, Spline '+route.k);
  }
 }
-function atmosphere(root,sun,scene){
+function atmosphere(root,sun,scene,mainCamera){
  const dome=new Sky(),u=dome.material.uniforms,sd=sun.position.clone().sub(sun.target.position).normalize();
  dome.name='KSC · Rayleigh/Mie, volumetrische Küstenwolken';dome.scale.setScalar(3900);dome.frustumCulled=false;dome.renderOrder=-100;dome.raycast=()=>{};
  u.turbidity.value=2.3;u.rayleigh.value=2.0;u.mieCoefficient.value=.0028;u.mieDirectionalG.value=.78;u.sunPosition.value.copy(sd).multiplyScalar(450000);
  const horizon=new THREE.Color(0xa5bcca),day=horizon.clone(),night=new THREE.Color(0x04060c);
- u.horizonColor={value:horizon};u.uAscent={value:0};u.uTime={value:0};
+ u.horizonColor={value:horizon};u.uAscent={value:0};u.uTime={value:0};u.uSkyGrade={value:0};
  // Use the addon for physical clear-air scattering; blend the existing
  // world-space cloud density with directional light and a less uniform cover.
  const clouds=CLOUD_GLSL.slice(0,CLOUD_GLSL.indexOf('vec3 launchSky('))
  .replace('230.)/150.','520.)/340.').replace('vec3(.006,.015,.006)','vec3(.0039,.0052,.0039)').replace('cFbm(q)-mix(.38,.61,broad)','cFbm(q)+.07*(cNoise(q*9.1)-.5)-mix(.51,.72,broad)');
- dome.material.fragmentShader=dome.material.fragmentShader.replace('void main() {',`uniform vec3 horizonColor;uniform float uAscent,uTime;\n${clouds}\nvoid main() {`)
+ dome.material.fragmentShader=dome.material.fragmentShader.replace('void main() {',`uniform vec3 horizonColor;uniform float uAscent,uTime,uSkyGrade;\n${clouds}\nvoid main() {`)
  .replace('gl_FragColor = vec4( retColor, 1.0 );',`
    vec3 viewDir=direction;vec3 outCol=retColor*vec3(.33,.52,.77);
+   // Grade clear air only, before compositing the original clouds. A rich
+   // sky-blue at low elevation transitions continuously into deep blue
+   // overhead; preserve the horizon, sun halo and existing ascent to space.
+   float altitude=clamp(viewDir.y,0.,1.);
+   vec3 lowBlue=vec3(.058,.24,.63);
+   vec3 midBlue=vec3(.025,.125,.38);
+   vec3 zenithBlue=vec3(.009,.045,.17);
+   vec3 blue=mix(lowBlue,midBlue,smoothstep(.14,.62,altitude));
+   blue=mix(blue,zenithBlue,smoothstep(.53,1.,altitude));
+   float solarHalo=smoothstep(.88,.9995,max(0.,dot(viewDir,vSunDirection)));
+   float clearAirGrade=uSkyGrade*smoothstep(.035,.22,altitude)*(1.-solarHalo*.95)*(1.-smoothstep(.12,.56,uAscent));
+   outCol=mix(outCol,blue,clearAirGrade);
    if(viewDir.y>.065&&uAscent<.92){
     float n=max(0.,(520.-cameraPosition.y)/viewDir.y),f=min(6500.,max(0.,(860.-cameraPosition.y)/viewDir.y));
     if(f>n){float stepLen=(f-n)/24.;vec4 acc=vec4(0.);float jitter=cHash(floor(viewDir*920.))-.5;
@@ -97,6 +109,9 @@ function atmosphere(root,sun,scene){
    outCol=mix(horizonColor,outCol,smoothstep(.012,.20,viewDir.y));
    gl_FragColor=vec4(outCol,1.);
  `);
+ // Restrict the grade to the actual player view: preserve the previous
+ // environment map (metal lighting) and water's mirrored scene exactly.
+ dome.onBeforeRender=(_renderer,_scene,camera)=>{u.uSkyGrade.value=camera===mainCamera?1:0;};
  root.add(dome);
  function setAscent(a){u.uAscent.value=a;horizon.copy(day).lerp(night,smooth(.02,1,a));if(scene.fog?.isFogExp2){scene.fog.color.copy(horizon);scene.fog.density=THREE.MathUtils.lerp(.00135,.000022,a);}if(scene.background?.isColor)scene.background.copy(horizon);}
  setAscent(0);
@@ -144,13 +159,13 @@ function coastalWater(root,sun,engine,g,maps,atmos){
 }
 export function buildKennedyLandscape(engine,root,sun,m){
  const net=roadNetwork(),land=grids(net,root,m.ground);pave(root,m,net);
- const at=atmosphere(root,sun,engine.scene),water=coastalWater(root,sun,engine,land.waterGeometry,m.coastMaps,at);
+ const at=atmosphere(root,sun,engine.scene,engine.camera),water=coastalWater(root,sun,engine,land.waterGeometry,m.coastMaps,at);
  const plants=growCoast(root,{height:land.height,roadDist:net.distance,padDistance,coastX,field,waterY:KSC_WATER_Y,camera:engine.camera});
  root.userData.coastalPlants201=plants.count;
  const scene=engine.scene,oldEnvironment=scene.environment,oldIntensity=scene.environmentIntensity;
  let gen,target;
  // Generate environment from the same physical sky. Render once, not per frame.
- if(engine.renderer?.isWebGLRenderer){const env=new THREE.Scene(),dome=at.dome.clone();dome.scale.setScalar(20);env.add(dome);
+ if(engine.renderer?.isWebGLRenderer){at.u.uSkyGrade.value=0;const env=new THREE.Scene(),dome=at.dome.clone();dome.scale.setScalar(20);env.add(dome);
   try{gen=new THREE.PMREMGenerator(engine.renderer);target=gen.fromScene(env,.03,.1,100,{size:128});scene.environment=target.texture;scene.environmentIntensity=.87;}catch(e){console.warn('KSC: Reflexionsumgebung',e);}
  }
  return {horizon:at.horizon,update(dt,state){at.u.uTime.value+=dt;plants.update(dt,state);water.update(dt);},setAscent:at.setAscent,dispose(){scene.environment=oldEnvironment;scene.environmentIntensity=oldIntensity;water.dispose();target?.dispose();gen?.dispose();plants.dispose();m.coastMaps.dispose();}};
