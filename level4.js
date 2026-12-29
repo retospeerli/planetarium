@@ -6,12 +6,13 @@ import {createApolloLemMaterials} from './lem-material219.js';
 import {installSharpMoonSun} from './moon-sun219.js';
 import {upgradeMoonRocks} from './moon-rocks220.js';
 import {upgradeMoonSolar} from './moon-solar220.js';
+import {createSolarWindExperiment} from './moon-swc221.js';
 import {upgradeMoonStation} from './moon-station214.js';
 import {createLunarExteriorReflection} from './lunar-exterior170.js';
 import {installLunarFootprints} from './lunar-footprints.js?v=1.53';
 import {BASE} from './habitat-base.js?v=1.99';
 import {createMoonNarration,createArrivalNarration,touchesMoonSoil} from './moon-audio.js?v=1.53';
-export const INSTRUCTIONS='Öffne die Luftschleusentür mit dem Taster. Nach dem Durchgehen schliesst sie automatisch. Ziehe in der Schleuse den Raumanzug an und betätige bei geschlossenen Türen den roten Druckhebel. Öffne erst nach dem Druckausgleich die entsprechende Tür. Sammle die drei Pflichtproben (A, B und C auf der Karte) und gib je eine an den drei Probenluken ab. Belüfte die Schleuse nach der Rückkehr und lege den Raumanzug ab und führe die drei Untersuchungen an den Handschuhkästen durch. Schau das Fallversuch-Video an und wiederhole den Versuch mit Hammer und Feder in der Basis und draussen. Repariere die drei Solaranlagen draussen. Optional: Bringe die weit entfernte vierte Probe D zur Transportkiste beim LEM und stelle die Schweizer Flagge neben der Mondlandefähre auf. Nach Abschluss der Pflichtmission löse die drei Quiz im Druckgang und öffne jede Drucktür mit ihrem Taster. Der Mondbericht steht nach den drei Gesteinsanalysen am PC bereit. Leertaste: Mond-Sprung. M: Karte vergrössern / verkleinern.';
+export const INSTRUCTIONS='Öffne die Luftschleusentür mit dem Taster. Nach dem Durchgehen schliesst sie automatisch. Ziehe in der Schleuse den Raumanzug an und betätige bei geschlossenen Türen den roten Druckhebel. Öffne erst nach dem Druckausgleich die entsprechende Tür. Sammle die drei Pflichtproben (A, B und C auf der Karte) und gib je eine an den drei Probenluken ab. Belüfte die Schleuse nach der Rückkehr und lege den Raumanzug ab und führe die drei Untersuchungen an den Handschuhkästen durch. Schau das Fallversuch-Video an und wiederhole den Versuch mit Hammer und Feder in der Basis und draussen. Repariere die drei Solaranlagen draussen. Optional: Bringe die weit entfernte vierte Probe D zur Transportkiste beim LEM und stelle die Schweizer Flagge neben der Mondlandefähre auf. Optional: Untersuche das Berner Sonnenwindsegel beim LEM und rolle die Probe nach der Exposition ein. Nach Abschluss der Pflichtmission löse die drei Quiz im Druckgang und öffne jede Drucktür mit ihrem Taster. Der Mondbericht steht nach den drei Gesteinsanalysen am PC bereit. Leertaste: Mond-Sprung. M: Karte vergrössern / verkleinern.';
 export const PLACEHOLDER=false;
 export const MOON_HALF=56;
 // Apollo 11 press kit: 22 ft 11 in (6.985 m) tall with landing gear.
@@ -36,6 +37,7 @@ export function buildLevel(engine){
  const rocks214=upgradeMoonRocks(level.world,engine.renderer);
  const solarVisual=upgradeMoonSolar(level,engine.renderer,vacuum.map);
  const station214=upgradeMoonStation(level,engine.renderer,reflection.map);
+ const swc=createSolarWindExperiment(engine,level,vacuum.map);level.swc=swc;
  // The queue begins asynchronously: attach to each outdoor original GLB
  // as it is fitted, including the LEM, rocket, solar arrays and astronaut.
  // Rock specimens and their indoor exhibition materials stay unchanged.
@@ -67,10 +69,11 @@ export function buildLevel(engine){
   habitatFrame?.(dt);station214.update();reflection.update();vacuum.update(engine.camera.position,dt);
   level.world.updateLunarRendering(dt);rocks214.update();solarVisual.update();visibleSun.update();
   const active=engine.state==='playing'||engine.state==='escaping';
+  swc.update(dt,active);
   const p=engine.camera.position;
   arrival.update(active,active);
   narration.update(active,active&&touchesMoonSoil(p,level.physics.feet,level.world.height(p.x,p.z),BASE.airlock));
  };
- engine.setCleanup(()=>{station214.dispose();solarVisual.dispose();rocks214.dispose();lemMaterials.dispose();visibleSun.dispose();reflection.dispose();vacuum.dispose();footprints.dispose();arrival.dispose();narration.dispose();habitatCleanup?.();});
+ engine.setCleanup(()=>{swc.dispose();station214.dispose();solarVisual.dispose();rocks214.dispose();lemMaterials.dispose();visibleSun.dispose();reflection.dispose();vacuum.dispose();footprints.dispose();arrival.dispose();narration.dispose();habitatCleanup?.();});
  return level;
 }

@@ -1,0 +1,42 @@
+ASTRONOMIE-ESCAPEROOM v2.21 – Level 4
+NEU: Apollo 11 · SWC Sonnenwindsegel der Universität Bern
+
+Voraussetzung: v2.20, mit allen bisherigen Assets und Vendor-Modulen.
+ZIP ins Stammverzeichnis des bestehenden GitHub-Pages-Repositories
+planetarium entpacken. Enthaltene Dateien hinzufügen/überschreiben.
+Alle übrigen Dateien und Ordner unverändert belassen.
+Nach Pages-Deployment Browser mit Strg+F5 neu laden.
+
+Neue, freiwillige Forschungsmission:
+- Standort an der sonnigen Westseite des LEM, ca. 5,75 m vom Mittelpunkt.
+- 1,484 m fünfteiliger Teleskopmast mit Arretierungen, verankerter Spitze,
+  lokalem Regolith-Häufchen und drehbarer Aufrollmechanik.
+- 0,30 × 1,40 m grosse Folie, 32 × 96 Segmente, subtile Knickfalten.
+  Ihre Normale zeigt exakt zur vorhandenen Sonne. Um den Mast vertikal zu
+  halten, ist der Rahmen mit zwei modellierten Gelenkstreben befestigt.
+- Rein prozedurale 1024 × 1024 Canvas-Albedo-, Sobel-Normal- und RoughnessMaps.
+  Keine neuen externen Dateien oder GLBs. Die kleine Typenmarkierung ist
+  eine historisch inspirierte Modellbeschriftung, kein originaler Aufdruck.
+- In Raumanzug annähern, auf das Sonnenwindsegel klicken. Die 77 historischen
+  Minuten werden in 12 Sekunden simuliert. Nach der Exposition erneut
+  klicken, damit die Folie sichtbar aufgerollt wird und der Bonus als
+  abgeschlossen gilt. Ein kindgerechter Infotext erläutert die Forschung.
+- Das Experiment bleibt unabhängig von den bestehenden Aufgaben und
+  beeinflusst weder die Pflichtmissionen noch den Zugang zum nächsten Level.
+  Das neue Meldungsfenster erscheint nur in der Nähe, ohne Mausfreigabe.
+
+Historische Grundlage:
+Apollo 11 setzte 1969 reines Aluminium ein. Die Folie war rund 15 µm dick,
+30 cm breit und 140 cm lang. Bei Apollo 16 kamen Platinfolien hinzu.
+Quellen:
+NASA SP-214, Apollo 11 Preliminary Science Report, Abschnitt 8:
+https://www.nasa.gov/wp-content/uploads/static/history/alsj/a11/as11psr.pdf#page=173
+NASA, Experiment Operations During Apollo EVAs:
+https://ntrs.nasa.gov/api/citations/19940018819/downloads/19940018819.pdf#page=125
+Universität Bern, Geschichte der Berner Weltraumforschung:
+https://www.csh.unibe.ch/outreach__community/bern_im_all/geschichte/index_ger.html
+
+Unverändert: Terrain, Fussabdrücke, Steine, LEM, Mondbasis, Rakete,
+Solarpanels, Licht/Schatten, Kamerasteuerung und alle bisherigen Missionen.
+Nur Level 4 lädt ein neues SWC-Modul; index.html enthält den neuen Cache-
+Versionsparameter 2.21. Die übrigen Leveldateien bleiben unverändert.
