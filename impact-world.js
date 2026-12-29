@@ -10,8 +10,8 @@ import {onMoonField,lunarRange,lunarLaunch,lunarGround,offFieldLife} from './lun
 import {WORLDS,FIELD_SIZE,IMPACT_R,modelScale,scaledGravity,craterSample,ejectaVelocity,ballistic,IMPACT_END,WEATHER_END,APPROACH_END,shockRadius,random,smooth,clamp,groundNoise} from './impact-physics.js?v=1.88';
 import {makeEarthAtmosphere,createImpactAudio} from './impact-effects.js?v=2.03';
 import {makeProceduralPBR,makeMeltCracks} from './procedural-pbr193.js';
-import {makeImpactForest,makeShockDome,makeMoonHorizon} from './impact-visual198.js?v=2.11';
-import {surfaceMaps,burnMaterial,lunarSurfaceMaterial,frontRadius,regolithRay,noise,fbm} from './impact-material198.js?v=2.03';
+import {makeImpactForest,makeShockDome,makeMoonHorizon} from './impact-visual217.js?v=2.17';
+import {surfaceMaps,burnMaterial,lunarSurfaceMaterial,frontRadius,regolithRay,noise,fbm} from './impact-material217.js?v=2.17';
 import {impactRate,ejectaAngle,launchVelocity,descendingContact} from './impact-motion205.js';
 import {makeBarringerScan} from './barringer-scan195.js?v=2.09';
 import {makeMicroImpacts} from './secondary-impact211.js?v=2.11';

@@ -1,0 +1,22 @@
+ASTRONOMIE ESCAPE ROOM – UPDATE 2.17
+Voraussetzung: installierte Version 2.16.
+
+Alle sechs JS-/HTML-Dateien aus diesem Archiv ins Hauptverzeichnis des
+bestehenden GitHub-Pages-Projekts kopieren und vorhandene Dateien ersetzen.
+Bestehende Assets, vendor und alle übrigen Dateien behalten. Das Archiv
+enthält ausschliesslich das Level-5-Update. Auf GitHub Pages danach neu laden.
+
+1. Mondexperiment: Der bisherige diskrete Höhenfeldschatten wird durch
+   einen isolierten Tiefenpass der unveränderten Mondgeometrie ersetzt.
+   PCFSoftShadowMap, 4096² (2048² bei begrenzter Hardware),
+   Schattenfrustum ±6.6 m / ±4.6 m, Bias -0.0003, NormalBias 0.02.
+   Die Laborbeleuchtung und sämtliche Oberflächentexturen bleiben gleich.
+2. Erdexperiment: Die festen Begrenzungen der Baumflugbahnen sind entfernt.
+   Individuelle Wurfrichtungen und Flugweiten sowie kontinuierliche
+   Reibungsbremsung verstreuen die Trümmer über den freien Laborboden.
+   Verbrennung, Flammen und allmähliches Verschwinden bleiben erhalten.
+
+Geprüft in Chromium mit WebGL: beide Simulationen rendern ohne Shader-Fehler;
+Mondkrater nach Abkühlung, 106 gelandete Trümmergruppen, kein Brennen
+während der Flug-/Ausrollbewegung, 48 Gruppen jenseits alter Grenzen,
+keine ausserhalb der Laborwände. Originalwald identisch vor dem Einschlag.
