@@ -1,0 +1,24 @@
+ASTRONOMIE ESCAPE ROOM – UPDATE 2.18
+Voraussetzung: installierte Version 2.17.
+
+Die drei HTML-/JS-Dateien aus diesem Archiv im Hauptverzeichnis des
+bestehenden GitHub-Pages-Projekts ersetzen. Die vorhandenen GLB-Modelle,
+Texturen, vendor-Dateien und alle anderen Projektdateien behalten.
+
+Level 5:
+- ʻOumuamua: Position an das bebaute Westufer am südlichen Reliefrand
+  Richtung Thalwil verschoben, nicht mehr über dem Wasser. Das geografische
+  Dorfzentrum liegt südlich des vorhandenen Relief-Ausschnitts. Der
+  Massstab (400 m Vergleichsannahme), Schatten und Spotlight bleiben gleich.
+- Alle fünf hinteren Meteoritenstationen: kindgerechte Informationen,
+  klare Bezeichnungen EISENMETEORIT / GESTEINSMETEORIT. Die belegten
+  Fundnamen Hraschina und Tissint bleiben erhalten; unbestimmte Modelle
+  werden als Beispiele erklärt und erhalten keine erfundenen Fundnamen.
+  Die einzelnen Steine der Sammlung öffnen eine gemeinsame Erklärung.
+- Restlicher Code und alle bisherigen Level-5-Effekte unverändert.
+
+Geprüft: alle fünf Infokarten, Einzelklick auf Sammlung mit Testgeometrie,
+Original-GLB Zürich, ʻOumuamua, Tissint, MET02 und Rock Scan in Chromium;
+Massstab des Vergleichsmodells exakt 400 m; keine JS-/Shaderfehler.
+Die Original-GLBs Hraschina und Sammlung waren im lokalen Testbestand
+nicht vorhanden; ihre Produktionsdateien und Pfade bleiben unverändert.

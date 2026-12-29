@@ -11,20 +11,23 @@ export const CITY_Z=-(ZURICH_BOUNDS.max[2]+ZURICH_BOUNDS.min[2])*.5*SCALE;
 const [e0,n0,e1,n1]=ZURICH_BOUNDS.lv95;
 const lvPoint=(e,n)=>({x:(e-(e0+e1)/2)*SCALE,z:((n0+n1)/2-n)*SCALE});
 export const ADLISWIL=Object.freeze(lvPoint(2682142.69,1240693.07));
-const thalwil=lvPoint(2685269.71,1238846.94);
-export const THALWIL_EDGE=Object.freeze({x:thalwil.x,z:Math.min(D/2-.17,thalwil.z)});
+// The centre of Thalwil lies just south of the uploaded relief's LV95
+// extent. The previous northward-only clamp put the body above open water.
+// Use the built-up west-shore area visible on the south edge of SWISSIMAGE,
+// towards northern Thalwil; keep the body and its footprint on the relief.
+export const THALWIL_EDGE=Object.freeze(lvPoint(2684650,1239850));
 export const BRIDGE_X=(BRIDGE_LV95[0]-(e0+e1)/2)*SCALE, BRIDGE_Z=((n0+n1)/2-BRIDGE_LV95[1])*SCALE;
 export const COMPARISONS=[
  {name:'Chicxulub',category:'Asteroid · Einschlagkörper',file:DIR+'asteroid.glb',meters:10000,rotateX:Math.PI/2,x:CITY_X,z:CITY_Z,y:1.55,credit:'kayra23 · CC BY-SA 4.0',info:'So gross wäre ein etwa zehn Kilometer langer Asteroid über Zürich. Dies ist ein Grössenvergleich – der Chicxulub-Einschlag fand in Mexiko statt. Die historische Form des Körpers ist nicht bekannt; das Modell ist eine Veranschaulichung.'},
  {name:'Bennu (101955)',category:'Asteroid',file:DIR+'astroid_bennu.glb',meters:565,x:ADLISWIL.x,z:ADLISWIL.z,y:1.30,credit:'Mieke Roth · CC BY 4.0',info:'Bennu schwebt senkrecht über Adliswil am südlichen Rand des Reliefs. Die grösste Ausdehnung des Modells entspricht 565 m. Die grössere Version am Ausstellungstisch dient der genaueren Beobachtung.'},
- {name:'1I/ʻOumuamua',category:'Interstellarer Himmelskörper',file:DIR+'oumuamua188.glb',meshopt:true,meters:400,x:THALWIL_EDGE.x,z:THALWIL_EDGE.z,y:1.30,credit:'fundacionastromania · CC BY 4.0',info:'Das Modell schwebt am südlichen Reliefrand in Richtung Thalwil. Der erste bestätigte interstellare Besucher wurde 2017 entdeckt. Seine genaue Grösse, Zusammensetzung und Gestalt sind unbekannt. Dieses Modell verwendet als Vergleichsannahme eine Länge von 400 m. Der Himmelskörper wurde nie aus der Nähe fotografiert.'},
+ {name:'1I/ʻOumuamua',category:'Interstellarer Himmelskörper',file:DIR+'oumuamua188.glb',meshopt:true,meters:400,x:THALWIL_EDGE.x,z:THALWIL_EDGE.z,y:1.30,credit:'fundacionastromania · CC BY 4.0',info:'Das Modell schwebt am südlichen Reliefrand über dem bebauten Westufer in Richtung Thalwil. Das Dorfzentrum liegt knapp ausserhalb des Reliefs. Der erste bestätigte interstellare Besucher wurde 2017 entdeckt. Seine genaue Grösse, Zusammensetzung und Gestalt sind unbekannt. Dieses Modell verwendet als Vergleichsannahme eine Länge von 400 m. Der Himmelskörper wurde nie aus der Nähe fotografiert.'},
 ];
 export function buildZurichComparison(engine,root,openInfo){
  const group=new THREE.Group();group.name='Zürich · Asteroiden im selben Massstab';group.position.set(0,0,MAP_Z);root.add(group);
  const depth=D+.66,width=W+.48;
  group.add(tableFrame(width,depth,H,{topMaterial:mat(0xc7c6bf,{roughness:.74}),frameMaterial:mat(0x515c61,{metalness:.6,roughness:.4}),thickness:.075}));
  engine.furniture.push(new THREE.Box3(V(-width/2,0,MAP_Z-depth/2),V(width/2,H,MAP_Z+depth/2)));
- const mapMeta={name:'Zürich',category:'Massstabsmodell · Erde',file:DIR+'zurich-stl188.glb',x:0,z:MAP_Z,worldScale:W/STL_WIDTH,preload:true,priority:0,credit:'Relief: Reto Speerli · Luftbild: © swisstopo (SWISSIMAGE)',info:'Das Relief zeigt Zürich und Umgebung. Alle drei Himmelskörper haben denselben horizontalen Massstab 1 : '+Math.round(1/SCALE).toLocaleString('de-CH')+'. Es sind Grössenvergleiche, keine Vorhersagen eines Einschlags.',facts:{material:'Original-STL mit entzerrtem SWISSIMAGE-Orthofoto',origin:'Zürich, Schweiz',size:'16,7 × 16,7 km; Massstab 1 : '+Math.round(1/SCALE),mass:'Nicht anwendbar',event:'Chicxulub schwebt nahe über Zürich, Bennu über Adliswil und ʻOumuamua am Südrand Richtung Thalwil. Das Höhenmodell und das Bild liegen in derselben Schweizer Landeskoordinate LV95.'}};
+ const mapMeta={name:'Zürich',category:'Massstabsmodell · Erde',file:DIR+'zurich-stl188.glb',x:0,z:MAP_Z,worldScale:W/STL_WIDTH,preload:true,priority:0,credit:'Relief: Reto Speerli · Luftbild: © swisstopo (SWISSIMAGE)',info:'Das Relief zeigt Zürich und Umgebung. Alle drei Himmelskörper haben denselben horizontalen Massstab 1 : '+Math.round(1/SCALE).toLocaleString('de-CH')+'. Es sind Grössenvergleiche, keine Vorhersagen eines Einschlags.',facts:{material:'Original-STL mit entzerrtem SWISSIMAGE-Orthofoto',origin:'Zürich, Schweiz',size:'16,7 × 16,7 km; Massstab 1 : '+Math.round(1/SCALE),mass:'Nicht anwendbar',event:'Chicxulub schwebt nahe über Zürich, Bennu über Adliswil und ʻOumuamua über dem bebauten Westufer am Südrand Richtung Thalwil. Das Höhenmodell und das Bild liegen in derselben Schweizer Landeskoordinate LV95.'}};
  // Lighting is independent of the three exact-scale vertical footprints.
  const footprints=createFootprints(engine.renderer,W,D,MAP_Z);
  const sun=new THREE.SpotLight(0xfff9ef,1,12,.35,.14,2);sun.name='Zürich · umschaltbares Spotlight';sun.castShadow=false;group.add(sun,sun.target);
