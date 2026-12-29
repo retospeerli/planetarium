@@ -1,0 +1,24 @@
+ASTRONOMIE ESCAPE ROOM – Update 2.19
+Basis: Version 2.18. Ausschliesslich Level 4 (LEM und sichtbare Vakuum-Sonne).
+
+INSTALLATION
+Alle Dateien dieses ZIP-Archivs ins Hauptverzeichnis des bestehenden
+GitHub-Repositorys kopieren, vorhandene index.html und level4.js ersetzen.
+Die vorhandenen Dateien, insbesondere assets/ und vendor/, NICHT löschen.
+Version 2.16 muss zuvor installiert sein (lokale Three.js-r170-Importmap).
+Versionen 2.17 und 2.18 bleiben erhalten. Nach Pages-Deployment neu laden
+(Ctrl+F5).
+
+ÄNDERUNGEN:
+- LEM: 1024 x 1024 Albedo-, Sobel-Normal- und Rauheitstexturen für
+  überlappende Kaptonbahnen, Wicklungen und genietete Kabinenpaneele.
+  Dunkle Mylarfelder und gebürstete Landeteller erhalten separate Texturen.
+- Alle Materialslots der Haupt-Federbeine werden positionsabhängig in
+  Goldwicklung und Chromkolben getrennt; alte gelb-schwarze Zuordnung
+  ersetzt. Fragmente der US-Flagge und UNITED-STATES-Plakette behalten
+  die Original-UV-Textur.
+- Vakuumsonne: HDR-Emissive 15, kompakter sechsstrahliger Blendenstern,
+  lokaler UnrealBloomPass (nur Sonne, nicht auf dem übrigen Bild).
+  Auf Geräten ohne HDR-Framebuffer bleibt der Canvas-Blendenstern aktiv.
+- Unverändert: Mondterrain, Steine, Fussabdrücke, Basis, Rakete, Schatten-
+  Kamera, Beleuchtung, Aufgaben, alle übrigen Level und Modelle.

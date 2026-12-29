@@ -2,8 +2,8 @@ import {APOLLO_EXHIBITS} from './exhibits.js?v=1.09';
 import {buildHabitatLevel} from './habitat-level.js?v=2.00';
 import {THREE} from './engine.js?v=5.25';
 import {createMoonVacuumLighting} from './moon-light213.js';
-import {createApolloLemMaterials} from './lem-material216.js';
-import {installSharpMoonSun} from './moon-sun216.js';
+import {createApolloLemMaterials} from './lem-material219.js';
+import {installSharpMoonSun} from './moon-sun219.js';
 import {upgradeMoonRocks} from './moon-rocks214.js';
 import {upgradeMoonStation} from './moon-station214.js';
 import {createLunarExteriorReflection} from './lunar-exterior170.js';
@@ -26,7 +26,7 @@ export function buildLevel(engine){
  // Only exterior lighting and the original Apollo GLB materials are upgraded.
  const vacuum=createMoonVacuumLighting(engine,level,BASE);
  const lemMaterials=createApolloLemMaterials(engine.renderer,vacuum.map);
- const visibleSun=installSharpMoonSun(level.world,engine.camera);
+ const visibleSun=installSharpMoonSun(level.world,engine.camera,engine.renderer);
  const reflection=createLunarExteriorReflection(level.world);
  reflection.attach(level.base.root,{marked:true});
  reflection.attach(level.departure.root,{marked:true});
