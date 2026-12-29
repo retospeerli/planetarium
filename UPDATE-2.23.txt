@@ -1,0 +1,27 @@
+PLANETARIUM · UPDATE 2.23
+========================
+Auf Basis des auf GitHub Pages bereitgestellten Updates 2.22.
+Alle Dateien aus diesem ZIP ins bestehende planetarium-Repository kopieren.
+index.html und level4.js ersetzen, die vier neuen JS-Dateien hinzufügen.
+Die Dateien aus Update 2.22 bleiben weiterhin erforderlich.
+
+Nur Level 4:
+- Höhenabhängige Kollisionen: Mondboden unter dem Druckgang begehbar;
+  oberer Gang, Treppen, Quiz, Schleusen und Einstieg bleiben wie zuvor.
+  Stützen und Unterseite des Gangs physisch solide.
+- Raketenbasis: sichtbare achteckige Fundamentplatte, Fasen, gedrehte
+  Servicedecks, Mittelplattform und Turmteile erhalten feste Kollision bzw.
+  korrekte Auflagehöhe. Hammer/Feder orientieren sich an diesen Oberflächen.
+  Die bisherige äussere Levelgrenze bleibt unverändert.
+- Aufgabenanzeige: ein konkreter nächster Schritt, zweite Zeile mit den
+  noch fehlenden Pflichtaufgaben. Keine Pflicht-Bonusaufgaben.
+- Nach dem bestehenden Missionsausgang startet automatisch
+  assets/splashdown.mp4 in der bildschirmfüllenden Videodarstellung.
+  Danach wird der bisherige Levelabschluss mit Zugangscode fortgesetzt.
+  Die vorhandene Videodatei ist auf GitHub Pages erreichbar.
+  Der Browser kann bei fehlender Autoplay-Freigabe einen Startklick verlangen.
+
+Geprüft: Modul- und HTML-Skript-Syntax, Importpfade, tatsächliche Three.js-
+Kollisionsgeometrie (oberer Gang, Weg darunter, Sprung unter dem Gang,
+Stützen, Startdeck), Aufgaben-Zustände in gezielten Funktionstests.
+Kein vollständiger visueller Level-Durchlauf im Browser.

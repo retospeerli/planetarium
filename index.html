@@ -50,6 +50,7 @@
     #taskBanner { position:fixed; z-index:3; top:16px; left:50%; transform:translateX(-50%); width:min(640px,calc(100% - 360px)); padding:12px 18px; background:#101e27e8; border:1px solid #87b2b9; border-radius:10px; box-shadow:0 8px 26px #0005; text-align:center; pointer-events:none; }
     #taskStep { display:block; font-size:.7rem; color:var(--accent); font-weight:750; letter-spacing:.12em; margin-bottom:5px; }
     #rideBanner:not([hidden]) ~ #taskBanner { top:100px; }
+    #moonTaskRemaining { margin:8px 0 0; padding-top:7px; border-top:1px solid #69858c65; color:#c6dce0; font-size:clamp(.82rem,1.6vw,.95rem); line-height:1.35; font-weight:500; }
     #taskText { margin:0; line-height:1.35; font-size:clamp(.85rem,2vw,1.12rem); font-weight:600; }
     #rotationHint { position:fixed; z-index:3; bottom:16px; left:16px; padding:9px 12px; border-radius:8px; border:1px solid #72898d75; background:#10212bd9; color:#d8e8eb; font-size:.78rem; line-height:1.65; pointer-events:none; }
     #rotationHint kbd { color:var(--accent); font-weight:bold; }
@@ -106,7 +107,7 @@
   <aside id="rideBanner" role="status" aria-live="polite" hidden></aside>
   <div id="blackout" aria-hidden="true"></div>
   <div id="captureHint" hidden>Ins Labor klicken, um die Maussteuerung zu aktivieren.</div>
-  <aside id="taskBanner" role="status" aria-live="polite" hidden><span id="taskStep"></span><p id="taskText"></p></aside>
+  <aside id="taskBanner" role="status" aria-live="polite" hidden><span id="taskStep"></span><p id="taskText"></p><p id="moonTaskRemaining" hidden></p></aside>
   <aside id="rotationHint" hidden><strong>Objekt drehen · 90°</strong><br><kbd>Q / E</kbd> &nbsp; links / rechts (Y)<br><kbd>R / F</kbd> &nbsp; vorne / hinten (X)<br><span id="rotationZ"><kbd>T / G</kbd> &nbsp; seitlich links / rechts (Z)</span></aside>
   <button id="masterReturn" type="button" hidden style="position:fixed;z-index:3;top:56px;right:16px;background:#0f1c24;color:#e0ecef;border:1px solid #7c9099;font-size:.8rem;padding:8px 12px">Levelwahl</button>
   <button id="masterSkip" type="button" hidden style="position:fixed;z-index:3;top:98px;right:16px;background:#0f1c24;color:#e0ecef;border:1px solid #7c9099;font-size:.8rem;padding:8px 12px">Tür freigeben (F8)</button>
@@ -261,14 +262,14 @@
       preloadEarthImages().catch(()=>{});
       const levelResults = await Promise.allSettled([
         import('./level0.js?v=1.68'), import('./level1.js?v=1.87'), import('./level2.js?v=1.87'),
-        import('./level3.js?v=2.09'), import('./level4.js?v=2.22'), import('./level5.js?v=2.22'), import('./level6.js?v=2.04'), import('./level7-iss.js?v=1.74'), import('./level8.js?v=2.07')
+        import('./level3.js?v=2.09'), import('./level4.js?v=2.23'), import('./level5.js?v=2.22'), import('./level6.js?v=2.04'), import('./level7-iss.js?v=1.74'), import('./level8.js?v=2.07')
       ]);
       // Level 4: recover once from a transient Pages/CDN entry-module error.
       // An independent URL avoids reusing a rejected entry in the module cache.
       if(levelResults[4].status==='rejected'){
         console.warn('Level 4: erneuter Ladeversuch',levelResults[4].reason);
         await new Promise(resolve=>setTimeout(resolve,500));
-        try{levelResults[4]={status:'fulfilled',value:await import('./level4.js?v=2.22-retry')};}
+        try{levelResults[4]={status:'fulfilled',value:await import('./level4.js?v=2.23-retry')};}
         catch(reason){levelResults[4]={status:'rejected',reason};}
       }
       const levelModules = levelResults.map(result=>result.status==='fulfilled'?result.value:null);
@@ -327,7 +328,7 @@
       const engine = new LabEngine($('viewport'), {
         onWin: showSuccess,
         onExit: () => { $('reset').hidden=true; blackout.classList.add('black'); },
-        onTask: (step,text) => { $('taskBanner').hidden=step===null; $('taskStep').textContent=step===null?'':step==='exit'?'AUSGANG':step==='lab'?(level===0?'AUSSTELLUNG':level===FINAL_REWARD?'FINALE':`LEVEL ${level} · NÄCHSTE AUFGABE`):`TUTORIAL · ${step} / 7`; $('taskText').textContent=text; },
+        onTask: (step,text) => { $('taskBanner').hidden=step===null; $('taskStep').textContent=step===null?'':step==='exit'?'AUSGANG':step==='lab'?(level===0?'AUSSTELLUNG':level===FINAL_REWARD?'FINALE':`LEVEL ${level} · NÄCHSTE AUFGABE`):`TUTORIAL · ${step} / 7`; const overview=$('moonTaskRemaining');const parts=level===4&&step==='lab'?String(text).split('\n'):[text];$('taskText').textContent=parts[0];overview.hidden=parts.length<2;overview.textContent=parts.slice(1).join(' '); },
         onQuiz: openQuiz,
         onCode: request => { activeCode=request; $('codeTitle').textContent=request.title; $('doorCode').value=''; $('doorError').textContent=''; $('doorLabel').textContent=request.numeric?`${request.length}-stelliger Zahlencode`:'Buchstabencode'; $('doorCode').maxLength=request.numeric?request.length:24; $('doorCode').inputMode=request.numeric?'numeric':'text'; $('doorCode').classList.toggle('numeric',!!request.numeric); $('doorCode').classList.toggle('longPin',!!request.numeric&&request.length>6); $('numberPad').hidden=!request.numeric; show('codeDialog'); $('doorCode').focus(); }
       });
@@ -479,6 +480,14 @@
       function showSuccess() {
         if(level>LEVEL_COUNT)return;
         if(level===3){if(!transferActive)startTransfer();return;}
+        if(level===4){
+          if(launchClip)return;
+          engine.stop();engine.state='won';blackout.classList.add('black');
+          // Actual mission exit reached; nothing changes the three quizzes,
+          // pressure doors or boarding trigger. Continue only after the clip.
+          launchClip=showLocalVideo({src:'./assets/splashdown.mp4',title:'Rückkehr vom Mond · Wasserlandung',fullscreen:true,transition:true,admin:masterActive,onClose(){launchClip=null;finishSuccess();}});
+          return;
+        }
         if(level===5||level===6){if(!transferActive)startTransfer();return;}
         finishSuccess();
       }
