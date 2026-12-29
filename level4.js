@@ -4,7 +4,8 @@ import {THREE} from './engine.js?v=5.25';
 import {createMoonVacuumLighting} from './moon-light213.js';
 import {createApolloLemMaterials} from './lem-material219.js';
 import {installSharpMoonSun} from './moon-sun219.js';
-import {upgradeMoonRocks} from './moon-rocks214.js';
+import {upgradeMoonRocks} from './moon-rocks220.js';
+import {upgradeMoonSolar} from './moon-solar220.js';
 import {upgradeMoonStation} from './moon-station214.js';
 import {createLunarExteriorReflection} from './lunar-exterior170.js';
 import {installLunarFootprints} from './lunar-footprints.js?v=1.53';
@@ -33,21 +34,29 @@ export function buildLevel(engine){
  for(const outside of [level.launchPad.root,level.bonusCase.root,level.flag.root,...level.transfers.map(t=>t.root)])reflection.attach(outside);
  for(const u of level.solar.units)reflection.attach(u.turntable?.parent??u.root);
  const rocks214=upgradeMoonRocks(level.world,engine.renderer);
+ const solarVisual=upgradeMoonSolar(level,engine.renderer,vacuum.map);
  const station214=upgradeMoonStation(level,engine.renderer,reflection.map);
  // The queue begins asynchronously: attach to each outdoor original GLB
  // as it is fitted, including the LEM, rocket, solar arrays and astronaut.
  // Rock specimens and their indoor exhibition materials stay unchanged.
  const samples=new Set(level.science);
  for(const ex of level.objects){
-  if(!ex.pivot||samples.has(ex))continue;
+  if(!ex.pivot)continue;
+  if(samples.has(ex)){
+   // Only adjust the ground placement of the actual collectible specimen.
+   // The existing pickup, hit proxy, bag and lab transfer remain untouched.
+   const previous=ex.onModelLoaded;ex.onModelLoaded=gltf=>{rocks214.seatSample(ex);previous?.(gltf);};
+   if(ex.loaded)rocks214.seatSample(ex);continue;
+  }
   let inside=false;for(let p=ex.pivot;p;p=p.parent)if(p===level.base.root){inside=true;break;}
   // The indoor consoles and exhibits are placed in the cabin's coordinates
   // even when their parent is world.root.
   if(ex!==level.farewell.entry&&ex.meta?.x>=-BASE.half&&ex.meta?.x<=BASE.half&&ex.meta?.z>=BASE.front&&ex.meta?.z<=BASE.back)inside=true;
   if(inside)continue;
   const target=ex.meta?.name===lander.name&&ex.meta?.file===lander.file?lemMaterials:reflection;
-  const previous=ex.onModelLoaded;ex.onModelLoaded=gltf=>{previous?.(gltf);target.attach(ex.modelHolder??gltf.scene);};
-  if(ex.loaded)target.attach(ex.modelHolder);
+  const attachVisual=gltf=>{if(solarVisual.owns(ex))solarVisual.attach(ex);else target.attach(ex.modelHolder??gltf.scene);};
+  const previous=ex.onModelLoaded;ex.onModelLoaded=gltf=>{previous?.(gltf);attachVisual(gltf);};
+  if(ex.loaded)attachVisual();
  }
  // Armstrong is heard only on first contact with lunar soil. Preserve the habitat's
  // existing per-frame updates and cleanup; other levels need no changes.
@@ -56,12 +65,12 @@ export function buildLevel(engine){
  const habitatFrame=engine.surfaceFrame,habitatCleanup=engine.levelCleanup;
  engine.surfaceFrame=dt=>{
   habitatFrame?.(dt);station214.update();reflection.update();vacuum.update(engine.camera.position,dt);
-  level.world.updateLunarRendering(dt);visibleSun.update();
+  level.world.updateLunarRendering(dt);rocks214.update();solarVisual.update();visibleSun.update();
   const active=engine.state==='playing'||engine.state==='escaping';
   const p=engine.camera.position;
   arrival.update(active,active);
   narration.update(active,active&&touchesMoonSoil(p,level.physics.feet,level.world.height(p.x,p.z),BASE.airlock));
  };
- engine.setCleanup(()=>{station214.dispose();rocks214.dispose();lemMaterials.dispose();visibleSun.dispose();reflection.dispose();vacuum.dispose();footprints.dispose();arrival.dispose();narration.dispose();habitatCleanup?.();});
+ engine.setCleanup(()=>{station214.dispose();solarVisual.dispose();rocks214.dispose();lemMaterials.dispose();visibleSun.dispose();reflection.dispose();vacuum.dispose();footprints.dispose();arrival.dispose();narration.dispose();habitatCleanup?.();});
  return level;
 }

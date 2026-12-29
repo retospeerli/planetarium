@@ -261,14 +261,14 @@
       preloadEarthImages().catch(()=>{});
       const levelResults = await Promise.allSettled([
         import('./level0.js?v=1.68'), import('./level1.js?v=1.87'), import('./level2.js?v=1.87'),
-        import('./level3.js?v=2.09'), import('./level4.js?v=2.19'), import('./level5.js?v=2.18'), import('./level6.js?v=2.04'), import('./level7-iss.js?v=1.74'), import('./level8.js?v=2.07')
+        import('./level3.js?v=2.09'), import('./level4.js?v=2.20'), import('./level5.js?v=2.18'), import('./level6.js?v=2.04'), import('./level7-iss.js?v=1.74'), import('./level8.js?v=2.07')
       ]);
       // Level 4: recover once from a transient Pages/CDN entry-module error.
       // An independent URL avoids reusing a rejected entry in the module cache.
       if(levelResults[4].status==='rejected'){
         console.warn('Level 4: erneuter Ladeversuch',levelResults[4].reason);
         await new Promise(resolve=>setTimeout(resolve,500));
-        try{levelResults[4]={status:'fulfilled',value:await import('./level4.js?v=2.19-retry')};}
+        try{levelResults[4]={status:'fulfilled',value:await import('./level4.js?v=2.20-retry')};}
         catch(reason){levelResults[4]={status:'rejected',reason};}
       }
       const levelModules = levelResults.map(result=>result.status==='fulfilled'?result.value:null);

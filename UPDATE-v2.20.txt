@@ -1,0 +1,27 @@
+ASTRONOMIE-ESCAPEROOM v2.20 – Level 4 (Mond)
+Voraussetzung: v2.19 mit allen vorhandenen Assets und Vendor-Modulen.
+ZIP entpacken und die enthaltenen Dateien im Stammverzeichnis des bestehenden
+GitHub-Pages-Repositories planetarium hinzufügen/überschreiben.
+Vorhandene Dateien und Ordner (insbesondere assets und vendor) nicht löschen.
+Nach dem Pages-Deployment die Seite mit Strg+F5 neu laden.
+
+Ausschliessliche Änderungen:
+- Landschaftsgestein: tatsächliche Terrain-Dreiecke per Raycaster von y=500
+  abfragen; bestehende Steinformen, X/Z, Drehung, Grösse und Materialien
+  beibehalten. 30 % des vertikalen Radius in den Staub versenken.
+  Kein Treffer: keine Instanz. Bei Terrain-LOD-Wechsel erneut abfragen.
+  Instanzmatrix und Bounding Sphere werden nach Änderungen aktualisiert.
+- Vier Original-Gesteinsproben: ebenfalls am Mesh erden, solange sie noch
+  auf dem Mondboden liegen; Einsammel-/Abgabe-Logik bleibt unverändert.
+- Drei Solaranlagen: 1024×1024 Canvas-PBR-Texturen (Albedo, Sobel-Normal,
+  Rauheit), GaAs-Zellen mit Busbars und Interconnects, Carbon/Titan-Rahmen,
+  mechanische Dreh-/Neigeantriebe und PDCU-Avionik mit Diagnoseanzeige.
+  Diagnosewerte sind illustrative Simulationswerte, keine Messdaten.
+  Originalpositionen, Kollisionsboxen, Reparatur-Treffflächen, Klappen- und
+  Steckerlogik, Modellwechsel und Sonnennachführung bleiben erhalten.
+- Keine Änderungen an Terrain-Dateien, Beleuchtungs-/Schatten-Setup, LEM,
+  Mondbasis, Rakete, Fussabdrücken, übrigen Leveln oder Missionslogik.
+
+Lokaler WebGL-Test mit originalen Solar- und Gesteinsproben-GLBs:
+1393/1393 Landschaftssteine geerdet; 4/4 Proben geerdet; 3/3 Solaranlagen
+mit unverändertem Reparaturablauf und Sonnennachführung.
