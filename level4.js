@@ -1,3 +1,4 @@
+import {installWallVideo222} from './wall-video222.js';
 import {APOLLO_EXHIBITS} from './exhibits.js?v=1.09';
 import {buildHabitatLevel} from './habitat-level.js?v=2.00';
 import {THREE} from './engine.js?v=5.25';
@@ -5,8 +6,8 @@ import {createMoonVacuumLighting} from './moon-light213.js';
 import {createApolloLemMaterials} from './lem-material219.js';
 import {installSharpMoonSun} from './moon-sun219.js';
 import {upgradeMoonRocks} from './moon-rocks220.js';
-import {upgradeMoonSolar} from './moon-solar220.js';
-import {createSolarWindExperiment} from './moon-swc221.js';
+import {upgradeMoonSolar} from './moon-solar222.js';
+import {createSolarWindExperiment} from './moon-swc222.js';
 import {upgradeMoonStation} from './moon-station214.js';
 import {createLunarExteriorReflection} from './lunar-exterior170.js';
 import {installLunarFootprints} from './lunar-footprints.js?v=1.53';
@@ -38,6 +39,7 @@ export function buildLevel(engine){
  const solarVisual=upgradeMoonSolar(level,engine.renderer,vacuum.map);
  const station214=upgradeMoonStation(level,engine.renderer,reflection.map);
  const swc=createSolarWindExperiment(engine,level,vacuum.map);level.swc=swc;
+ const apolloVideo=installWallVideo222(engine,{videoSrc:"./assets/apollo.mp4",videoTitle:"APOLLO · MONDLANDUNG",wallX:6.30,wallZ:33.76,screenWidth:3.40,centerY:1.67,baseY:.23});
  // The queue begins asynchronously: attach to each outdoor original GLB
  // as it is fitted, including the LEM, rocket, solar arrays and astronaut.
  // Rock specimens and their indoor exhibition materials stay unchanged.
@@ -74,6 +76,6 @@ export function buildLevel(engine){
   arrival.update(active,active);
   narration.update(active,active&&touchesMoonSoil(p,level.physics.feet,level.world.height(p.x,p.z),BASE.airlock));
  };
- engine.setCleanup(()=>{swc.dispose();station214.dispose();solarVisual.dispose();rocks214.dispose();lemMaterials.dispose();visibleSun.dispose();reflection.dispose();vacuum.dispose();footprints.dispose();arrival.dispose();narration.dispose();habitatCleanup?.();});
+ engine.setCleanup(()=>{apolloVideo.dispose();swc.dispose();station214.dispose();solarVisual.dispose();rocks214.dispose();lemMaterials.dispose();visibleSun.dispose();reflection.dispose();vacuum.dispose();footprints.dispose();arrival.dispose();narration.dispose();habitatCleanup?.();});
  return level;
 }

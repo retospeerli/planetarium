@@ -1,0 +1,30 @@
+PLANETARIUM · UPDATE 2.22
+========================
+
+ZIP in den bestehenden GitHub-Repository-Ordner planetarium entpacken.
+Verzeichnisstruktur beibehalten. Bestehende index.html, level4.js und level5.js
+ersetzen; die übrigen Dateien aus dem ZIP hinzufügen.
+Danach GitHub-Pages-Deployment abwarten und die Seite neu laden.
+
+Änderungen ausschliesslich Level 4/5:
+- Kleinere SADA-Antriebsschulter und Gelenke, Solarfläche unverändert.
+- SWC: Kiste, animierte Teleskopsegmente / Verriegelung / Aufstellen,
+  Folie ausrollen, 12 Sekunden Messzeit, automatisch einrollen.
+  Grosse, nicht modale Info; schliesst beim Weggehen, erneut am Mast aufrufbar.
+- Level 4: bestehendes 3D-Beamer-Konzept in rechtem Mondbasis-Modul,
+  Quelle assets/apollo.mp4.
+- Level 5: Benutzerupload des Eisenmeteoriten am bisherigen Exponattisch.
+  Original (Hodisfut, CC BY 4.0) unverändert als met02_meteor222.glb.
+- Level 5: Dinosaurier-Beamer (assets/dinosaurier.mp4).
+- Level 5: Meteoriten-Beamer (assets/meteoriten1.mp4, assets/meteoriten2.mp4).
+  Ein Startklick, automatische Folge; beide Dateien werden vorgeladen,
+  erstes Bild bleibt bis zur Wiedergabe des nächsten Teils sichtbar.
+  Übergang hängt von Browser-Codec und Pufferung ab.
+
+Alle vier Videos befinden sich bereits im GitHub-Repository und werden nicht
+nochmals mitgeliefert. GitHub Pages lieferte apollo.mp4 zum Prüfzeitpunkt
+noch mit HTTP 404; nach dem Deployment nochmals kontrollieren.
+
+Prüfung: JavaScript-Syntax, Importpfade, vollständiges GLB, Mastablauf,
+Info-Verhalten, Geometrieabstand beim Schwenk und automatische Video-Folge
+mit simulierten Media-Elementen. Kein vollständiger visueller WebGL-Test.
