@@ -2,7 +2,8 @@ import {APOLLO_EXHIBITS} from './exhibits.js?v=1.09';
 import {buildHabitatLevel} from './habitat-level.js?v=2.00';
 import {THREE} from './engine.js?v=5.25';
 import {createMoonVacuumLighting} from './moon-light213.js';
-import {createApolloLemMaterials} from './lem-material213.js';
+import {createApolloLemMaterials} from './lem-material216.js';
+import {installSharpMoonSun} from './moon-sun216.js';
 import {upgradeMoonRocks} from './moon-rocks214.js';
 import {upgradeMoonStation} from './moon-station214.js';
 import {createLunarExteriorReflection} from './lunar-exterior170.js';
@@ -25,6 +26,7 @@ export function buildLevel(engine){
  // Only exterior lighting and the original Apollo GLB materials are upgraded.
  const vacuum=createMoonVacuumLighting(engine,level,BASE);
  const lemMaterials=createApolloLemMaterials(engine.renderer,vacuum.map);
+ const visibleSun=installSharpMoonSun(level.world,engine.camera);
  const reflection=createLunarExteriorReflection(level.world);
  reflection.attach(level.base.root,{marked:true});
  reflection.attach(level.departure.root,{marked:true});
@@ -54,12 +56,12 @@ export function buildLevel(engine){
  const habitatFrame=engine.surfaceFrame,habitatCleanup=engine.levelCleanup;
  engine.surfaceFrame=dt=>{
   habitatFrame?.(dt);station214.update();reflection.update();vacuum.update(engine.camera.position,dt);
-  level.world.updateLunarRendering(dt);
+  level.world.updateLunarRendering(dt);visibleSun.update();
   const active=engine.state==='playing'||engine.state==='escaping';
   const p=engine.camera.position;
   arrival.update(active,active);
   narration.update(active,active&&touchesMoonSoil(p,level.physics.feet,level.world.height(p.x,p.z),BASE.airlock));
  };
- engine.setCleanup(()=>{station214.dispose();rocks214.dispose();lemMaterials.dispose();reflection.dispose();vacuum.dispose();footprints.dispose();arrival.dispose();narration.dispose();habitatCleanup?.();});
+ engine.setCleanup(()=>{station214.dispose();rocks214.dispose();lemMaterials.dispose();visibleSun.dispose();reflection.dispose();vacuum.dispose();footprints.dispose();arrival.dispose();narration.dispose();habitatCleanup?.();});
  return level;
 }

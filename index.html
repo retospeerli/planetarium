@@ -88,8 +88,10 @@
   <!-- Feste Three.js-Version; die Ego-Steuerung ist in engine.js implementiert. -->
   <script type="importmap">
     { "imports": {
-      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
-      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      "three": "./vendor/three-r170/build/three.module.js",
+      "three/addons/": "./vendor/three-r170/examples/jsm/",
+      "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/": "./vendor/three-r170/examples/jsm/",
+      "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js": "./vendor/three-r170/build/three.module.js"
     } }
   </script>
 </head>
@@ -259,8 +261,16 @@
       preloadEarthImages().catch(()=>{});
       const levelResults = await Promise.allSettled([
         import('./level0.js?v=1.68'), import('./level1.js?v=1.87'), import('./level2.js?v=1.87'),
-        import('./level3.js?v=2.09'), import('./level4.js?v=2.14'), import('./level5.js?v=2.15'), import('./level6.js?v=2.04'), import('./level7-iss.js?v=1.74'), import('./level8.js?v=2.07')
+        import('./level3.js?v=2.09'), import('./level4.js?v=2.16'), import('./level5.js?v=2.16'), import('./level6.js?v=2.04'), import('./level7-iss.js?v=1.74'), import('./level8.js?v=2.07')
       ]);
+      // Level 4: recover once from a transient Pages/CDN entry-module error.
+      // An independent URL avoids reusing a rejected entry in the module cache.
+      if(levelResults[4].status==='rejected'){
+        console.warn('Level 4: erneuter Ladeversuch',levelResults[4].reason);
+        await new Promise(resolve=>setTimeout(resolve,500));
+        try{levelResults[4]={status:'fulfilled',value:await import('./level4.js?v=2.16-retry')};}
+        catch(reason){levelResults[4]={status:'rejected',reason};}
+      }
       const levelModules = levelResults.map(result=>result.status==='fulfilled'?result.value:null);
       const LEVEL_BUILDERS = Object.freeze(levelModules.map((module, number) => {
         if (typeof module?.buildLevel !== 'function') {

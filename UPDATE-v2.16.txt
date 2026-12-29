@@ -1,0 +1,51 @@
+ESCAPE THE LAB – Astronomie | Version 2.16
+Voraussetzung: bestehendes GitHub-Pages-Projekt auf Stand 2.15.
+
+INSTALLATION
+1. Das ZIP vollständig entpacken.
+2. Alle enthaltenen Dateien UND den Ordner vendor/ in das
+   Projekt-Hauptverzeichnis auf GitHub kopieren. Bestehende Dateien mit
+   gleichem Namen ersetzen, übrige Dateien und assets/ behalten.
+   Die Ordnerstruktur in vendor/ muss unverändert bleiben.
+3. GitHub Pages fertig veröffentlichen lassen; Seite mit Strg+F5 neu laden.
+
+LEVEL 4
+- LEM: 1024 × 1024 Float32-Höhenkarte, 8 periodische Ridged-Multifractal-
+  Oktaven (40–160), mathematische Normale aus Nachbarhöhen. CanvasTexture,
+  lineare Farbwerte, 6 × 6 RepeatWrapping, Mipmaps; stabile triplanare
+  Gradient-Normalen ohne degenerierte UV-Tangenten.
+- Kapton nur an der Abstiegsstufe und Haupt-Stossdämpfern;
+  0xe69128, Metall 0.88, Rauheit 0.34, NormalScale 0.85, Sheen 0.4.
+  Landegestell und Leiter ohne Falten-NormalMap. Aufstiegsstufe matte
+  hellgraue Paneele; dezente Nieten-/Blechstoss-NormalMap.
+- Alle 157 Original-GLB-Meshes, UVs und diffuse Originalmaps bleiben
+  erhalten. Keine Änderung an Gelände, Fussabdrücken, Steinen, Licht,
+  Schattenkonfiguration oder bestehender Mondbasis.
+- Sichtbare Sonne: mathematisch 0,533 Grad messende weisse Kugel,
+  ohne den bisherigen optischen Hof; Sonnenlicht und Reflexionsumgebung
+  bleiben unverändert.
+- Modulstart: neue Version, einmaliger erneuter Import nach transientem
+  Fehler. Three.js r170 (MIT) + erforderliche Addons + Draco lokal statt
+  CDN, identischer Bibliotheksstand. Der geteilte GLB-Lader verwendet
+  dieselben Funktionen mit lokalem Decoder-Pfad.
+
+LEVEL 5
+- Der kleine Beistelltisch ist nicht Teil des Exponats und wird nicht
+  erzeugt. Originaler Asteroid direkt über der Kratermitte, ohne
+  zusätzlichen Sockel und ohne zusätzlichen Kollisionskörper.
+- 1024 × 1024 senkrechte Silhouettenprojektion der tatsächlichen
+  Asteroidenmodellgrösse auf das Original-Krater-GLB.
+- Kleines Namensschild direkt an die gescannte Oberfläche angepasst;
+  Durchmesser und Erklärung erst beim Anklicken.
+- Massstab weiterhin 50 m als Modellannahme; NASA / USGS nennen
+  unterschiedliche Abschätzungen. Kein Eingriff in die Kratersimulation,
+  das fertige Barringer- oder Linné-GLB oder das Kometenexponat.
+
+TEST
+- 59 unterschiedliche lokale Modul-URLs des veröffentlichten
+  Level-4-Importgraphen lieferten zum Prüfzeitpunkt HTTP 200.
+- Level-4-Modulgraph, Aufbau des Mond-Levels, lokaler GLB-Lader
+  mit Original-LEM (157 Meshes) und Shader in Chromium getestet.
+- Level-5-Relief mit realem GLB und Asteroid, passender Silhouette,
+  überlagerter Beschriftung und Modellmassstab getestet.
+- Kein direkter Push ins GitHub-Repository.

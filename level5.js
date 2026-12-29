@@ -14,7 +14,7 @@ import {installImpactModes} from './impact-light198.js?v=1.98';
 import {loadOumuamua} from './meshopt-model188.js';
 import {createImpactMission} from './impact-physics.js?v=1.88';
 import {BARRINGER_RELIEF} from './barringer-relief170.js?v=1.70';
-import {makeTerrainRelief,makeBarringerImpactor} from './level5-reliefs186.js?v=2.11';
+import {makeTerrainRelief,makeBarringerImpactor} from './level5-reliefs216.js?v=2.16';
 import {buildZurichComparison} from './zurich-comparison198.js?v=2.09';
 import {createMiniExplorer} from './mini-explorer186.js?v=1.88';
 import {FACTS} from './level5-facts186.js?v=1.91';
