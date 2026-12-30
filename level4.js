@@ -1,8 +1,7 @@
-import {installRenderBudget,auditInterior,createCabinOcclusion,mergeStaticMeshes} from './render-budget230.js';
-import {trackLunarShadows} from './moon-hardware225.js';
+import {installRenderBudget,auditInterior,createMoonZones,createThrottledMoonShadows,mergeStaticMeshes} from './render-budget231.js';
 import {installWallVideo222} from './wall-video222.js';
 import {APOLLO_EXHIBITS} from './exhibits.js?v=1.09';
-import {buildHabitatLevel} from './habitat-level230.js';
+import {buildHabitatLevel} from './habitat-level231.js';
 import {THREE} from './engine.js?v=5.25';
 import {createMoonVacuumLighting} from './moon-light213.js';
 import {createApolloLemMaterials} from './lem-material219.js';
@@ -30,7 +29,7 @@ export function buildLevel(engine){
   excluded:(x,z)=>z>3.5&&z<14&&Math.abs(x)<4});
  // Only exterior lighting and the original Apollo GLB materials are upgraded.
  const vacuum=createMoonVacuumLighting(engine,level,BASE);
- const shadowTracking=trackLunarShadows(engine,level,BASE);
+ const shadowTracking=createThrottledMoonShadows(engine,level);
  const lemMaterials=createApolloLemMaterials(engine.renderer,vacuum.map);
  const visibleSun=installSharpMoonSun(level.world,engine.camera,engine.renderer);
  const reflection=createLunarExteriorReflection(level.world);
@@ -42,7 +41,10 @@ export function buildLevel(engine){
  const solarVisual=upgradeMoonSolar(level,engine.renderer,vacuum.map);
  const station214=upgradeMoonStation(level,engine.renderer,reflection.map);
  const swc=createSolarWindExperiment(engine,level,vacuum.map);level.swc=swc;level.setSolarWind(swc);
+ const beforeVideo=new Set(engine.levelRoot.children);
  const apolloVideo=installWallVideo222(engine,{videoSrc:"./assets/apollo.mp4",videoTitle:"APOLLO · MONDLANDUNG",wallX:6.30,wallZ:33.76,screenWidth:3.40,centerY:1.67,baseY:.23});
+ const videoRoots=engine.levelRoot.children.filter(o=>!beforeVideo.has(o));
+ let budget=null;
  // The queue begins asynchronously: attach to each outdoor original GLB
  // as it is fitted, including the LEM, rocket, solar arrays and astronaut.
  // Rock specimens and their indoor exhibition materials stay unchanged.
@@ -52,17 +54,17 @@ export function buildLevel(engine){
   if(samples.has(ex)){
    // Only adjust the ground placement of the actual collectible specimen.
    // The existing pickup, hit proxy, bag and lab transfer remain untouched.
-   const previous=ex.onModelLoaded;ex.onModelLoaded=gltf=>{rocks214.seatSample(ex);previous?.(gltf);};
+   const previous=ex.onModelLoaded;ex.onModelLoaded=gltf=>{rocks214.seatSample(ex);previous?.(gltf);budget?.invalidate();};
    if(ex.loaded)rocks214.seatSample(ex);continue;
   }
   let inside=false;for(let p=ex.pivot;p;p=p.parent)if(p===level.base.root){inside=true;break;}
   // The indoor consoles and exhibits are placed in the cabin's coordinates
   // even when their parent is world.root.
   if(ex!==level.farewell.entry&&ex.meta?.x>=-BASE.half&&ex.meta?.x<=BASE.half&&ex.meta?.z>=BASE.front&&ex.meta?.z<=BASE.back)inside=true;
-  if(inside){const previous=ex.onModelLoaded;ex.onModelLoaded=gltf=>{previous?.(gltf);auditInterior(ex.modelHolder??gltf.scene);};if(ex.loaded)auditInterior(ex.modelHolder??ex.pivot);continue;}
+  if(inside){const previous=ex.onModelLoaded;ex.onModelLoaded=gltf=>{previous?.(gltf);auditInterior(ex.modelHolder??gltf.scene);budget?.invalidate();};if(ex.loaded)auditInterior(ex.modelHolder??ex.pivot);continue;}
   const target=ex.meta?.name===lander.name&&ex.meta?.file===lander.file?lemMaterials:reflection;
   const attachVisual=gltf=>{if(solarVisual.owns(ex))solarVisual.attach(ex);else target.attach(ex.modelHolder??gltf.scene);};
-  const previous=ex.onModelLoaded;ex.onModelLoaded=gltf=>{previous?.(gltf);attachVisual(gltf);};
+  const previous=ex.onModelLoaded;ex.onModelLoaded=gltf=>{previous?.(gltf);attachVisual(gltf);budget?.invalidate();};
   if(ex.loaded)attachVisual();
  }
  // Armstrong is heard only on first contact with lunar soil. Preserve the habitat's
@@ -70,27 +72,27 @@ export function buildLevel(engine){
  const narration=createMoonNarration(engine.audio.ctx),arrival=createArrivalNarration(engine.audio.ctx);
  // Preserve all exterior roots and interaction roots. Existing static rack
  // geometry uses room-partitioned InstancedMeshes; batch static cabin trim only.
- auditInterior(level.base.root);auditInterior(level.departure.root);
+ auditInterior(level.base.root);auditInterior(level.departure.root);for(const o of videoRoots)auditInterior(o);
  // Merge only direct static cabin trim; never touch registered exhibits,
  // moving leaves, pressure-control groups, floor or exterior.
- mergeStaticMeshes(level.base.root,{min:3,detailsOnly:true,exclude:new Set(level.base.root.children.filter(o=>!o.isMesh||o.userData.lunarExterior||engine.objects.has(o)||o.geometry?.parameters?.height===.32))});
- const inside=p=>Math.abs(p.x)<BASE.half&&p.z>=BASE.front&&p.z<=BASE.back||p.x>=-1.35&&p.x<=3.07&&p.z>=BASE.airlock&&p.z<=BASE.front||!!level.departure?.contains(p.x,p.z,p.y-1.65)||level.lem?.mode!=='ground';
+ mergeStaticMeshes(level.base.root,{min:3,detailsOnly:true,exclude:new Set(level.base.root.children.filter(o=>!o.isMesh||o.userData.lunarExterior||o.userData.zoneCommon||engine.objects.has(o)||o.geometry?.parameters?.height===.32))});
+ const zones=createMoonZones(engine,level,BASE,videoRoots);level.renderZones=zones;
  const movingGates=[...level.base.air.doors,...(level.departure?.lock.doors??[])],lastGate=new Float64Array(movingGates.length).fill(-1);
  let lastLightMode=-1,lastFinalAngle=-1;
 
- const budget=installRenderBudget(engine,{sun:level.world.sun,inside,occlusion:createCabinOcclusion(level,BASE)});
+ budget=installRenderBudget(engine,{sun:level.world.sun,zones,shadowTracker:shadowTracking,level});
  const footprints=installLunarFootprints(engine,level,BASE);level.footprints=footprints;
  const habitatFrame=engine.surfaceFrame,habitatCleanup=engine.levelCleanup;
  engine.surfaceFrame=dt=>{
   habitatFrame?.(dt);station214.update();reflection.update();vacuum.update(engine.camera.position,dt);
-  level.world.updateLunarRendering(dt);shadowTracking.update(engine.camera.position);
-  let shadowChanged=false;for(let i=0;i<movingGates.length;i++){const x=movingGates[i].open;if(x!==lastGate[i]){lastGate[i]=x;shadowChanged=true;}}
-  const mode=level.base.eclss?.mode??0,angle=engine.door?.rotation.y??0;if(mode!==lastLightMode||angle!==lastFinalAngle){lastLightMode=mode;lastFinalAngle=angle;shadowChanged=true;}
-  if(shadowChanged){level.world.sun.shadow.needsUpdate=true;engine.renderer.shadowMap.needsUpdate=true;}
- rocks214.update();solarVisual.update();visibleSun.update();
+  const p=engine.camera.position;
+  level.world.regolith?.updateDetail(p.x,p.z,p.y);if(!zones.inside(p))rocks214.update();
+  let shadowChanged=false;for(let i=0;i<movingGates.length;i++){const x=movingGates[i].open;if(x!==lastGate[i]){if(lastGate[i]===0||lastGate[i]===1||x===0||x===1)budget.invalidateShadow(true);lastGate[i]=x;shadowChanged=true;}}
+  const mode=level.base.eclss?.mode??0,angle=engine.door?.rotation.y??0;if(mode!==lastLightMode){lastLightMode=mode;budget.invalidateShadow(true);}if(angle!==lastFinalAngle){if(lastFinalAngle===0||angle===Math.PI/2)budget.invalidateShadow(true);lastFinalAngle=angle;shadowChanged=true;}
+  if(shadowChanged)budget.invalidateShadow();
+  solarVisual.update();visibleSun.update();
   const active=engine.state==='playing'||engine.state==='escaping';
   swc.update(dt,active);
-  const p=engine.camera.position;
   arrival.update(active,active);
   narration.update(active,active&&touchesMoonSoil(p,level.physics.feet,level.world.height(p.x,p.z),BASE.airlock));
  };
