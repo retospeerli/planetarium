@@ -1,0 +1,35 @@
+PLANETARIUM · LEVEL 4 · v2.32
+Installation: ZIP entpacken, Dateien ins bisherige GitHub-Pages-Hauptverzeichnis laden;
+index.html und level4.js ersetzen. Bestehende ältere Module, vendor/ und assets/ behalten.
+index.html ändert ausschliesslich den Import und den Wiederholungsimport von Level 4.
+
+Engine:
+- DPR maximal 1.25, PCFShadowMap, manuelle Updates: innen keine Schatten-Renderpasses,
+  aussen alle sechs Frames bzw. ab mehr als 0.5 m Bewegung; 4096er Karte bleibt erhalten.
+- Zwei Innenlichter (Hemisphere 1.1 und gerichtetes Arbeitslicht 2.35), keine Schatten.
+  ECLSS-Betriebsmodi bleiben erhalten. Aussen Sonne und bisheriges Regolith-Streulicht.
+- Die Beleuchtungsart, Glasdarstellung und Schattenfilter ändern sich wie beauftragt.
+  Geometrie, Texturen, Texturauflösung und Aufgaben werden nicht reduziert.
+- Materialbatches benutzen BufferGeometryUtils.mergeGeometries, sofern das Addon
+  vorhanden ist, mit einem vollständigen lokalen Fallback. Bewegliche Teile,
+  transparente Flächen und grosse farbige Instanzen bleiben getrennt.
+- Render-Culling blendet die nicht benötigte Zone während des Renderpasses aus;
+  danach werden Sichtbarkeitszustände für unveränderte Interaktionen wiederhergestellt.
+- Ruhende Handschuh-IK pausiert. Aktive Labor-Messungen laufen weiter.
+- Live-HUD zeigt gemessene FPS, Calls und Tris des Hauptrenders; Ausgabe jede Sekunde.
+
+Automatische Tests mit Three.js-Geometrien (keine GPU-Messungen):
+- 20 Innenframes: 0 Schattenupdates, 2 aktive Lichter.
+- 24 Aussenframes ohne Bewegung: 4 Schattenupdates; Bewegung > 0.5 m löst Update aus.
+- 5 Mehrmaterial-Wände: 30 Materialdraws -> 2; Dreiecke und Raycast-Identität unverändert.
+- 3 Gloveboxen: 175 -> 108 statische/übrige sichtbare Mesh-Materialdraws vor Frustum-Culling;
+  exakt 130274 Dreiecke vorher und nachher. Kein tatsächlicher GPU-DrawCall-Wert.
+- 1000 IK-Zielpunkte: Abweichung 0; ruhende Handschuhe 0 Vertex-Updates.
+- Boden: alle 5 Geometrien und PNG-Hashes aller 3 Texturkanäle unverändert.
+- Schleusenmechanik, Kollisionswege, ECLSS 63/75/88/100 und Lichtmodi,
+  beide Hammer-Feder-Versuchsreihenfolgen und beide Maustasten bestanden.
+- Syntax und Modulimport geprüft.
+
+60 FPS und weniger als 70 DrawCalls sind Zielwerte, nicht garantierte oder bereits
+gemessene Resultate. Eine verlässliche Messung im Browser auf dem Zielgerät bleibt
+notwendig. Die HUD-Zahlen sind echte Laufzeitwerte und werden nicht künstlich begrenzt.

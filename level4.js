@@ -1,18 +1,18 @@
-import {installRenderBudget,auditInterior,createMoonZones,createThrottledMoonShadows,mergeStaticMeshes} from './render-budget231.js';
+import {installRenderBudget,auditInterior,createMoonZones,createThrottledMoonShadows} from './render-budget232.js';
 import {installWallVideo222} from './wall-video222.js';
 import {APOLLO_EXHIBITS} from './exhibits.js?v=1.09';
-import {buildHabitatLevel} from './habitat-level231.js';
+import {buildHabitatLevel} from './habitat-level232.js';
 import {THREE} from './engine.js?v=5.25';
 import {createMoonVacuumLighting} from './moon-light213.js';
 import {createApolloLemMaterials} from './lem-material219.js';
-import {installSharpMoonSun} from './moon-sun219.js';
-import {upgradeMoonRocks} from './moon-rocks220.js';
+import {installSharpMoonSun} from './moon-sun232.js';
+import {upgradeMoonRocks} from './moon-rocks232.js';
 import {upgradeMoonSolar} from './moon-solar222.js';
 import {createSolarWindExperiment} from './moon-swc225.js';
 import {upgradeMoonStation} from './moon-station214.js';
 import {createLunarExteriorReflection} from './lunar-exterior170.js';
 import {installLunarFootprints} from './lunar-footprints.js?v=1.53';
-import {BASE} from './habitat-base.js?v=1.99';
+import {BASE} from './habitat-base232.js';
 import {createMoonNarration,createArrivalNarration,touchesMoonSoil} from './moon-audio.js?v=1.53';
 export const INSTRUCTIONS='Du bist auf dem Mond! Oben steht jeweils deine nächste Aufgabe. Darunter siehst du, welche Pflichtaufgaben noch fehlen. Folge der Anleitung und erledige eine Aufgabe nach der anderen. Mit M vergrösserst du die Karte, mit der Leertaste springst du. Die Schweizer Flagge und Probe D sind freiwillige Bonusaufgaben. Das Berner Sonnenwindexperiment und der Mondbericht sind Pflichtaufgaben. Videos sind freiwillig.';
 export const PLACEHOLDER=false;
@@ -54,7 +54,7 @@ export function buildLevel(engine){
   if(samples.has(ex)){
    // Only adjust the ground placement of the actual collectible specimen.
    // The existing pickup, hit proxy, bag and lab transfer remain untouched.
-   const previous=ex.onModelLoaded;ex.onModelLoaded=gltf=>{rocks214.seatSample(ex);previous?.(gltf);budget?.invalidate();};
+   const previous=ex.onModelLoaded;ex.onModelLoaded=gltf=>{rocks214.seatSample(ex);previous?.(gltf);auditInterior(ex.pivot);budget?.invalidate();};
    if(ex.loaded)rocks214.seatSample(ex);continue;
   }
   let inside=false;for(let p=ex.pivot;p;p=p.parent)if(p===level.base.root){inside=true;break;}
@@ -64,7 +64,7 @@ export function buildLevel(engine){
   if(inside){const previous=ex.onModelLoaded;ex.onModelLoaded=gltf=>{previous?.(gltf);auditInterior(ex.modelHolder??gltf.scene);budget?.invalidate();};if(ex.loaded)auditInterior(ex.modelHolder??ex.pivot);continue;}
   const target=ex.meta?.name===lander.name&&ex.meta?.file===lander.file?lemMaterials:reflection;
   const attachVisual=gltf=>{if(solarVisual.owns(ex))solarVisual.attach(ex);else target.attach(ex.modelHolder??gltf.scene);};
-  const previous=ex.onModelLoaded;ex.onModelLoaded=gltf=>{previous?.(gltf);attachVisual(gltf);budget?.invalidate();};
+  const previous=ex.onModelLoaded;ex.onModelLoaded=gltf=>{previous?.(gltf);attachVisual(gltf);auditInterior(ex.pivot,{vehicle:ex.meta?.name===lander.name||ex.meta?.name==='Langer Marsch 5'});budget?.invalidate();};
   if(ex.loaded)attachVisual();
  }
  // Armstrong is heard only on first contact with lunar soil. Preserve the habitat's
@@ -72,24 +72,16 @@ export function buildLevel(engine){
  const narration=createMoonNarration(engine.audio.ctx),arrival=createArrivalNarration(engine.audio.ctx);
  // Preserve all exterior roots and interaction roots. Existing static rack
  // geometry uses room-partitioned InstancedMeshes; batch static cabin trim only.
- auditInterior(level.base.root);auditInterior(level.departure.root);for(const o of videoRoots)auditInterior(o);
- // Merge only direct static cabin trim; never touch registered exhibits,
- // moving leaves, pressure-control groups, floor or exterior.
- mergeStaticMeshes(level.base.root,{min:3,detailsOnly:true,exclude:new Set(level.base.root.children.filter(o=>!o.isMesh||o.userData.lunarExterior||o.userData.zoneCommon||engine.objects.has(o)||o.geometry?.parameters?.height===.32))});
+ auditInterior(level.world.root,{terrain:level.world.terrain});for(const o of videoRoots)auditInterior(o);for(const e of level.objects)if(e.meta?.name===lander.name||e.meta?.name==='Langer Marsch 5')auditInterior(e.pivot,{vehicle:true});
+ const originalRayMask=engine.ray.layers.mask;
  const zones=createMoonZones(engine,level,BASE,videoRoots);level.renderZones=zones;
- const movingGates=[...level.base.air.doors,...(level.departure?.lock.doors??[])],lastGate=new Float64Array(movingGates.length).fill(-1);
- let lastLightMode=-1,lastFinalAngle=-1;
-
- budget=installRenderBudget(engine,{sun:level.world.sun,zones,shadowTracker:shadowTracking,level});
+ budget=installRenderBudget(engine,{sun:level.world.sun,zones,shadowTracker:shadowTracking,level,outsideLights:[vacuum.bounce,vacuum.floor],originalRayMask});
  const footprints=installLunarFootprints(engine,level,BASE);level.footprints=footprints;
  const habitatFrame=engine.surfaceFrame,habitatCleanup=engine.levelCleanup;
  engine.surfaceFrame=dt=>{
   habitatFrame?.(dt);station214.update();reflection.update();vacuum.update(engine.camera.position,dt);
   const p=engine.camera.position;
   level.world.regolith?.updateDetail(p.x,p.z,p.y);if(!zones.inside(p))rocks214.update();
-  let shadowChanged=false;for(let i=0;i<movingGates.length;i++){const x=movingGates[i].open;if(x!==lastGate[i]){if(lastGate[i]===0||lastGate[i]===1||x===0||x===1)budget.invalidateShadow(true);lastGate[i]=x;shadowChanged=true;}}
-  const mode=level.base.eclss?.mode??0,angle=engine.door?.rotation.y??0;if(mode!==lastLightMode){lastLightMode=mode;budget.invalidateShadow(true);}if(angle!==lastFinalAngle){if(lastFinalAngle===0||angle===Math.PI/2)budget.invalidateShadow(true);lastFinalAngle=angle;shadowChanged=true;}
-  if(shadowChanged)budget.invalidateShadow();
   solarVisual.update();visibleSun.update();
   const active=engine.state==='playing'||engine.state==='escaping';
   swc.update(dt,active);
