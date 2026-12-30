@@ -1,6 +1,6 @@
 // Shared small, legible interactive exhibit controls and optical viewing UI.
 import {THREE,box} from './engine.js?v=5.25';
-import {tableFrame} from './lab-furniture.js?v=1.27';
+import {tableFrame} from './station-furniture226.js';
 export const APOLLO_PHOTO='./assets/level1/apollo11-view-of-the-moon.webp';
 export const APOLLO_DISK=Object.freeze({x:1014,y:960,r:765});
 const clamp=THREE.MathUtils.clamp,TAU=Math.PI*2;

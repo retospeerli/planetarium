@@ -215,7 +215,8 @@
   <noscript>Bitte aktiviere JavaScript, um das Labor zu spielen.</noscript>
 
   <script type="module">
-    import {installChapterDoors,chapterTitle} from './spacecraft-airlock224.js';
+    import {dressExhibition} from './station-interior226.js';
+    import {installChapterDoors,chapterTitle} from './spacecraft-airlock226.js';
     import {showLocalVideo,APOLLO_LAUNCH_VIDEO} from "./local-video.js?v=1.50";
     // Die HTML-Datei enthält nur die UI und die Ablaufsteuerung.
     let masterActive=false; // Nur für die laufende Sitzung, kein localStorage.
@@ -262,15 +263,15 @@
       // report missing images before opening a room containing an Earth.
       preloadEarthImages().catch(()=>{});
       const levelResults = await Promise.allSettled([
-        import('./level0.js?v=1.68'), import('./level1.js?v=1.87'), import('./level2.js?v=1.87'),
-        import('./level3.js?v=2.09'), import('./level4.js?v=2.25'), import('./level5.js?v=2.22'), import('./level6.js?v=2.24'), import('./level7-iss.js?v=1.74'), import('./level8.js?v=2.07')
+        import('./level0.js?v=2.26'), import('./level1.js?v=2.26'), import('./level2.js?v=2.26'),
+        import('./level3.js?v=2.26'), import('./level4.js?v=2.26'), import('./level5.js?v=2.26'), import('./level6.js?v=2.26'), import('./level7-iss.js?v=1.74'), import('./level8.js?v=2.07')
       ]);
       // Level 4: recover once from a transient Pages/CDN entry-module error.
       // An independent URL avoids reusing a rejected entry in the module cache.
       if(levelResults[4].status==='rejected'){
         console.warn('Level 4: erneuter Ladeversuch',levelResults[4].reason);
         await new Promise(resolve=>setTimeout(resolve,500));
-        try{levelResults[4]={status:'fulfilled',value:await import('./level4.js?v=2.25-retry')};}
+        try{levelResults[4]={status:'fulfilled',value:await import('./level4.js?v=2.26-retry')};}
         catch(reason){levelResults[4]={status:'rejected',reason};}
       }
       const levelModules = levelResults.map(result=>result.status==='fulfilled'?result.value:null);
@@ -293,6 +294,7 @@
         engine.setLevelNumber(levelNumber);
         chapterDoor.setRoute(levelNumber,levelNumber===FINAL_REWARD?null:levelNumber+1);
         LEVEL_BUILDERS[levelNumber](engine);
+        dressExhibition(engine,levelNumber);
       }
       let player = '', level = 0, activeCode = null, activeQuiz = null, fadeRevision = 0, pendingBlack=false;
       let progress=createRewardProgress(LEVEL_COUNT), successor=0, launchClip=null, transferActive=false, transferToFinale=false;

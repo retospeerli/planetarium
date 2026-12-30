@@ -4,8 +4,8 @@ import {COMET_FILE,ROSETTA_FILE} from './comet-exhibit183.js';
 import {HRASCHINA_FILE} from './asteroid-model182.js';
 // Level 5: Meteorites and impact geology. Old Mars level is now Level 6.
 import {THREE,box,EYE} from './engine.js?v=5.25';
-import {room,V,mat,panel,question,button} from './astro-room.js?v=1.68';
-import {tableFrame,roundedSlab} from './lab-furniture.js?v=1.27';
+import {room,V,mat,panel,question,button} from './astro-room.js?v=2.26';
+import {tableFrame,roundedSlab} from './station-furniture226.js';
 import {startModelLoading} from './model-loader.js?v=1.54';
 import {buildImpactWorld} from './impact-world.js?v=2.17';
 import {createRosettaSwitch} from './rosetta210.js?v=2.15';

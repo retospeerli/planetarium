@@ -1,9 +1,9 @@
 import {createEarthTextures} from './earth-textures-v168.js';
 import {nearestTask} from './task-guidance.js?v=1.29';
-import {tableFrame,roundedSlab} from './lab-furniture.js?v=1.27';
+import {tableFrame,roundedSlab} from './station-furniture226.js';
 // Level 0: Steuerungstutorial und exakt sechs Lernziel-Tische.
 import {THREE,TABLE,box} from './engine.js?v=5.25';
-import {mat,texture,V,litMaterial} from './astro-room.js?v=1.68';
+import {mat,texture,V,litMaterial} from './astro-room.js?v=2.26';
 import {hall} from './museum.js?v=1.68';
 import {ALL_EXHIBITS} from './exhibits.js?v=1.09';
 import {exhibitionLighting,startModelLoading,modelStatus,fitModel,disposeModel,THREE_ADDONS} from './model-loader.js?v=1.15';
