@@ -6,9 +6,9 @@ import {stationTitle,approachPoint,createStationGuide} from './station-guide184.
 import {buildDobsonian} from './level1-extras178.js?v=1.87';
 import {preloadNightImage,nightTexture} from './level1-exhibit169.js?v=1.79';
 import {seasonGlobes,dayNightGlobe} from './level2-earth-exhibits184.js';
-import {litMaterial} from './astro-room.js?v=2.26';
+import {litMaterial} from './astro-room.js?v=2.27';
 import {createEarthTextures,earthOrbitDate,EARTH_TEXTURES,EARTH_CLOUDS,EARTH_WATER_GLSL} from './earth-textures-v168.js';
-import {tableFrame,roundedSlab} from './station-furniture226.js';
+import {tableFrame,roundedSlab} from './lab-furniture.js?v=1.27';
 // Level 2 – Sonne, Erde und Mond. Astronomie-Escape-Room V1.18.
 import {THREE,TABLE,EYE,box,glassMaterial,createDarkLabFloorMaterial} from './engine.js?v=5.25';
 import {installWallVideo} from './wall-video.js?v=1.87';

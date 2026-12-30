@@ -1,5 +1,5 @@
 import {EARTH_WATER_GLSL} from './earth-textures-v168.js';
-import {tableFrame,roundedSlab} from './station-furniture226.js';
+import {tableFrame,roundedSlab} from './lab-furniture.js?v=1.27';
 import {createResearchProgress} from './puzzle.js';
 import {THREE,box,createDarkLabFloorMaterial} from './engine.js?v=5.25';
 import {MIN_DATE,MAX_DATE,bodyBasis} from './ephemeris.js';
