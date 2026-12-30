@@ -1,0 +1,231 @@
+import {createOrbitVideoPlayer,ORBIT_VIDEOS} from './orbit-video229.js';
+import {createSputnikRadio} from './recorded-audio174.js?v=1.74';
+import {createOrbitLighting} from './orbit-lighting.js?v=1.63';
+import {THREE} from './engine.js?v=5.25';
+import {startModelLoading} from './model-loader.js?v=1.15';
+import {ORBITS,angularEarthDiameter} from './orbit-physics.js?v=1.60';
+import {createOrbitSky} from './orbit-sky.js?v=1.72';
+
+export {preloadISSImages as preloadLevel} from './iss-earth172.js?v=1.72';
+
+export const INSTRUCTIONS='Du erreichst die ISS mit dem Space Shuttle Discovery. Du beginnst den Weltraumausstieg neben dem Shuttle. Im All fliegst du mit W genau in Blickrichtung, mit A/D und R/F seitlich bzw. auf und ab; S rückwärts. Q/E rollen um deine Längsachse. Untersuche sechs Raumfahrzeuge: ausrichten, bis auf 13 m heranfliegen, anklicken. N führt zum nächsten Ziel, 1–6 wählen direkt. Kehre anschliessend zum Shuttle zurück. Bei ISS, Hubble, James Webb, Satellit und Sputnik startet beim Anklicken das passende Lernvideo. Du kannst es jederzeit schliessen. Alle Informationen stehen im blauen Helm-HUD.';
+export const PLACEHOLDER=false;
+const dir='./assets/models/orbit/';
+export const ORBIT_MODELS=Object.freeze([
+ {name:'ISS',file:dir+'iss_stationary.glb',size:109,axis:'x',site:0,position:[0,0,-65]},
+ {name:'Space Shuttle Discovery',file:'./assets/models/shuttle/discovery_space_shuttle.glb',size:37.2,axis:'z',site:0,position:[18,0,20]},
+ {name:'Hubble',file:dir+'telescopio_espacial_hubble.glb',size:13.2,axis:'x',site:1,position:[0,0,-35]},
+ {name:'James Webb',file:dir+'jwst_james_webb_space_telescope.glb',size:21.2,axis:'z',site:2,position:[0,0,-43]},
+ {name:'Satellit',file:dir+'satellite.glb',size:12,axis:'x',site:3,position:[0,0,-30]},
+ {name:'Sputnik 1',file:dir+'sputnik_1.glb',size:3.4,axis:'x',site:4,position:[0,0,-9]},
+ {name:'Voyager',file:dir+'voyager_space_satellite__draft.glb',size:13.5,axis:'x',site:5,position:[0,0,-32]}
+]);
+const facts=[
+ 'ISS · Forschung in Schwerelosigkeit · Umlaufbahn 51,6° gegen den Äquator.',
+ 'Discovery · Space Shuttle für bemannte Raumfahrt und Transportmissionen zur ISS.',
+ 'Hubble · beobachtet Licht aus dem Universum über der dichten Erdatmosphäre.',
+ 'James Webb · Infrarotteleskop in einer Umlaufbahn um den Sonne-Erde-Lagrangepunkt L2.',
+ 'Satellit · Solarpaneele liefern Strom; Antennen übertragen Daten. Beispielumlaufbahn.',
+ 'Sputnik 1 · erster künstlicher Erdsatellit (1957). Historische Rekonstruktion: Sputnik ist nicht mehr im Orbit. Das Piepen ist eine hörbar gemachte Funkübertragung, kein Schall im Vakuum.',
+ 'Voyager · Raumsonden zur Erforschung der äusseren Planeten und des interstellaren Raums. Modellansicht, keine aktuelle Telemetrie.'
+];
+const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
+const keys=['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyQ','KeyE','KeyR','KeyF','Space','KeyC','ShiftLeft','ShiftRight'];
+const smooth=t=>t*t*(3-2*t);
+function showHUD(){
+ const style=document.createElement('style');style.textContent=`
+ body.orbit-mode #taskBanner,body.orbit-mode #crosshair,body.orbit-mode #captureHint,body.orbit-mode #reachHint,body.orbit-mode #rotationHint{display:none!important}
+ body.orbit-mode #reset,body.orbit-mode #masterReturn,body.orbit-mode #masterSkip{opacity:.65;}
+ #orbitHUD{position:fixed;inset:0;z-index:2;pointer-events:none;color:#91dfff;font:600 clamp(11px,1.25vw,16px)/1.55 system-ui,sans-serif;text-shadow:0 1px 4px #001726,0 0 7px #003e66;letter-spacing:.025em;}
+ #orbitHUD>div{position:absolute;max-width:42%;white-space:pre-line}
+ #orbitTop{top:3.2%;left:50%;transform:translateX(-50%);text-align:center;max-width:65%!important;font-size:1.1em;}
+ #orbitLeft{left:2.6%;top:22%;}#orbitRight{right:2.8%;top:27%;text-align:right;}
+ #orbitBottom{bottom:3.4%;left:50%;transform:translateX(-50%);text-align:center;max-width:88%!important;}
+ #orbitAim{position:absolute;top:50%;left:50%;width:28px;height:28px;transform:translate(-50%,-50%);border:1px solid #83d7ff;border-radius:50%;box-shadow:0 0 8px #226da3;}
+ #orbitAim:before,#orbitAim:after{content:'';position:absolute;background:#91dfff;left:50%;top:50%;transform:translate(-50%,-50%);}
+ #orbitAim:before{width:12px;height:1px;}#orbitAim:after{width:1px;height:12px;}
+ #orbitTarget{top:calc(50% + 26px);left:50%;transform:translateX(-50%);text-align:center;max-width:55%!important;}
+ #orbitMarker{transform:translate(-50%,-50%);font-size:1.15em;white-space:nowrap!important;text-align:center;}
+ #orbitMarker:before{content:'◇';display:block;font-size:25px;line-height:1;}
+ #orbitHUD .corners{position:absolute;width:40px;height:40px;border:solid #78caff;opacity:.45;}
+ `;
+ document.head.append(style);document.body.classList.add('orbit-mode');
+ const veil=document.createElement('div');veil.style.cssText='position:fixed;inset:0;z-index:2;pointer-events:none;background:#020a13;opacity:0';document.body.append(veil);
+ const el=document.createElement('section');el.id='orbitHUD';el.setAttribute('aria-label','Orbitales Helm-HUD');
+ el.innerHTML='<div id="orbitTop"></div><div id="orbitLeft"></div><div id="orbitRight"></div><div id="orbitBottom"></div><div id="orbitAim"></div><div id="orbitTarget"></div><div id="orbitMarker"></div>';
+ for(const [x,y] of [['left','top'],['right','top'],['left','bottom'],['right','bottom']]){
+  const d=document.createElement('i');d.className='corners';Object.assign(d.style,{[x]:'1.4%',[y]:'2%',borderWidth:`${y==='top'?1:0}px ${x==='right'?1:0}px ${y==='bottom'?1:0}px ${x==='left'?1:0}px`});el.append(d);
+ }
+ document.body.append(el);const get=id=>el.querySelector('#orbit'+id);
+ return {veil,top:get('Top'),left:get('Left'),right:get('Right'),bottom:get('Bottom'),aim:get('Aim'),target:get('Target'),marker:get('Marker'),dispose(){el.remove();veil.remove();style.remove();document.body.classList.remove('orbit-mode');}};
+}
+function fitOrbitModel(ex){
+ // fitModel grounds the mesh; in orbit we use its true centre and original shape.
+ const h=ex.modelHolder;const matrices=()=>{ex.pivot.updateWorldMatrix(true,true);ex.pivot.updateMatrixWorld(true);};matrices();
+ const bounds=new THREE.Box3().setFromObject(h,true);
+ const size=bounds.getSize(V());
+ const k=ex.spec.size/size[ex.spec.axis];
+ h.scale.multiplyScalar(k);
+ matrices();
+ const after=new THREE.Box3().setFromObject(h,true);h.position.sub(ex.pivot.worldToLocal(after.getCenter(V())));
+ matrices();
+ ex.bounds=new THREE.Box3().setFromObject(h,true);
+ ex.collision=[];
+ h.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.raycast=o.isSkinnedMesh?THREE.SkinnedMesh.prototype.raycast:THREE.Mesh.prototype.raycast;
+  const b=new THREE.Box3().setFromObject(o);if(!b.isEmpty())ex.collision.push({mesh:o,box:b});}});
+}
+function boxDistance(ex,p){return ex.bounds?ex.bounds.distanceToPoint(p):Infinity;}
+export function buildLevel(engine,{loadModels=startModelLoading}={}){
+ engine.setPlanetariumMode(true);engine.setMainTableVisible(false);engine.portalParts.forEach(({object})=>object.visible=false);
+ const scene=engine.scene,camera=engine.camera,old={environment:scene.environment,environmentIntensity:scene.environmentIntensity,bg:scene.background,fog:scene.fog,far:camera.far,near:camera.near,a:engine.ambientLight.intensity,m:engine.mainLight.intensity,f:engine.fillLight.intensity};
+ scene.background=new THREE.Color(0);scene.fog=null;camera.near=.055;camera.far=2200;camera.updateProjectionMatrix();
+ engine.ambientLight.intensity=engine.mainLight.intensity=engine.fillLight.intensity=0;
+ const root=new THREE.Group();root.name='Orbitalmission';engine.add(root,{solid:false});
+ const sky=createOrbitSky(root,engine.renderer),hud=showHUD(),sputnikRadio=createSputnikRadio(engine),orbitVideo=createOrbitVideoPlayer(engine);
+ const lighting=createOrbitLighting(engine.renderer,scene,root);
+ const sun=new THREE.DirectionalLight(0xfff8ee,4.5),earthshine=new THREE.DirectionalLight(0xa9c9eb,.85),ambient=new THREE.AmbientLight(0xe9f1ff,.32);
+ earthshine.position.set(0,-1,0);root.add(sun,earthshine,ambient,sun.target);
+ sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-95,right:95,top:95,bottom:-95,near:1,far:600});sun.shadow.camera.updateProjectionMatrix();sun.shadow.bias=-.00015;sun.shadow.normalBias=.025;sun.shadow.autoUpdate=false;sun.shadow.needsUpdate=true;let shadowClock=0;
+ const sites=ORBITS.map(()=>{const g=new THREE.Group();root.add(g);return g;});
+ let site=0,seconds=0,rate=1,inside=false,transit=null,notice='',noticeTime=0,ready=false,lastHud=0,frameData=null;
+ const inspected=new Set(),cameraStart=V(-6,5,9);camera.position.copy(cameraStart);camera.lookAt(0,0,-65);camera.updateMatrixWorld(true);
+ const exhibits=ORBIT_MODELS.map((spec,index)=>{
+   const pivot=new THREE.Group();pivot.position.fromArray(spec.position);sites[spec.site].add(pivot);
+   const ex={spec,index,pivot,meta:{name:spec.name,file:spec.file,lifeSize:true,fit:spec.axis==='y'?'height':'horizontal',size:spec.size,rotateX:spec.rotateX},status:{refresh(msg,failed){if(failed){ex.error=msg;console.error(msg);}}},onModelLoaded(){fitOrbitModel(ex);lighting.upgrade(ex);}};
+   return ex;
+ });
+ const loading=loadModels(exhibits,{concurrency:1,decoderWorkers:1});
+ inspected.add(1);
+ const objectives=[0,2,3,4,5,6],siteEx=n=>exhibits[objectives[n]];
+ const completed=()=>objectives.every(i=>inspected.has(i));
+ function alertText(s,seconds=5){notice=s;noticeTime=seconds;}
+ function orientTo(p){camera.lookAt(p);camera.updateMatrixWorld(true);}
+ function location(n){
+  site=n;sites.forEach((g,i)=>g.visible=i===site);inside=false;exhibits[1].pivot.visible=true;
+  const focus=site===0&&ready?exhibits[1]:siteEx(site);
+  camera.position.copy(focus.pivot.position).add(V(0,0,Math.max(12,site===0&&!ready?95:focus.spec.size*1.65)));orientTo(focus.pivot.position);
+ }
+ sites.forEach((g,i)=>g.visible=i===0);
+ function goTo(n){
+  if(n===site||transit)return;
+  transit={type:'site',to:n,t:0};engine.keys.clear();alertText('Zeitgeraffter Missionswechsel · Zielorbit wird geladen',4);
+ }
+ function nextDestination(){
+  if(transit)return;
+  if(ready){if(site!==0)goTo(0);else{orientTo(exhibits[1].pivot.position);alertText('Shuttle anvisieren, heranfliegen und anklicken.');}return;}
+  if(!inspected.has(objectives[site])){orientTo(siteEx(site).pivot.position);alertText('Untersuche zuerst '+siteEx(site).spec.name+'.');return;}
+  goTo(objectives.findIndex(i=>!inspected.has(i)));
+ }
+ function finish(){if(engine.state!=='playing')return;engine.keys.clear();engine.state='transitioning';engine.transitionAt=performance.now();engine.releaseMouse();engine.onExit();}
+ // Aiming and collision use original mesh geometry where close enough, not a
+ // giant bounding sphere across the solar arrays or the empty docking spaces.
+ const raycaster=new THREE.Raycaster(),boxRay=new THREE.Ray(),tmp=V(),direction=V();
+ function aimed(){
+  camera.getWorldDirection(direction);boxRay.set(camera.position,direction);
+  let best=null,bestD=Infinity;
+  for(const ex of exhibits){
+   if(ex.spec.site!==site||!ex.loaded||!ex.pivot.visible||!ex.bounds)continue;
+   const hit=boxRay.intersectBox(ex.bounds,tmp);if(!hit)continue;
+   const d=camera.position.distanceTo(hit);if(d>=bestD)continue;
+   // Refine with actual raycast on mesh bounds; otherwise empty ISS gaps count as aim.
+   raycaster.set(camera.position,direction);raycaster.near=0;raycaster.far=Math.min(bestD,350);
+   const candidates=ex.collision.filter(c=>boxRay.intersectsBox(c.box)).map(c=>c.mesh);
+   const hits=raycaster.intersectObjects(candidates,false);
+   if(hits.length&&hits[0].distance<bestD){best=ex;bestD=hits[0].distance;}
+  }
+  // A centred HUD target is also selectable at close range (thin antennas and open trusses).
+  if(!best){const ex=site===0&&ready?exhibits[1]:siteEx(site);if(ex.loaded&&ex.bounds&&ex.pivot.visible){const rel=ex.bounds.getCenter(V()).sub(camera.position),d=boxDistance(ex,camera.position);if(d<=13&&rel.normalize().dot(direction)>Math.cos(Math.PI/45)){best=ex;bestD=d;}}}
+  return best?{ex:best,distance:bestD}:null;
+ }
+ function blocked(from,to){
+  const delta=to.clone().sub(from),len=delta.length();if(len<1e-8)return false;
+  const d=delta.divideScalar(len);boxRay.set(from,d);
+  for(const ex of exhibits){
+   if(ex.spec.site!==site||!ex.loaded||!ex.pivot.visible||boxDistance(ex,from)>len+.55)continue;
+   const list=ex.collision.filter(c=>c.box.distanceToPoint(from)<len+.55&&boxRay.intersectsBox(c.box)).map(c=>c.mesh);
+   raycaster.set(from,d);raycaster.near=0;raycaster.far=len+.38;
+   if(raycaster.intersectObjects(list,false).length)return true;
+  }
+  return false;
+ }
+ let target=null;
+ engine.levelInput=e=>{
+  if(e.button!==0)return true;
+  if(transit||orbitVideo.active)return true;
+  const aim=aimed();if(!aim){alertText('Richte das Fadenkreuz auf ein Raumfahrzeug.');return true;}
+  const {ex,distance}=aim;
+  if(distance>13){alertText('Fliege näher heran.');return true;}
+  if(ex.index===1&&ready){finish();return true;}
+  inspected.add(ex.index);ready=completed();alertText(facts[ex.index],8);
+  const clips=ORBIT_VIDEOS[ex.spec.name];
+  if(clips){sputnikRadio.update(false);orbitVideo.open(ex.spec.name,clips);}
+  return true;
+ };
+ engine.spaceFlight={
+  look(dx,dy){if(transit)return;camera.rotateY(-dx*.0022);camera.rotateX(-dy*.0022);camera.quaternion.normalize();camera.updateMatrixWorld(true);},
+  keyDown(e){
+   if(keys.includes(e.code)){engine.keys.add(e.code);return true;}
+   if(e.code==='KeyN'){if(!e.repeat)nextDestination();return true;}
+   if(/^Digit[1-6]$/.test(e.code)){if(!e.repeat)goTo(Number(e.code.slice(-1))-1);return true;}
+   if(e.code==='KeyT'){if(!e.repeat)rate=rate===1?10:rate===10?60:1;return true;}return false;
+  }
+ };
+ engine.surfaceMovement=dt=>{
+  if(transit)return;const k=(...a)=>a.some(c=>engine.keys.has(c));
+  const roll=Number(k('KeyQ'))-Number(k('KeyE'));if(roll){camera.rotateZ(roll*dt*1.25);camera.quaternion.normalize();}
+  const f=Number(k('KeyW','ArrowUp'))-Number(k('KeyS','ArrowDown')),r=Number(k('KeyD','ArrowRight'))-Number(k('KeyA','ArrowLeft')),up=Number(k('KeyR','Space'))-Number(k('KeyF','KeyC'));
+  const motion=V(r,up,-f);if(motion.lengthSq()>0){
+    const shift=k('ShiftLeft','ShiftRight');motion.normalize().applyQuaternion(camera.quaternion).multiplyScalar(dt*(shift?22:6));
+    const next=camera.position.clone().add(motion);
+    if(next.length()<650&&!blocked(camera.position,next))camera.position.copy(next);
+  }
+  camera.updateMatrixWorld(true);
+ };
+ engine.surfaceJump=()=>{};engine.surfaceAirborne=()=>false;
+ engine.orbitAdminFinish=finish;
+ function updateHUD(){
+  const f=frameData;if(!f)return;
+  const names=ORBITS.map((o,i)=>{const ex=siteEx(i);return `${i===site?'▶':' '}${i+1}  ${o.name}  ${inspected.has(ex.index)?'✓':ex.error?'!':ex.loaded?'○':'…'}`;});
+  const focus=site===0&&ready?exhibits[1]:siteEx(site),o=ORBITS[site];
+  const count=objectives.filter(i=>inspected.has(i)).length;
+  let task=transit?'Zeitgeraffter Transfer':ready?(site===0?'Shuttle anvisieren, heranfliegen und anklicken':'N oder 1 · Zum Shuttle zurückkehren'):inspected.has(focus.index)?'N · Nächstes Missionsziel':focus.error?'Modell fehlt · siehe Fehlermeldung':!focus.loaded?'Modell wird geladen …':focus.spec.name+' · Heranfliegen und anklicken';
+  hud.top.textContent=(transit?'MISSIONSWECHSEL':o.name.toUpperCase()+' · '+(o.deepSpace?'FERNER WELTRAUM':o.historic?'HISTORISCHE ANSICHT 1957':o.solar?'SONNE–ERDE L2':'ERDORBIT'))+'\n'+task;
+  hud.left.textContent=o.deepSpace?'Illustrative Entfernung: 150 AE\nKein Erdorbit\nBelichtung angepasst':o.solar?'Erde: ca. 1,5 Mio. km\nSonnenumlauf · L2\nKein Erdorbit':`Höhe  ${Math.round((f.distance-6371000)/1000)} km\nUmlauf  ${(f.period/60).toFixed(1)} min\nBahntempo  ${(f.speed/1000).toFixed(2)} km/s\nInklination  ${o.inclination.toFixed(1)}°`;
+  hud.left.textContent+='\nZeitmodell  '+rate+'×'+(o.illustrative?'\nReferenzansicht':'');
+  hud.right.textContent='MISSIONSZIELE '+count+'/6\n'+names.join('\n')+'\n'+(ready?'✓ Alle untersucht · zurück zum Shuttle':'N · nächstes Ziel   1–6 · Zielwahl');
+  const error=focus.error;
+  hud.bottom.textContent=error?(focus.spec.name+' · '+error):noticeTime>0?(notice+(!engine.locked?'\nKlicke ins Bild, um weiterzufliegen.':'')):transit?'Zeitgeraffter Wechsel zwischen getrennten Missionsorten':!engine.locked?'Klicke ins Bild, um die Maussteuerung zu aktivieren.':ready?'W/S · fliegen  |  Q/E · rollen  |  N · Rückkehr  |  Klick auf Shuttle zum Abschluss':'W/S vor/zurück  ·  A/D seitlich  ·  R/F hoch/tief  ·  Q/E rollen  ·  Shift schneller  ·  N nächstes Ziel  ·  1–6 Zielwahl  ·  T Zeit';
+  hud.target.textContent=target&&!inside&&!transit?target.ex.spec.name+'  '+Math.round(target.distance)+' m'+(target.distance<=13?'  ·  Klick: '+(ready&&target.ex.index===1?'zurückkehren':ORBIT_VIDEOS[target.ex.spec.name]?'Video ansehen':inspected.has(target.ex.index)?'bereits untersucht':'untersuchen'):'  ·  W: näher heran'):'';
+  const p=focus.pivot.getWorldPosition(V());const rel=p.clone().sub(camera.position);
+  const view=V();camera.getWorldDirection(view);
+  p.project(camera);const behind=rel.dot(view)<0,local=rel.clone().applyQuaternion(camera.quaternion.clone().invert());const visible=!behind&&Math.abs(p.x)<.94&&Math.abs(p.y)<.84;
+  hud.marker.hidden=inside||!!transit||target?.ex===focus||!focus.loaded;
+  if(!hud.marker.hidden){
+   let x=p.x,y=p.y;if(!visible){const dx=local.x,dy=local.y,edge=Math.max(Math.abs(dx)/.88,Math.abs(dy)/.72);x=edge>1e-6?dx/edge:0;y=edge>1e-6?dy/edge:-.72;}
+   hud.marker.style.left=(50+50*x)+'%';hud.marker.style.top=(50-50*y)+'%';
+   hud.marker.textContent=focus.spec.name+' · '+Math.round(rel.length())+' m'+(rel.dot(view)<0?' · hinter dir':'');
+  }
+ }
+ engine.surfaceFrame=dt=>{
+  sputnikRadio.update(site===4&&!transit&&!orbitVideo.active&&['playing','escaping'].includes(engine.state));
+  if(orbitVideo.active||!['playing','escaping'].includes(engine.state))return;
+  seconds+=dt*rate;noticeTime=Math.max(0,noticeTime-dt);
+  if(transit){transit.t+=dt;
+    hud.veil.style.opacity=String(Math.sin(Math.PI*Math.min(1,transit.t/2.8)));
+    if(transit.t>=1.4&&!transit.switched){location(transit.to);transit.switched=true;}
+    if(transit.t>=2.8){hud.veil.style.opacity='0';transit=null;noticeTime=0;}
+  }
+  frameData=sky.update(ORBITS[site],seconds,camera);sun.target.position.copy(siteEx(site).pivot.position);sun.position.fromArray(frameData.sun).multiplyScalar(400).add(sun.target.position);
+  lighting.update(ORBITS[site],camera,siteEx(site).pivot.position);
+  shadowClock+=dt;if(shadowClock>=.5){sun.shadow.needsUpdate=true;shadowClock=0;}
+  earthshine.intensity=ORBITS[site].deepSpace?0:ORBITS[site].solar?.015:.95*Math.max(0,-frameData.sun[1]*.65+.5);
+  // Earth eclipses the Sun in the night section of the orbit.
+  const earthAngle=angularEarthDiameter(frameData.distance)/2;
+  sun.intensity= ORBITS[site].deepSpace?3.5:Math.acos(THREE.MathUtils.clamp(-frameData.sun[1],-1,1))<earthAngle?0:4.5;
+  ready=completed();
+  lastHud+=dt;if(lastHud>.13){target=inside||transit?null:aimed();updateHUD();lastHud=0;}
+ };
+ frameData=sky.update(ORBITS[0],0,camera);lighting.update(ORBITS[0],camera,siteEx(0).pivot.position);updateHUD();
+ engine.setCleanup(()=>{orbitVideo.dispose();sputnikRadio.dispose();loading.stop();sky.dispose();hud.dispose();engine.orbitAdminFinish=null;engine.spaceFlight=null;scene.environment=old.environment;scene.environmentIntensity=old.environmentIntensity;lighting.dispose();scene.background=old.bg;scene.fog=old.fog;camera.far=old.far;camera.near=old.near;camera.updateProjectionMatrix();engine.ambientLight.intensity=old.a;engine.mainLight.intensity=old.m;engine.fillLight.intensity=old.f;engine.portalParts.forEach(({object})=>object.visible=true);});
+ return {get site(){return site;},get inside(){return inside;},get inspected(){return [...inspected];}};
+}
