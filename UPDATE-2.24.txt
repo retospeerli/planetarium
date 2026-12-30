@@ -1,0 +1,33 @@
+PLANETARIUM · V2.24 – Raumfahrt-Druckschotts und bündige Einstiegsluken
+
+Installation:
+Dateien aus diesem ZIP direkt ins Stammverzeichnis des vorhandenen GitHub-Repositorys
+planetarium entpacken, gleichnamige Dateien ersetzen. Neue Module mit hochladen.
+Bestehende assets/ und vendor/ NICHT löschen oder ersetzen. Der Patch basiert auf dem
+veröffentlichten V2.23-Stand. Nach der Pages-Bereitstellung Browser neu laden.
+
+Änderungen:
+- Zentrale Liste der acht vorgegebenen Hauptkapitel.
+- Einheitliches prozedurales Raumfahrt-Druckschott mit gebürstetem PBR-Metall,
+  echten ausgeschnittenen Bullaugen, transparentem Glas, Bolzen, Dichtungen,
+  Hydraulikbeschlägen, Verriegelungsrad, Status-LEDs und zwei Kapitelanzeigen.
+- Standard-Laborausgang: gleiche Tür-Pivotposition, gleicher Rahmendurchgang,
+  gleiche Kollisionsgrenzen, gleiche Öffnungsdauer. Alte doppelte LABOR-Schilder entfernt.
+- Level 4: die drei vorhandenen Ausgangs-Quizschleusen erhalten die gleiche
+  Konstruktion in zweiflügeliger Form. Die missionsrelevanten Innen-/Aussenschleusen
+  und Probenkammern bleiben unverändert.
+- Level 6: vorhandenes Ausgangsschott am Startsteg aktualisiert; der Quizzugang,
+  der Aufzug und die Türbewegung bleiben unverändert.
+- Raketen-Zwischenlevel: keine neue Escape-Room-Tür. Eine flache prozedurale,
+  UV-projizierte Einstiegsluken-Textur liegt direkt auf der vorhandenen Rumpfgeometrie
+  und fliegt mit der Rakete. Original-GLBs und Startablauf bleiben unverändert.
+  Die nicht regulär ausgewählte SLS-Sequenz behält ihren bisherigen Klick- und
+  Durchgangstrigger als unsichtbares Interaktionsvolumen.
+- Kapitel 7 und 8 behalten ihre bestehenden Raumflug-Übergänge ohne zusätzliche Tür.
+- Alle alten Missionen, Trigger, Niveaus, Codes, Kamera- und Laufmechanik bleiben erhalten.
+
+Geprüft: JS-/HTML-Modul-Syntax, relative Importpfade gegen veröffentlichten Repo-Baum,
+Tür-Pivot/Portal-Verschiebung, realer Bullaugen-Ausschnitt per Raycast, Kapitelanzeige,
+Begehbarkeit des Mondgangs und Startrampen-Kollisionen, Lukenprojektion auf der
+Geometrie der fünf originalen Raketen-GLBs (Saturn V, SLS, Falcon 9, Space Shuttle,
+Starship). Keine vollständige visuelle Browser-Spielrunde in dieser Umgebung.
