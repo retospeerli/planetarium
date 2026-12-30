@@ -1,0 +1,36 @@
+PLANETARIUM · LEVEL 4 · UPDATE 2.25 (Basis 2.24)
+==================================================
+Alle Dateien dieses ZIP in das Hauptverzeichnis des bestehenden GitHub-Repositories
+planetarium hochladen. Vorhandene index.html und level4.js überschreiben,
+die neuen *225.js-Dateien hinzufügen. Assets, Vendor-Verzeichnis und sämtliche
+anderen Level-Dateien beibehalten. Kein Build-Schritt. Anschliessend GitHub Pages
+neu laden (Ctrl+F5). Die neuen Module sind durch level4.js miteinander verbunden;
+bitte nicht nur einzelne Dateien des Updates hochladen.
+
+TEIL 1
+moon-hardware225.js: prozedurale PBR-Texturen, Schattentracking, ECLSS-Konsole,
+verankerte Arbeitsbänke, Druckschott-Geometrie, Monitorrahmen.
+lunar-expedition-world225.js: ALSRC-Kiste mit offenem Deckel nach Probenablage;
+Solarvideo freiwillig. Originaler Reparaturablauf und Proben-GLB bleiben erhalten.
+
+TEIL 2
+habitat-base225.js: Drucktüren, feste offene Innenschotts, Auswertungs-PC im
+Gesteinslabor, keine Rollstühle, ECLSS-Konsole.
+moon-interior225.js: ISS-inspirierte Racks, Griffe, Netzfächer, Lüftung und Leitungen.
+moon-lab225.js / soft-glove225.js: fixe Arbeitsansicht, virtueller Mauszeiger per
+Pointer Lock, Raycast auf Arbeitsebene, 2-Knochen-IK, gegliederte Finger,
+Faltenbalg, überarbeitete Kammerhardware. Physisch unerreichbare Punkte werden
+durch die Armreichweite begrenzt.
+drop-experiment225.js: Fallversuch mit beiden Maustasten, innen/aussen beliebig;
+Video optional. Druckschleuse und sichere Ablage vor An-/Ausziehen bleiben unverändert.
+moon-swc225.js / moon-map225.js: Sonnenwindexperiment als Pflichtaufgabe
+mit Kartenmarkierung und zusätzlichen Suchpositionen für sicheren Stand.
+habitat-level225.js / level4.js / index.html: Integration, Mondbericht gelesen
+bestätigen, korrekte offene Aufgaben, Saturn V und Apollo-Mondglobus im Kinoraum,
+Flagge und Probe D freiwillig. Die übrigen Level-Imports sind unverändert.
+
+Prüfung: JavaScript-Syntax, vollständiger Modulimport, beide Fall-Reihenfolgen
+mit beiden Maustasten (simulierte Modelle in Testumgebung), Druckschott-Durchgänge,
+Innenlichtmodi, Schattentracking und IK-Bonelängen getestet. Kein Live-WebGL-
+Render-/FPS-Test auf GitHub Pages. Das Update verändert keine Bodengeometrie,
+Bodentexturen, Fussabdrücke, Steine, LEM-Materialien oder Raketen-Assets.

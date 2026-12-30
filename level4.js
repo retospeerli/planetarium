@@ -1,19 +1,20 @@
+import {trackLunarShadows} from './moon-hardware225.js';
 import {installWallVideo222} from './wall-video222.js';
 import {APOLLO_EXHIBITS} from './exhibits.js?v=1.09';
-import {buildHabitatLevel} from './habitat-level224.js';
+import {buildHabitatLevel} from './habitat-level225.js';
 import {THREE} from './engine.js?v=5.25';
 import {createMoonVacuumLighting} from './moon-light213.js';
 import {createApolloLemMaterials} from './lem-material219.js';
 import {installSharpMoonSun} from './moon-sun219.js';
 import {upgradeMoonRocks} from './moon-rocks220.js';
 import {upgradeMoonSolar} from './moon-solar222.js';
-import {createSolarWindExperiment} from './moon-swc222.js';
+import {createSolarWindExperiment} from './moon-swc225.js';
 import {upgradeMoonStation} from './moon-station214.js';
 import {createLunarExteriorReflection} from './lunar-exterior170.js';
 import {installLunarFootprints} from './lunar-footprints.js?v=1.53';
 import {BASE} from './habitat-base.js?v=1.99';
 import {createMoonNarration,createArrivalNarration,touchesMoonSoil} from './moon-audio.js?v=1.53';
-export const INSTRUCTIONS='Du bist auf dem Mond! Oben steht jeweils deine nächste Aufgabe. Darunter siehst du, welche Pflichtaufgaben noch fehlen. Folge der Anleitung und erledige eine Aufgabe nach der anderen. Mit M vergrösserst du die Karte, mit der Leertaste springst du. Die Schweizer Flagge, Probe D und das Berner Sonnenwindsegel sind freiwillige Bonusaufgaben.';
+export const INSTRUCTIONS='Du bist auf dem Mond! Oben steht jeweils deine nächste Aufgabe. Darunter siehst du, welche Pflichtaufgaben noch fehlen. Folge der Anleitung und erledige eine Aufgabe nach der anderen. Mit M vergrösserst du die Karte, mit der Leertaste springst du. Die Schweizer Flagge und Probe D sind freiwillige Bonusaufgaben. Das Berner Sonnenwindexperiment und der Mondbericht sind Pflichtaufgaben. Videos sind freiwillig.';
 export const PLACEHOLDER=false;
 export const MOON_HALF=56;
 // Apollo 11 press kit: 22 ft 11 in (6.985 m) tall with landing gear.
@@ -28,6 +29,7 @@ export function buildLevel(engine){
   excluded:(x,z)=>z>3.5&&z<14&&Math.abs(x)<4});
  // Only exterior lighting and the original Apollo GLB materials are upgraded.
  const vacuum=createMoonVacuumLighting(engine,level,BASE);
+ const shadowTracking=trackLunarShadows(engine,level,BASE);
  const lemMaterials=createApolloLemMaterials(engine.renderer,vacuum.map);
  const visibleSun=installSharpMoonSun(level.world,engine.camera,engine.renderer);
  const reflection=createLunarExteriorReflection(level.world);
@@ -38,7 +40,7 @@ export function buildLevel(engine){
  const rocks214=upgradeMoonRocks(level.world,engine.renderer);
  const solarVisual=upgradeMoonSolar(level,engine.renderer,vacuum.map);
  const station214=upgradeMoonStation(level,engine.renderer,reflection.map);
- const swc=createSolarWindExperiment(engine,level,vacuum.map);level.swc=swc;
+ const swc=createSolarWindExperiment(engine,level,vacuum.map);level.swc=swc;level.setSolarWind(swc);
  const apolloVideo=installWallVideo222(engine,{videoSrc:"./assets/apollo.mp4",videoTitle:"APOLLO · MONDLANDUNG",wallX:6.30,wallZ:33.76,screenWidth:3.40,centerY:1.67,baseY:.23});
  // The queue begins asynchronously: attach to each outdoor original GLB
  // as it is fitted, including the LEM, rocket, solar arrays and astronaut.
@@ -69,13 +71,13 @@ export function buildLevel(engine){
  const habitatFrame=engine.surfaceFrame,habitatCleanup=engine.levelCleanup;
  engine.surfaceFrame=dt=>{
   habitatFrame?.(dt);station214.update();reflection.update();vacuum.update(engine.camera.position,dt);
-  level.world.updateLunarRendering(dt);rocks214.update();solarVisual.update();visibleSun.update();
+  level.world.updateLunarRendering(dt);shadowTracking.update(engine.camera.position);rocks214.update();solarVisual.update();visibleSun.update();
   const active=engine.state==='playing'||engine.state==='escaping';
   swc.update(dt,active);
   const p=engine.camera.position;
   arrival.update(active,active);
   narration.update(active,active&&touchesMoonSoil(p,level.physics.feet,level.world.height(p.x,p.z),BASE.airlock));
  };
- engine.setCleanup(()=>{apolloVideo.dispose();swc.dispose();station214.dispose();solarVisual.dispose();rocks214.dispose();lemMaterials.dispose();visibleSun.dispose();reflection.dispose();vacuum.dispose();footprints.dispose();arrival.dispose();narration.dispose();habitatCleanup?.();});
+ engine.setCleanup(()=>{shadowTracking.dispose();apolloVideo.dispose();swc.dispose();station214.dispose();solarVisual.dispose();rocks214.dispose();lemMaterials.dispose();visibleSun.dispose();reflection.dispose();vacuum.dispose();footprints.dispose();arrival.dispose();narration.dispose();habitatCleanup?.();});
  return level;
 }
