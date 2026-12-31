@@ -1,7 +1,7 @@
 import {installRenderBudget,auditInterior,restoreLunarExteriorShadows,createMoonZones,createThrottledMoonShadows} from './render-budget240.js';
 import {installWallVideo222} from './wall-video222.js';
 import {APOLLO_EXHIBITS} from './exhibits.js?v=1.09';
-import {buildHabitatLevel} from './habitat-level232.js?v=2.37';
+import {buildHabitatLevel} from './habitat-level244.js';
 import {THREE} from './engine.js?v=5.25';
 import {createMoonVacuumLighting} from './moon-light213.js';
 import {createApolloLemMaterials} from './lem-material219.js';
@@ -12,7 +12,7 @@ import {createSolarWindExperiment} from './moon-swc225.js';
 import {upgradeMoonStation} from './moon-station214.js';
 import {createLunarExteriorReflection} from './lunar-exterior170.js';
 import {installLunarFootprints} from './lunar-footprints.js?v=1.53';
-import {BASE} from './habitat-base232.js?v=2.37';
+import {BASE} from './habitat-base244.js';
 import {createMoonNarration,createArrivalNarration,touchesMoonSoil,MOON_AUDIO} from './moon-audio.js?v=1.53';
 import {captureTextureLoads,muteMoonStartup,watchModel,startMoonAudio,awaitMoonAssets} from './moon-startup236.js';
 export const INSTRUCTIONS='Du bist auf dem Mond! Oben steht jeweils deine nächste Aufgabe. Darunter siehst du, welche Pflichtaufgaben noch fehlen. Folge der Anleitung und erledige eine Aufgabe nach der anderen. Mit M vergrösserst du die Karte, mit der Leertaste springst du. Die Schweizer Flagge und Probe D sind freiwillige Bonusaufgaben. Das Berner Sonnenwindexperiment und der Mondbericht sind Pflichtaufgaben. Videos sind freiwillig.';
