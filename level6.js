@@ -1,4 +1,4 @@
-import {createMarsHeightProfile,createTerrainWalkability} from './mars-terrain245.js';
+import {createMarsHeightProfile,createTerrainWalkability} from './mars-terrain246.js';
 import {instancePlantModel} from './mars-plants238.js';
 import {marsSoilType} from './mars-geology.js?v=1.67';
 import {createMarsLightBudget,createMarsColliderIndex,createMarsHoverBudget} from './mars-performance.js?v=1.67';
@@ -10,7 +10,7 @@ import {createMarsHardwareFinish} from './mars-hardware204.js';
 import {THREE,EYE} from './engine.js?v=5.25';
 import {createMastAnimation,MAST_END} from './perseverance-mast.js?v=1.43';
 import {MARS_EXHIBITS} from './exhibits.js?v=1.09';
-import {surfaceRoom,wheelTracks,createSiteFalloff} from './mars-surface245.js';
+import {surfaceRoom,wheelTracks,createSiteFalloff} from './mars-surface246.js';
 import {installMarsFootprints} from './mars-footprints.js?v=1.67';
 import {installMarsPhysics} from './mars-physics238.js';
 import {createCobotSamples} from './cobot-audio199.js';
@@ -64,7 +64,7 @@ export function buildLevel(engine,{onProgress=()=>{}}={}){
  // bulldozing the rest of the Martian terrain.
  for(const m of ROVER_LAYOUT){if(!m.track)continue;const a=m.yaw??0;for(let i=1;i<m.track.length+3;i+=2.2)sites.push({x:m.x-Math.sin(a)*i,z:m.z-Math.cos(a)*i,r:2.7});}
  const siteMask=createSiteFalloff(sites,2);
- const world=surfaceRoom(engine,{kind:'mars',half:MARS_HALF,zones:sites,habitat:true,excluded:(x,z)=>marsEntranceClear(x,z)||indoors(x,z)||inRamp(x,z)||z>13&&z<38&&Math.abs(x)<18,terrainOptions:{height:createMarsHeightProfile(siteMask,sites,createSiteFalloff(sites,5)),maps:MARS_MAPS,tile:7.8,segments:384,broadMars:true,fogColor:0xc1ab8f,fogDensity:.012,palette:MARS_PALETTE,hemiIntensity:1.15}});
+ const world=surfaceRoom(engine,{kind:'mars',half:MARS_HALF,zones:sites,habitat:true,excluded:(x,z)=>marsEntranceClear(x,z)||indoors(x,z)||inRamp(x,z)||z>13&&z<38&&Math.abs(x)<18,terrainOptions:{height:createMarsHeightProfile(siteMask,sites,createSiteFalloff(sites,5)),maps:MARS_MAPS,tile:7.8,segments:320,broadMars:true,fogColor:0xc1ab8f,fogDensity:.012,palette:MARS_PALETTE,hemiIntensity:1.15}});
  // The new Mars surface is an indexed heightfield and uses standard materials.
  engine.portalParts.forEach(({object})=>object.visible=false);engine.interactionReach=2.40;engine.exitInstruction='Gehe im Raumanzug zur Startrampe, fahre mit dem Aufzug zur Einstiegsebene.';engine.setTask(null,'');
  const kit=createMarsKit(engine,world),hardwareFinish=createMarsHardwareFinish();
@@ -124,7 +124,7 @@ export function buildLevel(engine,{onProgress=()=>{}}={}){
   const p=engine.camera.position,dir=engine.camera.getWorldDirection(V());dir.y=0;if(dir.lengthSq()<.001)dir.set(-Math.sin(engine.yaw),0,-Math.cos(engine.yaw));dir.normalize();
   const target=p.clone().addScaledVector(dir,1.02);const h=base.floorAt(target.x,target.z);target.y=launch.floorAt(target.x,target.z,greenhouses.floorAt(target.x,target.z,radio.floorAt(target.x,target.z,h)));
   const box=new THREE.Box3().setFromCenterAndSize(target.clone().add(V(0,.25,0)),V(.58,.48,.65));
-  if(Math.hypot(target.x,target.z)>MARS_HALF-.55||base.blocked(target.x,target.z,target.y)||radio.blocked(target.x,target.z,target.y)||launch.blocked(target.x,target.z,target.y)||greenhouses.blocked(target.x,target.z,target.y)||engine.furniture.some(b=>b.intersectsBox(box))){notice('Sojourner','Hier ist kein freier Boden. Drehe dich zum Absetzen zu einer freien Fläche.');return true;}
+  if(Math.hypot(target.x,target.z)>MARS_HALF-.55||world.cliffs?.contains(target.x,target.z,.55)||base.blocked(target.x,target.z,target.y)||radio.blocked(target.x,target.z,target.y)||launch.blocked(target.x,target.z,target.y)||greenhouses.blocked(target.x,target.z,target.y)||engine.furniture.some(b=>b.intersectsBox(box))){notice('Sojourner','Hier ist kein freier Boden. Drehe dich zum Absetzen zu einer freien Fläche.');return true;}
   if(!mission.release(target))return true;groundDrop={from:sojournerEx.pivot.position.clone(),to:target,t:0};notice('Sojourner',mission.sojourner==='returned'?'Reparierter Rover am vorgesehenen Einsatzort abgelegt.':'Rover abgesetzt. Klicke ihn zum erneuten Aufnehmen an.');return true;
  }
  engine.levelInput=e=>{if(e.button===2&&mission.sojourner==='carried')return releaseRover();return false;};
@@ -220,6 +220,7 @@ export function buildLevel(engine,{onProgress=()=>{}}={}){
  const restoreHover=createMarsHoverBudget(engine);
  const walkTerrain=createTerrainWalkability(world.height);
  const terrainWalkable=(x,z,fromX,fromZ,feet,radius)=>{
+  if(world.cliffs?.contains(x,z,radius))return false;
   if(indoors(x,z)||inRamp(x,z)||greenhouses.zone(x,z))return true;
   const h=world.height(x,z),floor=exposedFloor(x,z);
   if(floor>h+.035&&feet>=floor-.36)return true;
@@ -333,7 +334,7 @@ export function buildLevel(engine,{onProgress=()=>{}}={}){
    const culling=[];
    const warm=o=>{if(o.isMesh&&o.visible&&o.frustumCulled){culling.push(o);o.frustumCulled=false;}};
    for(const ex of initialModels)if(ex.pivot.visible)ex.modelHolder?.traverseVisible(warm);
-   for(const o of world.root.children)if(o.isInstancedMesh&&o.name.startsWith('Pflanzen · '))warm(o);
+   for(const o of world.root.children)if(o.isInstancedMesh&&(o.name.startsWith('Pflanzen · ')||o.name.startsWith('Sedimentfels · ')))warm(o);
    onProgress(96,'GPU-Puffer werden vorbereitet …',total,total);
    try{renderer.render(engine.scene,camera);}finally{for(const o of culling)o.frustumCulled=true;}
   }finally{deferredRovers.forEach((ex,i)=>ex.pivot.visible=visibility[i]);}
