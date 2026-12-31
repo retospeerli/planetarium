@@ -1,4 +1,5 @@
-import {createMarsHeightProfile,createTerrainWalkability} from './mars-terrain246.js';
+import {createMarsCliffLayout,createSedimentApron,SEDIMENT_FILE,EXHIBIT_SCALE} from './mars-cliffs247.js';
+import {createMarsHeightProfile,createTerrainWalkability} from './mars-terrain247.js';
 import {instancePlantModel} from './mars-plants238.js';
 import {marsSoilType} from './mars-geology.js?v=1.67';
 import {createMarsLightBudget,createMarsColliderIndex,createMarsHoverBudget} from './mars-performance.js?v=1.67';
@@ -10,7 +11,7 @@ import {createMarsHardwareFinish} from './mars-hardware204.js';
 import {THREE,EYE} from './engine.js?v=5.25';
 import {createMastAnimation,MAST_END} from './perseverance-mast.js?v=1.43';
 import {MARS_EXHIBITS} from './exhibits.js?v=1.09';
-import {surfaceRoom,wheelTracks,createSiteFalloff} from './mars-surface246.js';
+import {surfaceRoom,wheelTracks,createSiteFalloff} from './mars-surface247.js';
 import {installMarsFootprints} from './mars-footprints.js?v=1.67';
 import {installMarsPhysics} from './mars-physics238.js';
 import {createCobotSamples} from './cobot-audio199.js';
@@ -43,18 +44,22 @@ function createHud(){
  const el=document.createElement('aside');el.setAttribute('role','status');el.style.cssText='position:fixed;z-index:12;right:18px;bottom:22px;width:min(350px,calc(100vw - 36px));pointer-events:none;background:rgba(17,27,30,.94);color:#e6efec;border:1px solid #708887;border-radius:7px;padding:12px 15px;font:14px/1.45 system-ui;display:none';const title=document.createElement('strong'),body=document.createElement('div');title.style.color='#c2e9e6';el.append(title,body);document.body.append(el);let t=0;
  return {show(a,b){title.textContent=a;body.textContent=b;el.style.display='block';t=9;},update(dt){t-=dt;if(t<0)el.style.display='none';},dispose(){el.remove();}};
 }
-// Real GLB scan: preserve the central rock, bury the outer skirt and lower
-// perimeter vertices smoothly into the adjacent terrain, avoiding a floating
-// photogrammetry square. Only the duplicate scene-instance geometry is edited.
-function seatScan(ex,world){
- const holder=ex.modelHolder;holder.updateWorldMatrix(true,true);
- const bound=new THREE.Box3().setFromObject(holder),s=bound.getSize(V()),center=bound.getCenter(V());
- ex.pivot.position.y-=s.y*.15;holder.updateWorldMatrix(true,true);
- const oldGeometry=new Set();holder.traverse(o=>{
-  if(!o.isMesh)return;oldGeometry.add(o.geometry);const g=o.geometry.clone(),a=g.attributes.position,mat=o.matrixWorld,inv=mat.clone().invert(),p=V();
-  for(let i=0;i<a.count;i++){p.fromBufferAttribute(a,i).applyMatrix4(mat);const t=Math.max(Math.abs(p.x-center.x)/(s.x*.5),Math.abs(p.z-center.z)/(s.z*.5));const f=THREE.MathUtils.smoothstep(t,.73,.99);if(f>0){p.y=THREE.MathUtils.lerp(p.y,world.height(p.x,p.z)-.013,f);p.applyMatrix4(inv);a.setXYZ(i,p.x,p.y,p.z);}}
-  a.needsUpdate=true;g.computeVertexNormals();g.computeBoundingBox();g.computeBoundingSphere();o.geometry=g;
- });oldGeometry.forEach(g=>g.dispose());
+// Preserve portable samples as collectible objects (and their original
+// texture/geometry). Harmonise their warm tint, then bury 0.35 m whenever
+// their height allows; otherwise keep at least half exposed for pickup.
+function seatPortableRock(ex){
+ const h=new THREE.Box3().setFromObject(ex.modelHolder).getSize(V()).y;
+ ex.pivot.position.y-=Math.min(.35,h*.48);
+ const seen=new Set();
+ ex.modelHolder.traverse(o=>{
+  if(!o.isMesh)return;
+  for(const m of Array.isArray(o.material)?o.material:[o.material]){
+   if(!m||seen.has(m))continue;seen.add(m);
+   m.color?.multiply(new THREE.Color(0xc5d4df));
+   if('roughness' in m)m.roughness=.94;
+   if('metalness' in m)m.metalness=.02;
+  }
+ });
 }
 export function buildLevel(engine,{onProgress=()=>{}}={}){
  let disposed=false;
@@ -63,8 +68,8 @@ export function buildLevel(engine,{onProgress=()=>{}}={}){
  // Preserve true wheel contact and a level strip for the tracks without
  // bulldozing the rest of the Martian terrain.
  for(const m of ROVER_LAYOUT){if(!m.track)continue;const a=m.yaw??0;for(let i=1;i<m.track.length+3;i+=2.2)sites.push({x:m.x-Math.sin(a)*i,z:m.z-Math.cos(a)*i,r:2.7});}
- const siteMask=createSiteFalloff(sites,2);
- const world=surfaceRoom(engine,{kind:'mars',half:MARS_HALF,zones:sites,habitat:true,excluded:(x,z)=>marsEntranceClear(x,z)||indoors(x,z)||inRamp(x,z)||z>13&&z<38&&Math.abs(x)<18,terrainOptions:{height:createMarsHeightProfile(siteMask,sites,createSiteFalloff(sites,5)),maps:MARS_MAPS,tile:7.8,segments:320,broadMars:true,fogColor:0xc1ab8f,fogDensity:.012,palette:MARS_PALETTE,hemiIntensity:1.15}});
+ const siteMask=createSiteFalloff(sites,2),cliffLayout=createMarsCliffLayout(MARS_HALF,sites);
+ const world=surfaceRoom(engine,{kind:'mars',half:MARS_HALF,zones:sites,habitat:true,excluded:(x,z)=>marsEntranceClear(x,z)||indoors(x,z)||inRamp(x,z)||z>13&&z<38&&Math.abs(x)<18,terrainOptions:{height:createMarsHeightProfile(siteMask,sites,createSiteFalloff(sites,5),createSedimentApron(cliffLayout)),cliffLayout,maps:MARS_MAPS,tile:7.8,segments:320,broadMars:true,fogColor:0xc1ab8f,fogDensity:.012,palette:MARS_PALETTE,hemiIntensity:1.15}});
  // The new Mars surface is an indexed heightfield and uses standard materials.
  engine.portalParts.forEach(({object})=>object.visible=false);engine.interactionReach=2.40;engine.exitInstruction='Gehe im Raumanzug zur Startrampe, fahre mit dem Aufzug zur Einstiegsebene.';engine.setTask(null,'');
  const kit=createMarsKit(engine,world),hardwareFinish=createMarsHardwareFinish();
@@ -75,7 +80,10 @@ export function buildLevel(engine,{onProgress=()=>{}}={}){
   ex.onModelLoaded=gltf=>{
    if(meta.hardwareWeathering)hardwareFinish.group(ex.modelHolder);
    else if(!meta.noWeathering&&!indoors(meta.x,meta.z)&&!meta.name.startsWith('Biokultur')&&!ROCKS.some(r=>r.name===meta.name))kit.exterior.group(ex.modelHolder,'selective');
-   if(meta.terrainScan)seatScan(ex,world);else if(meta.embedGround)ex.pivot.position.y-=meta.embedGround;
+   if(meta.terrainScan){
+    world.cliffs.attach(ex);ex.pivot.position.y=world.height(meta.x,meta.z)-.35;
+   }else if(meta.portableRock)seatPortableRock(ex);
+   else if(meta.embedGround)ex.pivot.position.y-=meta.embedGround;
    onLoaded?.(ex,gltf);if(meta.hardwareWeathering)hardwareFinish.group(ex.modelHolder);pivot.updateWorldMatrix(true,true);
    const bounds=new THREE.Box3().setFromObject(ex.modelHolder);
    if(interactive){const s=bounds.getSize(V()),center=bounds.getCenter(V()),proxy=new THREE.Mesh(new THREE.BoxGeometry(Math.max(.08,s.x),Math.max(.08,s.y),Math.max(.08,s.z)),new THREE.MeshBasicMaterial({visible:false}));proxy.position.copy(pivot.worldToLocal(center));proxy.rotation.y=-(meta.yaw??0);proxy.name='Modell-Treffvolumen';pivot.add(proxy);ex.proxy=proxy;}
@@ -179,7 +187,7 @@ export function buildLevel(engine,{onProgress=()=>{}}={}){
  // Preserve the Mars globe. The nonmission asteroid and moon exhibits
  // are intentionally no longer loaded in this level.
  for(const rock of ROCKS){
-  const ex=makeModel({...rock,lifeSize:true,fit:'horizontal',embedGround:rock.terrainScan?0:.032},{solid:true,onClick(ex){
+  const ex=makeModel({...rock,lifeSize:true,fit:'horizontal',...(rock.terrainScan?{file:SEDIMENT_FILE,detailNode:0,worldScale:EXHIBIT_SCALE}:{portableRock:true})},{solid:true,onClick(ex){
    if(rock.fixed||ex.state==='lab'){notice(rock.name,rock.info);return;}
    if(!base.worn||ex.state==='bag')return;ex.state='bag';ex.pivot.visible=false;samples.add(ex);
    const i=engine.furniture.indexOf(ex.collider);if(i>=0)engine.furniture.splice(i,1);collisionIndex.invalidate();
