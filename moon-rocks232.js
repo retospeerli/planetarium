@@ -83,15 +83,16 @@ export function upgradeMoonRocks(world,renderer){
  const newMeshes=[],states=[],m=new THREE.Matrix4(),color=new THREE.Color(),v=new THREE.Vector3(),origin=new THREE.Vector3();
  let total=0,omitted=0;
  for(const [i,old] of originals.entries()){
-  const selections=[[],[]];
-  for(let j=0;j<old.count;j++){old.getMatrixAt(j,m);const radius=Math.max(Math.hypot(m.elements[0],m.elements[1],m.elements[2]),Math.hypot(m.elements[8],m.elements[9],m.elements[10]));selections[radius>.13?1:0].push(j);}
+  const selections=[[],[],[]];
+  for(let j=0;j<old.count;j++){old.getMatrixAt(j,m);const radius=Math.max(Math.hypot(m.elements[0],m.elements[1],m.elements[2]),Math.hypot(m.elements[8],m.elements[9],m.elements[10]));selections[radius>=.4?2:radius>.13?1:0].push(j);}
   states.push([old,old.visible]);old.visible=false;
-  for(let k=0;k<2;k++){
+  let detailedGeo=null;
+  for(let k=0;k<3;k++){
    if(!selections[k].length)continue;
    // Exactly the existing 214 shape, rotation, scale and material.
-   const geo=stoneGeo(261+i*31,k?9:5),p=geo.attributes.position;
+   const geo=k?(detailedGeo??=stoneGeo(261+i*31,9)):stoneGeo(261+i*31,5),p=geo.attributes.position;
    const mesh=new THREE.InstancedMesh(geo,mat,selections[k].length);
-   mesh.name='Mondgestein · '+(k?'Felsbrocken':'Kleingestein')+' '+i;mesh.raycast=()=>{};mesh.castShadow=false;mesh.receiveShadow=false;
+   mesh.name='Mondgestein · '+(k===2?'Felsbrocken gross':k?'Felsbrocken':'Kleingestein')+' '+i;mesh.userData.lunarBoulderShadow=k===2;mesh.raycast=()=>{};mesh.castShadow=false;mesh.receiveShadow=false;
    const unique=[],seen=new Set();
    for(let n=0;n<p.count;n++){const key=p.getX(n).toFixed(5)+','+p.getY(n).toFixed(5)+','+p.getZ(n).toFixed(5);if(!seen.has(key)){seen.add(key);unique.push(n);}}
    let placed=0;
@@ -134,6 +135,6 @@ export function upgradeMoonRocks(world,renderer){
   }
   for(const mesh of dirty){mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingBox();mesh.computeBoundingSphere();}
  }
- return {count:total,omitted,seatSample,update,dispose(){sampleRocks.clear();for(const [o,visible] of states)o.visible=visible;for(const m of newMeshes){m.removeFromParent();m.geometry.dispose();m.dispose();}rayMat.dispose();mat.dispose();disposeMaps(maps);}};
+ return {count:total,omitted,seatSample,update,dispose(){sampleRocks.clear();for(const [o,visible] of states)o.visible=visible;const geos=new Set();for(const m of newMeshes){m.removeFromParent();geos.add(m.geometry);m.dispose();}for(const g of geos)g.dispose();rayMat.dispose();mat.dispose();disposeMaps(maps);}};
 
 }

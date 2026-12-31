@@ -1,0 +1,47 @@
+PLANETARIUM – LEVEL 4 – UPDATE v2.37
+Basis: v2.36 (Level 4), v2.35 (Level 5)
+Installation: alle Dateien aus dem ZIP in den bestehenden Projekt-Hauptordner
+kopieren, vorhandene gleichnamige Dateien ersetzen. Assets nicht löschen.
+index.html verweist jetzt für Level 4 auf v2.37; alle anderen Level-Imports
+sind wortgleich zum Stand v2.36. Kein anderer Level wird umgebaut.
+
+1. Panoramagang / Missionsabschluss
+- Eine einzige 4096x4096-PCF-Schattenkarte, keine weiteren Lichtquellen.
+- Der Schattenbereich folgt im Gang der Blickrichtung auf die Mondoberfläche;
+  72 m Gesamtbreite, Texel-Snapping, 6-Frame-Scheduler und Refresh bei
+  Zonenwechsel bzw. >0.5 m Spielerbewegung.
+- Ausserhalb des Gangs bleibt der bisherige 36-m-Schattenbereich erhalten.
+- Nach dem vollständigen Laden werden die relevanten Schattenspender
+  wiederhergestellt: Astronaut, LEM, Solarpanels, grosse Teile von Habitat,
+  Startrampe, Experimenten sowie Felsbrocken ab 0.4 m Radius. Kein neuer
+  Schattenpass fuer Kleinteile. Dieselbe Felsgeometrie und dieselben
+  Transformationen werden in Schatten-/Nichtschatten-Instanzen getrennt.
+- Originales Freischalten und Winken des Astronauten unverändert.
+
+2. Druckschott
+- iss-pressure237.js: createPressureHatchDoor(labelText, options)
+  liefert {root, frame, hinge, leaves, panel, window, links, sideFills,
+  update(progress, ready), clearHalf}. Es gibt nur EIN bewegliches Türblatt.
+- Türblatt 0.95 x 1.95 m, Radius 0.18 m; Drucklaibung 0.36 m tief.
+- Gebürstetes Aluminium (.82 metallisch / .32 Rauigkeit), gewölbter
+  Neopren-Dichtring, versenkte Innensechskantbolzen (InstancedMesh),
+  zwei Bullaugen-Dichtringe, Pneumatik mit Zuleitungen, blauen Griffen,
+  Handrad und vier radialen Riegeln je Seite; ein einziges Fenster auf 1.60 m.
+- Mittig positioniertes, freiliegendes Typenschild (512 x 128 Pixel).
+- Die vorhandene Druck- und Quizsteuerung ruft weiterhin update(progress,
+  ready) mit demselben Fortschritt auf. Die Kollisions- und Triggerbreite
+  sowie die Öffnungs-/Schliesszeiten bleiben unverändert; nur die sichtbare
+  Tür und Laibung sind breiter. Die Master-Funktion kann später auch in
+  Level 6 verwendet werden. Level 6 wird in diesem Update nicht verändert.
+
+Tests mit realen Three.js-Geometrien und simuliertem Renderer:
+- Modulsyntax und Level4-Importgraph korrekt.
+- 950 x 1950 mm, reale Öffnungen, 36-cm-Laibung, optisch unbeschnittene
+  Typenschilder (110 Strahlenproben für beide Türseiten).
+- Schattenfrustum enthält die realen Positionen von Astronaut, LEM, Habitat
+  und Solarpanel; Drehung der Schattenkamera folgt der Blickrichtung.
+- Freigabe, Entriegelung, Schwenk und Durchgangskollisionen unverändert.
+- Fünf Bodengeometrien und deren Textur-Hashes unverändert.
+- Luftschleusen-, Lade-/Audio-Freigabe und Quizablauf bleiben v2.36.
+- Kein echter FPS-Messwert auf dem Schulcomputer erhoben; keine Garantie
+  für einen bestimmten Hardware-FPS-Wert.

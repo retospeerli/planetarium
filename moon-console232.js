@@ -1,7 +1,7 @@
 // Level 4 only: slim wall-integrated ECLSS and live energy readout.
 import * as T from 'three';
 import {issMaterials,issBatch,labTable} from './iss-interior232.js';
-import {pressureHatch} from './iss-pressure232.js';
+import {pressureHatch} from './iss-pressure237.js';
 export {labTable as anchoredBench};
 export {ruggedMonitor} from './moon-hardware226.js';
 const P=Math.PI;
@@ -17,7 +17,7 @@ export function compartmentBulkhead(root,x,z,floor,engine){
  if(engine){g.updateWorldMatrix(true,true);for(const b of door.sideFills)engine.furniture.push(b.clone().applyMatrix4(g.matrixWorld));}
  return g;
 }
-export function pressureDoor(group,id){return pressureHatch(group,{width:2.18,height:2.32,frameWidth:.20,label:id===0?'AIRLOCK 01 · AUSSEN':'AIRLOCK 02 · INNEN',direction:id===0?1:-1});}
+export function pressureDoor(group,id){return pressureHatch(group,{width:2.18,height:2.32,frameWidth:.20,label:id===0?'AIRLOCK 01 · AUSSEN':'AIRLOCK 02 · INNEN',labelText:id===0?'PRESSURE HATCH · AIRLOCK 01':'PRESSURE HATCH · AIRLOCK 02',direction:id===0?1:-1});}
 export function createECLSSConsole(engine,command,lights,emissives,notice){
  const m=issMaterials(),b=issBatch(command);b.at(0,0,0);
  // A thin instrument rack against the actual wall, with no solid floor plinth.

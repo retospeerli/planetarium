@@ -1,5 +1,5 @@
 import {issBatch as stationBatch,issWall as rackWall} from './iss-interior232.js';
-import {pressureHatch,CLEAR_CENTER} from './iss-pressure232.js';
+import {pressureHatch,CLEAR_CENTER} from './iss-pressure237.js';
 import {THREE,box,EYE} from './engine.js?v=5.25';
 import {LUNAR_QUIZZES,createDepartureQuiz} from './lunar-quiz.js?v=1.94';
 import {shuffledOptions} from './solar-mission.js?v=1.29';

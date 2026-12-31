@@ -1,11 +1,11 @@
-import {anchoredBench} from './moon-console232.js';
+import {anchoredBench} from './moon-console232.js?v=2.37';
 import {nearestTask} from './task-guidance.js?v=1.29';
 import {tableFrame,roundedSlab} from './lab-furniture.js?v=1.27';
 // Two complete planetary field levels sharing the pressure-base lifecycle.
 // No outdoor placards, platforms or switches: click the actual exhibit.
 import {THREE,EYE,box} from './engine.js?v=5.25';
 import {surfaceRoom,random} from './surface-world236.js';
-import {BASE,buildHabitat,installPlanetPhysics} from './habitat-base232.js?v=2.36';
+import {BASE,buildHabitat,installPlanetPhysics} from './habitat-base232.js?v=2.37';
 import {startModelLoading} from './model-loader.js?v=1.15';
 import {addExhibit} from './moon-museum228.js';
 import {panel} from './astro-room.js?v=1.68';
@@ -20,7 +20,7 @@ import {createSampleMap} from './moon-map225.js';
 
 import {samplePositions,LAUNCH,LAUNCH_ZONES} from './lunar-expedition.js?v=1.26';
 import {buildBonusCase,buildSolarMission,detailMoonHabitat} from './lunar-expedition-world225.js';
-import {buildLunarDeparture,buildLaunchPad} from './lunar-departure232.js';
+import {buildLunarDeparture,buildLaunchPad} from './lunar-departure232.js?v=2.37';
 
 import {buildLunarFarewell,FAREWELL_SITE} from './lunar-farewell.js?v=1.94';
 import {buildLunarFlag,LUNAR_FLAG_SITE} from './lunar-flag170.js';

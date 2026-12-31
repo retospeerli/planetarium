@@ -105,6 +105,52 @@ export function auditInterior(root,{vehicle=false,terrain=null}={}){
  }
  walk(root);
 }
+// Restore physically relevant outdoor shadow casters AFTER all render batches,
+// original GLBs and their material replacements are installed. The cabin audit
+// must not erase the shadow of an astronaut, an array or a lunar vehicle.
+// No visibility, collider, geometry, material or animation state is changed.
+export function restoreLunarExteriorShadows(level,zones){
+ const size=V(),scale=V(),seen=new Set();
+ const solid=o=>o.isMesh&&(o.layers.mask&1)&&o.geometry?.attributes?.position&&
+  (Array.isArray(o.material)?o.material:[o.material]).some(m=>m&&m.visible!==false&&(!m.transparent||m.alphaTest>0&&m.opacity>=.9));
+ function mark(root,{min=.35,actor=false,structure=false}={}){
+  if(!root)return;
+  root.updateWorldMatrix(true,true);
+  root.traverse(o=>{
+   if(!solid(o)||seen.has(o)||o.visible===false)return;
+   if(o.isInstancedMesh){if(o.userData.lunarBoulderShadow){o.castShadow=o.receiveShadow=true;seen.add(o);}return;}
+   if(structure){
+    let outside=false;
+    for(let n=o;n;n=n.parent){if(n.userData.lunarExterior||n.userData.hullShadow){outside=true;break;}if(n===root)break;}
+    if(!outside)return;
+   }
+   const g=o.geometry;if(!g.boundingBox)g.computeBoundingBox();
+   g.boundingBox.getSize(size);o.getWorldScale(scale);size.multiply(scale);
+   const extent=Math.max(size.x,size.y,size.z);
+   const breadth=Math.max(Math.min(size.x,size.y),Math.min(size.x,size.z),Math.min(size.y,size.z));
+   if(!actor&&(extent<min||structure&&breadth<.16))return;
+   o.castShadow=o.receiveShadow=true;
+   if(actor&&o.isSkinnedMesh)o.frustumCulled=false;
+   seen.add(o);
+  });
+ }
+ // An unlocked waving actor still uses the original skinned animation; only
+ // its depth pass is restored. Do not unhide it before the original quiz.
+ mark(level.farewell?.root,{actor:true});
+ for(const u of level.solar?.units??[]){
+  mark(u.root,{min:.32});mark(u.ex?.pivot,{min:.25});mark(u.good?.pivot,{min:.25});
+ }
+ for(const ex of level.objects??[]){
+  if(ex===level.farewell?.entry||level.science?.includes(ex))continue;
+  if(ex.meta?.name==='Apollo-Mondlandefähre'||ex.meta?.name==='Langer Marsch 5')mark(ex.pivot,{min:.25});
+ }
+ mark(level.base?.root,{min:.75,structure:true});
+ mark(level.departure?.root,{min:.75,structure:true});
+ mark(level.launchPad?.root,{min:.5});
+ mark(level.swc?.root,{min:.4});
+ for(const rock of zones.exteriorClutterGroup.children)if(rock.userData.lunarBoulderShadow)mark(rock);
+ return seen.size;
+}
 // Static, direct children only. Retain source raycast geometry and registered
 // ancestor identity on a non-rendered layer, while drawing exact triangles in
 // material batches. Never bake a door leaf, sample, tool or animation track.
@@ -273,7 +319,7 @@ export function installRenderBudget(engine,{sun,zones,shadowTracker,level,outsid
  renderer.setPixelRatio(Math.min(globalThis.window?.devicePixelRatio||1,1.25));renderer.info.autoReset=false;renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;renderer.shadowMap.autoUpdate=false;shadow.autoUpdate=false;
  engine.ray.layers.enable(30);
  const insideLights=new Set(level.base.interiorLights??[]),outsideSet=new Set([sun,...outsideLights]),lightStates=new Map();
- const interactiveObjects=[],candidates=[],hits=[];let invalid=true,hovering=false,now=0,lastScan=-Infinity,frameCount=0,baseTime=null,lastText='',frameNo=0,lastHoverFrame=-3,lastShadowFrame=-6,exteriorBefore=null,startupReleased=false,startupWarmed=false,warmRestore=null,lastShadowX=Infinity,lastShadowY=Infinity,lastShadowZ=Infinity,disposed=false;
+ const interactiveObjects=[],candidates=[],hits=[];let invalid=true,hovering=false,now=0,lastScan=-Infinity,frameCount=0,baseTime=null,lastText='',frameNo=0,lastHoverFrame=-3,lastShadowFrame=-6,exteriorBefore=null,shadowZoneBefore=null,startupReleased=false,startupWarmed=false,warmRestore=null,lastShadowX=Infinity,lastShadowY=Infinity,lastShadowZ=Infinity,disposed=false;
  let calls=0,tris=0;
  const diag=document.createElement('div');diag.setAttribute('aria-hidden','true');diag.style.cssText='position:fixed;z-index:15;left:8px;top:4px;font:10px/1.1 monospace;color:#c9e2d2;background:rgba(9,19,25,.65);padding:2px 4px;border-radius:2px;pointer-events:none';diag.textContent='FPS: … | Calls: … | Tris: …';document.body.append(diag);
  engine.register=function(...a){invalid=true;return old.register.apply(this,a);};
@@ -383,9 +429,9 @@ export function installRenderBudget(engine,{sun,zones,shadowTracker,level,outsid
   if(invalid)rebuild();
   const p=camera.position,zone=zones.zone(p),outdoor=zone!=='inside',changedExterior=outdoor!==exteriorBefore;
   const moved2=(p.x-lastShadowX)**2+(p.y-lastShadowY)**2+(p.z-lastShadowZ)**2;
-  const refresh=outdoor&&(changedExterior||!shadow.map||moved2>.25||frameNo-lastShadowFrame>=6);
-  exteriorBefore=outdoor;
-  if(refresh){lastShadowFrame=frameNo;lastShadowX=p.x;lastShadowY=p.y;lastShadowZ=p.z;shadowTracker.update(p,false);}
+  const refresh=outdoor&&(changedExterior||zone!==shadowZoneBefore||!shadow.map||moved2>.25||frameNo-lastShadowFrame>=6);
+  exteriorBefore=outdoor;shadowZoneBefore=zone;
+  if(refresh){lastShadowFrame=frameNo;lastShadowX=p.x;lastShadowY=p.y;lastShadowZ=p.z;shadowTracker.update(p,false,camera,zone);}
   switchLights(zone);
   renderer.shadowMap.needsUpdate=shadow.needsUpdate=refresh;
   renderer.info.reset();zones.apply(camera,zone);
@@ -393,13 +439,35 @@ export function installRenderBudget(engine,{sun,zones,shadowTracker,level,outsid
  };
  return {prewarmStartup,releaseStartup(){if(!startupWarmed||disposed)return false;startupReleased=true;baseTime=null;frameCount=0;return true;},invalidate(){invalid=true;},invalidateShadow(){/* exterior map updates on the fixed schedule */},dispose(){if(disposed)return;disposed=true;warmRestore?.();zones.restore();diag.remove();renderer.render=old.render;engine.frame=old.frame;engine.register=old.register;engine.aimTarget=old.aim;engine.updateCrosshair=old.hover;renderer.info.autoReset=old.info;renderer.setPixelRatio(old.ratio);renderer.shadowMap.autoUpdate=old.shadowAuto;renderer.shadowMap.enabled=old.shadowEnabled;renderer.shadowMap.type=old.shadowType;shadow.autoUpdate=old.sunAuto;shadow.needsUpdate=true;renderer.shadowMap.needsUpdate=true;for(const [l,state] of lightStates)Object.assign(l,state);engine.ray.layers.mask=old.rayMask;interactiveObjects.length=candidates.length=hits.length=0;}};
 }
-// Outside and airlock: the same 4096px texel-snapped shadow camera. No allocation
-// or 2048/4096 target churn when crossing the airlock.
+// Outside and airlock keep the original 36 m-wide, 4096px shadow frustum.
+// The elevated gallery uses the same texture and a view-directed 72 m frustum.
+// The shadow camera stays aligned to the original solar azimuth and elevation.
 export function createThrottledMoonShadows(engine,level){
- const sun=level.world.sun,shadow=sun.shadow,c=shadow.camera,r=engine.renderer,direction=level.world.sunDirection.clone().normalize(),right=new T.Vector3(0,1,0).cross(direction).normalize(),up=direction.clone().cross(right).normalize(),q=new T.Vector3();
+ const sun=level.world.sun,shadow=sun.shadow,c=shadow.camera,r=engine.renderer,direction=level.world.sunDirection.clone().normalize(),right=new T.Vector3(0,1,0).cross(direction).normalize(),up=direction.clone().cross(right).normalize(),q=new T.Vector3(),focus=new T.Vector3(),viewDir=new T.Vector3();
  const old={left:c.left,right:c.right,top:c.top,bottom:c.bottom,near:c.near,far:c.far,bias:shadow.bias,normalBias:shadow.normalBias,position:sun.position.clone(),target:sun.target.position.clone(),size:shadow.mapSize.clone()};
  Object.assign(c,{left:-18,right:18,top:18,bottom:-18,near:1,far:120});shadow.bias=-.0002;shadow.normalBias=.015;shadow.mapSize.set(4096,4096);c.updateProjectionMatrix();
- const step=36/4096,snap=v=>Math.round(v/step)*step;
- function update(p,inside){if(inside)return;q.copy(right).multiplyScalar(snap(p.dot(right))).addScaledVector(up,snap(p.dot(up))).addScaledVector(direction,snap(p.dot(direction)));sun.target.position.copy(q);sun.position.copy(q).addScaledVector(direction,60);sun.target.updateMatrixWorld(true);sun.updateMatrixWorld(true);}
+ let span=18,step=36/4096;
+ const snap=v=>Math.round(v/step)*step;
+ function update(p,inside,camera=null,zone='outside'){
+  if(inside)return;
+  const panorama=zone==='departure'&&camera;
+  const half=panorama?36:18;
+  if(half!==span){span=half;step=2*span/4096;Object.assign(c,{left:-span,right:span,top:span,bottom:-span});c.updateProjectionMatrix();}
+  focus.copy(p);
+  if(panorama){
+   camera.getWorldDirection(viewDir);
+   const horizontal=Math.hypot(viewDir.x,viewDir.z);
+   // A ray just below the horizon sees the LEM/solar field (up to ~50m)
+   // as well as the waving astronaut a few metres below the windows.
+   const ground=level.world.height(p.x,p.z);
+   const rayDistance=Math.max(0,p.y-ground)/Math.max(.12,-viewDir.y);
+   const ahead=T.MathUtils.clamp(14+.55*rayDistance,19,32);
+   if(horizontal>.001){focus.x+=viewDir.x/horizontal*ahead;focus.z+=viewDir.z/horizontal*ahead;}
+   focus.y=level.world.height(focus.x,focus.z);
+  }
+  q.copy(right).multiplyScalar(snap(focus.dot(right))).addScaledVector(up,snap(focus.dot(up))).addScaledVector(direction,snap(focus.dot(direction)));
+  sun.target.position.copy(q);sun.position.copy(q).addScaledVector(direction,60);
+  sun.target.updateMatrixWorld(true);sun.updateMatrixWorld(true);
+ }
  return {update,dispose(){Object.assign(c,{left:old.left,right:old.right,top:old.top,bottom:old.bottom,near:old.near,far:old.far});c.updateProjectionMatrix();shadow.bias=old.bias;shadow.normalBias=old.normalBias;shadow.mapSize.copy(old.size);sun.position.copy(old.position);sun.target.position.copy(old.target);r.shadowMap.needsUpdate=true;}};
 }

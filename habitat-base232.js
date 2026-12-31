@@ -1,9 +1,9 @@
-import {freezeLocal} from './render-budget232.js?v=2.36';
+import {freezeLocal} from './render-budget232.js?v=2.37';
 // Floor material and guide geometry are imported unchanged from V2.26.
 import {stationBatch as floorBatch,stationFloor,floorGuides} from './station-interior226.js';
 import {issBatch as stationBatch,issWall as rackWall,issLiner as stationLiner,issCeiling as cabinCeiling} from './iss-interior232.js';
-import {pressureHatch,CLEAR_CENTER} from './iss-pressure232.js';
-import {anchoredBench,ruggedMonitor,compartmentBulkhead,pressureDoor,createECLSSConsole} from './moon-console232.js';
+import {pressureHatch,CLEAR_CENTER} from './iss-pressure237.js';
+import {anchoredBench,ruggedMonitor,compartmentBulkhead,pressureDoor,createECLSSConsole} from './moon-console232.js?v=2.37';
 import {tableFrame,roundedSlab} from './lab-furniture.js?v=1.27';
 // Shared pressure-habitat architecture, furniture, real doors and planetary movement.
 // One unit = metre. The shell is a set of actual wall/roof panels, not a solid cylinder.
