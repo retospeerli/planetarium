@@ -1,4 +1,4 @@
-import {createMarsHeightProfile,createTerrainWalkability} from './mars-terrain243.js';
+import {createMarsHeightProfile,createTerrainWalkability} from './mars-terrain245.js';
 import {instancePlantModel} from './mars-plants238.js';
 import {marsSoilType} from './mars-geology.js?v=1.67';
 import {createMarsLightBudget,createMarsColliderIndex,createMarsHoverBudget} from './mars-performance.js?v=1.67';
@@ -10,7 +10,7 @@ import {createMarsHardwareFinish} from './mars-hardware204.js';
 import {THREE,EYE} from './engine.js?v=5.25';
 import {createMastAnimation,MAST_END} from './perseverance-mast.js?v=1.43';
 import {MARS_EXHIBITS} from './exhibits.js?v=1.09';
-import {surfaceRoom,wheelTracks,createSiteFalloff} from './mars-surface243.js';
+import {surfaceRoom,wheelTracks,createSiteFalloff} from './mars-surface245.js';
 import {installMarsFootprints} from './mars-footprints.js?v=1.67';
 import {installMarsPhysics} from './mars-physics238.js';
 import {createCobotSamples} from './cobot-audio199.js';
@@ -64,9 +64,8 @@ export function buildLevel(engine,{onProgress=()=>{}}={}){
  // bulldozing the rest of the Martian terrain.
  for(const m of ROVER_LAYOUT){if(!m.track)continue;const a=m.yaw??0;for(let i=1;i<m.track.length+3;i+=2.2)sites.push({x:m.x-Math.sin(a)*i,z:m.z-Math.cos(a)*i,r:2.7});}
  const siteMask=createSiteFalloff(sites,2);
- const world=surfaceRoom(engine,{kind:'mars',half:MARS_HALF,zones:sites,habitat:true,excluded:(x,z)=>marsEntranceClear(x,z)||indoors(x,z)||inRamp(x,z)||z>13&&z<38&&Math.abs(x)<18,terrainOptions:{height:createMarsHeightProfile(siteMask,sites,createSiteFalloff(sites,5)),maps:MARS_MAPS,tile:7.8,segments:256,broadMars:true,fogColor:0xc1ab8f,fogDensity:.012,palette:MARS_PALETTE,hemiIntensity:1.15}});
- // The Mars atlas already shades exposed strata in world space. Skip the
- // obsolete per-vertex legacy tint pass on level entry.
+ const world=surfaceRoom(engine,{kind:'mars',half:MARS_HALF,zones:sites,habitat:true,excluded:(x,z)=>marsEntranceClear(x,z)||indoors(x,z)||inRamp(x,z)||z>13&&z<38&&Math.abs(x)<18,terrainOptions:{height:createMarsHeightProfile(siteMask,sites,createSiteFalloff(sites,5)),maps:MARS_MAPS,tile:7.8,segments:384,broadMars:true,fogColor:0xc1ab8f,fogDensity:.012,palette:MARS_PALETTE,hemiIntensity:1.15}});
+ // The new Mars surface is an indexed heightfield and uses standard materials.
  engine.portalParts.forEach(({object})=>object.visible=false);engine.interactionReach=2.40;engine.exitInstruction='Gehe im Raumanzug zur Startrampe, fahre mit dem Aufzug zur Einstiegsebene.';engine.setTask(null,'');
  const kit=createMarsKit(engine,world),hardwareFinish=createMarsHardwareFinish();
  function makeModel(meta,{parent=world.root,position=V(meta.x,world.height(meta.x,meta.z),meta.z),onClick,onLoaded,solid=false,interactive=true}={}){
