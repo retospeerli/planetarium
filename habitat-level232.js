@@ -5,7 +5,7 @@ import {tableFrame,roundedSlab} from './lab-furniture.js?v=1.27';
 // No outdoor placards, platforms or switches: click the actual exhibit.
 import {THREE,EYE,box} from './engine.js?v=5.25';
 import {surfaceRoom,random} from './surface-world.js?v=1.70';
-import {BASE,buildHabitat,installPlanetPhysics} from './habitat-base232.js';
+import {BASE,buildHabitat,installPlanetPhysics} from './habitat-base232.js?v=2.34';
 import {startModelLoading} from './model-loader.js?v=1.15';
 import {addExhibit} from './moon-museum228.js';
 import {panel} from './astro-room.js?v=1.68';
@@ -83,6 +83,12 @@ function marsDust(world,base){
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p,3));const m=new THREE.PointsMaterial({color:0xe9bc87,size:.045,transparent:true,opacity:.23,depthWrite:false});const dust=new THREE.Points(g,m);dust.raycast=()=>{};world.root.add(dust);
  return dt=>{for(let i=0;i<count;i++){let x=p[i*3]+dt*.35,z=p[i*3+2]+dt*.08;if(x>53)x=-53;if(z>53)z=-53;p[i*3]=x;p[i*3+2]=z;p[i*3+1]=z>13&&z<38&&Math.abs(x)<12?-10:world.height(x,z)+.15+(i%17)*.14;}g.attributes.position.needsUpdate=true;};
 }
+// Rendering only: the physical pressure and mission checks stay untouched.
+export function classifyHabitatRenderZone(p,base,departure,lem,mars=false){
+ if(!mars&&lem?.mode==='ground'&&base.renderAirlock.contains(p))return 'airlock';
+ const cabin=lem?.mode==='ground'&&Math.abs(p.x)<BASE.half&&p.z>=BASE.front&&p.z<=BASE.back;
+ return cabin||departure?.contains(p.x,p.z,p.y-1.65)?'inside':'outside';
+}
 export function buildHabitatLevel(engine,{kind,half,ground,secondary,exitTask,decorate,excluded}){
  const mars=kind==='mars',layout=mars?null:samplePositions(),samples=mars?SAMPLE_MODELS.mars:SAMPLE_MODELS.moon.map((m,i)=>({...m,...layout[i]})),notice=hud(engine),objects=[],bag=new Set(),science=[];
  const normalBag=()=>[...bag].filter(ex=>!ex.meta.bonus);
@@ -149,7 +155,7 @@ export function buildHabitatLevel(engine,{kind,half,ground,secondary,exitTask,de
   solar=buildSolarMission(engine,world,{makeModel:(meta,options)=>makeModel(engine,world,meta,notice,options),wearingSuit:()=>wearingSuit,notice:notify,monitor:base.moonMonitors[2],onComplete(){departure.setPowered(true);launchPad.setPowered(true);maybeComplete();}});objects.push(...solar.entries);
   bonusCase=buildBonusCase(engine,world,{bag,wearingSuit:()=>wearingSuit,notice:notify,pickup});
   flag=buildLunarFlag(engine,world,{wearingSuit:()=>wearingSuit,notice:notify});
-  niche=buildSuitNiche(engine,base.root,BASE.floor);
+  niche=buildSuitNiche(engine,base.root,BASE.floor);niche.root.userData.airlockDetail=true;
   const meta={...secondary.find(m=>m.name==='Astronaut'),file:'./assets/models/apollo/rust_space_suit.glb',credit:'Homless_Models · Sketchfab · CC BY 4.0'};
   if(!meta)throw new Error('Raumanzug-Modell fehlt im Apollo-Katalog.');
   const safeToRemove=()=>inAirlock()&&base.air.safeToRemove;
@@ -159,7 +165,7 @@ export function buildHabitatLevel(engine,{kind,half,ground,secondary,exitTask,de
    notice.show('Raumanzug',value?'Raumanzug angezogen. Schliesse beide Türen und entlüfte die Schleuse mit dem roten Hebel.':'Raumanzug abgelegt.');
   }
   suit=makeModel(engine,world,{...meta,name:'Raumanzug anziehen',x:niche.position.x,z:niche.position.z,yaw:niche.yaw,lifeSize:true,fit:'height',size:1.85},notice,{parent:base.root,position:niche.position,onClick(){if(inAirlock()&&!wearingSuit)equip(true);}});
-  engine.objects.get(suit.pivot).allowAfterComplete=true;objects.push(suit);
+  suit.pivot.userData.airlockDetail=true;engine.objects.get(suit.pivot).allowAfterComplete=true;objects.push(suit);
   // Clicking the empty locker after returning into the pressure cabin
   // replaces the suit model; the mask stays on until explicitly removed.
   engine.register(niche.root,{interactive:true,solid:false,allowAfterComplete:true,hoverHint:'Raumanzug-Nische',onClick(){if(wearingSuit&&safeToRemove())equip(false);else if(wearingSuit)notice.show('Raumanzug','Schliesse die Aussentür und belüfte zuerst die Schleuse mit dem roten Hebel.');else if(!wearingSuit&&!suit.loaded)notice.show('Raumanzug',suit.status.message);}});
@@ -237,6 +243,7 @@ export function buildHabitatLevel(engine,{kind,half,ground,secondary,exitTask,de
    canSetDown(p,supportY){const y=supportY??base.floorAt(p.x,p.z);return !physics.blocked(p.x,p.z,y);},
    canPlace(p,air){const y=base.floorAt(p.x,p.z);return lem?.mode!=='ascending'&&lem?.mode!=='descending'&&lem?.mode!=='porch'&&(air?p.z>BASE.front+.30&&p.z<BASE.back-.30&&Math.abs(p.x)<BASE.half-.30:outsideAt(p,engine.camera.position.y-EYE)&&!(Math.abs(p.x)<1.31&&p.z>13.25&&p.z<16))&&!physics.blocked(p.x,p.z,y);}
   });
+  fall.shelf.userData.airlockDetail=true;
   lem=createLemAccess(engine,world,{wearingSuit:()=>wearingSuit,canClimb:()=>fall.stage!=='held'&&fall.stage!=='falling',notice:notify,contact:(k,m)=>sound.contact(k,m)});
  }
  let previousZone="inside",lockIntent="out";
@@ -355,5 +362,8 @@ export function buildHabitatLevel(engine,{kind,half,ground,secondary,exitTask,de
   computer?.update();visor.show(wearingSuit&&active);map?.update(active&&!engine.labWork&&!engine.dialogOpen);
  }};
  engine.setCleanup(()=>{flag?.dispose();farewell?.dispose();solar?.dispose();fall?.dispose();lem?.dispose();sound?.dispose();pressure?.dispose();vent?.dispose();pickup?.dispose();visor?.dispose();map?.dispose();computer?.dispose();stations.forEach(s=>s.dispose());loading.stop();notice.dispose();for(const ex of objects)ex.animation?.dispose();world.restore();engine.portalParts.forEach(({object})=>object.visible=true);});
- return {setSolarWind(experiment){swc=experiment;map?.setSolarWind(experiment);},world,base,objects,physics,loading,bag,transfers,suit,niche,delivered,stations,computer,moonProgress,fall,lem,pickup,departure,solar,bonusCase,launchPad,science,flag,farewell, get wearingSuit(){return wearingSuit;}};
+ // A separate render-only zone includes threshold lips; gameplay keeps its
+ // original inAirlock()/outsideAt() boundaries and unmodified pressure cycle.
+ function renderZone(p){return classifyHabitatRenderZone(p,base,departure,lem,mars);}
+ return {renderZone,setSolarWind(experiment){swc=experiment;map?.setSolarWind(experiment);},world,base,objects,physics,loading,bag,transfers,suit,niche,delivered,stations,computer,moonProgress,fall,lem,pickup,departure,solar,bonusCase,launchPad,science,flag,farewell, get wearingSuit(){return wearingSuit;}};
 }

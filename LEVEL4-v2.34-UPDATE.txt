@@ -1,0 +1,53 @@
+PLANETARIUM · LEVEL 4 · v2.34 · AIRLOCK PRE-WARMING
+Voraussetzung: v2.32 (Level 4) und v2.33 (Raketen-Audio) bereits installiert.
+
+INSTALLATION
+Nur die fünf HTML-/JS-Dateien ins vorhandene GitHub-Pages-Hauptverzeichnis
+hochladen und gleichnamige Dateien ersetzen. Bestehende Assets, vendor/
+sowie sämtliche anderen Module beibehalten. Das Update enthält vollständige
+Dateien, keine Platzhalter. Die .patch-Datei dokumentiert sämtliche
+Code-Änderungen exakt; sie muss nicht auf GitHub hochgeladen werden.
+Nach der Veröffentlichung einmal Strg+F5 drücken.
+
+ABLAUF
+- Innenraum: bisheriges Renderbudget, zwei Innenlichter, Aussen-Details
+  und Sonne aus, keine Schatten-Updates.
+- Beim Eintritt (einschliesslich der inneren Türschwelle): eigene Zone
+  airlock. Aussenmodelle, Stein-Instanzen, SWC, LEM, Proben und Sonne sind
+  direkt im Renderpass aktiv. Die 4096er Schattenkarte wird sofort vorbereitet.
+- Beim Schliessen der Innentür: Hauptkabine bleibt bis zum geschlossenen
+  Schott sichtbar. Die Schleusenkammer, Druckhebel, Raumanzug-Nische,
+  Raumanzug und Hammer-Feder-Ablage verbleiben in einer getrennten Gruppe.
+- Während die Aussentür geschlossen ist, einmal pro Ausstieg:
+  renderer.compile() mit Aussen-Lichtvariante, initTexture() für
+  bereits geladene Aussen-Texturen und ein 256x144-Hintergrund-Renderpass
+  (eigene Kamera, unveränderte Spielerposition). Keine doppelte Schattenpass-
+  Berechnung im gleichen Frame. Normaler Renderpass bei Fehlern.
+- Beim Öffnen und Übertreten der Aussentür: Aussenwelt und Schatten
+  sind bereits aktiv. Reguläre Schatten-Update-Regel (6 Frames bzw. >0.5 m)
+  bleibt unverändert. Keine Neuanlage der Shadow-Map beim Zonengrenzwechsel.
+- Rückweg: Aussenwelt bleibt in der Schleuse aktiv, Hauptkabine erscheint
+  bei Öffnen der Innentür wieder; Innen-Culling nach Betreten der Hauptkabine.
+- Alle Sichtbarkeitsmasken werden nach jedem Renderpass wieder aufgehoben.
+  Dadurch bleiben sämtliche Interaktionen, Kollisionen, Aufgaben und
+  Spielzustände unverändert. Der Druckausgleich bleibt exakt 3.8 Sekunden.
+- Bestehende Beleuchtungs- und Gesteins-Updates beginnen im Schleusenbereich
+  bereits mit dem Aussenbetrieb. Keine Geometrie-/Texturänderungen.
+- index.html: lediglich die Level-4-Import-URLs wurden auf 2.34 angehoben;
+  Raketen-Übergänge und ihr Update v2.33 bleiben unverändert.
+
+PRÜFUNG
+JS-Syntaxprüfung für alle vier JS-Dateien.
+Automatisierter Test mit realen Three.js-Szenengruppen, realer Schleusen-
+Zustandsmaschine und simulierter WebGLRenderer-Schnittstelle:
+- Beide Türen geschlossen beim Druckausgleich; Aussenobjekte und Sonne
+  sind bereits beim Eintritt sichtbar.
+- Einmaliges compile/Texture-Init/offscreen vor der Öffnung; kein weiteres
+  Vorwärmen beim Übertreten der Aussentür; bei Rückkehr kein erneuter Pass.
+- Hauptkabine erst bei geschlossener Innentür verdeckt; Kammer bleibt sichtbar.
+- Schatten-Culling im Hauptinnenraum unverändert; Fehlerfallback getestet.
+- Bestehende Strukturtests zu Türen, Boden-Texturhashes, Kollisionswegen,
+  ECLSS-Lichtmodi und Energieanzeige bestanden.
+Eine echte GPU-/Frametime-Messung im veröffentlichten GitHub-Pages-Spiel
+war nicht möglich. Noch nicht vom Browser geladene GLB-Dateien können
+naturgemäss erst nach ihrem Download vorbereitet werden.

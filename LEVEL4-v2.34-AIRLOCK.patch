@@ -1,0 +1,369 @@
+--- a/render-budget232.js
++++ b/render-budget232.js
+@@ -157,14 +157,16 @@
+ // current state/position selects a render mask, not a new gameplay state.
+ export function createMoonZones(engine,level,BASE,videoRoots=[]){
+  const Troot=level.world.root,base=level.base.root,departure=level.departure.root;
+- const interiorGroup=new T.Group(),exteriorDetailGroup=new T.Group(),corridorGroup=new T.Group();
+- interiorGroup.name='Level 4 · Innenraum-Details';exteriorDetailGroup.name='Level 4 · Aussen-Details';corridorGroup.name='Level 4 · Druckgang-Details';
+- base.add(freezeLocal(interiorGroup));Troot.add(freezeLocal(exteriorDetailGroup));departure.add(freezeLocal(corridorGroup));
+- const common=o=>o.userData.lunarExterior||o.userData.zoneCommon||o.name==='Artemis · externe Hardware'||o.name?.startsWith('Probenluke ')||o===interiorGroup||o===corridorGroup;
++ const interiorGroup=new T.Group(),airlockGroup=new T.Group(),exteriorDetailGroup=new T.Group(),corridorGroup=new T.Group();
++ interiorGroup.name='Level 4 · Innenraum-Details';airlockGroup.name='Level 4 · Schleusenkammer-Details';exteriorDetailGroup.name='Level 4 · Aussen-Details';corridorGroup.name='Level 4 · Druckgang-Details';
++ base.add(freezeLocal(interiorGroup),freezeLocal(airlockGroup));Troot.add(freezeLocal(exteriorDetailGroup));departure.add(freezeLocal(corridorGroup));
++ const common=o=>o.userData.lunarExterior||o.userData.zoneCommon||o.name==='Artemis · externe Hardware'||o.name?.startsWith('Probenluke ')||o===interiorGroup||o===airlockGroup||o===corridorGroup;
+  // Airlock controls may be used from either side, and all actual doors,
+  // structural components and floor slabs are retained in both render zones.
+  const fixedCommon=new Set(level.base.airGates.flatMap(g=>[g.group,...g.buttons.map(b=>b.root)]));
+- for(const o of [...base.children])if(!common(o)&&!fixedCommon.has(o))interiorGroup.add(o);
++ for(const o of [...base.children])if(!common(o)&&!fixedCommon.has(o)){
++  (o.userData.airlockDetail?airlockGroup:interiorGroup).add(o);
++ }
+  // Keep the corridor shell and reachable entrance controls, hide only its
+  // inner lining and luminaires from the lunar surface.
+  for(const o of [...departure.children])if(!common(o)&&!o.userData.floorShadow&&!o.userData.hullShadow)corridorGroup.add(o);
+@@ -182,7 +184,7 @@
+  const ext=new Set([level.launchPad.root,level.bonusCase.root,level.flag.root,level.swc?.root,level.farewell.root,...outsideModels,...level.solar.units.map(u=>u.root)]);
+  for(const o of Troot.children)if(o.isInstancedMesh&&o.name.startsWith('Mondgestein ·'))ext.add(o);
+  for(const o of ext)if(o?.parent===Troot)exteriorDetailGroup.add(o);
+- batchFixedChildren(interiorGroup,engine,{collectTagged:true});batchFixedChildren(base,engine,{exclude:fixedCommon,accept:o=>o.matrixAutoUpdate===false});
++ batchFixedChildren(interiorGroup,engine,{collectTagged:true});batchFixedChildren(airlockGroup,engine,{partition:false});batchFixedChildren(base,engine,{exclude:fixedCommon,accept:o=>o.matrixAutoUpdate===false});
+  for(const o of base.children)if(o.isGroup&&o.children.some(c=>c.userData.hullShadow)){freezeStaticTree(o);batchFixedChildren(o,engine,{partition:false});}
+  // The individual objects whose state changes own their original visibility.
+  // All masking occurs only during drawing and is unwound before a click,
+@@ -206,13 +208,20 @@
+   wingDrawables.push({side,items});
+  }
+ 
+- const cabin=p=>((Math.abs(p.x)<BASE.half&&p.z>=BASE.front&&p.z<=BASE.back)||(p.x>=-1.35&&p.x<=3.07&&p.z>=BASE.airlock&&p.z<=BASE.front))&&level.lem.mode==='ground';
+- const inside=p=>cabin(p)||level.departure.contains(p.x,p.z,p.y-1.65);
++ const chamber=level.base.renderAirlock;
++ const cabin=p=>Math.abs(p.x)<BASE.half&&p.z>=BASE.front&&p.z<=BASE.back&&level.lem.mode==='ground';
++ // The optional fallback also lets the zone helper be used with a base-only
++ // scene fixture, without creating a second airlock state machine.
++ const zone=p=>level.renderZone?level.renderZone(p):
++  level.lem.mode==='ground'&&chamber.contains(p)?'airlock':
++  cabin(p)||level.departure.contains(p.x,p.z,p.y-1.65)?'inside':'outside';
++ const inside=p=>zone(p)!=='outside';
++ const exteriorActive=p=>zone(p)!=='inside';
+  function mask(o){if(o?.visible){o.visible=false;hidden.push(o);}}
+  function restore(){for(let i=hidden.length-1;i>=0;i--)hidden[i].visible=true;hidden.length=0;}
+- function apply(camera){
+-  hidden.length=0;const p=camera.position,indoor=inside(p);
+-  if(indoor){
++ function apply(camera,activeZone=zone(camera.position)){
++  restore();const p=camera.position;
++  if(activeZone==='inside'){
+    mask(exteriorDetailGroup);for(const t of level.transfers)mask(t.root);
+    for(const e of level.science)if(e.state==='ground')mask(e.pivot);
+    if(cabin(p)&&p.z>BASE.front+.15&&p.z<BASE.back-.15&&Math.abs(p.x)<BASE.half-.1){
+@@ -221,12 +230,19 @@
+     for(const o of roomBatches){const q=o.userData.roomZone;if((q===-1&&r>=0&&!l)||(q===1&&r<=0&&!rr)||(q===0&&r===-1&&!l)||(q===0&&r===1&&!rr))mask(o);}
+     for(const {side,items} of wingDrawables)if((side<0&&r>=0&&!l)||(side>0&&r<=0&&!rr))for(const o of items)mask(o);
+    }
+-  }else{mask(interiorGroup);mask(corridorGroup);}
++  }else{
++   // No external mask anywhere in the chamber, including both thresholds.
++   // Keep the cabin in view while its inner door is open/closing/opening.
++   if(activeZone==='outside'||!chamber.innerExposed){mask(interiorGroup);mask(corridorGroup);}
++   // The actual chamber, suit, staging shelf and pressure lever survive the
++   // cabin mask. They are also visible from the outside through an open hatch.
++   if(activeZone==='outside'&&!chamber.outerExposed)mask(airlockGroup);
++  }
+   // Only render visibility is masked: pick/collision and quest state remain
+   // unchanged, including when standing exactly at a threshold.
+-  return indoor;
+- }
+- return {interiorGroup,exteriorDetailGroup,corridorGroup,inside,apply,restore};
++  return activeZone;
++ }
++ return {interiorGroup,airlockGroup,exteriorDetailGroup,corridorGroup,inside,zone,exteriorActive,apply,restore};
+ }
+ 
+ function noRay(o){
+@@ -239,8 +255,12 @@
+  renderer.setPixelRatio(Math.min(globalThis.window?.devicePixelRatio||1,1.25));renderer.info.autoReset=false;renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;renderer.shadowMap.autoUpdate=false;shadow.autoUpdate=false;
+  engine.ray.layers.enable(30);
+  const insideLights=new Set(level.base.interiorLights??[]),outsideSet=new Set([sun,...outsideLights]),lightStates=new Map();
+- const interactiveObjects=[],candidates=[],hits=[];let invalid=true,hovering=false,now=0,lastScan=-Infinity,frameCount=0,baseTime=null,lastText='',frameNo=0,lastHoverFrame=-3,lastShadowFrame=-6,insideBefore=null,lastShadowX=Infinity,lastShadowY=Infinity,lastShadowZ=Infinity,disposed=false;
++ const interactiveObjects=[],candidates=[],hits=[];let invalid=true,hovering=false,now=0,lastScan=-Infinity,frameCount=0,baseTime=null,lastText='',frameNo=0,lastHoverFrame=-3,lastShadowFrame=-6,exteriorBefore=null,exteriorWarmed=false,lastShadowX=Infinity,lastShadowY=Infinity,lastShadowZ=Infinity,disposed=false;
+  let calls=0,tris=0;
++ // A small temporary offscreen pass uploads exterior geometry and textures
++ // even if the real player faces the inner hatch while waiting for pressure.
++ // The actual scene camera, viewport, render target, and gameplay never move.
++ let warmTarget=null,warmCamera=null;
+  const diag=document.createElement('div');diag.setAttribute('aria-hidden','true');diag.style.cssText='position:fixed;z-index:15;left:8px;top:4px;font:10px/1.1 monospace;color:#c9e2d2;background:rgba(9,19,25,.65);padding:2px 4px;border-radius:2px;pointer-events:none';diag.textContent='FPS: … | Calls: … | Tris: …';document.body.append(diag);
+  engine.register=function(...a){invalid=true;return old.register.apply(this,a);};
+  function rebuild(){
+@@ -248,9 +268,58 @@
+   engine.scene.traverse(o=>{if(o.isMesh&&!noRay(o))interactiveObjects.push(o);if(o.isLight&&!lightStates.has(o))lightStates.set(o,{visible:o.visible,castShadow:o.castShadow});});
+   invalid=false;lastScan=now;
+  }
+- function switchLights(inside){
+-  for(const l of lightStates.keys()){l.visible=inside?insideLights.has(l):outsideSet.has(l);l.castShadow=l===sun&&!inside;}
+-  sun.visible=!inside;sun.castShadow=!inside;
++ function switchLights(zone){
++  const indoor=zone!=='outside',outdoor=zone!=='inside';
++  for(const l of lightStates.keys()){l.visible=indoor&&insideLights.has(l)||outdoor&&outsideSet.has(l);l.castShadow=l===sun&&outdoor;}
++  sun.visible=outdoor;sun.castShadow=outdoor;
++ }
++ function prewarmExterior(scene,camera){
++  const previousTarget=renderer.getRenderTarget?.()??null;
++  const previousFace=renderer.getActiveCubeFace?.()??0,previousMip=renderer.getActiveMipmapLevel?.()??0;
++  try{
++   // Prepare the final outside-only lighting shader variant, not just the
++   // mixed room/sun variant used during the airlock wait.
++   switchLights('outside');zones.apply(camera,'outside');
++   renderer.shadowMap.needsUpdate=shadow.needsUpdate=true;
++   if(typeof renderer.compile==='function')renderer.compile(scene,camera);
++   // Upload shared exterior maps explicitly, including visible outdoor assets
++   // located outside the warm camera's frustum. Skip video and render-target
++   // textures, whose own producers must retain control of their updates.
++   if(typeof renderer.initTexture==='function'){
++    const textures=new Set(),add=t=>{
++     if(t?.isTexture&&!t.isVideoTexture&&!t.isRenderTargetTexture&&!t.isFramebufferTexture&&t.source?.data)textures.add(t);
++    };
++    function collect(root){
++     root?.traverseVisible(o=>{
++      if(!o.material)return;
++      for(const m of Array.isArray(o.material)?o.material:[o.material]){
++       if(!m)continue;
++       for(const key of Object.keys(m))add(m[key]);
++       if(m.uniforms)for(const u of Object.values(m.uniforms))add(u.value);
++      }
++     });
++    }
++    collect(zones.exteriorDetailGroup);
++    for(const t of level.transfers)collect(t.root);
++    for(const e of level.science)if(e.state==='ground')collect(e.pivot);
++    for(const texture of textures)renderer.initTexture(texture);
++   }
++   // compile() alone does not upload textures. A real tiny render from an
++   // exterior viewpoint issues those uploads with the current shadow map.
++   if(typeof renderer.setRenderTarget==='function'&&typeof renderer.getRenderTarget==='function'){
++    if(!warmTarget)warmTarget=new T.WebGLRenderTarget(256,144,{depthBuffer:true,stencilBuffer:false});
++    if(!warmCamera)warmCamera=new T.PerspectiveCamera(105,256/144,camera.near,camera.far);
++    warmCamera.position.set(0,camera.position.y,level.base.airGates[0].z-.65);
++    warmCamera.lookAt(0,1,0);warmCamera.layers.mask=camera.layers.mask;warmCamera.updateMatrixWorld(true);
++    renderer.setRenderTarget(warmTarget);old.render.call(renderer,scene,warmCamera);
++    return !!shadow.map; // the real WebGL shadow pass used the current snapped camera
++   }
++  }catch(error){console.warn('Mondbasis: Schleusen-Vorwärmen; normaler Renderpfad bleibt aktiv.',error);}
++  finally{
++   if(typeof renderer.setRenderTarget==='function'&&typeof renderer.getRenderTarget==='function')renderer.setRenderTarget(previousTarget,previousFace,previousMip);
++   zones.restore();
++  }
++  return false;
+  }
+  engine.aimTarget=function(){
+   engine.camera.updateMatrixWorld(true);if(!hovering)engine.scene.updateMatrixWorld(true);
+@@ -273,19 +342,28 @@
+    try{return old.render.call(renderer,scene,camera);}finally{renderer.shadowMap.needsUpdate=wanted;}
+   }
+   if(invalid)rebuild();
+-  const p=camera.position,indoor=zones.inside(p),changedZone=indoor!==insideBefore;
+-  switchLights(indoor);
++  const p=camera.position,zone=zones.zone(p),outdoor=zone!=='inside',changedExterior=outdoor!==exteriorBefore;
+   const moved2=(p.x-lastShadowX)**2+(p.y-lastShadowY)**2+(p.z-lastShadowZ)**2;
+-  const refresh=!indoor&&(changedZone||!shadow.map||moved2>.25||frameNo-lastShadowFrame>=6);
+-  insideBefore=indoor;
++  // Reset only in the main cabin; returning from the Moon already has warm
++  // outdoor programs and textures. Never recompile on the exterior threshold.
++  if(zone==='inside')exteriorWarmed=false;
++  if(zone==='outside')exteriorWarmed=true;
++  const lock=level.base.renderAirlock;
++  const warm=zone==='airlock'&&!exteriorWarmed&&lock.outerClosed&&(!lock.innerExposed||lock.pressureCycling);
++  const refresh=outdoor&&(warm||changedExterior||!shadow.map||moved2>.25||frameNo-lastShadowFrame>=6);
++  exteriorBefore=outdoor;
+   if(refresh){lastShadowFrame=frameNo;lastShadowX=p.x;lastShadowY=p.y;lastShadowZ=p.z;shadowTracker.update(p,false);}
+-  renderer.shadowMap.needsUpdate=shadow.needsUpdate=refresh;
+-  renderer.info.reset();zones.apply(camera);
++  let shadowPrepared=false;
++  if(warm){exteriorWarmed=true;shadowPrepared=prewarmExterior(scene,camera);}
++  switchLights(zone);
++  // Do not issue the same shadow pass twice in the warm-up frame.
++  renderer.shadowMap.needsUpdate=shadow.needsUpdate=refresh&&!shadowPrepared;
++  renderer.info.reset();zones.apply(camera,zone);
+   try{return old.render.call(renderer,scene,camera);}finally{calls=renderer.info.render.calls;tris=renderer.info.render.triangles??0;zones.restore();}
+  };
+- return {invalidate(){invalid=true;},invalidateShadow(){/* exterior map updates on the fixed schedule */},dispose(){if(disposed)return;disposed=true;zones.restore();diag.remove();renderer.render=old.render;engine.frame=old.frame;engine.register=old.register;engine.aimTarget=old.aim;engine.updateCrosshair=old.hover;renderer.info.autoReset=old.info;renderer.setPixelRatio(old.ratio);renderer.shadowMap.autoUpdate=old.shadowAuto;renderer.shadowMap.enabled=old.shadowEnabled;renderer.shadowMap.type=old.shadowType;shadow.autoUpdate=old.sunAuto;shadow.needsUpdate=true;renderer.shadowMap.needsUpdate=true;for(const [l,state] of lightStates)Object.assign(l,state);engine.ray.layers.mask=old.rayMask;interactiveObjects.length=candidates.length=hits.length=0;}};
+-}
+-// Only outside: the same 4096px texel-snapped shadow camera. No allocation
++ return {invalidate(){invalid=true;},invalidateShadow(){/* exterior map updates on the fixed schedule */},dispose(){if(disposed)return;disposed=true;zones.restore();warmTarget?.dispose();warmTarget=warmCamera=null;diag.remove();renderer.render=old.render;engine.frame=old.frame;engine.register=old.register;engine.aimTarget=old.aim;engine.updateCrosshair=old.hover;renderer.info.autoReset=old.info;renderer.setPixelRatio(old.ratio);renderer.shadowMap.autoUpdate=old.shadowAuto;renderer.shadowMap.enabled=old.shadowEnabled;renderer.shadowMap.type=old.shadowType;shadow.autoUpdate=old.sunAuto;shadow.needsUpdate=true;renderer.shadowMap.needsUpdate=true;for(const [l,state] of lightStates)Object.assign(l,state);engine.ray.layers.mask=old.rayMask;interactiveObjects.length=candidates.length=hits.length=0;}};
++}
++// Outside and airlock: the same 4096px texel-snapped shadow camera. No allocation
+ // or 2048/4096 target churn when crossing the airlock.
+ export function createThrottledMoonShadows(engine,level){
+  const sun=level.world.sun,shadow=sun.shadow,c=shadow.camera,r=engine.renderer,direction=level.world.sunDirection.clone().normalize(),right=new T.Vector3(0,1,0).cross(direction).normalize(),up=direction.clone().cross(right).normalize(),q=new T.Vector3();
+--- a/habitat-level232.js
++++ b/habitat-level232.js
+@@ -5,7 +5,7 @@
+ // No outdoor placards, platforms or switches: click the actual exhibit.
+ import {THREE,EYE,box} from './engine.js?v=5.25';
+ import {surfaceRoom,random} from './surface-world.js?v=1.70';
+-import {BASE,buildHabitat,installPlanetPhysics} from './habitat-base232.js';
++import {BASE,buildHabitat,installPlanetPhysics} from './habitat-base232.js?v=2.34';
+ import {startModelLoading} from './model-loader.js?v=1.15';
+ import {addExhibit} from './moon-museum228.js';
+ import {panel} from './astro-room.js?v=1.68';
+@@ -83,6 +83,12 @@
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p,3));const m=new THREE.PointsMaterial({color:0xe9bc87,size:.045,transparent:true,opacity:.23,depthWrite:false});const dust=new THREE.Points(g,m);dust.raycast=()=>{};world.root.add(dust);
+  return dt=>{for(let i=0;i<count;i++){let x=p[i*3]+dt*.35,z=p[i*3+2]+dt*.08;if(x>53)x=-53;if(z>53)z=-53;p[i*3]=x;p[i*3+2]=z;p[i*3+1]=z>13&&z<38&&Math.abs(x)<12?-10:world.height(x,z)+.15+(i%17)*.14;}g.attributes.position.needsUpdate=true;};
+ }
++// Rendering only: the physical pressure and mission checks stay untouched.
++export function classifyHabitatRenderZone(p,base,departure,lem,mars=false){
++ if(!mars&&lem?.mode==='ground'&&base.renderAirlock.contains(p))return 'airlock';
++ const cabin=lem?.mode==='ground'&&Math.abs(p.x)<BASE.half&&p.z>=BASE.front&&p.z<=BASE.back;
++ return cabin||departure?.contains(p.x,p.z,p.y-1.65)?'inside':'outside';
++}
+ export function buildHabitatLevel(engine,{kind,half,ground,secondary,exitTask,decorate,excluded}){
+  const mars=kind==='mars',layout=mars?null:samplePositions(),samples=mars?SAMPLE_MODELS.mars:SAMPLE_MODELS.moon.map((m,i)=>({...m,...layout[i]})),notice=hud(engine),objects=[],bag=new Set(),science=[];
+  const normalBag=()=>[...bag].filter(ex=>!ex.meta.bonus);
+@@ -149,7 +155,7 @@
+   solar=buildSolarMission(engine,world,{makeModel:(meta,options)=>makeModel(engine,world,meta,notice,options),wearingSuit:()=>wearingSuit,notice:notify,monitor:base.moonMonitors[2],onComplete(){departure.setPowered(true);launchPad.setPowered(true);maybeComplete();}});objects.push(...solar.entries);
+   bonusCase=buildBonusCase(engine,world,{bag,wearingSuit:()=>wearingSuit,notice:notify,pickup});
+   flag=buildLunarFlag(engine,world,{wearingSuit:()=>wearingSuit,notice:notify});
+-  niche=buildSuitNiche(engine,base.root,BASE.floor);
++  niche=buildSuitNiche(engine,base.root,BASE.floor);niche.root.userData.airlockDetail=true;
+   const meta={...secondary.find(m=>m.name==='Astronaut'),file:'./assets/models/apollo/rust_space_suit.glb',credit:'Homless_Models · Sketchfab · CC BY 4.0'};
+   if(!meta)throw new Error('Raumanzug-Modell fehlt im Apollo-Katalog.');
+   const safeToRemove=()=>inAirlock()&&base.air.safeToRemove;
+@@ -159,7 +165,7 @@
+    notice.show('Raumanzug',value?'Raumanzug angezogen. Schliesse beide Türen und entlüfte die Schleuse mit dem roten Hebel.':'Raumanzug abgelegt.');
+   }
+   suit=makeModel(engine,world,{...meta,name:'Raumanzug anziehen',x:niche.position.x,z:niche.position.z,yaw:niche.yaw,lifeSize:true,fit:'height',size:1.85},notice,{parent:base.root,position:niche.position,onClick(){if(inAirlock()&&!wearingSuit)equip(true);}});
+-  engine.objects.get(suit.pivot).allowAfterComplete=true;objects.push(suit);
++  suit.pivot.userData.airlockDetail=true;engine.objects.get(suit.pivot).allowAfterComplete=true;objects.push(suit);
+   // Clicking the empty locker after returning into the pressure cabin
+   // replaces the suit model; the mask stays on until explicitly removed.
+   engine.register(niche.root,{interactive:true,solid:false,allowAfterComplete:true,hoverHint:'Raumanzug-Nische',onClick(){if(wearingSuit&&safeToRemove())equip(false);else if(wearingSuit)notice.show('Raumanzug','Schliesse die Aussentür und belüfte zuerst die Schleuse mit dem roten Hebel.');else if(!wearingSuit&&!suit.loaded)notice.show('Raumanzug',suit.status.message);}});
+@@ -237,6 +243,7 @@
+    canSetDown(p,supportY){const y=supportY??base.floorAt(p.x,p.z);return !physics.blocked(p.x,p.z,y);},
+    canPlace(p,air){const y=base.floorAt(p.x,p.z);return lem?.mode!=='ascending'&&lem?.mode!=='descending'&&lem?.mode!=='porch'&&(air?p.z>BASE.front+.30&&p.z<BASE.back-.30&&Math.abs(p.x)<BASE.half-.30:outsideAt(p,engine.camera.position.y-EYE)&&!(Math.abs(p.x)<1.31&&p.z>13.25&&p.z<16))&&!physics.blocked(p.x,p.z,y);}
+   });
++  fall.shelf.userData.airlockDetail=true;
+   lem=createLemAccess(engine,world,{wearingSuit:()=>wearingSuit,canClimb:()=>fall.stage!=='held'&&fall.stage!=='falling',notice:notify,contact:(k,m)=>sound.contact(k,m)});
+  }
+  let previousZone="inside",lockIntent="out";
+@@ -355,5 +362,8 @@
+   computer?.update();visor.show(wearingSuit&&active);map?.update(active&&!engine.labWork&&!engine.dialogOpen);
+  }};
+  engine.setCleanup(()=>{flag?.dispose();farewell?.dispose();solar?.dispose();fall?.dispose();lem?.dispose();sound?.dispose();pressure?.dispose();vent?.dispose();pickup?.dispose();visor?.dispose();map?.dispose();computer?.dispose();stations.forEach(s=>s.dispose());loading.stop();notice.dispose();for(const ex of objects)ex.animation?.dispose();world.restore();engine.portalParts.forEach(({object})=>object.visible=true);});
+- return {setSolarWind(experiment){swc=experiment;map?.setSolarWind(experiment);},world,base,objects,physics,loading,bag,transfers,suit,niche,delivered,stations,computer,moonProgress,fall,lem,pickup,departure,solar,bonusCase,launchPad,science,flag,farewell, get wearingSuit(){return wearingSuit;}};
+-}
++ // A separate render-only zone includes threshold lips; gameplay keeps its
++ // original inAirlock()/outsideAt() boundaries and unmodified pressure cycle.
++ function renderZone(p){return classifyHabitatRenderZone(p,base,departure,lem,mars);}
++ return {renderZone,setSolarWind(experiment){swc=experiment;map?.setSolarWind(experiment);},world,base,objects,physics,loading,bag,transfers,suit,niche,delivered,stations,computer,moonProgress,fall,lem,pickup,departure,solar,bonusCase,launchPad,science,flag,farewell, get wearingSuit(){return wearingSuit;}};
++}
+--- a/habitat-base232.js
++++ b/habitat-base232.js
+@@ -153,6 +153,7 @@
+  }
+  outerSince(outerSideStart);
+  // Airlock, floor and traversable ramp. No external control buttons or labels.
++ const airlockStart=root.children.length;
+  floorSlab(0,18,2.62,4);
+  if(mars){for(const x of [-1.31,1.31]){wall(x,18,.19,4);details(x,18,.13,4,.09,F+.1,steel);}}
+  else{
+@@ -165,6 +166,8 @@
+  }
+  exterior(details(0,18,2.8,4.15,.23,F+2.52,shell));
+  for(const x of [-1.20,1.20])for(const z of [16.1,19.9])details(x,z,.15,.22,2.48,F+1.24,steel);
++ // Chamber-only trim must not be culled together with the main cabin.
++ if(moonMission)for(let i=airlockStart;i<root.children.length;i++)root.children[i].userData.airlockDetail=true;
+  const rampStart=root.children.length;
+  const ramp=box(2.55,.12,2.75,steel,0,F/2-.075,14.64);ramp.rotation.x=-Math.atan2(F,2.75);root.add(ramp);
+  for(let i=0;i<11;i++){const z=13.35+i*.25;details(0,z,2.48,.045,.028,(z-13.25)/2.75*F+.008,dark);}
+@@ -195,6 +198,7 @@
+  }
+  hatch(16,0,'Äussere Luftschleusentür');hatch(20,1,'Innere Luftschleusentür');
+  if(moonMission)pressureLever=buildPressureLever(engine,root,{floor:F,air,action(){const result=air.togglePressure({inside:moonMission.inLock(),worn:moonMission.worn()});if(!result.ok)notice('Luftschleuse',result.reason);}});
++ if(pressureLever)pressureLever.root.userData.airlockDetail=true;
+  const airlight=moonMission?null:new THREE.PointLight(0xebf6ff,19,4,2);if(airlight){airlight.position.set(0,F+2.2,18);root.add(airlight);}
+  if(moonMission){for(const g of airGates)for(const b of g.buttons)engine.objects.get(b.root).allowAfterComplete=true;engine.objects.get(pressureLever.root).allowAfterComplete=true;}
+  // Exit hatch inside the habitat, replacing the standard room portal. It uses
+@@ -314,8 +318,23 @@
+   b.flush();fb.flush();eclss?.addLights([],[b.m.led,fb.m.led]);
+  }
+  if(moonMission)for(const o of root.children)if(o.isMesh&&!engine.objects.has(o))freezeLocal(o);
++ // Rendering reads the real interlock state, never changes the door timing.
++ // Include the full chamber, suit recess and the inside lip of an open hatch.
++ const doorExposed=i=>air.doors[i].open>=.001||air.doors[i].target===1;
++ const renderAirlock={
++  contains(p){
++   const central=p.x>=-1.35&&p.x<=1.35&&p.z>=B.airlock&&p.z<=B.front;
++   const recess=!mars&&p.x>=1.31&&p.x<=3.07&&p.z>=16.68&&p.z<=19.32;
++   const innerLip=Math.abs(p.x)<=1.35&&p.z>B.front&&p.z<=B.front+.20&&doorExposed(1);
++   return central||recess||innerLip;
++  },
++  get innerExposed(){return doorExposed(1);},
++  get outerExposed(){return doorExposed(0);},
++  get outerClosed(){return !doorExposed(0);},
++  get pressureCycling(){return !!air.cycle;}
++ };
+  const gatePositions=airGates.map(g=>g.z);let lastDelivered=-1,lastUsed=-1,lastAnalysed=-1,lastComplete=null;
+- return {root,interiorLights,air,airGates,eclss,pressureLever,exitLeaves,analyzer,glovebox:glove,displaySites,orb,moonMonitors, floorAt(x,z){
++ return {root,interiorLights,air,airGates,renderAirlock,eclss,pressureLever,exitLeaves,analyzer,glovebox:glove,displaySites,orb,moonMonitors, floorAt(x,z){
+   if(Math.abs(x)<B.half&&z>=20&&z<=34||Math.abs(x)<1.31&&z>=16&&z<=(mars?36.8:34)||!mars&&x>=1.31&&x<3.07&&z>16.68&&z<19.32)return F;
+   if(Math.abs(x)<1.31&&z>13.25&&z<16)return Math.max(world.height(x,z),F*(z-13.25)/2.75);
+   return world.height(x,z);
+--- a/level4.js
++++ b/level4.js
+@@ -1,7 +1,7 @@
+-import {installRenderBudget,auditInterior,createMoonZones,createThrottledMoonShadows} from './render-budget232.js';
++import {installRenderBudget,auditInterior,createMoonZones,createThrottledMoonShadows} from './render-budget232.js?v=2.34';
+ import {installWallVideo222} from './wall-video222.js';
+ import {APOLLO_EXHIBITS} from './exhibits.js?v=1.09';
+-import {buildHabitatLevel} from './habitat-level232.js';
++import {buildHabitatLevel} from './habitat-level232.js?v=2.34';
+ import {THREE} from './engine.js?v=5.25';
+ import {createMoonVacuumLighting} from './moon-light213.js';
+ import {createApolloLemMaterials} from './lem-material219.js';
+@@ -12,7 +12,7 @@
+ import {upgradeMoonStation} from './moon-station214.js';
+ import {createLunarExteriorReflection} from './lunar-exterior170.js';
+ import {installLunarFootprints} from './lunar-footprints.js?v=1.53';
+-import {BASE} from './habitat-base232.js';
++import {BASE} from './habitat-base232.js?v=2.34';
+ import {createMoonNarration,createArrivalNarration,touchesMoonSoil} from './moon-audio.js?v=1.53';
+ export const INSTRUCTIONS='Du bist auf dem Mond! Oben steht jeweils deine nächste Aufgabe. Darunter siehst du, welche Pflichtaufgaben noch fehlen. Folge der Anleitung und erledige eine Aufgabe nach der anderen. Mit M vergrösserst du die Karte, mit der Leertaste springst du. Die Schweizer Flagge und Probe D sind freiwillige Bonusaufgaben. Das Berner Sonnenwindexperiment und der Mondbericht sind Pflichtaufgaben. Videos sind freiwillig.';
+ export const PLACEHOLDER=false;
+@@ -78,10 +78,15 @@
+  budget=installRenderBudget(engine,{sun:level.world.sun,zones,shadowTracker:shadowTracking,level,outsideLights:[vacuum.bounce,vacuum.floor],originalRayMask});
+  const footprints=installLunarFootprints(engine,level,BASE);level.footprints=footprints;
+  const habitatFrame=engine.surfaceFrame,habitatCleanup=engine.levelCleanup;
++ // The lighting module only uses this point to classify inside/outside.
++ // Begin its existing exposure/bounce transition while the real camera is
++ // still in the airlock. Keep the camera, movement and pressure unchanged.
++ const prewarmLightPoint=new THREE.Vector3(0,BASE.floor+1.7,BASE.airlock-.65);
+  engine.surfaceFrame=dt=>{
+-  habitatFrame?.(dt);station214.update();reflection.update();vacuum.update(engine.camera.position,dt);
+-  const p=engine.camera.position;
+-  level.world.regolith?.updateDetail(p.x,p.z,p.y);if(!zones.inside(p))rocks214.update();
++  habitatFrame?.(dt);station214.update();reflection.update();
++  const p=engine.camera.position,zone=zones.zone(p);
++  vacuum.update(zone==='airlock'?prewarmLightPoint:p,dt);
++  level.world.regolith?.updateDetail(p.x,p.z,p.y);if(zone!=='inside')rocks214.update();
+   solarVisual.update();visibleSun.update();
+   const active=engine.state==='playing'||engine.state==='escaping';
+   swc.update(dt,active);
+--- a/index.html
++++ b/index.html
+@@ -264,14 +264,14 @@
+       preloadEarthImages().catch(()=>{});
+       const levelResults = await Promise.allSettled([
+         import('./level0.js?v=2.26'), import('./level1.js?v=2.27'), import('./level2.js?v=2.27'),
+-        import('./level3.js?v=2.27'), import('./level4.js?v=2.32'), import('./level5.js?v=2.27'), import('./level6.js?v=2.27'), import('./level7-iss229.js?v=2.29'), import('./level8.js?v=2.07')
++        import('./level3.js?v=2.27'), import('./level4.js?v=2.34'), import('./level5.js?v=2.27'), import('./level6.js?v=2.27'), import('./level7-iss229.js?v=2.29'), import('./level8.js?v=2.07')
+       ]);
+       // Level 4: recover once from a transient Pages/CDN entry-module error.
+       // An independent URL avoids reusing a rejected entry in the module cache.
+       if(levelResults[4].status==='rejected'){
+         console.warn('Level 4: erneuter Ladeversuch',levelResults[4].reason);
+         await new Promise(resolve=>setTimeout(resolve,500));
+-        try{levelResults[4]={status:'fulfilled',value:await import('./level4.js?v=2.32-retry')};}
++        try{levelResults[4]={status:'fulfilled',value:await import('./level4.js?v=2.34-retry')};}
+         catch(reason){levelResults[4]={status:'rejected',reason};}
+       }
+       const levelModules = levelResults.map(result=>result.status==='fulfilled'?result.value:null);

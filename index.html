@@ -264,14 +264,14 @@
       preloadEarthImages().catch(()=>{});
       const levelResults = await Promise.allSettled([
         import('./level0.js?v=2.26'), import('./level1.js?v=2.27'), import('./level2.js?v=2.27'),
-        import('./level3.js?v=2.27'), import('./level4.js?v=2.32'), import('./level5.js?v=2.27'), import('./level6.js?v=2.27'), import('./level7-iss229.js?v=2.29'), import('./level8.js?v=2.07')
+        import('./level3.js?v=2.27'), import('./level4.js?v=2.34'), import('./level5.js?v=2.27'), import('./level6.js?v=2.27'), import('./level7-iss229.js?v=2.29'), import('./level8.js?v=2.07')
       ]);
       // Level 4: recover once from a transient Pages/CDN entry-module error.
       // An independent URL avoids reusing a rejected entry in the module cache.
       if(levelResults[4].status==='rejected'){
         console.warn('Level 4: erneuter Ladeversuch',levelResults[4].reason);
         await new Promise(resolve=>setTimeout(resolve,500));
-        try{levelResults[4]={status:'fulfilled',value:await import('./level4.js?v=2.32-retry')};}
+        try{levelResults[4]={status:'fulfilled',value:await import('./level4.js?v=2.34-retry')};}
         catch(reason){levelResults[4]={status:'rejected',reason};}
       }
       const levelModules = levelResults.map(result=>result.status==='fulfilled'?result.value:null);
@@ -469,7 +469,7 @@
         const revision=++fadeRevision;transferActive=true;blackout.classList.add('black');
         engine.audio.unlock();engine.stop();engine.clearLevel();engine.resetRoom();
         try{
-          const {buildSaturnTransfer,buildStarshipTransfer,buildShuttleTransfer,buildFalconTransfer}=await import('./launch-experience230.js?v=2.30');
+          const {buildSaturnTransfer,buildStarshipTransfer,buildShuttleTransfer,buildFalconTransfer}=await import('./launch-experience233.js?v=2.33');
           if(revision!==fadeRevision||!transferActive)return;
           engine.setLevelNumber(level);chapterDoor.setRoute(level,transferToFinale?FINAL_REWARD:level+1,true);if(transferToFinale)buildStarshipTransfer(engine,finishTransfer,{destination:'finale'});else if(level===5)buildFalconTransfer(engine,finishTransfer);else if(level===6)buildShuttleTransfer(engine,finishTransfer);else buildSaturnTransfer(engine,finishTransfer);
           show(null);engine.start();engine.canvas.focus({preventScroll:true});

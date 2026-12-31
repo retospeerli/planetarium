@@ -153,6 +153,7 @@ export function buildHabitat(engine,world,{kind,notice,deposit,exitTask,moonMiss
  }
  outerSince(outerSideStart);
  // Airlock, floor and traversable ramp. No external control buttons or labels.
+ const airlockStart=root.children.length;
  floorSlab(0,18,2.62,4);
  if(mars){for(const x of [-1.31,1.31]){wall(x,18,.19,4);details(x,18,.13,4,.09,F+.1,steel);}}
  else{
@@ -165,6 +166,8 @@ export function buildHabitat(engine,world,{kind,notice,deposit,exitTask,moonMiss
  }
  exterior(details(0,18,2.8,4.15,.23,F+2.52,shell));
  for(const x of [-1.20,1.20])for(const z of [16.1,19.9])details(x,z,.15,.22,2.48,F+1.24,steel);
+ // Chamber-only trim must not be culled together with the main cabin.
+ if(moonMission)for(let i=airlockStart;i<root.children.length;i++)root.children[i].userData.airlockDetail=true;
  const rampStart=root.children.length;
  const ramp=box(2.55,.12,2.75,steel,0,F/2-.075,14.64);ramp.rotation.x=-Math.atan2(F,2.75);root.add(ramp);
  for(let i=0;i<11;i++){const z=13.35+i*.25;details(0,z,2.48,.045,.028,(z-13.25)/2.75*F+.008,dark);}
@@ -195,6 +198,7 @@ export function buildHabitat(engine,world,{kind,notice,deposit,exitTask,moonMiss
  }
  hatch(16,0,'Äussere Luftschleusentür');hatch(20,1,'Innere Luftschleusentür');
  if(moonMission)pressureLever=buildPressureLever(engine,root,{floor:F,air,action(){const result=air.togglePressure({inside:moonMission.inLock(),worn:moonMission.worn()});if(!result.ok)notice('Luftschleuse',result.reason);}});
+ if(pressureLever)pressureLever.root.userData.airlockDetail=true;
  const airlight=moonMission?null:new THREE.PointLight(0xebf6ff,19,4,2);if(airlight){airlight.position.set(0,F+2.2,18);root.add(airlight);}
  if(moonMission){for(const g of airGates)for(const b of g.buttons)engine.objects.get(b.root).allowAfterComplete=true;engine.objects.get(pressureLever.root).allowAfterComplete=true;}
  // Exit hatch inside the habitat, replacing the standard room portal. It uses
@@ -314,8 +318,23 @@ export function buildHabitat(engine,world,{kind,notice,deposit,exitTask,moonMiss
   b.flush();fb.flush();eclss?.addLights([],[b.m.led,fb.m.led]);
  }
  if(moonMission)for(const o of root.children)if(o.isMesh&&!engine.objects.has(o))freezeLocal(o);
+ // Rendering reads the real interlock state, never changes the door timing.
+ // Include the full chamber, suit recess and the inside lip of an open hatch.
+ const doorExposed=i=>air.doors[i].open>=.001||air.doors[i].target===1;
+ const renderAirlock={
+  contains(p){
+   const central=p.x>=-1.35&&p.x<=1.35&&p.z>=B.airlock&&p.z<=B.front;
+   const recess=!mars&&p.x>=1.31&&p.x<=3.07&&p.z>=16.68&&p.z<=19.32;
+   const innerLip=Math.abs(p.x)<=1.35&&p.z>B.front&&p.z<=B.front+.20&&doorExposed(1);
+   return central||recess||innerLip;
+  },
+  get innerExposed(){return doorExposed(1);},
+  get outerExposed(){return doorExposed(0);},
+  get outerClosed(){return !doorExposed(0);},
+  get pressureCycling(){return !!air.cycle;}
+ };
  const gatePositions=airGates.map(g=>g.z);let lastDelivered=-1,lastUsed=-1,lastAnalysed=-1,lastComplete=null;
- return {root,interiorLights,air,airGates,eclss,pressureLever,exitLeaves,analyzer,glovebox:glove,displaySites,orb,moonMonitors, floorAt(x,z){
+ return {root,interiorLights,air,airGates,renderAirlock,eclss,pressureLever,exitLeaves,analyzer,glovebox:glove,displaySites,orb,moonMonitors, floorAt(x,z){
   if(Math.abs(x)<B.half&&z>=20&&z<=34||Math.abs(x)<1.31&&z>=16&&z<=(mars?36.8:34)||!mars&&x>=1.31&&x<3.07&&z>16.68&&z<19.32)return F;
   if(Math.abs(x)<1.31&&z>13.25&&z<16)return Math.max(world.height(x,z),F*(z-13.25)/2.75);
   return world.height(x,z);

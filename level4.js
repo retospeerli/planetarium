@@ -1,7 +1,7 @@
-import {installRenderBudget,auditInterior,createMoonZones,createThrottledMoonShadows} from './render-budget232.js';
+import {installRenderBudget,auditInterior,createMoonZones,createThrottledMoonShadows} from './render-budget232.js?v=2.34';
 import {installWallVideo222} from './wall-video222.js';
 import {APOLLO_EXHIBITS} from './exhibits.js?v=1.09';
-import {buildHabitatLevel} from './habitat-level232.js';
+import {buildHabitatLevel} from './habitat-level232.js?v=2.34';
 import {THREE} from './engine.js?v=5.25';
 import {createMoonVacuumLighting} from './moon-light213.js';
 import {createApolloLemMaterials} from './lem-material219.js';
@@ -12,7 +12,7 @@ import {createSolarWindExperiment} from './moon-swc225.js';
 import {upgradeMoonStation} from './moon-station214.js';
 import {createLunarExteriorReflection} from './lunar-exterior170.js';
 import {installLunarFootprints} from './lunar-footprints.js?v=1.53';
-import {BASE} from './habitat-base232.js';
+import {BASE} from './habitat-base232.js?v=2.34';
 import {createMoonNarration,createArrivalNarration,touchesMoonSoil} from './moon-audio.js?v=1.53';
 export const INSTRUCTIONS='Du bist auf dem Mond! Oben steht jeweils deine nächste Aufgabe. Darunter siehst du, welche Pflichtaufgaben noch fehlen. Folge der Anleitung und erledige eine Aufgabe nach der anderen. Mit M vergrösserst du die Karte, mit der Leertaste springst du. Die Schweizer Flagge und Probe D sind freiwillige Bonusaufgaben. Das Berner Sonnenwindexperiment und der Mondbericht sind Pflichtaufgaben. Videos sind freiwillig.';
 export const PLACEHOLDER=false;
@@ -78,10 +78,15 @@ export function buildLevel(engine){
  budget=installRenderBudget(engine,{sun:level.world.sun,zones,shadowTracker:shadowTracking,level,outsideLights:[vacuum.bounce,vacuum.floor],originalRayMask});
  const footprints=installLunarFootprints(engine,level,BASE);level.footprints=footprints;
  const habitatFrame=engine.surfaceFrame,habitatCleanup=engine.levelCleanup;
+ // The lighting module only uses this point to classify inside/outside.
+ // Begin its existing exposure/bounce transition while the real camera is
+ // still in the airlock. Keep the camera, movement and pressure unchanged.
+ const prewarmLightPoint=new THREE.Vector3(0,BASE.floor+1.7,BASE.airlock-.65);
  engine.surfaceFrame=dt=>{
-  habitatFrame?.(dt);station214.update();reflection.update();vacuum.update(engine.camera.position,dt);
-  const p=engine.camera.position;
-  level.world.regolith?.updateDetail(p.x,p.z,p.y);if(!zones.inside(p))rocks214.update();
+  habitatFrame?.(dt);station214.update();reflection.update();
+  const p=engine.camera.position,zone=zones.zone(p);
+  vacuum.update(zone==='airlock'?prewarmLightPoint:p,dt);
+  level.world.regolith?.updateDetail(p.x,p.z,p.y);if(zone!=='inside')rocks214.update();
   solarVisual.update();visibleSun.update();
   const active=engine.state==='playing'||engine.state==='escaping';
   swc.update(dt,active);
