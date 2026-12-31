@@ -1,0 +1,68 @@
+PLANETARIUM · LEVEL 5 · METEORITENLABOR · v2.35
+
+INSTALLATION
+Voraussetzung: v2.34 (Level 4 Airlock) sowie v2.33 (Raketen-Audio)
+und die zuvor gelieferten Level/Assets sind installiert.
+Die acht vollständigen HTML-/JS-Dateien aus diesem ZIP ins bestehende
+GitHub-Pages-Hauptverzeichnis hochladen; gleichnamige Dateien ersetzen.
+Alle bisherigen GLB-, Video-, Audio-, vendor/- und sonstigen Dateien behalten.
+Die Patch- und Textdatei dokumentieren die Änderungen und müssen nicht
+auf GitHub hochgeladen werden. Nach Veröffentlichung Strg+F5 drücken.
+
+AUSSCHLIESSLICH LEVEL 5
+index.html: Level 5 erhält eine Ladefreigabe und Cache-Version 2.35.
+Die Versionspfade und Startlogik aller anderen Level bleiben erhalten.
+level5.js: Die 22 Modelleinträge werden vor dem Spielstart geladen; auch
+beide Meshopt-Varianten, der Barringer-Impaktor, die Miniaturastronauten,
+Zürich, die Sammlung, Dinosaurier und die übrigen Exponate. Der bisherige
+GLB-Loader und seine Originalmodell-fehlt-Anzeigen bleiben erhalten.
+Die zusätzlich benötigte Linné-Fototextur wird ebenfalls abgewartet.
+Einmalige Shader-Kompilierung und ein vollständiger vorbereitender
+Renderpass vor der Spiel-Freigabe. Netzwerk-/Decodierarbeit begrenzt.
+Die erste Ladezeit ist deshalb bewusst länger als zuvor.
+
+ASTEROIDEN
+Eros und Vesta: unveränderte Originalgeometrien und Massstäbe; keine
+zusätzlichen Sandkorn-Noise-, Bump- oder Displacement-Maps.
+Gemeinsame, normalisierte lokale 3D-Koordinaten pro GLB, grossräumige
+Albedo-Becken, unterbrochene Lineamente und geometriebasierte
+konkave/konvexe Kraterfärbung mittels 40³-Voxel-Sampling.
+Roughness .85–.98 direkt im 3D-Shader (UV-freie prozedurale Roughness-
+Map); Materialbasis #6e6c68, metalness .04, roughness .94.
+Original-Bennu, Meteoriten und Kometen unverändert.
+
+VERWITTERUNG
+Die alte Glut-Overlay-Schicht (sie war ausschliesslich während der
+Verwitterung sichtbar) ist vollständig entfernt.
+Thermische Systeme werden beim Zeitverlauf zurückgesetzt, Emission
+auf null geschaltet, Glutlicht, Plasma, Waldbrand, Rauch und Funken
+abgeschaltet. Sekundärkrater und normale Auswurfsteine bleiben erhalten.
+Wetter, Regen/Nebel, Verwitterungsgeometrie und Mission bleiben bestehen.
+Die normalen Einschläge können unverändert erneut gestartet werden.
+
+RENDERING
+DPR <= 1.25, PCFShadowMap, zwei bereits vorhandene Versuchsfeld-
+Schattenlichter. Bestehende separate Mondterrain-Tiefenkarte bleibt
+erhalten. Kleine Auswurfsteine, Tischbeine, Nieten-/Rahmendetails,
+Schilder und Drehknopfdetails werfen keine eigenen Schatten.
+Instancing und statisches Geometrie-Merging an explizit ausgewählten
+Laborrahmen, Leuchten und Wandfugen. Tischkollisionen, Bedienelemente,
+Materialien, Abmessungen und Transformationswerte bleiben unverändert.
+Renderer-Einstellungen werden beim Verlassen zurückgesetzt.
+
+VERIFIKATION
+Node/Three.js r170:
+- Vollständiger Syntaxcheck sämtlicher JS-Dateien und HTML-Modulscript.
+- Test auf konkaver und konvexer Geometrie: korrekter Vorzeichenwechsel
+  der Cavity-Färbung; Positions-, Normalen- und Indexarrays unverändert.
+- Shader-Hook mit Standard-PBR-Shader und Geometrie ohne UVs geprüft.
+- Original-Tisch-Bounds nach Instancing identisch, weniger Mesh-Draws.
+- Erde und Mond: Start, Countdown, Einschlag, Abschluss des Einschlags,
+  Zeitverlauf, Abschluss und erneuter Start erfolgreich getestet.
+  Keine reaktivierten Hitzeeffekte während des Zeitverlaufs.
+- Vollständiger Level-5-Builder mit simulierten Loadern: alle 22
+  Modelle abgewartet, endgültiges Material vor compile(), vorbereitender
+  Renderpass erst nach Loader-Freigabe, Renderer-Restore erfolgreich.
+- Originale GLB-Dateien und Browser-GPU standen hier nicht für einen
+  Live-Test zur Verfügung. Shader-Bildwirkung, Ladezeit und real
+  erreichte 60 FPS auf dem Schulgerät bitte im GitHub-Pages-Spiel prüfen.

@@ -7,7 +7,9 @@ import {THREE,box,EYE} from './engine.js?v=5.25';
 import {room,V,mat,panel,question,button} from './astro-room.js?v=2.27';
 import {tableFrame,roundedSlab} from './lab-furniture.js?v=1.27';
 import {startModelLoading} from './model-loader.js?v=1.54';
-import {buildImpactWorld} from './impact-world.js?v=2.17';
+import {buildImpactWorld} from './impact-world235.js?v=2.35';
+import {applyAsteroidRegolith} from './asteroid-regolith235.js?v=2.35';
+import {batchLaborDetails,optimizeLaborFrame,applyLevel5RenderBudget} from './level5-render235.js?v=2.35';
 import {createRosettaSwitch} from './rosetta210.js?v=2.15';
 import {installCinematicRenderer} from './cinematic-render193.js';
 import {makeLocalPMREM} from './procedural-pbr193.js';
@@ -15,7 +17,7 @@ import {installImpactModes} from './impact-light217.js?v=2.17';
 import {loadOumuamua} from './meshopt-model188.js';
 import {createImpactMission} from './impact-physics.js?v=1.88';
 import {BARRINGER_RELIEF} from './barringer-relief170.js?v=1.70';
-import {makeTerrainRelief,makeBarringerImpactor} from './level5-reliefs216.js?v=2.16';
+import {makeTerrainRelief,makeBarringerImpactor} from './level5-reliefs235.js?v=2.35';
 import {buildZurichComparison} from './zurich-comparison198.js?v=2.18';
 import {createMiniExplorer} from './mini-explorer186.js?v=1.88';
 import {FACTS} from './level5-facts186.js?v=1.91';
@@ -76,7 +78,8 @@ function makeExhibit(engine,root,meta){
  const group=new THREE.Group();group.name=meta.name+' · Ausstellungstisch';group.position.set(meta.x,0,meta.z);group.rotation.y=meta.face;root.add(group);
  const w=meta.width||3.25,d=meta.depth||2.15,h=.88;
  const top=mat(0xbcbab1,{roughness:.72,metalness:.08}),frame=mat(0x515c61,{metalness:.72,roughness:.39});
- group.add(tableFrame(w,d,h,{topMaterial:top,frameMaterial:frame,thickness:.054}));
+ const furniture=tableFrame(w,d,h,{topMaterial:top,frameMaterial:frame,thickness:.054});
+ group.add(furniture);optimizeLaborFrame(furniture);
  const r=Math.min((w-.28)/2,(d-.58)/2);
  // A low, round rotating surface flush with the practical table arrangement.
  const stage=new THREE.Group();stage.position.set(0,h,-.16);group.add(stage);
@@ -85,14 +88,14 @@ function makeExhibit(engine,root,meta){
  const pivot=new THREE.Group();pivot.name=meta.name+' · drehbares 3D-Modell';pivot.position.y=.054;stage.add(pivot);
  // Single flat placard. Both the model and the card open the same large text.
  const labelW=Math.min(1.73,w-.66),label=panel(labelW,.30,meta.name);
- label.refresh(meta.labelLines||[meta.category,meta.name],'#e7e2d5','#20313a');label.mesh.rotation.x=-Math.PI/2;label.mesh.position.set(-.11,h+.010,d/2-.175);group.add(label.mesh);
- const labelBack=roundedSlab(labelW+.018,.012,.315,mat(0x6a716f,{roughness:.7}),.018);labelBack.position.set(-.11,h+.002,d/2-.175);group.add(labelBack);
+ label.refresh(meta.labelLines||[meta.category,meta.name],'#e7e2d5','#20313a');label.mesh.rotation.x=-Math.PI/2;label.mesh.position.set(-.11,h+.010,d/2-.175);group.add(label.mesh);label.mesh.castShadow=false;
+ const labelBack=roundedSlab(labelW+.018,.012,.315,mat(0x6a716f,{roughness:.7}),.018);labelBack.position.set(-.11,h+.002,d/2-.175);group.add(labelBack);labelBack.castShadow=false;
  let rotating=false;
  const red=mat(0xb82125,{roughness:.33,metalness:.06,emissive:0x450704,emissiveIntensity:.12});
  const key=new THREE.Group();key.name='Exponat drehen / anhalten';key.position.set(labelW/2+.045,h,d/2-.175);group.add(key);
  const collar=new THREE.Mesh(new THREE.CylinderGeometry(.094,.094,.022,40),frame);collar.position.y=.011;key.add(collar);
  const knob=new THREE.Mesh(new THREE.CylinderGeometry(.075,.078,.042,40),red);knob.position.y=.036;key.add(knob);
- const icon=panel(.102,.102,'↻');icon.refresh('↻','#b82125','#ffffff');icon.mesh.rotation.x=-Math.PI/2;icon.mesh.position.y=.058;key.add(icon.mesh);
+ const icon=panel(.102,.102,'↻');icon.refresh('↻','#b82125','#ffffff');icon.mesh.rotation.x=-Math.PI/2;icon.mesh.position.y=.058;key.add(icon.mesh);key.traverse(o=>{if(o.isMesh)o.castShadow=false;});
  const light=new THREE.SpotLight(0xfff7e7,16,5.7,.67,.35,1.8);light.position.set(0,3.35,1.22);light.target.position.set(0,1.05,-.16);group.add(light,light.target);
 
  const rosetta=meta.file===ROSETTA_FILE&&meta.name.startsWith('Rosetta')?createRosettaSwitch(engine,group,pivot,w,d,h,[top,frame,deck.material]):null;
@@ -111,6 +114,7 @@ function makeExhibit(engine,root,meta){
   const k=Math.min(1,2*(r-.055)/Math.max(.0001,diam),1.95/Math.max(.0001,b.y*ex.modelScale));
   holder.scale.multiplyScalar(k);holder.position.multiplyScalar(k);ex.modelScale*=k;
   gltf.scene.traverse(o=>{if(o.isMesh){if(meta.name==='Meteoriten-Sammlung'){engine.register(o,{solid:false,interactive:true,hoverHint:'Meteoriten · Eisen und Gestein',interactionReach:3,onClick:()=>openExhibitInfo(engine,meta,true)});}o.raycast=THREE.Mesh.prototype.raycast;o.castShadow=true;o.receiveShadow=true;for(const m of Array.isArray(o.material)?o.material:[o.material])if(m?.isMeshStandardMaterial){m.envMapIntensity=1.20;if(m.metalness>.5)m.roughness=Math.max(m.roughness,.21);}}});
+  if(meta.name==='Eros (433)'||meta.name==='Vesta (4)')applyAsteroidRegolith(gltf.scene);
   rosetta?.attach(gltf.scene);
  },toggle(){rotating=!rotating;ex.rotating=rotating;red.emissiveIntensity=rotating?.85:.12;knob.position.y=rotating?.031:.036;},update(dt){if(rotating)pivot.rotation.y=(pivot.rotation.y+dt*.48)%(Math.PI*2);rosetta?.update(dt);},dispose(){rosetta?.dispose();}};
  const show=()=>openExhibitInfo(engine,meta,ex.loaded);
@@ -164,10 +168,12 @@ function buildInterior(engine,root){
  for(const s of [-1,1])root.add(box(HALFX-1.5,height,.18,walls,s*(HALFX+1.5)/2,height/2,-DOOR_HALF));
  root.add(box(3,height-3.95,.18,walls,0,3.95+(height-3.95)/2,-DOOR_HALF),box(HALFX*2,.20,depth,ceiling,0,height,midZ));
  // Panel seams, brushed steel foot trims and overhead continuous light fixtures.
+ const trimStart=root.children.length;
  for(let z=-15;z<=12;z+=3)for(const s of [-1,1])root.add(box(.055,height,.035,trim,s*(HALFX-.12),height/2,z));
  for(let x=-12;x<=12;x+=3)root.add(box(.035,height,.055,trim,x,height/2,HALF-.12));
  const lamp=mat(0xe8f3ff,{emissive:0xc8eaff,emissiveIntensity:1.4});
  for(const z of [-14.5,-10,0,10])for(const x of [-10,0,10]){root.add(box(4.4,.12,.32,trim,x,height-.2,z),box(4.15,.05,.20,lamp,x,height-.28,z));}
+ const trimDetails=root.children.slice(trimStart);for(const o of trimDetails)o.castShadow=false;batchLaborDetails(root,trimDetails);
  // Keep room illumination subdued, without affecting later levels.
  engine.ambientLight.intensity=.70;engine.mainLight.intensity=24;engine.fillLight.intensity=15;
  const light=new THREE.HemisphereLight(0xfff5e7,0x929c9f,.85);root.add(light);
@@ -198,7 +204,7 @@ function buildInterior(engine,root){
  engine.walkBlocker=(x,z)=>z>HALF-.36||(Math.abs(z)<4.8+.20&&Math.abs(Math.abs(x)-6.35)<4.8+.20);
 
 }
-export function buildLevel(engine,{loadModels=startModelLoading}={}){
+export function buildLevel(engine,{loadModels=startModelLoading,loadMeshopt=loadOumuamua}={}){
  const {root,restore}=room(engine,DOOR_HALF,65,{halfX:HALFX});buildInterior(engine,root);const restoreReflections=setupMuseumReflections(engine,root);const reflection=makeLocalPMREM(engine.renderer,engine.scene.environment);
  const mission=createImpactMission();
  const worlds=['earth','moon'].map((kind,i)=>buildImpactWorld(engine,root,kind,{x:i?6.35:-6.35,z:0,roomBounds:{minX:-HALFX,maxX:HALFX,minZ:-DOOR_HALF,maxZ:HALF},reflection:reflection?.texture||null,onObserved:k=>mission.mark(k),onWeathered:k=>mission.weather(k),onReset:k=>{mission.done[k]=false;mission.aged[k]=false;}}));
@@ -220,8 +226,10 @@ export function buildLevel(engine,{loadModels=startModelLoading}={}){
   };
  }
  const comparison=buildZurichComparison(engine,root,openExhibitInfo),mini=createMiniExplorer(engine,worlds),modes=installImpactModes(engine,root,worlds,mini);
+ optimizeLaborFrame(comparison.group.children[0]);
  const comet=exhibits.find(e=>e.rosetta)?.rosetta;
  comet?.setAvailability(()=>!modes.mode&&!mini.active&&!worlds.some(w=>w.busy));
+ const restoreBudget=applyLevel5RenderBudget(engine,root);
  const hdr=installCinematicRenderer(engine,{threshold:1.05,strength:.8,radius:.32,exposure:.80});
  // A tiny, render-only jolt on crossing the air shock. Never modify yaw,
  // pitch, movement, collision or the player's saved camera orientation.
@@ -242,7 +250,8 @@ export function buildLevel(engine,{loadModels=startModelLoading}={}){
  // never inside the enlarged Zurich table. Late model insertion is guarded below.
  const safeWalk=createSafeWalk(engine,{isMiniature:()=>Boolean(mini.active)});safeWalk.spawn();
  const loadEntries=[...comparison.entries,...mini.entries,...exhibits];
- let pending=null,disposed=false,passed=false,clock=0;
+ let disposed=false,prepared=false,passed=false,clock=0;
+ const loadHandles=new Set();
  const terminal=new THREE.Group();terminal.position.set(2.45,1.50,-DOOR_HALF+.20);root.add(terminal);
  terminal.add(box(.62,.64,.10,mat(0x263842),0,0,-.045));
  const quizFace=panel(.48,.48,'?');quizFace.mesh.position.z=.025;terminal.add(quizFace.mesh);
@@ -273,11 +282,43 @@ export function buildLevel(engine,{loadModels=startModelLoading}={}){
   const now=performance.now(),realDt=Math.max(dt,(now-lastUpdate)/1000);lastUpdate=now;
   clock+=dt;for(const w of worlds)w.update(dt,realDt);comparison.update();for(const e of exhibits)e.update(dt);mini.update();
   if(!passed)quizColor.color.setRGB(.35+.15*Math.sin(clock*3),.64+.20*Math.sin(clock*3),1);
-  if(disposed||pending)return;const p=engine.camera.position;
-  const next=loadEntries.filter(e=>!e.started&&(e.meta.preload||Math.hypot(p.x-e.meta.x,p.z-e.meta.z)<6.5)).sort((a,b)=>(a.meta.priority??4)-(b.meta.priority??4)||Math.hypot(p.x-a.meta.x,p.z-a.meta.z)-Math.hypot(p.x-b.meta.x,p.z-b.meta.z))[0];
-  if(next){next.started=true;const loading=next.meta.meshopt?loadOumuamua(next):loadModels([next],{concurrency:1,decoderWorkers:1});pending=loading;loading.settled.finally(()=>{if(pending===loading)pending=null;});}
+
  }
- let wasDark=null;const previousFrame=engine.surfaceFrame;engine.surfaceFrame=dt=>{previousFrame?.(dt);modes.update();comet?.prepareFrame();const dark=!!modes.mode;if(dark!==wasDark){wasDark=dark;for(const w of worlds)w.setRoomDark(dark);}hdr.setStrength(.8);worlds[0].captureRefraction();safeWalk.ensure();if(engine.dialogOpen||engine.state!=='playing'){lastUpdate=performance.now();worlds.forEach(w=>w.pauseAudio(true));}};
- engine.setUpdate(update);engine.setCleanup(()=>{disposed=true;dinoVideo.dispose();meteorVideo.dispose();if(engine.wallMedia===media)engine.wallMedia=null;comparison.dispose();mini.dispose();modes.dispose();releaseShake();hdr.dispose();pending?.stop();worlds.forEach(w=>w.dispose());exhibits.forEach(e=>e.dispose?.());reflection?.dispose();restoreReflections();restore();});
- return {root,mission,worlds,exhibits,update,comparison,mini,loadEntries,safeWalk,hdr,modes};
+ let wasDark=null;const previousFrame=engine.surfaceFrame;engine.surfaceFrame=dt=>{previousFrame?.(dt);if(!prepared||disposed)return;modes.update();comet?.prepareFrame();const dark=!!modes.mode;if(dark!==wasDark){wasDark=dark;for(const w of worlds)w.setRoomDark(dark);}hdr.setStrength(.8);worlds[0].captureRefraction();safeWalk.ensure();if(engine.dialogOpen||engine.state!=='playing'){lastUpdate=performance.now();worlds.forEach(w=>w.pauseAudio(true));}};
+ engine.setUpdate(update);engine.setCleanup(()=>{disposed=true;dinoVideo.dispose();meteorVideo.dispose();if(engine.wallMedia===media)engine.wallMedia=null;comparison.dispose();mini.dispose();restoreBudget();modes.dispose();releaseShake();hdr.dispose();for(const loading of loadHandles)loading.stop();worlds.forEach(w=>w.dispose());exhibits.forEach(e=>e.dispose?.());reflection?.dispose();restoreReflections();restore();});
+ // All exhibits, comparison bodies, miniature astronauts and the Barringer
+ // impactor must be attached before the player is admitted. The established
+ // Draco and meshopt loaders retain their error handling, fit and callbacks.
+ const ordered=[...loadEntries].sort((a,b)=>(a.meta.priority??4)-(b.meta.priority??4));
+ for(const e of ordered){
+  e.started=true;const original=e.onModelLoaded;
+  e.onModelLoaded=gltf=>{
+   original?.(gltf);
+   gltf.scene.traverse(o=>{if(o.isMesh){o.frustumCulled=true;}});
+  };
+ }
+ function keep(loading){loadHandles.add(loading);return loading.settled.finally(()=>loadHandles.delete(loading));}
+ const standard=ordered.filter(e=>!e.meta.meshopt),special=ordered.filter(e=>e.meta.meshopt);
+ // Bounded decoding concurrency: one decode worker and at most one queued
+ // download. Meshopt variants are decoded one at a time as well.
+ const ready=(async()=>{
+  const regular=keep(loadModels(standard,{concurrency:1,decoderWorkers:1,prefetch:true}));
+  const meshopt=(async()=>{for(const e of special){if(disposed)return;await keep(loadMeshopt(e));}})();
+  await Promise.all([regular,meshopt,hdr.ready]);
+  if(disposed)return false;
+  await Promise.all(exhibits.map(e=>e.textureReady??Promise.resolve()));
+  if(disposed)return false;
+  // Initialize existing silhouette/comparison passes before the first view.
+  comparison.update();for(const e of exhibits)e.update(0);mini.update();
+  engine.scene.updateMatrixWorld(true);camera.updateMatrixWorld(true);
+  renderer.compile(engine.scene,camera);
+  // Populate actual GPU buffers, textures, shadow and postprocess targets
+  // behind the loading overlay, not on the first controllable frame.
+  prepared=true;
+  engine.surfaceFrame(0);
+  renderer.render(engine.scene,camera);
+  lastUpdate=performance.now();
+  return true;
+ })();
+ return {root,mission,worlds,exhibits,update,comparison,mini,loadEntries,safeWalk,hdr,modes,ready};
 }

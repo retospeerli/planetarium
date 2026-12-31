@@ -1,0 +1,620 @@
+--- a/index.html
++++ b/index.html
+@@ -106,6 +106,7 @@
+   <div id="reachHint" hidden></div>
+   <aside id="rideBanner" role="status" aria-live="polite" hidden></aside>
+   <div id="blackout" aria-hidden="true"></div>
++  <div id="level5Loading" hidden role="status" aria-live="polite" style="position:fixed;inset:0;z-index:100;background:#101923;color:#e6edf3;place-items:center;text-align:center;font:600 18px system-ui;padding:24px">Meteoritenlabor wird geladen …</div>
+   <div id="captureHint" hidden>Ins Labor klicken, um die Maussteuerung zu aktivieren.</div>
+   <aside id="taskBanner" role="status" aria-live="polite" hidden><span id="taskStep"></span><p id="taskText"></p><p id="moonTaskRemaining" hidden></p></aside>
+   <aside id="rotationHint" hidden><strong>Objekt drehen · 90°</strong><br><kbd>Q / E</kbd> &nbsp; links / rechts (Y)<br><kbd>R / F</kbd> &nbsp; vorne / hinten (X)<br><span id="rotationZ"><kbd>T / G</kbd> &nbsp; seitlich links / rechts (Z)</span></aside>
+@@ -264,7 +265,7 @@
+       preloadEarthImages().catch(()=>{});
+       const levelResults = await Promise.allSettled([
+         import('./level0.js?v=2.26'), import('./level1.js?v=2.27'), import('./level2.js?v=2.27'),
+-        import('./level3.js?v=2.27'), import('./level4.js?v=2.34'), import('./level5.js?v=2.27'), import('./level6.js?v=2.27'), import('./level7-iss229.js?v=2.29'), import('./level8.js?v=2.07')
++        import('./level3.js?v=2.27'), import('./level4.js?v=2.34'), import('./level5.js?v=2.35'), import('./level6.js?v=2.27'), import('./level7-iss229.js?v=2.29'), import('./level8.js?v=2.07')
+       ]);
+       // Level 4: recover once from a transient Pages/CDN entry-module error.
+       // An independent URL avoids reusing a rejected entry in the module cache.
+@@ -293,10 +294,11 @@
+         engine.clearLevel();
+         engine.setLevelNumber(levelNumber);
+         chapterDoor.setRoute(levelNumber,levelNumber===FINAL_REWARD?null:levelNumber+1);
+-        LEVEL_BUILDERS[levelNumber](engine);
++        const built=LEVEL_BUILDERS[levelNumber](engine);
+         // Nur das Tutorial behält die V2.26-Verkleidung. Die fünf anderen Räume
+         // werden ausschliesslich von ihren ursprünglichen Level-Buildern aufgebaut.
+         if(levelNumber===0)dressExhibition(engine,levelNumber);
++        return built;
+       }
+       let player = '', level = 0, activeCode = null, activeQuiz = null, fadeRevision = 0, pendingBlack=false;
+       let progress=createRewardProgress(LEVEL_COUNT), successor=0, launchClip=null, transferActive=false, transferToFinale=false;
+@@ -329,7 +331,8 @@
+         return engine.completeLevel();
+       }
+       const blackout=$('blackout');
+-      function clearFade(){fadeRevision++;launchClip?.dispose();launchClip=null;blackout.classList.remove('black');}
++      function level5Loading(visible){$('level5Loading').hidden=!visible;$('level5Loading').style.display=visible?'grid':'none';}
++      function clearFade(){level5Loading(false);fadeRevision++;launchClip?.dispose();launchClip=null;blackout.classList.remove('black');}
+       const engine = new LabEngine($('viewport'), {
+         onWin: showSuccess,
+         onExit: () => { $('reset').hidden=true; blackout.classList.add('black'); },
+@@ -451,7 +454,18 @@
+             if(revision!==fadeRevision)return;
+           }
+           engine.finaleAdmin=masterActive;
+-          loadLevel(level, engine);
++          if(level===5){
++            level5Loading(true);
++            // One paint before heavy synchronous scene construction.
++            await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
++            if(revision!==fadeRevision)return;
++            const built=loadLevel(level,engine);
++            if(!await built.ready||revision!==fadeRevision)return;
++            level5Loading(false);
++          }else{
++            level5Loading(false);
++            loadLevel(level,engine);
++          }
+           show(null); engine.start(); engine.canvas.focus({preventScroll:true});
+           if(level===FINAL_REWARD){$('reset').hidden=true;$('masterSkip').hidden=true;$('masterReturn').hidden=!masterActive;$('rewardHome').hidden=false;}
+           if(fromBlack===true){
+@@ -465,7 +479,7 @@
+       // Zwischenlevel ohne eigenen Levelcode und ohne Fortschrittseintrag.
+       // Die normale Abschlussroutine läuft erst NACH Einstieg und Startvideo.
+       async function startTransfer(toFinale=false){
+-        transferToFinale=toFinale;
++        level5Loading(false);transferToFinale=toFinale;
+         const revision=++fadeRevision;transferActive=true;blackout.classList.add('black');
+         engine.audio.unlock();engine.stop();engine.clearLevel();engine.resetRoom();
+         try{
+--- a/level5.js
++++ b/level5.js
+@@ -7,7 +7,9 @@
+ import {room,V,mat,panel,question,button} from './astro-room.js?v=2.27';
+ import {tableFrame,roundedSlab} from './lab-furniture.js?v=1.27';
+ import {startModelLoading} from './model-loader.js?v=1.54';
+-import {buildImpactWorld} from './impact-world.js?v=2.17';
++import {buildImpactWorld} from './impact-world235.js?v=2.35';
++import {applyAsteroidRegolith} from './asteroid-regolith235.js?v=2.35';
++import {batchLaborDetails,optimizeLaborFrame,applyLevel5RenderBudget} from './level5-render235.js?v=2.35';
+ import {createRosettaSwitch} from './rosetta210.js?v=2.15';
+ import {installCinematicRenderer} from './cinematic-render193.js';
+ import {makeLocalPMREM} from './procedural-pbr193.js';
+@@ -15,7 +17,7 @@
+ import {loadOumuamua} from './meshopt-model188.js';
+ import {createImpactMission} from './impact-physics.js?v=1.88';
+ import {BARRINGER_RELIEF} from './barringer-relief170.js?v=1.70';
+-import {makeTerrainRelief,makeBarringerImpactor} from './level5-reliefs216.js?v=2.16';
++import {makeTerrainRelief,makeBarringerImpactor} from './level5-reliefs235.js?v=2.35';
+ import {buildZurichComparison} from './zurich-comparison198.js?v=2.18';
+ import {createMiniExplorer} from './mini-explorer186.js?v=1.88';
+ import {FACTS} from './level5-facts186.js?v=1.91';
+@@ -76,7 +78,8 @@
+  const group=new THREE.Group();group.name=meta.name+' · Ausstellungstisch';group.position.set(meta.x,0,meta.z);group.rotation.y=meta.face;root.add(group);
+  const w=meta.width||3.25,d=meta.depth||2.15,h=.88;
+  const top=mat(0xbcbab1,{roughness:.72,metalness:.08}),frame=mat(0x515c61,{metalness:.72,roughness:.39});
+- group.add(tableFrame(w,d,h,{topMaterial:top,frameMaterial:frame,thickness:.054}));
++ const furniture=tableFrame(w,d,h,{topMaterial:top,frameMaterial:frame,thickness:.054});
++ group.add(furniture);optimizeLaborFrame(furniture);
+  const r=Math.min((w-.28)/2,(d-.58)/2);
+  // A low, round rotating surface flush with the practical table arrangement.
+  const stage=new THREE.Group();stage.position.set(0,h,-.16);group.add(stage);
+@@ -85,14 +88,14 @@
+  const pivot=new THREE.Group();pivot.name=meta.name+' · drehbares 3D-Modell';pivot.position.y=.054;stage.add(pivot);
+  // Single flat placard. Both the model and the card open the same large text.
+  const labelW=Math.min(1.73,w-.66),label=panel(labelW,.30,meta.name);
+- label.refresh(meta.labelLines||[meta.category,meta.name],'#e7e2d5','#20313a');label.mesh.rotation.x=-Math.PI/2;label.mesh.position.set(-.11,h+.010,d/2-.175);group.add(label.mesh);
+- const labelBack=roundedSlab(labelW+.018,.012,.315,mat(0x6a716f,{roughness:.7}),.018);labelBack.position.set(-.11,h+.002,d/2-.175);group.add(labelBack);
++ label.refresh(meta.labelLines||[meta.category,meta.name],'#e7e2d5','#20313a');label.mesh.rotation.x=-Math.PI/2;label.mesh.position.set(-.11,h+.010,d/2-.175);group.add(label.mesh);label.mesh.castShadow=false;
++ const labelBack=roundedSlab(labelW+.018,.012,.315,mat(0x6a716f,{roughness:.7}),.018);labelBack.position.set(-.11,h+.002,d/2-.175);group.add(labelBack);labelBack.castShadow=false;
+  let rotating=false;
+  const red=mat(0xb82125,{roughness:.33,metalness:.06,emissive:0x450704,emissiveIntensity:.12});
+  const key=new THREE.Group();key.name='Exponat drehen / anhalten';key.position.set(labelW/2+.045,h,d/2-.175);group.add(key);
+  const collar=new THREE.Mesh(new THREE.CylinderGeometry(.094,.094,.022,40),frame);collar.position.y=.011;key.add(collar);
+  const knob=new THREE.Mesh(new THREE.CylinderGeometry(.075,.078,.042,40),red);knob.position.y=.036;key.add(knob);
+- const icon=panel(.102,.102,'↻');icon.refresh('↻','#b82125','#ffffff');icon.mesh.rotation.x=-Math.PI/2;icon.mesh.position.y=.058;key.add(icon.mesh);
++ const icon=panel(.102,.102,'↻');icon.refresh('↻','#b82125','#ffffff');icon.mesh.rotation.x=-Math.PI/2;icon.mesh.position.y=.058;key.add(icon.mesh);key.traverse(o=>{if(o.isMesh)o.castShadow=false;});
+  const light=new THREE.SpotLight(0xfff7e7,16,5.7,.67,.35,1.8);light.position.set(0,3.35,1.22);light.target.position.set(0,1.05,-.16);group.add(light,light.target);
+ 
+  const rosetta=meta.file===ROSETTA_FILE&&meta.name.startsWith('Rosetta')?createRosettaSwitch(engine,group,pivot,w,d,h,[top,frame,deck.material]):null;
+@@ -111,6 +114,7 @@
+   const k=Math.min(1,2*(r-.055)/Math.max(.0001,diam),1.95/Math.max(.0001,b.y*ex.modelScale));
+   holder.scale.multiplyScalar(k);holder.position.multiplyScalar(k);ex.modelScale*=k;
+   gltf.scene.traverse(o=>{if(o.isMesh){if(meta.name==='Meteoriten-Sammlung'){engine.register(o,{solid:false,interactive:true,hoverHint:'Meteoriten · Eisen und Gestein',interactionReach:3,onClick:()=>openExhibitInfo(engine,meta,true)});}o.raycast=THREE.Mesh.prototype.raycast;o.castShadow=true;o.receiveShadow=true;for(const m of Array.isArray(o.material)?o.material:[o.material])if(m?.isMeshStandardMaterial){m.envMapIntensity=1.20;if(m.metalness>.5)m.roughness=Math.max(m.roughness,.21);}}});
++  if(meta.name==='Eros (433)'||meta.name==='Vesta (4)')applyAsteroidRegolith(gltf.scene);
+   rosetta?.attach(gltf.scene);
+  },toggle(){rotating=!rotating;ex.rotating=rotating;red.emissiveIntensity=rotating?.85:.12;knob.position.y=rotating?.031:.036;},update(dt){if(rotating)pivot.rotation.y=(pivot.rotation.y+dt*.48)%(Math.PI*2);rosetta?.update(dt);},dispose(){rosetta?.dispose();}};
+  const show=()=>openExhibitInfo(engine,meta,ex.loaded);
+@@ -164,10 +168,12 @@
+  for(const s of [-1,1])root.add(box(HALFX-1.5,height,.18,walls,s*(HALFX+1.5)/2,height/2,-DOOR_HALF));
+  root.add(box(3,height-3.95,.18,walls,0,3.95+(height-3.95)/2,-DOOR_HALF),box(HALFX*2,.20,depth,ceiling,0,height,midZ));
+  // Panel seams, brushed steel foot trims and overhead continuous light fixtures.
++ const trimStart=root.children.length;
+  for(let z=-15;z<=12;z+=3)for(const s of [-1,1])root.add(box(.055,height,.035,trim,s*(HALFX-.12),height/2,z));
+  for(let x=-12;x<=12;x+=3)root.add(box(.035,height,.055,trim,x,height/2,HALF-.12));
+  const lamp=mat(0xe8f3ff,{emissive:0xc8eaff,emissiveIntensity:1.4});
+  for(const z of [-14.5,-10,0,10])for(const x of [-10,0,10]){root.add(box(4.4,.12,.32,trim,x,height-.2,z),box(4.15,.05,.20,lamp,x,height-.28,z));}
++ const trimDetails=root.children.slice(trimStart);for(const o of trimDetails)o.castShadow=false;batchLaborDetails(root,trimDetails);
+  // Keep room illumination subdued, without affecting later levels.
+  engine.ambientLight.intensity=.70;engine.mainLight.intensity=24;engine.fillLight.intensity=15;
+  const light=new THREE.HemisphereLight(0xfff5e7,0x929c9f,.85);root.add(light);
+@@ -198,7 +204,7 @@
+  engine.walkBlocker=(x,z)=>z>HALF-.36||(Math.abs(z)<4.8+.20&&Math.abs(Math.abs(x)-6.35)<4.8+.20);
+ 
+ }
+-export function buildLevel(engine,{loadModels=startModelLoading}={}){
++export function buildLevel(engine,{loadModels=startModelLoading,loadMeshopt=loadOumuamua}={}){
+  const {root,restore}=room(engine,DOOR_HALF,65,{halfX:HALFX});buildInterior(engine,root);const restoreReflections=setupMuseumReflections(engine,root);const reflection=makeLocalPMREM(engine.renderer,engine.scene.environment);
+  const mission=createImpactMission();
+  const worlds=['earth','moon'].map((kind,i)=>buildImpactWorld(engine,root,kind,{x:i?6.35:-6.35,z:0,roomBounds:{minX:-HALFX,maxX:HALFX,minZ:-DOOR_HALF,maxZ:HALF},reflection:reflection?.texture||null,onObserved:k=>mission.mark(k),onWeathered:k=>mission.weather(k),onReset:k=>{mission.done[k]=false;mission.aged[k]=false;}}));
+@@ -220,8 +226,10 @@
+   };
+  }
+  const comparison=buildZurichComparison(engine,root,openExhibitInfo),mini=createMiniExplorer(engine,worlds),modes=installImpactModes(engine,root,worlds,mini);
++ optimizeLaborFrame(comparison.group.children[0]);
+  const comet=exhibits.find(e=>e.rosetta)?.rosetta;
+  comet?.setAvailability(()=>!modes.mode&&!mini.active&&!worlds.some(w=>w.busy));
++ const restoreBudget=applyLevel5RenderBudget(engine,root);
+  const hdr=installCinematicRenderer(engine,{threshold:1.05,strength:.8,radius:.32,exposure:.80});
+  // A tiny, render-only jolt on crossing the air shock. Never modify yaw,
+  // pitch, movement, collision or the player's saved camera orientation.
+@@ -242,7 +250,8 @@
+  // never inside the enlarged Zurich table. Late model insertion is guarded below.
+  const safeWalk=createSafeWalk(engine,{isMiniature:()=>Boolean(mini.active)});safeWalk.spawn();
+  const loadEntries=[...comparison.entries,...mini.entries,...exhibits];
+- let pending=null,disposed=false,passed=false,clock=0;
++ let disposed=false,prepared=false,passed=false,clock=0;
++ const loadHandles=new Set();
+  const terminal=new THREE.Group();terminal.position.set(2.45,1.50,-DOOR_HALF+.20);root.add(terminal);
+  terminal.add(box(.62,.64,.10,mat(0x263842),0,0,-.045));
+  const quizFace=panel(.48,.48,'?');quizFace.mesh.position.z=.025;terminal.add(quizFace.mesh);
+@@ -273,11 +282,43 @@
+   const now=performance.now(),realDt=Math.max(dt,(now-lastUpdate)/1000);lastUpdate=now;
+   clock+=dt;for(const w of worlds)w.update(dt,realDt);comparison.update();for(const e of exhibits)e.update(dt);mini.update();
+   if(!passed)quizColor.color.setRGB(.35+.15*Math.sin(clock*3),.64+.20*Math.sin(clock*3),1);
+-  if(disposed||pending)return;const p=engine.camera.position;
+-  const next=loadEntries.filter(e=>!e.started&&(e.meta.preload||Math.hypot(p.x-e.meta.x,p.z-e.meta.z)<6.5)).sort((a,b)=>(a.meta.priority??4)-(b.meta.priority??4)||Math.hypot(p.x-a.meta.x,p.z-a.meta.z)-Math.hypot(p.x-b.meta.x,p.z-b.meta.z))[0];
+-  if(next){next.started=true;const loading=next.meta.meshopt?loadOumuamua(next):loadModels([next],{concurrency:1,decoderWorkers:1});pending=loading;loading.settled.finally(()=>{if(pending===loading)pending=null;});}
++
++ }
++ let wasDark=null;const previousFrame=engine.surfaceFrame;engine.surfaceFrame=dt=>{previousFrame?.(dt);if(!prepared||disposed)return;modes.update();comet?.prepareFrame();const dark=!!modes.mode;if(dark!==wasDark){wasDark=dark;for(const w of worlds)w.setRoomDark(dark);}hdr.setStrength(.8);worlds[0].captureRefraction();safeWalk.ensure();if(engine.dialogOpen||engine.state!=='playing'){lastUpdate=performance.now();worlds.forEach(w=>w.pauseAudio(true));}};
++ engine.setUpdate(update);engine.setCleanup(()=>{disposed=true;dinoVideo.dispose();meteorVideo.dispose();if(engine.wallMedia===media)engine.wallMedia=null;comparison.dispose();mini.dispose();restoreBudget();modes.dispose();releaseShake();hdr.dispose();for(const loading of loadHandles)loading.stop();worlds.forEach(w=>w.dispose());exhibits.forEach(e=>e.dispose?.());reflection?.dispose();restoreReflections();restore();});
++ // All exhibits, comparison bodies, miniature astronauts and the Barringer
++ // impactor must be attached before the player is admitted. The established
++ // Draco and meshopt loaders retain their error handling, fit and callbacks.
++ const ordered=[...loadEntries].sort((a,b)=>(a.meta.priority??4)-(b.meta.priority??4));
++ for(const e of ordered){
++  e.started=true;const original=e.onModelLoaded;
++  e.onModelLoaded=gltf=>{
++   original?.(gltf);
++   gltf.scene.traverse(o=>{if(o.isMesh){o.frustumCulled=true;}});
++  };
+  }
+- let wasDark=null;const previousFrame=engine.surfaceFrame;engine.surfaceFrame=dt=>{previousFrame?.(dt);modes.update();comet?.prepareFrame();const dark=!!modes.mode;if(dark!==wasDark){wasDark=dark;for(const w of worlds)w.setRoomDark(dark);}hdr.setStrength(.8);worlds[0].captureRefraction();safeWalk.ensure();if(engine.dialogOpen||engine.state!=='playing'){lastUpdate=performance.now();worlds.forEach(w=>w.pauseAudio(true));}};
+- engine.setUpdate(update);engine.setCleanup(()=>{disposed=true;dinoVideo.dispose();meteorVideo.dispose();if(engine.wallMedia===media)engine.wallMedia=null;comparison.dispose();mini.dispose();modes.dispose();releaseShake();hdr.dispose();pending?.stop();worlds.forEach(w=>w.dispose());exhibits.forEach(e=>e.dispose?.());reflection?.dispose();restoreReflections();restore();});
+- return {root,mission,worlds,exhibits,update,comparison,mini,loadEntries,safeWalk,hdr,modes};
++ function keep(loading){loadHandles.add(loading);return loading.settled.finally(()=>loadHandles.delete(loading));}
++ const standard=ordered.filter(e=>!e.meta.meshopt),special=ordered.filter(e=>e.meta.meshopt);
++ // Bounded decoding concurrency: one decode worker and at most one queued
++ // download. Meshopt variants are decoded one at a time as well.
++ const ready=(async()=>{
++  const regular=keep(loadModels(standard,{concurrency:1,decoderWorkers:1,prefetch:true}));
++  const meshopt=(async()=>{for(const e of special){if(disposed)return;await keep(loadMeshopt(e));}})();
++  await Promise.all([regular,meshopt,hdr.ready]);
++  if(disposed)return false;
++  await Promise.all(exhibits.map(e=>e.textureReady??Promise.resolve()));
++  if(disposed)return false;
++  // Initialize existing silhouette/comparison passes before the first view.
++  comparison.update();for(const e of exhibits)e.update(0);mini.update();
++  engine.scene.updateMatrixWorld(true);camera.updateMatrixWorld(true);
++  renderer.compile(engine.scene,camera);
++  // Populate actual GPU buffers, textures, shadow and postprocess targets
++  // behind the loading overlay, not on the first controllable frame.
++  prepared=true;
++  engine.surfaceFrame(0);
++  renderer.render(engine.scene,camera);
++  lastUpdate=performance.now();
++  return true;
++ })();
++ return {root,mission,worlds,exhibits,update,comparison,mini,loadEntries,safeWalk,hdr,modes,ready};
+ }
+--- a/impact-world.js
++++ b/impact-world235.js
+@@ -5,12 +5,11 @@
+ import {LINNE_EXTENT} from './linne-height188.js';
+ import {createImpactConsole} from './impact-console198.js?v=2.05';
+ import {makeDensePlume} from './impact-plume198.js';
+-import {makeImpactThermal,MELT_BURST} from './impact-thermal202.js?v=2.11';
++import {makeImpactThermal,MELT_BURST} from './impact-thermal235.js?v=2.35';
+ import {onMoonField,lunarRange,lunarLaunch,lunarGround,offFieldLife} from './lunar-ejecta208.js?v=2.09';
+ import {WORLDS,FIELD_SIZE,IMPACT_R,modelScale,scaledGravity,craterSample,ejectaVelocity,ballistic,IMPACT_END,WEATHER_END,APPROACH_END,shockRadius,random,smooth,clamp,groundNoise} from './impact-physics.js?v=1.88';
+ import {makeEarthAtmosphere,createImpactAudio} from './impact-effects.js?v=2.03';
+-import {makeProceduralPBR,makeMeltCracks} from './procedural-pbr193.js';
+-import {makeImpactForest,makeShockDome,makeMoonHorizon} from './impact-visual217.js?v=2.17';
++import {makeImpactForest,makeShockDome,makeMoonHorizon} from './impact-visual235.js?v=2.35';
+ import {surfaceMaps,burnMaterial,lunarSurfaceMaterial,frontRadius,regolithRay,noise,fbm} from './impact-material217.js?v=2.17';
+ import {impactRate,ejectaAngle,launchVelocity,descendingContact} from './impact-motion205.js';
+ import {makeBarringerScan} from './barringer-scan195.js?v=2.09';
+@@ -78,31 +77,23 @@
+  const fallback=new THREE.Mesh(geo,fallbackMat);fallback.name='Dynamische Oberfläche · robuster Untergrund';fallback.frustumCulled=false;fallback.renderOrder=-1;fallback.raycast=()=>{};field.add(fallback);
+  let scan=null;
+  const secondaries=makeMicroImpacts(field,kind,geo,groundMat,fallbackMat,engine.renderer,baseSurfaceHeight,()=>earth?Math.max(earthMetrics().freshRadius,earthMetrics().rimRadius):IMPACT_R,()=>earth?earthMetrics().freshRadius:IMPACT_R);
+- // Emissive melt is independent of the base material. A fixed, irregular
+- // RGBA mask makes hot fissures and isolated pools in the excavated floor;
+- // it follows every vertex deformation, never becoming a floating plane.
+- const meltMaps=earth?makeProceduralPBR('glass',{seed:w.seed+711,size:384,repeat:5}):null;
+- const meltMap=earth?makeMeltCracks(w.seed):null;
+- const meltMat=earth?new THREE.MeshStandardMaterial({map:meltMap,emissiveMap:meltMap,emissive:new THREE.Color(1,.55,.15),emissiveIntensity:0,normalMap:meltMaps.normalMap,roughnessMap:meltMaps.roughnessMap,envMap:reflection,envMapIntensity:.9,metalness:.38,roughness:.38,transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4}):null;
+- const meltLayer=earth?new THREE.Mesh(geo,meltMat):null;
+- if(meltLayer){meltLayer.name='Aufgeschmolzener Impaktit · PBR-Glas und Lavaglut';meltLayer.frustumCulled=false;meltLayer.raycast=()=>{};meltLayer.renderOrder=2;meltLayer.visible=false;field.add(meltLayer);}
++ // Remove the obsolete lava overlay entirely: it was never visible during
++ // the impact itself, but was enabled during weathering. The original
++ // impact-only thermal pool, hot fragments and wall glow remain separate.
+  function renderSurface(){
+-  const heat=clamp(surfaceU.uMeltHeat.value)*smooth(.08,.9,surfaceU.uForm.value)*(1-surfaceU.uAge.value);
+-  if(meltLayer){meltLayer.visible=(phase==='weather'||phase==='aged')&&surfaceU.uForm.value>.14&&surfaceU.uAge.value<.995;meltMat.opacity=smooth(.13,.55,surfaceU.uForm.value)*(1-surfaceU.uAge.value)*.94;meltMat.emissiveIntensity=heat*12;meltMat.color.setRGB(.18+.48*heat,.13+.25*heat,.10+.05*heat);meltMat.roughness=.19+.51*surfaceU.uAge.value;}
+-
+   const wet=clamp(surfaceU.uWet.value);if(earth)groundMat.color.setRGB(1-wet*.21,1-wet*.23,1-wet*.27);else groundMat.color.setRGB(.90,.90,.90);groundMat.roughness=.96-wet*.23;
+   scan?.update(surfaceU.uAge.value);
+  }
+  const rockMaterial=new THREE.MeshStandardMaterial({color:0xffffff,map:soil,roughness:.96,roughnessMap:fine.roughnessMap,normalMap:normal,normalScale:new THREE.Vector2(.32,.32),flatShading:true});if(!earth)lunarSurfaceMaterial(rockMaterial,lunarUniforms);
+  // Existing scattered stones and dust-coated basalt/sandstone fragments.
+  const rock=new THREE.InstancedMesh(rockGeo(7),rockMaterial,earth?420:1100),original=[];
+- const dummy=new THREE.Object3D(),col=new THREE.Color();rock.castShadow=rock.receiveShadow=true;rock.frustumCulled=false;rock.raycast=()=>{};field.add(rock);
++ const dummy=new THREE.Object3D(),col=new THREE.Color();rock.castShadow=false;rock.receiveShadow=true;rock.frustumCulled=false;rock.raycast=()=>{};field.add(rock);
+  for(let i=0;i<rock.count;i++){
+   const px=(rng()-.5)*(FIELD_SIZE-.45),pz=(rng()-.5)*(FIELD_SIZE-.45),r=earth?.002+.024*rng()**3:.003+.026*rng()**3;
+   original.push({x:px,z:pz,r,yaw:rng()*TAU,roll:(rng()-.5)*.5});
+   col.set(earth?[0xc1b09a,0xe4c5a3,0x8e7a65,0xb2a08a][Math.floor(rng()*4)]:[0xafafa8,0x797974,0xd2d0c6,0x92918d][Math.floor(rng()*4)]);rock.setColorAt(i,col);
+  }
+- const fragments=new THREE.InstancedMesh(earth?rockGeo(9):new THREE.IcosahedronGeometry(1,0),rockMaterial,earth?1100:3000);fragments.instanceMatrix.setUsage(THREE.DynamicDrawUsage);fragments.castShadow=earth;fragments.receiveShadow=true;fragments.frustumCulled=false;fragments.raycast=()=>{};fragments.visible=false;field.add(fragments);
++ const fragments=new THREE.InstancedMesh(earth?rockGeo(9):new THREE.IcosahedronGeometry(1,0),rockMaterial,earth?1100:3000);fragments.instanceMatrix.setUsage(THREE.DynamicDrawUsage);fragments.castShadow=false;fragments.receiveShadow=true;fragments.frustumCulled=false;fragments.raycast=()=>{};fragments.visible=false;field.add(fragments);
+  const glowFragments=earth?new THREE.InstancedMesh(fragments.geometry,new THREE.MeshStandardMaterial({color:0x7b3311,emissive:0xff721d,emissiveIntensity:5.5,roughness:.45}),fragments.count):null;
+  if(glowFragments){glowFragments.visible=false;glowFragments.frustumCulled=false;glowFragments.raycast=()=>{};glowFragments.instanceMatrix.setUsage(THREE.DynamicDrawUsage);glowFragments.name='Glühende ballistische Ejecta';field.add(glowFragments);}
+  const ejecta=[],dustItems=[];
+@@ -244,7 +235,7 @@
+  }
+  function syncConsole(){terminal.update({phase,seconds:controlsState.delay,count:Math.max(0,Math.ceil(remaining-1e-7)),slow:controlsState.slow,roomDark:controlsState.roomDark});}
+  function reset(notify=true){
+-  atmosphere?.hide();sound?.dispose();shock?.hide();plume?.hide();thermal.reset();secondaries.reset();impactElapsed=0;secondaryConsumed=0;if(glowFragments)glowFragments.visible=false;hot.visible=false;
++  atmosphere?.hide();sound?.dispose();shock?.hide();plume?.hide();thermal.reset();if(glowFragments){glowFragments.material.emissive.setHex(0xff721d);glowFragments.material.emissiveIntensity=5.5;}hotMat.opacity=1;secondaries.reset();impactElapsed=0;secondaryConsumed=0;if(glowFragments)glowFragments.visible=false;hot.visible=false;
+   shockHit=false;shakePending=false;shakeAt=-Infinity;wetness=dustDensity=0;surfaceU.uAge.value=surfaceU.uWet.value=surfaceU.uMeltHeat.value=surfaceU.uForm.value=surfaceU.uShock.value=0;
+   phase='ready';t=0;forming=age=0;lastGeo=-10;impactPlayed=false;observed=aged=false;meteor.visible=trail.visible=flash.visible=false;dust.hide();fragments.visible=false;impactLight.intensity=0;remaining=0;
+   initParticles();changeTerrain(true);renderSurface();forest?.set(-1);if(notify)onReset(kind);
+@@ -261,7 +252,12 @@
+  }
+  function weather(){
+   if(!observed||phase!=='settled'&&phase!=='aged'){engine.showInteractionNotice('Beobachte zuerst den vollständigen Einschlag.');return;}
+-  phase='weather';plume?.hide();thermal.hide();t=0;age=0;surfaceU.uShock.value=6.9;if(glowFragments)glowFragments.visible=false;surfaceU.uAge.value=0;formationSet();status.refresh([w.crater,earth?'Wind, Regen und Verwitterung …':'Keine Verwitterung durch Wind und Regen'],'#142f42','#dceefb');
++  phase='weather';plume?.hide();thermal.quench();shock?.hide();atmosphere?.hide();dust.hide();
++  meteor.visible=trail.visible=flash.visible=hot.visible=false;hotMat.opacity=0;impactLight.intensity=0;
++  if(glowFragments){glowFragments.visible=false;glowFragments.material.emissive.setHex(0x000000);glowFragments.material.emissiveIntensity=0;}
++  // Discard transient secondary sparks, not the permanent secondary craters.
++  secondaries.puffs.length=0;secondaries.update(impactElapsed);
++  forest?.set(14,0,false);t=0;age=0;surfaceU.uShock.value=6.9;surfaceU.uMeltHeat.value=0;surfaceU.uAge.value=0;formationSet();status.refresh([w.crater,earth?'Wind, Regen und Verwitterung …':'Keine Verwitterung durch Wind und Regen'],'#142f42','#dceefb');
+  }
+  function formationSet(){forming=1;lastGeo=-10;changeTerrain(true);}
+  function updateParticles(s){
+@@ -352,15 +348,15 @@
+    surfaceU.uMeltHeat.value=.22*(1-smooth(IMPACT_END[kind],IMPACT_END[kind]+12,t));if(earth){if(t<33+dt)forest.set(t);if(t<21+dt)atmosphere.impact(t);dustDensity=1-smooth(8,19,t);impactLight.intensity=22*surfaceU.uMeltHeat.value;}
+   }else if(phase==='weather'){
+    // Multiple wet/dry cycles stand for many millennia of erosion.
+-   age=smooth(0,WEATHER_END,t);surfaceU.uAge.value=age;surfaceU.uMeltHeat.value=.22*(1-age);if(earth||t>=WEATHER_END)changeTerrain(t>=WEATHER_END);
+-   if(earth){wetness=atmosphere.weather(t);surfaceU.uWet.value=wetness;sound.weather(wetness);forest.set(14+t,age);dustDensity=wetness*.35;}
++   age=smooth(0,WEATHER_END,t);surfaceU.uAge.value=age;surfaceU.uMeltHeat.value=0;if(earth||t>=WEATHER_END)changeTerrain(t>=WEATHER_END);
++   if(earth){wetness=atmosphere.weather(t);surfaceU.uWet.value=wetness;sound.weather(wetness);forest.set(14+t,age,false);dustDensity=wetness*.35;}
+    for(let i=0;i<ejecta.length;i++){
+     const q=ejecta[i];if(!q.rest||q.out){dummy.scale.setScalar(0);}else if(!onMoonField(q.rest.x,q.rest.z)){const l=offFieldLife(impactElapsed-q.restAt);dummy.position.set(q.rest.x,-DECK+q.s*.24,q.rest.z);dummy.rotation.set(0,q.yaw,.2);dummy.scale.setScalar(q.s*l);if(l<=0)q.out=true;}else{const p=q.rest,s=q.s*(1-age*(earth?.70:.02)*(q.s<.008?1:.40));dummy.position.set(p.x,earth?height(p.x,p.z)+s*.22:surfaceHeight(p.x,p.z)+s*.22,p.z);dummy.rotation.set(0,q.yaw,.2);dummy.scale.setScalar(s);}
+     dummy.updateMatrix();fragments.setMatrixAt(i,dummy.matrix);
+    }fragments.instanceMatrix.needsUpdate=true;
+-   if(t>=WEATHER_END){age=1;surfaceU.uAge.value=1;surfaceU.uWet.value=0;changeTerrain(true);phase='aged';atmosphere?.hide();sound?.stop();aged=true;dustDensity=0;forest?.set(34,1);impactLight.intensity=0;onWeathered(kind);status.refresh([w.crater,earth?'Verwitterter Krater nach geologischem Vorbild':'Rand und Auswurf weitgehend erhalten'],'#1a4738','#d9fff0');}
++   if(t>=WEATHER_END){age=1;surfaceU.uAge.value=1;surfaceU.uWet.value=0;changeTerrain(true);phase='aged';atmosphere?.hide();sound?.stop();aged=true;dustDensity=0;forest?.set(34,1,false);impactLight.intensity=0;onWeathered(kind);status.refresh([w.crater,earth?'Verwitterter Krater nach geologischem Vorbild':'Rand und Auswurf weitgehend erhalten'],'#1a4738','#d9fff0');}
+   }
+-  if(['weather','aged'].includes(phase)){cleanupOffFieldFragments(impactElapsed);thermal.updateOutside(impactElapsed);}
++  if(['weather','aged'].includes(phase)){cleanupOffFieldFragments(impactElapsed);}
+   if(['impact','settled','weather','aged'].includes(phase))secondaries.update(impactElapsed);
+   renderSurface();syncConsole();
+  }
+@@ -373,5 +369,5 @@
+   const stride=segments+1,idx=j*stride+i,y00=pos.getY(idx),y10=pos.getY(idx+1),y01=pos.getY(idx+stride),y11=pos.getY(idx+stride+1);
+   return a+b<=1?y00+(y10-y00)*a+(y01-y00)*b:y11+(y01-y11)*(1-a)+(y10-y11)*(1-b);
+  }
+- return {root,field,ground,horizon,captureRefraction(){shock?.capture();},attachBarringer(gltf){if(!earth||scan)return;scan=makeBarringerScan(field,gltf,height);if(scan){changeTerrain(true);renderSurface();}},get scan(){return scan;},get dustDensity(){return dustDensity;},get thermalStats(){return thermal.stats;},get earthCraterMetrics(){return earth?earthMetrics():null;},get ejectaStats(){return {secondaryConsumed,secondaryDust:secondaryPuffs.length,secondaryCount:secondaries.marks.length,spots:secondaries.marks.map(m=>({...m})),offField:ejecta.filter(q=>q.rest&&!onMoonField(q.rest.x,q.rest.z)).length,offFieldVisible:ejecta.filter(q=>q.rest&&!q.out&&!onMoonField(q.rest.x,q.rest.z)).length,floorError:Math.max(0,...ejecta.filter(q=>q.rest&&!onMoonField(q.rest.x,q.rest.z)).map(q=>Math.abs(q.rest.y+DECK-q.s*.24)))};},get lunarEjectaStats(){return earth?null:{secondaryConsumed,secondaryDust:secondaryPuffs.length,secondaryCount:secondaries.marks.length,spots:secondaries.marks.map(m=>({...m})),offField:ejecta.filter(q=>q.rest&&!onMoonField(q.rest.x,q.rest.z)).length,offFieldVisible:ejecta.filter(q=>q.rest&&!q.out&&!onMoonField(q.rest.x,q.rest.z)).length,floorError:Math.max(0,...ejecta.filter(q=>q.rest&&!onMoonField(q.rest.x,q.rest.z)).map(q=>Math.abs(q.rest.y+DECK-q.s*.24)))};},get waveRadius(){return earth&&phase==='impact'?frontRadius(t):0;},cameraShake(now=performance.now()){if(shakePending){shakePending=false;shakeAt=now-13;}const s=(now-shakeAt)/1000;return s>=0&&s<.23?{pitch:.0045*Math.sin(s*137)*(1-s/.23)**2,roll:.0025*Math.sin(s*181)*(1-s/.23)**2}:null;},fieldSize:FIELD_SIZE,surfaceHeight,c,status,start,weather,reset,update,setCountdown(n){if([5,10,15].includes(n)&&phase!=='countdown'){controlsState.delay=n;syncConsole();}},setSlow(v){controlsState.slow=!!v;syncConsole();},get timeScale(){return impactRate(controlsState.slow);},get countdown(){return remaining;},setRoomLightAction(fn){roomLightAction=fn;},setRoomDark(v){controlsState.roomDark=v;syncConsole();},pauseAudio(paused){if(paused)sound?.weather(0,false);},dispose(){secondaries.dispose();terminal.dispose();plume?.dispose();thermal.dispose();lunarHeights?.dispose();sound?.dispose();atmosphere?.dispose();scan?.dispose();terrainMaps.dispose();scorchMaps?.dispose();desertMaps?.dispose();meltMap?.dispose();meltMaps?.dispose();shock?.dispose();forest?.dispose();horizon?.dispose();},get phase(){return phase;},get observed(){return observed;},get aged(){return aged;},get busy(){return ['countdown','approach','impact','weather'].includes(phase);}};
++ return {root,field,ground,horizon,captureRefraction(){shock?.capture();},attachBarringer(gltf){if(!earth||scan)return;scan=makeBarringerScan(field,gltf,height);if(scan){changeTerrain(true);renderSurface();}},get scan(){return scan;},get dustDensity(){return dustDensity;},get thermalStats(){return thermal.stats;},get earthCraterMetrics(){return earth?earthMetrics():null;},get ejectaStats(){return {secondaryConsumed,secondaryDust:secondaryPuffs.length,secondaryCount:secondaries.marks.length,spots:secondaries.marks.map(m=>({...m})),offField:ejecta.filter(q=>q.rest&&!onMoonField(q.rest.x,q.rest.z)).length,offFieldVisible:ejecta.filter(q=>q.rest&&!q.out&&!onMoonField(q.rest.x,q.rest.z)).length,floorError:Math.max(0,...ejecta.filter(q=>q.rest&&!onMoonField(q.rest.x,q.rest.z)).map(q=>Math.abs(q.rest.y+DECK-q.s*.24)))};},get lunarEjectaStats(){return earth?null:{secondaryConsumed,secondaryDust:secondaryPuffs.length,secondaryCount:secondaries.marks.length,spots:secondaries.marks.map(m=>({...m})),offField:ejecta.filter(q=>q.rest&&!onMoonField(q.rest.x,q.rest.z)).length,offFieldVisible:ejecta.filter(q=>q.rest&&!q.out&&!onMoonField(q.rest.x,q.rest.z)).length,floorError:Math.max(0,...ejecta.filter(q=>q.rest&&!onMoonField(q.rest.x,q.rest.z)).map(q=>Math.abs(q.rest.y+DECK-q.s*.24)))};},get waveRadius(){return earth&&phase==='impact'?frontRadius(t):0;},cameraShake(now=performance.now()){if(shakePending){shakePending=false;shakeAt=now-13;}const s=(now-shakeAt)/1000;return s>=0&&s<.23?{pitch:.0045*Math.sin(s*137)*(1-s/.23)**2,roll:.0025*Math.sin(s*181)*(1-s/.23)**2}:null;},fieldSize:FIELD_SIZE,surfaceHeight,c,status,start,weather,reset,update,setCountdown(n){if([5,10,15].includes(n)&&phase!=='countdown'){controlsState.delay=n;syncConsole();}},setSlow(v){controlsState.slow=!!v;syncConsole();},get timeScale(){return impactRate(controlsState.slow);},get countdown(){return remaining;},setRoomLightAction(fn){roomLightAction=fn;},setRoomDark(v){controlsState.roomDark=v;syncConsole();},pauseAudio(paused){if(paused)sound?.weather(0,false);},dispose(){secondaries.dispose();terminal.dispose();plume?.dispose();thermal.dispose();lunarHeights?.dispose();sound?.dispose();atmosphere?.dispose();scan?.dispose();terrainMaps.dispose();scorchMaps?.dispose();desertMaps?.dispose();shock?.dispose();forest?.dispose();horizon?.dispose();},get phase(){return phase;},get observed(){return observed;},get aged(){return aged;},get busy(){return ['countdown','approach','impact','weather'].includes(phase);}};
+ }
+--- a/impact-thermal202.js
++++ b/impact-thermal235.js
+@@ -238,7 +238,11 @@
+  const profile=makeProfile(),pool=makePool(field,profile),walls=makeWallGlow(field,groundGeo,profile),shards=makeShards(field,kind,profile,height,options);
+  const light=new THREE.PointLight(0xff8533,0,5.3,2);light.position.set(0,.08,0);light.name='202 · Thermisches Glutlicht';field.add(light);
+  let lastForm=-1,stats={};
+- function reset(){pool.mesh.visible=walls.mesh.visible=false;shards.reset();light.intensity=0;lastForm=-1;stats={};}
++ const heatMaterials=[pool.mesh.material,shards.mesh.material].filter(m=>m.emissive);
++ const savedHeat=heatMaterials.map(m=>({color:m.emissive.clone(),intensity:m.emissiveIntensity}));
++ function quench(){reset();heatMaterials.forEach(m=>{m.emissive.setHex(0x000000);m.emissiveIntensity=0;});}
++
++ function reset(){heatMaterials.forEach((m,i)=>{m.emissive.copy(savedHeat[i].color);m.emissiveIntensity=savedHeat[i].intensity;});pool.mesh.visible=walls.mesh.visible=false;shards.reset();light.intensity=0;lastForm=-1;stats={};}
+  function update(t,forming){
+   if(t<0){reset();return;}
+   if(forming>.045&&lastForm!==forming){sampleRim(profile,height,forming,options.rimRadius?.());lastForm=forming;}
+@@ -250,5 +254,5 @@
+   light.intensity=filled?6.5:after*3.5+(elapsed>=0&&elapsed<.33?6*(1-smooth(0,.33,elapsed)):0);
+   stats={filled,wallGlowing:walls.mesh.visible,elapsed,...shards.stats};
+  }
+- return {reset,update,updateOutside(t){shards.update(t-MELT_BURST,true);},hide(){pool.mesh.visible=walls.mesh.visible=false;shards.hide();light.intensity=0;},get stats(){return stats;},dispose(){pool.dispose();walls.dispose();shards.dispose();profile.texture.dispose();light.removeFromParent();}};
++ return {reset,quench,update,updateOutside(t){shards.update(t-MELT_BURST,true);},hide(){pool.mesh.visible=walls.mesh.visible=false;shards.hide();light.intensity=0;},get stats(){return stats;},dispose(){pool.dispose();walls.dispose();shards.dispose();profile.texture.dispose();light.removeFromParent();}};
+ }
+--- a/impact-visual217.js
++++ b/impact-visual235.js
+@@ -58,7 +58,7 @@
+  const foliage=new THREE.CanvasTexture(c);foliage.colorSpace=THREE.SRGBColorSpace;foliage.anisotropy=4;
+  const bark=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.97}),leaves=new THREE.MeshStandardMaterial({color:0xffffff,map:foliage,roughness:.96,side:THREE.DoubleSide,flatShading:true});
+  const trunks=new THREE.InstancedMesh(treeG,bark,count),crowns=new THREE.InstancedMesh(crownG,leaves,count);
+- trunks.name='Mini-Wald · Stämme';crowns.name='Mini-Wald · Nadelbaumkronen';for(const m of [trunks,crowns]){m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);m.frustumCulled=false;m.castShadow=m.receiveShadow=true;m.raycast=()=>{};field.add(m);}
++ trunks.name='Mini-Wald · Stämme';crowns.name='Mini-Wald · Nadelbaumkronen';for(const m of [trunks,crowns]){m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);m.frustumCulled=false;m.castShadow=false;m.receiveShadow=true;m.raycast=()=>{};field.add(m);}
+  const plane=new THREE.PlaneGeometry(1,1),flameMat=new THREE.ShaderMaterial({uniforms:{time:{value:0}},transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,
+  vertexShader:`varying vec2 p;varying float seed;void main(){p=uv;seed=instanceMatrix[3].x*17.1+instanceMatrix[3].z*9.1;vec4 mv=modelViewMatrix*instanceMatrix*vec4(0.,0.,0.,1.);mv.xy+=(position.xy)*vec2(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz));gl_Position=projectionMatrix*mv;}`,
+  fragmentShader:`uniform float time;varying vec2 p;varying float seed;void main(){float y=p.y;float turbulence=sin(y*19.-time*8.+seed)+.5*sin(y*39.-time*15.+seed*3.);
+@@ -116,15 +116,15 @@
+  const shredGeo=new THREE.IcosahedronGeometry(1,1),sh=shredGeo.attributes.position;for(let i=0;i<sh.count;i++){const x=sh.getX(i),y=sh.getY(i),z=sh.getZ(i),r=.76+.28*Math.sin(x*14+y*8+z*12)+.18*Math.cos(z*23-x*12);sh.setXYZ(i,x*r,y*r,z*r);}shredGeo.computeVertexNormals();
+  const splinters=new THREE.InstancedMesh(splinterGeo,bark,350*3),shreds=new THREE.InstancedMesh(shredGeo,leaves,350*5);
+  splinters.name='Druckwelle · zerrissene Stamm- und Astsplitter';shreds.name='Druckwelle · einzelne zerfetzte Kronenstücke';
+- for(const m of [splinters,shreds]){m.count=0;m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);m.frustumCulled=false;m.castShadow=m.receiveShadow=true;m.raycast=()=>{};field.add(m);}
++ for(const m of [splinters,shreds]){m.count=0;m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);m.frustumCulled=false;m.castShadow=false;m.receiveShadow=true;m.raycast=()=>{};field.add(m);}
+  const debrisRng=random(211970);
+  for(const p of items)if(p.throwDist)p.pieces=Array.from({length:8},(_,i)=>({a:debrisRng()*TAU,spread:.12+debrisRng()*.20,h:.12+debrisRng()*.30,spinX:(debrisRng()-.5)*30,spinY:(debrisRng()-.5)*38,spinZ:(debrisRng()-.5)*34,angle:debrisRng()*TAU,offset:(debrisRng()-.5)*.095,sz:.55+debrisRng()*.66,wood:i<3}));
+ 
+  const brush=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,0),new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,flatShading:true}),680);
+  brush.name='Mini-Wald · Unterholz und kleine Felsen';brush.frustumCulled=false;brush.raycast=()=>{};field.add(brush);
+  const shrubs=Array.from({length:brush.count},()=>({x:(rng()-.5)*9.1,z:(rng()-.5)*9.1,s:.009+.025*rng(),tint:rng(),a:rng()*TAU}));for(let i=0;i<shrubs.length;i++){shrubs[i].arrival=frontArrival(Math.hypot(shrubs[i].x,shrubs[i].z));brush.setColorAt(i,new THREE.Color(shrubs[i].tint>.24?0x46572c:0x8b806c));}
+- function set(t,age=0){
+-  flameMat.uniforms.time.value=Math.max(0,t);const list=[];let woodCount=0,leafCount=0;flames.visible=t>=0&&t<33&&age<.99;crowns.visible=trunks.visible=age<.999;
++ function set(t,age=0,allowFire=true){
++  flameMat.uniforms.time.value=Math.max(0,t);const list=[];let woodCount=0,leafCount=0;flames.visible=allowFire&&t>=0&&t<33&&age<.99;crowns.visible=trunks.visible=age<.999;
+   for(let i=0;i<count;i++){
+    const p=items[i],elapsed=t-p.arrival,restAt=p.restAt??.63,
+     burnElapsed=elapsed-restAt,inside=p.r<=vaporRadius;
+--- a/level5-reliefs216.js
++++ b/level5-reliefs235.js
+@@ -17,7 +17,7 @@
+  const pivot=new THREE.Group();group.add(pivot);
+  const isLinne=meta.name==='Linné-Krater'||meta.name==='Linné · Mond',isBarringer=meta.name==='Barringer-Krater';
+  const material=mat(meta.name.includes('Barringer')?0x746655:isLinne?0x4b4a47:0x565858,{roughness:.96});
+- let lunarPhoto=null;
++ let lunarPhoto=null,lunarPhotoReady=Promise.resolve();
+  const base=meta.round?new THREE.Mesh(new THREE.CylinderGeometry(meta.size/2,meta.size/2,.85,128),material):box(meta.size,.85,meta.size,material,0,.425,0);base.position.y=.425;group.add(base);
+  const label=panel(meta.round?2.08:1.65,meta.round?.31:.27,meta.name);const labelRows=meta.round?[meta.name,isLinne?'Mond · Einschlagkrater':'Erde · Arizona']: [meta.category,meta.name];label.refresh(meta.round?labelRows:[meta.name,'Relief wird geladen …'],'#eeeae0','#20313a');label.mesh.position.set(0,.56,meta.size/2+(meta.round?.045:.012));group.add(label.mesh);if(meta.round)bendLabel(label.mesh,meta.size/2);
+  const light=new THREE.SpotLight(isLinne?0xfffdf9:isBarringer?0xfffcf6:0xfff6e7,isLinne?72:isBarringer?46:155,10,.75,.29,1.55);light.position.set(-1.35,5.2,2.9);light.target.position.set(0,.8,0);group.add(light,light.target);
+@@ -25,7 +25,7 @@
+  const show=()=>openInfo(engine,meta,ex.loaded);
+  engine.register(base,{solid:false,interactive:true,hoverHint:meta.name+' · Informationen',onClick:show,interactionReach:4});
+  engine.register(label.mesh,{solid:false,interactive:true,hoverHint:meta.name+' · Informationen',onClick:show,interactionReach:4});
+- const ex={meta:{...meta,fit:'horizontal',lifeSize:true,groundModel:true},group,pivot,label:label.mesh,started:false,loaded:false,status:{refresh(msg,error){if(error)label.refresh([meta.name,'Modell nicht verfügbar'],'#eee8db','#56332b');else label.refresh(labelRows,'#eeeae0','#20313a');}},update(){},dispose(){lunarPhoto?.dispose();},onModelLoaded(gltf){
++ const ex={meta:{...meta,fit:'horizontal',lifeSize:true,groundModel:true},group,pivot,label:label.mesh,started:false,loaded:false,status:{refresh(msg,error){if(error)label.refresh([meta.name,'Modell nicht verfügbar'],'#eee8db','#56332b');else label.refresh(labelRows,'#eeeae0','#20313a');}},update(){},get textureReady(){return lunarPhotoReady;},dispose(){lunarPhoto?.dispose();},onModelLoaded(gltf){
+   if(isBarringer){
+    // The original texture supplies the colour; no emissive boost or pale
+    // overlay. Keep the original photo, UVs and geological mesh untouched.
+@@ -36,7 +36,11 @@
+   if(isLinne){
+    // Preserve all survey geometry. A registered, real NAC image is projected
+    // vertically onto the STL's native horizontal coordinates ([-.5,.5]).
+-   lunarPhoto=new THREE.TextureLoader().load('./assets/models/meteorites/linne-lroc191.webp');
++   lunarPhotoReady=new Promise(resolve=>{
++    lunarPhoto=new THREE.TextureLoader().load('./assets/models/meteorites/linne-lroc191.webp',()=>resolve(),undefined,error=>{
++     console.warn('Linné · Originalfoto nicht verfügbar',error);resolve();
++    });
++   });
+    lunarPhoto.colorSpace=THREE.SRGBColorSpace;
+    lunarPhoto.anisotropy=Math.min(8,engine.renderer?.capabilities?.getMaxAnisotropy?.()||4);
+    gltf.scene.traverse(o=>{if(!o.isMesh)return;const a=o.geometry.attributes.position,uv=new Float32Array(a.count*2);
+--- /dev/null
++++ b/asteroid-regolith235.js
+@@ -0,0 +1,141 @@
++// Level 5: UV-independent geological albedo and actual surface concavity.
++// All coordinates are normalized in the loaded GLB root's coordinate system,
++// so neither the tabletop scale nor rotation moves the geological features.
++import * as THREE from 'three';
++const N=40, CELLS=N*N*N;
++const clamp=THREE.MathUtils.clamp;
++const index=(x,y,z)=>x+N*(y+N*z);
++const cell=v=>clamp(Math.floor((v+.5)*N),0,N-1);
++const palette={dark:new THREE.Color(0x3b3a38),mid:new THREE.Color(0x6e6c68),light:new THREE.Color(0x8c8982)};
++
++export function applyAsteroidRegolith(root){
++ root.updateWorldMatrix(true,true);
++ const inv=new THREE.Matrix4().copy(root.matrixWorld).invert(),bounds=new THREE.Box3(),entries=[];
++ root.traverse(o=>{
++  if(!o.isMesh||!o.geometry?.attributes.position)return;
++  const g=o.geometry;if(!g.boundingBox)g.computeBoundingBox();
++  const transform=new THREE.Matrix4().multiplyMatrices(inv,o.matrixWorld);
++  bounds.union(g.boundingBox.clone().applyMatrix4(transform));
++  entries.push({mesh:o,transform});
++ });
++ if(!entries.length||bounds.isEmpty())return;
++ const center=bounds.getCenter(new THREE.Vector3()),size=bounds.getSize(new THREE.Vector3());
++ const factor=1/Math.max(size.x,size.y,size.z,1e-12);
++ const normalization=new THREE.Matrix4().makeScale(factor,factor,factor).multiply(new THREE.Matrix4().makeTranslation(-center.x,-center.y,-center.z));
++ // Surface samples in a coarse object-space voxel grid, not a sand/noise
++ // texture. The signed normal displacement towards neighbouring patches
++ // measures concave floors (+) and convex crater rims (-).
++ const sum=new Float64Array(CELLS*6),counts=new Uint32Array(CELLS),occupied=[];
++ const p=new THREE.Vector3(),n=new THREE.Vector3();
++ for(const e of entries){
++  e.transform.premultiply(normalization);e.normal=new THREE.Matrix3().getNormalMatrix(e.transform);
++  const g=e.mesh.geometry,pos=g.attributes.position,norm=g.attributes.normal;
++  if(!norm)continue;
++  for(let i=0;i<pos.count;i++){
++   p.fromBufferAttribute(pos,i).applyMatrix4(e.transform);
++   n.fromBufferAttribute(norm,i).applyMatrix3(e.normal).normalize();
++   const k=index(cell(p.x),cell(p.y),cell(p.z)),a=k*6;
++   if(!counts[k]++)occupied.push(k);
++   sum[a]+=p.x;sum[a+1]+=p.y;sum[a+2]+=p.z;
++   sum[a+3]+=n.x;sum[a+4]+=n.y;sum[a+5]+=n.z;
++  }
++ }
++ for(const k of occupied){
++  const a=k*6,c=counts[k];for(let i=0;i<3;i++)sum[a+i]/=c;
++  const d=Math.hypot(sum[a+3],sum[a+4],sum[a+5])||1;
++  for(let i=3;i<6;i++)sum[a+i]/=d;
++ }
++ const scores=new Float32Array(CELLS);
++ for(const k of occupied){
++  const x=k%N,y=Math.floor(k/N)%N,z=Math.floor(k/(N*N)),a=k*6;
++  let accum=0,weight=0;
++  for(let dz=-2;dz<=2;dz++)for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){
++   if(!(dx||dy||dz)||x+dx<0||x+dx>=N||y+dy<0||y+dy>=N||z+dz<0||z+dz>=N)continue;
++   const j=index(x+dx,y+dy,z+dz);if(!counts[j])continue;
++   const b=j*6,px=sum[b]-sum[a],py=sum[b+1]-sum[a+1],pz=sum[b+2]-sum[a+2],len=Math.hypot(px,py,pz);
++   if(len<.008||len>.075)continue;
++   const nn=sum[a+3]*sum[b+3]+sum[a+4]*sum[b+4]+sum[a+5]*sum[b+5];
++   if(nn<-.12)continue; // do not sample opposite faces of a thin surface
++   const w=1-len/.075;
++   accum+=w*(px*sum[a+3]+py*sum[a+4]+pz*sum[a+5])/len;weight+=w;
++  }
++  scores[k]=weight>0?clamp(accum/weight*2.5,-1,1):0;
++ }
++ function sample(p){
++  const fx=clamp((p.x+.5)*N-.5,0,N-1),fy=clamp((p.y+.5)*N-.5,0,N-1),fz=clamp((p.z+.5)*N-.5,0,N-1);
++  const x=Math.floor(fx),y=Math.floor(fy),z=Math.floor(fz);let v=0,w=0;
++  for(let dz=0;dz<=1;dz++)for(let dy=0;dy<=1;dy++)for(let dx=0;dx<=1;dx++){
++   const k=index(Math.min(N-1,x+dx),Math.min(N-1,y+dy),Math.min(N-1,z+dz));
++   if(!counts[k])continue;
++   const q=(dx?fx-x:1-fx+x)*(dy?fy-y:1-fy+y)*(dz?fz-z:1-fz+z);
++   v+=scores[k]*q;w+=q;
++  }
++  return w>1e-7?v/w:scores[index(cell(p.x),cell(p.y),cell(p.z))];
++ }
++ const oldMaterials=new Set(),used=new Set();
++ for(const e of entries){
++  const o=e.mesh;
++  // A shared GLB geometry may occur with different node transforms.
++  // Preserve all position, normal, UV and index values in either case.
++  if(used.has(o.geometry))o.geometry=o.geometry.clone();
++  used.add(o.geometry);
++  const g=o.geometry,pos=g.attributes.position,cavity=new Float32Array(pos.count);
++  for(let i=0;i<pos.count;i++)cavity[i]=sample(p.fromBufferAttribute(pos,i).applyMatrix4(e.transform));
++  g.setAttribute('regolithCavity',new THREE.BufferAttribute(cavity,1));
++  for(const m of Array.isArray(o.material)?o.material:[o.material])if(m)oldMaterials.add(m);
++  const sides=Array.isArray(o.material)?o.material:[o.material];
++  const side=sides.some(m=>m?.side===THREE.DoubleSide)?THREE.DoubleSide:(sides[0]?.side??THREE.FrontSide);
++  const material=new THREE.MeshStandardMaterial({color:0x6e6c68,roughness:.94,metalness:.04,envMapIntensity:.48,side});
++  material.name='Asteroid · silikatisches Regolith, makroskopische Geologie';
++  material.onBeforeCompile=shader=>{
++   Object.assign(shader.uniforms,{regolithTransform:{value:e.transform},regolithNormalTransform:{value:e.normal},regolithDark:{value:palette.dark},regolithMid:{value:palette.mid},regolithLight:{value:palette.light}});
++   shader.vertexShader='uniform mat4 regolithTransform; uniform mat3 regolithNormalTransform; attribute float regolithCavity; varying vec3 vObjPos,vObjNormal; varying float vRegolithCavity;\n'+shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvObjPos=(regolithTransform*vec4(position,1.0)).xyz; vObjNormal=normalize(regolithNormalTransform*normal); vRegolithCavity=regolithCavity;');
++   shader.fragmentShader=GEOLOGY+shader.fragmentShader;
++   shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
++    vec3 p=vObjPos;
++    // Broad basins and slow heterogeneity: 2 to 8 features across the body.
++    float broad=regolithNoise(p*2.35+vec3(13.1,7.8,8.7));
++    float region=regolithNoise(p*4.7+vec3(4.6,2.1,11.3));
++    float deposits=regolithNoise(p*7.5+vec3(7.0,17.0,2.0));
++    float geology=broad*.62+region*.28+deposits*.10;
++    // Elongated, interrupted geological lineaments; never grain noise.
++    vec3 q=vec3(dot(p,vec3(.81,.58,.07)),dot(p,vec3(-.56,.79,.25)),dot(p,vec3(.09,-.25,.96)));
++    float line=regolithNoise(q*vec3(2.2,8.0,3.0)+vec3(9.2,1.8,2.3));
++    float band=smoothstep(.62,.82,line)*smoothstep(.37,.65,region);
++    float cavity=smoothstep(.04,.67,vRegolithCavity);
++    float rim=smoothstep(.05,.70,-vRegolithCavity);
++    float normalDetail=abs(dot(normalize(vObjNormal),vec3(.39,.86,.33)));
++    vec3 regolith=mix(regolithDark,regolithMid,smoothstep(.18,.60,geology));
++    regolith=mix(regolith,regolithLight,.62*smoothstep(.55,.83,geology));
++    regolith=mix(regolith,regolithDark,.26*band+.22*cavity);
++    regolith=mix(regolith,regolithLight,.14*rim*(.88+.12*normalDetail));
++    // Preserve existing gallery dimming / light modes via material.color.
++    diffuseColor.rgb*=regolith/regolithMid;
++   `);
++   shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
++    roughnessFactor=mix(.85,.98,clamp(.68*geology+.23*cavity+.09*(1.0-rim),0.0,1.0));
++   `);
++  };
++  material.customProgramCacheKey=()=> 'asteroid-regolith235-object-space';
++  o.material=material;o.frustumCulled=true;
++ }
++ // Only materials abandoned by these untextured exhibits; textures may
++ // be referenced by another model or loader, so leave their ownership intact.
++ oldMaterials.forEach(m=>m.dispose());
++}
++const GEOLOGY=`
++uniform vec3 regolithDark,regolithMid,regolithLight;
++varying vec3 vObjPos,vObjNormal;
++varying float vRegolithCavity;
++float regolithHash(vec3 p){
++ p=fract(p*.1031);p+=dot(p,p.yzx+33.33);
++ return fract((p.x+p.y)*p.z);
++}
++float regolithNoise(vec3 p){
++ vec3 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);
++ return mix(mix(mix(regolithHash(i),regolithHash(i+vec3(1,0,0)),f.x),
++                mix(regolithHash(i+vec3(0,1,0)),regolithHash(i+vec3(1,1,0)),f.x),f.y),
++            mix(mix(regolithHash(i+vec3(0,0,1)),regolithHash(i+vec3(1,0,1)),f.x),
++                mix(regolithHash(i+vec3(0,1,1)),regolithHash(i+vec3(1,1,1)),f.x),f.y),f.z);
++}
++`;
+--- /dev/null
++++ b/level5-render235.js
+@@ -0,0 +1,62 @@
++// Level 5 only. No modifications of shared engine methods or room layout.
++import * as THREE from 'three';
++let mergeGeometries;
++try{({mergeGeometries}=await import('three/addons/utils/BufferGeometryUtils.js'));}catch{}
++export function batchLaborDetails(parent,objects){
++ const groups=new Map();
++ for(const o of objects){
++  if(o.parent!==parent||!o.isMesh||o.isInstancedMesh||Array.isArray(o.material)||!o.geometry?.attributes.position||o.material.transparent)continue;
++  const key=o.material.uuid+'/'+Number(o.castShadow)+'/'+Number(o.receiveShadow)+'/'+o.renderOrder+'/'+Object.keys(o.geometry.attributes).sort().join(',');
++  if(!groups.has(key))groups.set(key,[]);groups.get(key).push(o);
++ }
++ for(const list of groups.values()){
++  if(list.length<2)continue;
++  const first=list[0];
++  // For identical primitives, use a single geometry + instanced transforms.
++  const same=list.every(o=>o.geometry.type===first.geometry.type&&JSON.stringify(o.geometry.parameters)===JSON.stringify(first.geometry.parameters));
++  let batch;
++  if(same){
++   batch=new THREE.InstancedMesh(first.geometry,first.material,list.length);
++   list.forEach((o,i)=>{o.updateMatrix();batch.setMatrixAt(i,o.matrix);});
++   batch.instanceMatrix.needsUpdate=true;batch.computeBoundingBox();batch.computeBoundingSphere();
++  }else if(mergeGeometries){
++   const geos=list.map(o=>{o.updateMatrix();const g=o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone();g.applyMatrix4(o.matrix);return g;});
++   const g=mergeGeometries(geos,false);geos.forEach(g=>g.dispose());
++   if(!g)continue;
++   batch=new THREE.Mesh(g,first.material);g.computeBoundingBox();g.computeBoundingSphere();
++  }else continue;
++  batch.name='Statische Labordetails · '+list.length+' Bauteile';
++  batch.castShadow=first.castShadow;batch.receiveShadow=first.receiveShadow;batch.renderOrder=first.renderOrder;batch.frustumCulled=true;
++  batch.updateMatrix();batch.matrixAutoUpdate=false;
++  // These selected meshes have no interaction handlers or colliders of their
++  // own. The original table group and its separately registered Box3 remain.
++  parent.add(batch);
++  const keep=batch.geometry;
++  for(const o of list){o.removeFromParent();if(o.geometry!==keep)o.geometry.dispose();}
++ }
++}
++export function optimizeLaborFrame(group){
++ // The worktop itself remains untouched; only the original tubes, feet and
++ // bracing are batched. Same geometry, positions, normals and material.
++ const details=group.children.slice(1);
++ for(const o of details)o.castShadow=false;
++ batchLaborDetails(group,details);
++}
++export function applyLevel5RenderBudget(engine,root){
++ const renderer=engine.renderer,oldRatio=renderer.getPixelRatio(),oldMainShadow=engine.mainLight.castShadow,oldType=renderer.shadowMap.type;
++ renderer.setPixelRatio(Math.min(globalThis.devicePixelRatio||1,1.25));
++ renderer.shadowMap.type=THREE.PCFShadowMap;
++ // The two existing dedicated field lights carry the meaningful shadows.
++ // The general gallery light remains fully lit, but no longer makes a third
++ // shadow pass. The independent lunar terrain-depth pass stays intact.
++ engine.mainLight.castShadow=false;
++ const active=[];
++ root.traverse(o=>{if(o.isLight&&o.castShadow)active.push(o);});
++ const saved=active.map(o=>[o,o.castShadow]);
++ active.sort((a,b)=>Number(!!b.userData.impactField)-Number(!!a.userData.impactField));
++ active.slice(2).forEach(o=>{o.castShadow=false;});
++ return ()=>{
++  renderer.setPixelRatio(oldRatio);renderer.shadowMap.type=oldType;
++  engine.mainLight.castShadow=oldMainShadow;for(const [o,value] of saved)o.castShadow=value;
++ };
++}
