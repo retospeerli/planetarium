@@ -1,4 +1,4 @@
-import {createMarsHeightProfile,createTerrainWalkability} from './mars-terrain239.js';
+import {createMarsHeightProfile,createTerrainWalkability} from './mars-terrain243.js';
 import {instancePlantModel} from './mars-plants238.js';
 import {marsSoilType} from './mars-geology.js?v=1.67';
 import {createMarsLightBudget,createMarsColliderIndex,createMarsHoverBudget} from './mars-performance.js?v=1.67';
@@ -10,7 +10,7 @@ import {createMarsHardwareFinish} from './mars-hardware204.js';
 import {THREE,EYE} from './engine.js?v=5.25';
 import {createMastAnimation,MAST_END} from './perseverance-mast.js?v=1.43';
 import {MARS_EXHIBITS} from './exhibits.js?v=1.09';
-import {surfaceRoom,wheelTracks,createSiteFalloff} from './mars-surface239.js';
+import {surfaceRoom,wheelTracks,createSiteFalloff} from './mars-surface243.js';
 import {installMarsFootprints} from './mars-footprints.js?v=1.67';
 import {installMarsPhysics} from './mars-physics238.js';
 import {createCobotSamples} from './cobot-audio199.js';
@@ -19,7 +19,7 @@ import {nearestTask} from './task-guidance.js?v=1.29';
 import {shuffledOptions} from './solar-mission.js?v=1.33';
 import {MARS_HALF,FLOOR,CEILING,MARS_WORKBENCH,ROVER_LAYOUT,ROCKS,FACTS,SOLAR_SITES,DOMES,LAUNCH,LANDER,ROOMS,LOCK,indoors,inLock,inRamp,RADIO_SITE,MARS_PALETTE,ENERGY_ITEMS,SOJOURNER_RETURN,marsEntranceClear} from './mars-layout.js?v=1.67';
 import {createMarsKit,V,PI} from './mars-render.js?v=1.77';
-import {buildMarsHabitat} from './mars-habitat239.js';
+import {buildMarsHabitat} from './mars-habitat243.js';
 import {buildGreenhouses,buildMarsSolar,buildMarsLaunch} from './mars-field238.js';
 import {createMarsExpedition,STAGE} from './mars-mission.js?v=1.62';
 import {createMarsWeather} from './mars-weather.js?v=1.68';
@@ -64,7 +64,7 @@ export function buildLevel(engine,{onProgress=()=>{}}={}){
  // bulldozing the rest of the Martian terrain.
  for(const m of ROVER_LAYOUT){if(!m.track)continue;const a=m.yaw??0;for(let i=1;i<m.track.length+3;i+=2.2)sites.push({x:m.x-Math.sin(a)*i,z:m.z-Math.cos(a)*i,r:2.7});}
  const siteMask=createSiteFalloff(sites,2);
- const world=surfaceRoom(engine,{kind:'mars',half:MARS_HALF,zones:sites,habitat:true,excluded:(x,z)=>marsEntranceClear(x,z)||indoors(x,z)||inRamp(x,z)||z>13&&z<38&&Math.abs(x)<18,terrainOptions:{height:createMarsHeightProfile(siteMask,sites),maps:MARS_MAPS,tile:7.8,segments:256,broadMars:true,fogColor:0xc1ab8f,fogDensity:.012,palette:MARS_PALETTE,hemiIntensity:1.15}});
+ const world=surfaceRoom(engine,{kind:'mars',half:MARS_HALF,zones:sites,habitat:true,excluded:(x,z)=>marsEntranceClear(x,z)||indoors(x,z)||inRamp(x,z)||z>13&&z<38&&Math.abs(x)<18,terrainOptions:{height:createMarsHeightProfile(siteMask,sites,createSiteFalloff(sites,5)),maps:MARS_MAPS,tile:7.8,segments:256,broadMars:true,fogColor:0xc1ab8f,fogDensity:.012,palette:MARS_PALETTE,hemiIntensity:1.15}});
  // The Mars atlas already shades exposed strata in world space. Skip the
  // obsolete per-vertex legacy tint pass on level entry.
  engine.portalParts.forEach(({object})=>object.visible=false);engine.interactionReach=2.40;engine.exitInstruction='Gehe im Raumanzug zur Startrampe, fahre mit dem Aufzug zur Einstiegsebene.';engine.setTask(null,'');
@@ -232,10 +232,9 @@ export function buildLevel(engine,{onProgress=()=>{}}={}){
   pressure(){const p=engine.camera.position;return base.lockNow()?base.air.pressure:base.inCabin()?1:(greenhouses.zone(p.x,p.z)?.pressure??0);},
   grounded:()=>!engine.surfaceAirborne?.(),
   surface(){const p=engine.camera.position,x=p.x,z=p.z;
-   // The exterior regolith cap is soil, even though it is a raised
-   // walkable collider. The pressure shell and real metal accessways stay metal.
-   const soil=base.soil.soilAt(x,z),feet=p.y-EYE;
-   if(!base.inCabin()&&!base.lockNow()&&((soil&&feet>=soil.top-.36&&soil.top>world.height(x,z)-.01)||indoors(x,z)))return world.rockAt(x,z,.12)?'stone':marsSoilType(x,z);
+   // The same raised structural roof collider is now aluminium, not soil.
+   const roof=base.soil.soilAt(x,z),feet=p.y-EYE;
+   if(!base.inCabin()&&!base.lockNow()&&((roof&&feet>=roof.top-.36&&roof.top>world.height(x,z)-.01)||indoors(x,z)))return 'metal';
    if(base.inCabin()||base.lockNow()||inRamp(x,z)||greenhouses.zone(x,z)||DOMES.some(d=>Math.abs(x-d.x)<1.0&&z>=d.z-d.r-3.9&&z<=d.z-d.r-2.8)||exposedFloor(x,z)>world.height(x,z)+.045)return 'metal';
    return world.rockAt(x,z,.12)?'stone':marsSoilType(x,z);
   },
@@ -260,10 +259,7 @@ export function buildLevel(engine,{onProgress=()=>{}}={}){
   if(!disposed)onProgress(Math.round(8+82*done/Math.max(1,total)),'3D-Modelle werden geladen und dekodiert …',done,total);
  });
  const atmosphere=createMarsAtmosphere(THREE,engine,world,base,greenhouses,mission);
- const regolith=world.enableMarsRegolith();
- // Same world-space geological material, independent of the floor's
- // deformation cutouts. This removes the mismatched smooth roof cover.
- const roofMaterial=regolith.surfaceMaterial();for(const o of base.roofMeshes)o.material=roofMaterial;
+ world.enableMarsRegolith();
  // Actual GLB rocks are also excluded, independently of scattered basalt.
  const rockModelAt=(x,z,r)=>objects.some(ex=>ex.state==='ground'&&ex.collider&&
   Math.hypot(Math.max(ex.collider.min.x-x,0,x-ex.collider.max.x),Math.max(ex.collider.min.z-z,0,z-ex.collider.max.z))<=r);
