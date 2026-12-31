@@ -1,5 +1,6 @@
 import {createMoonInfo} from './moon-info207.js?v=2.09';
-import {buildMoonOrbitSystems,advanceMoonClock} from './moon-orbits207.js?v=2.07';
+import {buildMoonOrbitSystems,advanceMoonClock} from './moon-orbits239.js';
+import {bodyMaterial,ringMaterial,createRingState,moonLightState,applyMoonModel} from './level3-light239.js';
 import {buildEarthMoonEstimate} from './earth-moon-estimate190.js?v=1.90';
 import {tableQuestionButton} from './table-buttons182.js';
 import {createEarthTextures} from './earth-textures-v168.js';
@@ -8,7 +9,7 @@ import {deskPlanetRadius,ROW_SUN_DEFAULT_RADIUS,ROW_SUN_TRUE_RADIUS,ROW_SUN_DEFA
 import {nearestTask} from './task-guidance.js?v=1.59';
 import {createFlightCollision,installJetpack} from './planet-jetpack175.js?v=1.82';
 import {createPlanetAudio} from './planet-audio.js?v=1.75';
-import {buildEarthDayModel} from './earth-day-model.js?v=1.87';
+import {buildEarthDayModel} from './earth-day-model239.js';
 import {tableFrame,roundedSlab} from './lab-furniture.js?v=1.59';
 import {installWallVideo} from './wall-video.js?v=1.59';
 import {EARTH_DESK,QUIZ_DESKS,VIDEO_SCREEN,FALL_STATION,EARTH_MOON_DIAMETER,EARTH_MOON_DISTANCE,EARTH_MOON_MOON_DIAMETER,ROW_LOWER_EDGE,ORBIT_PLANE_Y,SIDEREAL_DESK,SIDEREAL_TRACK,REAR_JETPACK_DOCK,DISTANCE_DESK,DISTANCE_TABLE_LENGTH,DISTANCE_TABLE_DEPTH} from './level3-layout.js?v=1.90';
@@ -16,7 +17,7 @@ import {MODEL_ORBIT_LENGTH} from './earth-day-physics.js?v=1.59';
 import {startModelLoading} from './model-loader.js?v=1.59';
 import {THREE,box} from './engine.js?v=5.25';
 import {PLANET_INFO} from './astro.js?v=1.65';
-import {V,TAU,texture,mat,room,panel,display,button,solarVisual,litMaterial,orientBody} from './astro-room.js?v=2.27';
+import {V,TAU,texture,mat,room,panel,display,button,solarVisual,orientBody} from './astro-room.js?v=2.27';
 import {buildDropChambers} from './drop-experiment.js?v=1.68';
 import {PLANETS,DAY,SOLAR_MAX,historicalDate,historicalFields,historicalText,validSolarDate,advanceSolar,longPlanetPosition} from './solar-long-ephemeris.js?v=1.59';
 import {RADII,AXES,HALF,HALF_DEPTH,ROW_Z,ROW_Y,SIZE_SCALE,shapeFactors,LINE_X,ORBIT_RADII,ORBIT_MODEL_RADII,ORBIT_CENTER,BELT_RADII,LABEL_START_Z,LABEL_SLOT_Z,labelOrder,createSolarMission,QUIZZES,shuffledOptions,STATION_KEYS,REAL_SPEED,spinSpeed} from './solar-mission.js?v=1.82';
@@ -38,26 +39,27 @@ function sphere(r,m){return new THREE.Mesh(new THREE.SphereGeometry(r,64,44),m);
 function line(points,color,opacity=1){return new THREE.Line(new THREE.BufferGeometry().setFromPoints(points),new THREE.LineBasicMaterial({color,transparent:opacity<1,opacity}));}
 export function buildPlanet(parent,key,r,images,{exhibit=false}={}){
  const anchor=new THREE.Group(),body=new THREE.Group();anchor.name=PLANET_INFO[key].name;anchor.add(body);parent.add(anchor);
- const flat=map=>new THREE.MeshBasicMaterial({map,toneMapped:false});
- const material=key==='Earth'?litMaterial(images.day,{cloud:images.cloud,earth:true,earthExhibit:exhibit}):exhibit?flat(images.day):litMaterial(images.day,{night:images.night});
- if(!exhibit)material.uniforms.earthshine.value=.10;
  const factors=shapeFactors(key),shape=m=>{const o=sphere(r,m);o.geometry.scale(...factors);return o;};
+ const ringState=images.ring&&(key==='Saturn'||key==='Uranus')?createRingState(r,factors,r*1.24,r*2.32,images.ring):null;
+ const material=bodyMaterial(images.day,{key,cloud:images.cloud,earth:key==='Earth',night:images.night,ringState});
  const mesh=shape(material);body.add(mesh);
  let atmosphere=null,ring=null;
- if(key==='Venus'){const m=exhibit?flat(images.atmosphere):litMaterial(images.atmosphere);m.transparent=true;m.depthWrite=false;if(!exhibit)m.uniforms.earthshine.value=.10;atmosphere=sphere(r*1.018,m);atmosphere.renderOrder=2;body.add(atmosphere);}
- if(key==='Saturn'){ring=new THREE.Mesh(ringGeometry(r*1.24,r*2.32),new THREE.MeshBasicMaterial({map:images.ring,transparent:true,side:THREE.DoubleSide,depthWrite:false,toneMapped:false}));body.add(ring);}
+ const orientation=new THREE.Quaternion();
+ if(key==='Venus'){const m=bodyMaterial(images.atmosphere,{key});m.transparent=true;m.depthWrite=false;atmosphere=sphere(r*1.018,m);atmosphere.renderOrder=2;body.add(atmosphere);}
+ if(ringState){ring=new THREE.Mesh(ringGeometry(r*1.24,r*2.32),ringMaterial(images.ring,ringState));body.add(ring);}
  const axis=line([V(0,-r*1.22,0),V(0,r*1.22,0)],0x8aa4b9,.60);body.add(axis);
  // Visible axes map the actual rotations; the large exhibition has a neutral
  // directional inspection light, the small orbital exhibit is sun-lit.
  function update(date,light,viewer,seasonDate=date){
   orientBody(body,key,date);
-  if(!exhibit||key==='Earth')material.uniforms.sunDir.value.copy(light);
+  material.uniforms.sunDir.value.copy(light);
+  if(ringState)ringState.localSun.value.copy(light).applyQuaternion(body.getWorldQuaternion(orientation).invert()).normalize();
   if(key==='Earth')material.uniforms.day.value=images.seasons.get(seasonDate);
   if(atmosphere){
-   if(!exhibit)atmosphere.material.uniforms.sunDir.value.copy(light);
+   atmosphere.material.uniforms.sunDir.value.copy(light);
    const d=exhibit?Math.hypot(viewer.x-anchor.position.x,viewer.z-anchor.position.z)-r:viewer.distanceTo(anchor.getWorldPosition(V()))-r;
    const a=exhibit&&r<.31&&anchor.parent?.parent?.name?.startsWith("Hörstation")?1:THREE.MathUtils.smoothstep(d,1.05,2.45);
-   if(exhibit)atmosphere.material.opacity=a;else atmosphere.material.uniforms.alpha.value=a;atmosphere.visible=a>.01;
+   atmosphere.material.uniforms.alpha.value=a;atmosphere.visible=a>.01;
   }
  }
  return {key,anchor,body,mesh,r,ring,atmosphere,update};
@@ -155,7 +157,7 @@ export function buildLevel(engine,{loadMoonModels=startModelLoading}={}){
  let orbitClock=+now,spinClock=+now,moonClock=+now;
  const earthTextures=createEarthTextures({renderer:engine.renderer,initialDate:now,preload:true});
  const images=Object.fromEntries(PLANETS.map(key=>{
-  const info=PLANET_INFO[key];return [key,{day:key==='Earth'?earthTextures.get(now):texture(info.texture),...(key==='Earth'?{seasons:earthTextures,cloud:earthTextures.clouds()}:{}),...(key==='Venus'?{atmosphere:texture(info.atmosphere)}:{}),...(key==='Saturn'?{ring:texture(info.ring)}:{})}];
+  const info=PLANET_INFO[key];return [key,{day:key==='Earth'?earthTextures.get(now):texture(info.texture),...(key==='Earth'?{seasons:earthTextures,cloud:earthTextures.clouds()}:{}),...(key==='Venus'?{atmosphere:texture(info.atmosphere)}:{}),...(info.ring?{ring:texture(info.ring)}:{})}];
  }));
  const moonTex=texture('./assets/level1/lroc_color_poles_2k.webp'),moonModels=[];
  // Original photographic maps are distinct from the terrestrial Moon map.
@@ -336,6 +338,7 @@ export function buildLevel(engine,{loadMoonModels=startModelLoading}={}){
  const distanceTask=buildEarthMoonEstimate(engine,distanceDesk,{earth:distanceEarth,moonTexture:moonTex,length:DISTANCE_TABLE_LENGTH,depth:DISTANCE_TABLE_DEPTH,
   earthRadius:EARTH_MOON_DIAMETER/2,moonRadius:EARTH_MOON_MOON_DIAMETER/2,distance:EARTH_MOON_DISTANCE,onCheck:updateTask});
  const distanceMoon=distanceTask.moon;
+ const distanceMoonMap=distanceMoon.material.map;distanceMoon.material.dispose();distanceMoon.material=bodyMaterial(distanceMoonMap);
  const distanceTitle=panel(2.7,.33,'Erde–Mond · Abstand schätzen');distanceTitle.mesh.position.set(-HALF+.09,2.05,DISTANCE_DESK.z);distanceTitle.mesh.rotation.y=Math.PI/2;root.add(distanceTitle.mesh);
  function addEarthDayButton(desk){
    const control=new THREE.Group();control.name='Erdtag starten';control.position.set(-.43,1.28,.04);control.rotation.x=Math.PI/2;desk.add(control);
@@ -405,10 +408,10 @@ export function buildLevel(engine,{loadMoonModels=startModelLoading}={}){
    engine.register(pivot,{interactive:true,solid:false,hoverHint:name+' · Anklicken: Grossansicht / zurück',onClick:inspect});
    // Even tiny moons can be selected precisely via their flat name cards.
    engine.register(label.mesh,{interactive:true,solid:false,hoverHint:name+' · Anklicken: Grossansicht / zurück',onClick:inspect});
-   if(!file)pivot.add(sphere(r,new THREE.MeshBasicMaterial({map,toneMapped:false})));
+   if(!file)pivot.add(sphere(r,bodyMaterial(map,{key:name})));
    else moonModels.push({meta:{name,file,size:diameter,miniature:true,lifeSize:true},pivot,loaded:false,status:{refresh(message,error){if(error)label.refresh(name+' · fehlt','#ffd9d9','#572b29');}},onModelLoaded(){
      const holder=pivot.children[0];if(holder){pivot.updateWorldMatrix(true,true);const bounds=new THREE.Box3().setFromObject(holder,true);const center=bounds.getCenter(V());pivot.worldToLocal(center);holder.position.sub(center);item.baseY=.823+height+bounds.getSize(V()).y/2;pivot.position.y=item.baseY;
-      holder.traverse(o=>{if(o.isMesh)o.raycast=THREE.Mesh.prototype.raycast;});}
+      applyMoonModel(holder,moonLightState());holder.traverse(o=>{if(o.isMesh)o.raycast=THREE.Mesh.prototype.raycast;});}
      item.loaded=true;moonOrbits.useMarsModel(name,pivot.children[0]);
    }});
   }
