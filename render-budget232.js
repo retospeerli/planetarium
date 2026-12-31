@@ -90,7 +90,7 @@ export function auditInterior(root,{vehicle=false,terrain=null}={}){
  function walk(o,ground=false){
   ground=ground||o===terrain||o.name==='Regolith · dauerhafte Höhenfelder';
   if(o.isMesh){
-   o.frustumCulled=true;
+   if(o.isSkinnedMesh&&o.userData.lunarShadowPose!==undefined)o.frustumCulled=false;else o.frustumCulled=true;
    let largeVehicle=false;
    if(vehicle&&!o.isInstancedMesh&&o.geometry?.attributes.position){if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();o.geometry.boundingBox.getSize(size);o.getWorldScale(scale);size.multiply(scale);largeVehicle=Math.max(size.x,size.y,size.z)>=.8;}
    const hull=!!o.userData.hullShadow,slab=!!o.userData.floorShadow,solid=!(Array.isArray(o.material)?o.material.every(m=>m.transparent):o.material?.transparent);
@@ -157,9 +157,9 @@ export function batchFixedChildren(root,engine,{exclude=new Set(),partition=true
 // current state/position selects a render mask, not a new gameplay state.
 export function createMoonZones(engine,level,BASE,videoRoots=[]){
  const Troot=level.world.root,base=level.base.root,departure=level.departure.root;
- const interiorGroup=new T.Group(),airlockGroup=new T.Group(),exteriorDetailGroup=new T.Group(),corridorGroup=new T.Group();
- interiorGroup.name='Level 4 · Innenraum-Details';airlockGroup.name='Level 4 · Schleusenkammer-Details';exteriorDetailGroup.name='Level 4 · Aussen-Details';corridorGroup.name='Level 4 · Druckgang-Details';
- base.add(freezeLocal(interiorGroup),freezeLocal(airlockGroup));Troot.add(freezeLocal(exteriorDetailGroup));departure.add(freezeLocal(corridorGroup));
+ const interiorGroup=new T.Group(),airlockGroup=new T.Group(),exteriorLandmarkGroup=new T.Group(),exteriorClutterGroup=new T.Group(),corridorGroup=new T.Group();
+ interiorGroup.name='Level 4 · Innenraum-Details';airlockGroup.name='Level 4 · Schleusenkammer-Details';exteriorLandmarkGroup.name='Level 4 · Aussen-Landmarken';exteriorClutterGroup.name='Level 4 · Aussen-Kleindetails';corridorGroup.name='Level 4 · Druckgang-Details';
+ base.add(freezeLocal(interiorGroup),freezeLocal(airlockGroup));Troot.add(freezeLocal(exteriorLandmarkGroup),freezeLocal(exteriorClutterGroup));departure.add(freezeLocal(corridorGroup));
  const common=o=>o.userData.lunarExterior||o.userData.zoneCommon||o.name==='Artemis · externe Hardware'||o.name?.startsWith('Probenluke ')||o===interiorGroup||o===airlockGroup||o===corridorGroup;
  // Airlock controls may be used from either side, and all actual doors,
  // structural components and floor slabs are retained in both render zones.
@@ -179,17 +179,25 @@ export function createMoonZones(engine,level,BASE,videoRoots=[]){
  }
  for(const o of indoorExhibits)interiorGroup.add(o);
  for(const o of videoRoots)if(o.parent){interiorGroup.add(o);}
- // Only explicitly classified outdoor roots. Do not include the ground,
- // regolith sectors, sun, stars, Earth, hull, doors, or pressure corridor.
- const ext=new Set([level.launchPad.root,level.bonusCase.root,level.flag.root,level.swc?.root,level.farewell.root,...outsideModels,...level.solar.units.map(u=>u.root)]);
- for(const o of Troot.children)if(o.isInstancedMesh&&o.name.startsWith('Mondgestein ·'))ext.add(o);
- for(const o of ext)if(o?.parent===Troot)exteriorDetailGroup.add(o);
+ // Terrain and its displaced footprint fields remain one intact surface.
+ // Large exhibits, horizon, sky and sun disk are visible through portholes.
+ // Lights are intentionally not reparented: the existing light switch remains.
+ const landmarks=new Set([level.world.terrain,level.world.regolith?.root,level.launchPad.root,level.swc?.root,level.farewell.root,...outsideModels,...level.solar.units.map(u=>u.root)]);
+ const clutter=new Set([level.bonusCase.root,level.flag.root]);
+ for(const o of Troot.children){
+  if(o.isInstancedMesh&&o.name.startsWith('Mondgestein ·'))clutter.add(o);
+  if(o.isPoints||o.name==='Planetarischer Himmel'||o.name==='Erde am Mondhorizont'||o.name.startsWith('Mond · '))landmarks.add(o);
+ }
+ for(const o of landmarks)if(o?.parent===Troot)exteriorLandmarkGroup.add(o);
+ for(const o of clutter)if(o?.parent===Troot)exteriorClutterGroup.add(o);
+ // The isolated solar bloom may arrive asynchronously before startup.
+ function collectLateLandmarks(){for(const o of [...Troot.children])if(o.name.startsWith('Mond · '))exteriorLandmarkGroup.add(o);}
  batchFixedChildren(interiorGroup,engine,{collectTagged:true});batchFixedChildren(airlockGroup,engine,{partition:false});batchFixedChildren(base,engine,{exclude:fixedCommon,accept:o=>o.matrixAutoUpdate===false});
  for(const o of base.children)if(o.isGroup&&o.children.some(c=>c.userData.hullShadow)){freezeStaticTree(o);batchFixedChildren(o,engine,{partition:false});}
  // The individual objects whose state changes own their original visibility.
  // All masking occurs only during drawing and is unwound before a click,
  // collision, asynchronous model load or gameplay update.
- const hidden=[],view=new T.Frustum(),clip=new T.Matrix4();
+ const hidden=[],maskedPrints=[],view=new T.Frustum(),clip=new T.Matrix4();
  const leftDoor=new T.Box3(new T.Vector3(-3.5,BASE.floor,25.45),new T.Vector3(-2.8,BASE.floor+2.55,28.55));
  const rightDoor=new T.Box3(new T.Vector3(2.8,BASE.floor,25.45),new T.Vector3(3.5,BASE.floor+2.55,28.55));
  const room= p=>p.x<-3.15?-1:p.x>3.15?1:0;
@@ -214,15 +222,23 @@ export function createMoonZones(engine,level,BASE,videoRoots=[]){
  // scene fixture, without creating a second airlock state machine.
  const zone=p=>level.renderZone?level.renderZone(p):
   level.lem.mode==='ground'&&chamber.contains(p)?'airlock':
-  cabin(p)||level.departure.contains(p.x,p.z,p.y-1.65)?'inside':'outside';
+  level.departure.contains(p.x,p.z,p.y-1.65)?'departure':cabin(p)?'inside':'outside';
  const inside=p=>zone(p)!=='outside';
  const exteriorActive=p=>zone(p)!=='inside';
  function mask(o){if(o?.visible){o.visible=false;hidden.push(o);}}
- function restore(){for(let i=hidden.length-1;i>=0;i--)hidden[i].visible=true;hidden.length=0;}
+ function restore(){
+  for(let i=hidden.length-1;i>=0;i--)hidden[i].visible=true;hidden.length=0;
+  // The original footstep heightfields are part of the terrain shader, not
+  // separate instances. Restore their render uniforms without touching the
+  // stored print data, geometry, collision, or world height.
+  for(const u of maskedPrints)u.value=1;maskedPrints.length=0;
+ }
  function apply(camera,activeZone=zone(camera.position)){
   restore();const p=camera.position;
   if(activeZone==='inside'){
-   mask(exteriorDetailGroup);for(const t of level.transfers)mask(t.root);
+   mask(exteriorClutterGroup);for(const t of level.transfers)mask(t.root);
+   // Render-only footprint masking: the terrain itself stays visible.
+   for(const tile of level.world.regolith?.tiles??[]){const u=tile.u?.lEnabled;if(u?.value===1){u.value=0;maskedPrints.push(u);}}
    for(const e of level.science)if(e.state==='ground')mask(e.pivot);
    if(cabin(p)&&p.z>BASE.front+.15&&p.z<BASE.back-.15&&Math.abs(p.x)<BASE.half-.1){
     camera.updateMatrixWorld(true);view.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
@@ -230,7 +246,7 @@ export function createMoonZones(engine,level,BASE,videoRoots=[]){
     for(const o of roomBatches){const q=o.userData.roomZone;if((q===-1&&r>=0&&!l)||(q===1&&r<=0&&!rr)||(q===0&&r===-1&&!l)||(q===0&&r===1&&!rr))mask(o);}
     for(const {side,items} of wingDrawables)if((side<0&&r>=0&&!l)||(side>0&&r<=0&&!rr))for(const o of items)mask(o);
    }
-  }else{
+  }else if(activeZone!=='departure'){
    // No external mask anywhere in the chamber, including both thresholds.
    // Keep the cabin in view while its inner door is open/closing/opening.
    if(activeZone==='outside'||!chamber.innerExposed){mask(interiorGroup);mask(corridorGroup);}
@@ -238,11 +254,13 @@ export function createMoonZones(engine,level,BASE,videoRoots=[]){
    // cabin mask. They are also visible from the outside through an open hatch.
    if(activeZone==='outside'&&!chamber.outerExposed)mask(airlockGroup);
   }
+  // Departure/quiz corridor: glass windows look over the entire lunar site.
+  // Do not mask any exterior object, lights, rock, sample, or farewell root.
   // Only render visibility is masked: pick/collision and quest state remain
   // unchanged, including when standing exactly at a threshold.
   return activeZone;
  }
- return {interiorGroup,airlockGroup,exteriorDetailGroup,corridorGroup,inside,zone,exteriorActive,apply,restore};
+ return {interiorGroup,airlockGroup,exteriorLandmarkGroup,exteriorClutterGroup,exteriorDetailGroup:exteriorClutterGroup,corridorGroup,inside,zone,exteriorActive,apply,restore,collectLateLandmarks};
 }
 
 function noRay(o){
@@ -255,12 +273,8 @@ export function installRenderBudget(engine,{sun,zones,shadowTracker,level,outsid
  renderer.setPixelRatio(Math.min(globalThis.window?.devicePixelRatio||1,1.25));renderer.info.autoReset=false;renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;renderer.shadowMap.autoUpdate=false;shadow.autoUpdate=false;
  engine.ray.layers.enable(30);
  const insideLights=new Set(level.base.interiorLights??[]),outsideSet=new Set([sun,...outsideLights]),lightStates=new Map();
- const interactiveObjects=[],candidates=[],hits=[];let invalid=true,hovering=false,now=0,lastScan=-Infinity,frameCount=0,baseTime=null,lastText='',frameNo=0,lastHoverFrame=-3,lastShadowFrame=-6,exteriorBefore=null,exteriorWarmed=false,lastShadowX=Infinity,lastShadowY=Infinity,lastShadowZ=Infinity,disposed=false;
+ const interactiveObjects=[],candidates=[],hits=[];let invalid=true,hovering=false,now=0,lastScan=-Infinity,frameCount=0,baseTime=null,lastText='',frameNo=0,lastHoverFrame=-3,lastShadowFrame=-6,exteriorBefore=null,startupReleased=false,startupWarmed=false,warmRestore=null,lastShadowX=Infinity,lastShadowY=Infinity,lastShadowZ=Infinity,disposed=false;
  let calls=0,tris=0;
- // A small temporary offscreen pass uploads exterior geometry and textures
- // even if the real player faces the inner hatch while waiting for pressure.
- // The actual scene camera, viewport, render target, and gameplay never move.
- let warmTarget=null,warmCamera=null;
  const diag=document.createElement('div');diag.setAttribute('aria-hidden','true');diag.style.cssText='position:fixed;z-index:15;left:8px;top:4px;font:10px/1.1 monospace;color:#c9e2d2;background:rgba(9,19,25,.65);padding:2px 4px;border-radius:2px;pointer-events:none';diag.textContent='FPS: … | Calls: … | Tris: …';document.body.append(diag);
  engine.register=function(...a){invalid=true;return old.register.apply(this,a);};
  function rebuild(){
@@ -273,53 +287,77 @@ export function installRenderBudget(engine,{sun,zones,shadowTracker,level,outsid
   for(const l of lightStates.keys()){l.visible=indoor&&insideLights.has(l)||outdoor&&outsideSet.has(l);l.castShadow=l===sun&&outdoor;}
   sun.visible=outdoor;sun.castShadow=outdoor;
  }
- function prewarmExterior(scene,camera){
+ async function prewarmStartup(report=()=>{}){
+  if(disposed)return false;
+  if(startupWarmed)return true;
+  const scene=engine.scene,camera=engine.camera;
   const previousTarget=renderer.getRenderTarget?.()??null;
   const previousFace=renderer.getActiveCubeFace?.()??0,previousMip=renderer.getActiveMipmapLevel?.()??0;
-  try{
-   // Prepare the final outside-only lighting shader variant, not just the
-   // mixed room/sun variant used during the airlock wait.
-   switchLights('outside');zones.apply(camera,'outside');
-   renderer.shadowMap.needsUpdate=shadow.needsUpdate=true;
-   if(typeof renderer.compile==='function')renderer.compile(scene,camera);
-   // Upload shared exterior maps explicitly, including visible outdoor assets
-   // located outside the warm camera's frustum. Skip video and render-target
-   // textures, whose own producers must retain control of their updates.
-   if(typeof renderer.initTexture==='function'){
-    const textures=new Set(),add=t=>{
-     if(t?.isTexture&&!t.isVideoTexture&&!t.isRenderTargetTexture&&!t.isFramebufferTexture&&t.source?.data)textures.add(t);
-    };
-    function collect(root){
-     root?.traverseVisible(o=>{
-      if(!o.material)return;
-      for(const m of Array.isArray(o.material)?o.material:[o.material]){
-       if(!m)continue;
-       for(const key of Object.keys(m))add(m[key]);
-       if(m.uniforms)for(const u of Object.values(m.uniforms))add(u.value);
-      }
-     });
-    }
-    collect(zones.exteriorDetailGroup);
-    for(const t of level.transfers)collect(t.root);
-    for(const e of level.science)if(e.state==='ground')collect(e.pivot);
-    for(const texture of textures)renderer.initTexture(texture);
+  zones.restore();zones.collectLateLandmarks?.();rebuild();
+  const culling=[],visibility=[],textures=new Set();
+  const add=t=>{if(t?.isTexture&&!t.isVideoTexture&&!t.isRenderTargetTexture&&!t.isFramebufferTexture&&t.source?.data)textures.add(t);};
+  const inspect=m=>{if(!m)return;for(const key of Object.keys(m))add(m[key]);if(m.uniforms)for(const u of Object.values(m.uniforms))add(u.value);};
+  const priorShadow=renderer.shadowMap.needsUpdate;
+  const priorSunShadow=shadow.needsUpdate;
+  const worldRoot=engine.levelRoot??level.world.root;
+  // Warm even initially hidden mission meshes, but not intentionally disabled
+  // legacy rock batches or invisible raycast proxies. Restore every flag.
+  worldRoot.traverse(o=>{
+   if(o.isMesh||o.isPoints||o.isSprite){
+    culling.push([o,o.frustumCulled]);o.frustumCulled=false;
+    for(const m of Array.isArray(o.material)?o.material:[o.material])inspect(m);
+    inspect(o.customDepthMaterial);inspect(o.customDistanceMaterial);
    }
-   // compile() alone does not upload textures. A real tiny render from an
-   // exterior viewpoint issues those uploads with the current shadow map.
-   if(typeof renderer.setRenderTarget==='function'&&typeof renderer.getRenderTarget==='function'){
-    if(!warmTarget)warmTarget=new T.WebGLRenderTarget(256,144,{depthBuffer:true,stencilBuffer:false});
-    if(!warmCamera)warmCamera=new T.PerspectiveCamera(105,256/144,camera.near,camera.far);
-    warmCamera.position.set(0,camera.position.y,level.base.airGates[0].z-.65);
-    warmCamera.lookAt(0,1,0);warmCamera.layers.mask=camera.layers.mask;warmCamera.updateMatrixWorld(true);
-    renderer.setRenderTarget(warmTarget);old.render.call(renderer,scene,warmCamera);
-    return !!shadow.map; // the real WebGL shadow pass used the current snapped camera
-   }
-  }catch(error){console.warn('Mondbasis: Schleusen-Vorwärmen; normaler Renderpfad bleibt aktiv.',error);}
-  finally{
-   if(typeof renderer.setRenderTarget==='function'&&typeof renderer.getRenderTarget==='function')renderer.setRenderTarget(previousTarget,previousFace,previousMip);
-   zones.restore();
+  });
+  for(const u of Object.values(level.world.regolith?.shared??{}))add(u.value);
+  // Mission roots are normally invisible until unlocked. Do not leave them visible.
+  for(const o of [level.farewell?.root,level.farewell?.entry?.pivot,level.flag?.root,level.swc?.root]){
+   if(o&&!o.visible){visibility.push(o);o.visible=true;}
   }
-  return false;
+  let restored=false;
+  const restoreWarm=()=>{if(restored)return;restored=true;
+   for(const [o,value] of culling)o.frustumCulled=value;
+   for(const o of visibility)o.visible=false;
+   renderer.setRenderTarget?.(previousTarget,previousFace,previousMip);
+   renderer.shadowMap.needsUpdate=priorShadow;shadow.needsUpdate=priorSunShadow;
+   zones.restore();switchLights(zones.zone(camera.position));warmRestore=null;
+  };
+  warmRestore=restoreWarm;
+  const pause=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+  try{
+   renderer.setRenderTarget?.(null);
+   report(85,'Texturen werden in den Grafikspeicher geladen …');await pause();
+   if(disposed)return false;
+   for(const t of textures)renderer.initTexture?.(t);
+   const outdoorCamera=camera.clone();outdoorCamera.position.set(0,camera.position.y,level.base.airGates[0].z-.65);outdoorCamera.lookAt(0,1,0);outdoorCamera.updateMatrixWorld(true);
+   // Compile against the real default framebuffer: offscreen targets may use
+   // different colour-space and tone-mapping shader variants.
+   for(const [zone,eye,percent] of [['inside',camera,88],['airlock',outdoorCamera,92],['outside',outdoorCamera,95]]){
+    if(disposed)return false;
+    switchLights(zone);
+    report(percent,'GPU-Shader werden kompiliert · '+({inside:'Mondbasis',airlock:'Luftschleuse',outside:'Mondoberfläche'}[zone])+' …');
+    await pause();if(disposed)return false;
+    if(renderer.compileAsync)await renderer.compileAsync(scene,eye);
+    else renderer.compile(scene,eye);
+    if(disposed)return false;
+    // Both groups are unmasked. Bypass the regular render wrapper.
+    if(zone!=='inside'){shadowTracker.update(eye.position,false);renderer.shadowMap.needsUpdate=shadow.needsUpdate=true;}
+    else renderer.shadowMap.needsUpdate=shadow.needsUpdate=false;
+    old.render.call(renderer,scene,eye);
+   }
+   report(98,'Grafikspeicher und Schatten werden geprüft …');
+   await pause();if(disposed)return false;
+   // Put the first real player view in the framebuffer before the 100% bar
+   // disappears. The previous pass was rendered from the temporary outside eye.
+   restoreWarm();
+   renderer.setRenderTarget?.(null);
+   const startZone=zones.zone(camera.position);
+   renderer.shadowMap.needsUpdate=shadow.needsUpdate=false;
+   zones.apply(camera,startZone);
+   try{old.render.call(renderer,scene,camera);}finally{zones.restore();renderer.setRenderTarget?.(previousTarget,previousFace,previousMip);}
+   renderer.getContext?.()?.finish?.();
+   startupWarmed=true;return true;
+  }finally{restoreWarm();}
  }
  engine.aimTarget=function(){
   engine.camera.updateMatrixWorld(true);if(!hovering)engine.scene.updateMatrixWorld(true);
@@ -341,27 +379,19 @@ export function installRenderBudget(engine,{sun,zones,shadowTracker,level,outsid
    const wanted=renderer.shadowMap.needsUpdate;renderer.shadowMap.needsUpdate=false;
    try{return old.render.call(renderer,scene,camera);}finally{renderer.shadowMap.needsUpdate=wanted;}
   }
+  if(!startupReleased)return;
   if(invalid)rebuild();
   const p=camera.position,zone=zones.zone(p),outdoor=zone!=='inside',changedExterior=outdoor!==exteriorBefore;
   const moved2=(p.x-lastShadowX)**2+(p.y-lastShadowY)**2+(p.z-lastShadowZ)**2;
-  // Reset only in the main cabin; returning from the Moon already has warm
-  // outdoor programs and textures. Never recompile on the exterior threshold.
-  if(zone==='inside')exteriorWarmed=false;
-  if(zone==='outside')exteriorWarmed=true;
-  const lock=level.base.renderAirlock;
-  const warm=zone==='airlock'&&!exteriorWarmed&&lock.outerClosed&&(!lock.innerExposed||lock.pressureCycling);
-  const refresh=outdoor&&(warm||changedExterior||!shadow.map||moved2>.25||frameNo-lastShadowFrame>=6);
+  const refresh=outdoor&&(changedExterior||!shadow.map||moved2>.25||frameNo-lastShadowFrame>=6);
   exteriorBefore=outdoor;
   if(refresh){lastShadowFrame=frameNo;lastShadowX=p.x;lastShadowY=p.y;lastShadowZ=p.z;shadowTracker.update(p,false);}
-  let shadowPrepared=false;
-  if(warm){exteriorWarmed=true;shadowPrepared=prewarmExterior(scene,camera);}
   switchLights(zone);
-  // Do not issue the same shadow pass twice in the warm-up frame.
-  renderer.shadowMap.needsUpdate=shadow.needsUpdate=refresh&&!shadowPrepared;
+  renderer.shadowMap.needsUpdate=shadow.needsUpdate=refresh;
   renderer.info.reset();zones.apply(camera,zone);
   try{return old.render.call(renderer,scene,camera);}finally{calls=renderer.info.render.calls;tris=renderer.info.render.triangles??0;zones.restore();}
  };
- return {invalidate(){invalid=true;},invalidateShadow(){/* exterior map updates on the fixed schedule */},dispose(){if(disposed)return;disposed=true;zones.restore();warmTarget?.dispose();warmTarget=warmCamera=null;diag.remove();renderer.render=old.render;engine.frame=old.frame;engine.register=old.register;engine.aimTarget=old.aim;engine.updateCrosshair=old.hover;renderer.info.autoReset=old.info;renderer.setPixelRatio(old.ratio);renderer.shadowMap.autoUpdate=old.shadowAuto;renderer.shadowMap.enabled=old.shadowEnabled;renderer.shadowMap.type=old.shadowType;shadow.autoUpdate=old.sunAuto;shadow.needsUpdate=true;renderer.shadowMap.needsUpdate=true;for(const [l,state] of lightStates)Object.assign(l,state);engine.ray.layers.mask=old.rayMask;interactiveObjects.length=candidates.length=hits.length=0;}};
+ return {prewarmStartup,releaseStartup(){if(!startupWarmed||disposed)return false;startupReleased=true;baseTime=null;frameCount=0;return true;},invalidate(){invalid=true;},invalidateShadow(){/* exterior map updates on the fixed schedule */},dispose(){if(disposed)return;disposed=true;warmRestore?.();zones.restore();diag.remove();renderer.render=old.render;engine.frame=old.frame;engine.register=old.register;engine.aimTarget=old.aim;engine.updateCrosshair=old.hover;renderer.info.autoReset=old.info;renderer.setPixelRatio(old.ratio);renderer.shadowMap.autoUpdate=old.shadowAuto;renderer.shadowMap.enabled=old.shadowEnabled;renderer.shadowMap.type=old.shadowType;shadow.autoUpdate=old.sunAuto;shadow.needsUpdate=true;renderer.shadowMap.needsUpdate=true;for(const [l,state] of lightStates)Object.assign(l,state);engine.ray.layers.mask=old.rayMask;interactiveObjects.length=candidates.length=hits.length=0;}};
 }
 // Outside and airlock: the same 4096px texel-snapped shadow camera. No allocation
 // or 2048/4096 target churn when crossing the airlock.

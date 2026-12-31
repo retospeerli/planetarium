@@ -58,6 +58,20 @@
     #reachHint { position:fixed; z-index:3; top:calc(50% + 23px); left:50%; transform:translateX(-50%); color:#e0e3e5; background:#12191fbb; padding:5px 10px; border-radius:5px; font-size:.78rem; white-space:nowrap; pointer-events:none; }
     #blackout { position:fixed; inset:0; z-index:8; background:#000; opacity:0; pointer-events:none; transition:opacity 1s ease-in-out; }
     #blackout.black { opacity:1; }
+    #level4Loading {position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:24px;box-sizing:border-box;background:radial-gradient(ellipse at 44% 35%,#23394a,#101a27 50%,#080f18 100%);color:#edf5fa;font-family:system-ui,sans-serif}
+    #level4Loading[hidden] {display:none}
+    .moon-load-panel {width:min(540px,100%);box-sizing:border-box;padding:clamp(22px,5vw,48px);background:#142331;border:1px solid #627c8a;border-radius:12px;box-shadow:0 24px 70px #0006}
+    .moon-load-kicker {font-size:12px;letter-spacing:.17em;color:#99c4d3;font-weight:700}
+    .moon-load-panel h1 {font-size:clamp(30px,6vw,48px);margin:12px 0 44px;font-weight:600;letter-spacing:-.035em}
+    .moon-load-meta {display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:11px;letter-spacing:.08em;color:#b8cbd5}
+    .moon-load-meta strong {font:600 22px/1.2 system-ui;color:#effbff;letter-spacing:0;font-variant-numeric:tabular-nums}
+    #moonLoadBar {display:block;width:100%;height:10px;border:0;border-radius:6px;overflow:hidden;appearance:none;background:#324657;margin:14px 0 20px}
+    #moonLoadBar::-webkit-progress-bar {background:#324657;border-radius:6px}
+    #moonLoadBar::-webkit-progress-value {background:linear-gradient(90deg,#4689b4,#a1e4e8);border-radius:6px}
+    #moonLoadBar::-moz-progress-bar {background:#91d6e0;border-radius:6px}
+    #moonLoadStatus {font-size:14px;line-height:1.5;min-height:3em;margin:0;overflow-wrap:anywhere;color:#e0eaf0}
+    #moonLoadCount {color:#98adba;font-size:12px;display:block;min-height:1.4em;margin-top:10px}
+
     #success { background:#000; backdrop-filter:none; }
     #fatal { background:#10171d; }
     /* Recherche-Browser: eigener modaler 2D-Bildschirm, keine HUD-Einblendung. */
@@ -106,6 +120,16 @@
   <div id="reachHint" hidden></div>
   <aside id="rideBanner" role="status" aria-live="polite" hidden></aside>
   <div id="blackout" aria-hidden="true"></div>
+  <div id="level4Loading" hidden role="status" aria-live="polite">
+    <section class="moon-load-panel">
+      <div class="moon-load-kicker">PLANETARIUM · KAPITEL 4</div>
+      <h1>Der Mond</h1>
+      <div class="moon-load-meta"><span>MISSIONSVORBEREITUNG</span><strong id="moonLoadPercent">0 %</strong></div>
+      <progress id="moonLoadBar" value="0" max="100" aria-label="Ladefortschritt"></progress>
+      <p id="moonLoadStatus">Initialisiere die Mondbasis …</p>
+      <small id="moonLoadCount"></small>
+    </section>
+  </div>
   <div id="level5Loading" hidden role="status" aria-live="polite" style="position:fixed;inset:0;z-index:100;background:#101923;color:#e6edf3;place-items:center;text-align:center;font:600 18px system-ui;padding:24px">Meteoritenlabor wird geladen …</div>
   <div id="captureHint" hidden>Ins Labor klicken, um die Maussteuerung zu aktivieren.</div>
   <aside id="taskBanner" role="status" aria-live="polite" hidden><span id="taskStep"></span><p id="taskText"></p><p id="moonTaskRemaining" hidden></p></aside>
@@ -265,14 +289,14 @@
       preloadEarthImages().catch(()=>{});
       const levelResults = await Promise.allSettled([
         import('./level0.js?v=2.26'), import('./level1.js?v=2.27'), import('./level2.js?v=2.27'),
-        import('./level3.js?v=2.27'), import('./level4.js?v=2.34'), import('./level5.js?v=2.35'), import('./level6.js?v=2.27'), import('./level7-iss229.js?v=2.29'), import('./level8.js?v=2.07')
+        import('./level3.js?v=2.27'), import('./level4.js?v=2.36'), import('./level5.js?v=2.35'), import('./level6.js?v=2.27'), import('./level7-iss229.js?v=2.29'), import('./level8.js?v=2.07')
       ]);
       // Level 4: recover once from a transient Pages/CDN entry-module error.
       // An independent URL avoids reusing a rejected entry in the module cache.
       if(levelResults[4].status==='rejected'){
         console.warn('Level 4: erneuter Ladeversuch',levelResults[4].reason);
         await new Promise(resolve=>setTimeout(resolve,500));
-        try{levelResults[4]={status:'fulfilled',value:await import('./level4.js?v=2.34-retry')};}
+        try{levelResults[4]={status:'fulfilled',value:await import('./level4.js?v=2.36-retry')};}
         catch(reason){levelResults[4]={status:'rejected',reason};}
       }
       const levelModules = levelResults.map(result=>result.status==='fulfilled'?result.value:null);
@@ -283,7 +307,7 @@
         }
         return module.buildLevel;
       }));
-      function loadLevel(levelNumber, engine) {
+      function loadLevel(levelNumber, engine, options={}) {
         if (!Number.isInteger(levelNumber) || levelNumber<0 || levelNumber>=LEVEL_BUILDERS.length) {
           throw new Error(`Unbekanntes Level: ${levelNumber}`);
         }
@@ -291,10 +315,10 @@
           const detail=levelResults[levelNumber].reason?.message??'Export buildLevel fehlt.';
           throw new Error(`Level ${levelNumber} konnte nicht geladen werden. Prüfe level${levelNumber}.js und alle importierten Dateien auf GitHub Pages. ${detail}`);
         }
-        engine.clearLevel();
+        if(!options.alreadyCleared)engine.clearLevel();
         engine.setLevelNumber(levelNumber);
         chapterDoor.setRoute(levelNumber,levelNumber===FINAL_REWARD?null:levelNumber+1);
-        const built=LEVEL_BUILDERS[levelNumber](engine);
+        const built=levelNumber===4?LEVEL_BUILDERS[levelNumber](engine,options):LEVEL_BUILDERS[levelNumber](engine);
         // Nur das Tutorial behält die V2.26-Verkleidung. Die fünf anderen Räume
         // werden ausschliesslich von ihren ursprünglichen Level-Buildern aufgebaut.
         if(levelNumber===0)dressExhibition(engine,levelNumber);
@@ -332,7 +356,13 @@
       }
       const blackout=$('blackout');
       function level5Loading(visible){$('level5Loading').hidden=!visible;$('level5Loading').style.display=visible?'grid':'none';}
-      function clearFade(){level5Loading(false);fadeRevision++;launchClip?.dispose();launchClip=null;blackout.classList.remove('black');}
+      function moonLoadProgress(percent,status,done,total){
+        $('moonLoadBar').value=percent;$('moonLoadPercent').textContent=percent+' %';$('moonLoadStatus').textContent=status;
+        $('moonLoadCount').textContent=Number.isFinite(total)?done+' / '+total+' Ladeaufträge abgeschlossen':'';
+      }
+      function level4Loading(visible){$('level4Loading').hidden=!visible;}
+      const paintLoading=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+      function clearFade(){level4Loading(false);level5Loading(false);fadeRevision++;launchClip?.dispose();launchClip=null;blackout.classList.remove('black');}
       const engine = new LabEngine($('viewport'), {
         onWin: showSuccess,
         onExit: () => { $('reset').hidden=true; blackout.classList.add('black'); },
@@ -444,7 +474,14 @@
           if(level===FINAL_REWARD&&!canEnterReward(progress,masterActive))throw new Error('Das Finale wird erst nach Abschluss aller Level freigeschaltet.');
           if(fromBlack!==true)blackout.classList.remove('black');
           engine.audio.unlock(); activeCode=null; activeQuiz=null;
-          engine.stop(); engine.resetRoom();
+          engine.stop();
+          if(level===4){
+            // Dispose previous level/audio before the first loading frame.
+            engine.clearLevel();engine.audio.ctx?.suspend()?.catch(()=>{});level5Loading(false);level4Loading(true);
+            moonLoadProgress(0,'Lade die Mond-Terrain-Daten und Horizonttexturen …');
+            await paintLoading();if(revision!==fadeRevision)return;
+          }else level4Loading(false);
+          engine.resetRoom();
           if(earthLevels.has(level)){
             await preloadEarthImages();
             if(revision!==fadeRevision)return;
@@ -454,7 +491,21 @@
             if(revision!==fadeRevision)return;
           }
           engine.finaleAdmin=masterActive;
-          if(level===5){
+          if(level===4){
+            moonLoadProgress(5,'Baue Mondbasis, LEM und wissenschaftliche Exponate auf …');
+            await paintLoading();if(revision!==fadeRevision)return;
+            const built=loadLevel(4,engine,{alreadyCleared:true,onProgress:(...args)=>{if(revision===fadeRevision)moonLoadProgress(...args);}});
+            if(!await built.ready||revision!==fadeRevision)return;
+            // Paint the completed bar before removing it; use the already
+            // warmed canvas, without a second black transition.
+            await paintLoading();if(revision!==fadeRevision)return;
+            blackout.style.transition='none';blackout.classList.remove('black');
+            await paintLoading();if(revision!==fadeRevision){blackout.style.transition='';return;}
+            blackout.style.transition='';level4Loading(false);
+            show(null);
+            await paintLoading();if(revision!==fadeRevision)return;
+            if(!built.releaseStartup())throw new Error('Mondbasis konnte nicht freigegeben werden.');
+          }else if(level===5){
             level5Loading(true);
             // One paint before heavy synchronous scene construction.
             await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
@@ -468,18 +519,18 @@
           }
           show(null); engine.start(); engine.canvas.focus({preventScroll:true});
           if(level===FINAL_REWARD){$('reset').hidden=true;$('masterSkip').hidden=true;$('masterReturn').hidden=!masterActive;$('rewardHome').hidden=false;}
-          if(fromBlack===true){
+          if(fromBlack===true&&level!==4){
             // Erst nach einem gerenderten Frame des neuen Raums aufblenden.
             requestAnimationFrame(()=>requestAnimationFrame(()=>{
               if(revision===fadeRevision)blackout.classList.remove('black');
             }));
           }
-        } catch (err) { if(revision!==fadeRevision)return;clearFade(); engine.stop(); show('fatal'); $('fatalText').textContent = err.message; $('fatalHome').hidden=false; console.error(err); }
+        } catch (err) { if(revision!==fadeRevision)return;clearFade(); engine.stop(); if(level===4)engine.clearLevel(); show('fatal'); $('fatalText').textContent = err.message; $('fatalHome').hidden=false; console.error(err); }
       }
       // Zwischenlevel ohne eigenen Levelcode und ohne Fortschrittseintrag.
       // Die normale Abschlussroutine läuft erst NACH Einstieg und Startvideo.
       async function startTransfer(toFinale=false){
-        level5Loading(false);transferToFinale=toFinale;
+        level4Loading(false);level5Loading(false);transferToFinale=toFinale;
         const revision=++fadeRevision;transferActive=true;blackout.classList.add('black');
         engine.audio.unlock();engine.stop();engine.clearLevel();engine.resetRoom();
         try{

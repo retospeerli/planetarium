@@ -4,18 +4,18 @@ import {tableFrame,roundedSlab} from './lab-furniture.js?v=1.27';
 // Two complete planetary field levels sharing the pressure-base lifecycle.
 // No outdoor placards, platforms or switches: click the actual exhibit.
 import {THREE,EYE,box} from './engine.js?v=5.25';
-import {surfaceRoom,random} from './surface-world.js?v=1.70';
-import {BASE,buildHabitat,installPlanetPhysics} from './habitat-base232.js?v=2.34';
+import {surfaceRoom,random} from './surface-world236.js';
+import {BASE,buildHabitat,installPlanetPhysics} from './habitat-base232.js?v=2.36';
 import {startModelLoading} from './model-loader.js?v=1.15';
 import {addExhibit} from './moon-museum228.js';
 import {panel} from './astro-room.js?v=1.68';
 import {buildSuitNiche,buildSampleHatch,createPressureSound,createVentSound,createVisor,createSamplePickup} from './moon-base.js?v=1.68';
 import {createLunarMission,LUNAR_HATCH_CAPACITIES} from './moon-mission.js?v=1.29';
-import {buildLunarDrop} from './drop-experiment228.js';
+import {buildLunarDrop} from './drop-experiment236.js';
 import {createLunarSound} from './lunar-sound.js?v=1.66';
 import {createLemAccess} from './lem-access.js?v=1.22';
 import {resetGloveHardwareCache} from './glovebox-hardware232.js';
-import {buildGloveStation,createMoonComputers} from './moon-lab232.js';
+import {buildGloveStation,createMoonComputers} from './moon-lab236.js';
 import {createSampleMap} from './moon-map225.js';
 
 import {samplePositions,LAUNCH,LAUNCH_ZONES} from './lunar-expedition.js?v=1.26';
@@ -25,7 +25,7 @@ import {buildLunarDeparture,buildLaunchPad} from './lunar-departure232.js';
 import {buildLunarFarewell,FAREWELL_SITE} from './lunar-farewell.js?v=1.94';
 import {buildLunarFlag,LUNAR_FLAG_SITE} from './lunar-flag170.js';
 
-import {buildApolloGlobe,showApolloExhibit} from './apollo-exhibits194.js';
+import {buildApolloGlobe,showApolloExhibit} from './apollo-exhibits236.js';
 
 export const SAMPLE_MODELS={
  moon:[
@@ -86,10 +86,13 @@ function marsDust(world,base){
 // Rendering only: the physical pressure and mission checks stay untouched.
 export function classifyHabitatRenderZone(p,base,departure,lem,mars=false){
  if(!mars&&lem?.mode==='ground'&&base.renderAirlock.contains(p))return 'airlock';
+ // The raised, windowed quiz corridor is not an opaque cabin. Preserve
+ // the complete exterior and the farewell astronaut from this vantage point.
+ if(!mars&&departure?.contains(p.x,p.z,p.y-1.65))return 'departure';
  const cabin=lem?.mode==='ground'&&Math.abs(p.x)<BASE.half&&p.z>=BASE.front&&p.z<=BASE.back;
  return cabin||departure?.contains(p.x,p.z,p.y-1.65)?'inside':'outside';
 }
-export function buildHabitatLevel(engine,{kind,half,ground,secondary,exitTask,decorate,excluded}){
+export function buildHabitatLevel(engine,{kind,half,ground,secondary,exitTask,decorate,excluded,textureManager}){
  const mars=kind==='mars',layout=mars?null:samplePositions(),samples=mars?SAMPLE_MODELS.mars:SAMPLE_MODELS.moon.map((m,i)=>({...m,...layout[i]})),notice=hud(engine),objects=[],bag=new Set(),science=[];
  const normalBag=()=>[...bag].filter(ex=>!ex.meta.bonus);
  engine.setTask(null,'');
@@ -143,7 +146,7 @@ export function buildHabitatLevel(engine,{kind,half,ground,secondary,exitTask,de
   }
   bag.clear();marsDeposited=true;engine.audio.play('confirm');notice.show('Probenanalyse',count+' Probe'+(count===1?'':'n')+' abgelegt. Vergleiche die sichtbaren Oberflächen, Farben und Formen. Die Modelle liefern keine chemischen Messwerte.');
  };
- base=buildHabitat(engine,world,{kind,notice:(a,b)=>notice.show(a,b),deposit,exitTask:mars?{...exitTask,ready:()=>marsDeposited&&visitedRovers.size===ground.length}:exitTask,moonMission:lunarMission});
+ base=buildHabitat(engine,world,{kind,notice:(a,b)=>notice.show(a,b),deposit,exitTask:mars?{...exitTask,ready:()=>marsDeposited&&visitedRovers.size===ground.length}:exitTask,moonMission:lunarMission,textureManager});
  if(!mars){
   launchPad=buildLaunchPad(world,engine);departure=buildLunarDeparture(engine,world,base,{wearingSuit:()=>wearingSuit,notice:notify,missionReady});base.departure=departure;
   // Select a real launch-deck support at the queried position. The physics,
@@ -211,7 +214,7 @@ export function buildHabitatLevel(engine,{kind,half,ground,secondary,exitTask,de
   const stand=new THREE.Group();stand.name=m.name+' · Innenvitrine';stand.position.set(x,BASE.floor,z);base.root.add(stand);
   stand.add(mars?tableFrame(1.34,1.24,.72,{topMaterial:standMat,frameMaterial:standDark}):anchoredBench(1.34,1.24,.72));
   stand.updateWorldMatrix(true,true);engine.furniture.push(new THREE.Box3().setFromObject(stand));
-  if(!mars&&m.name==='Mond'){buildApolloGlobe(engine,stand,{x,z});return;}
+  if(!mars&&m.name==='Mond'){buildApolloGlobe(engine,stand,{x,z,textureManager});return;}
   const meta={...m,x,z,yaw,lifeSize:false,worldScale:undefined,width:1.26,depth:1.18,size:Math.min(m.size??1.2, m.fit==='height'?1.25:1.03),height:0};
   objects.push(makeModel(engine,world,meta,notice,{position:new THREE.Vector3(x,BASE.floor+.72,z),onClick(){if(!mars&&showApolloExhibit(engine,m))return;notice.show(m.name,m.kind+' · '+(m.credit??'3D-Modell'));}}));
  });

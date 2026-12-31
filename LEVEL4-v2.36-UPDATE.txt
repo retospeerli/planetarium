@@ -1,0 +1,55 @@
+PLANETARIUM v2.36 – AUSSCHLIESSLICH LEVEL 4
+Basis: Level 4 v2.34 / index.html v2.35 (Level 5 bleibt unverändert).
+
+INSTALLATION
+Alle 13 vollständigen JS-/HTML-Dateien aus diesem Archiv zusammen im
+bestehenden Repository auf derselben Ebene wie index.html veröffentlichen.
+Bestehende gleichnamige Dateien ersetzen. Neue 236-Dateien hinzufügen.
+Die vorhandenen assets/ und alle anderen Levels unverändert behalten.
+Keine Bibliothek, kein Build und kein neues Asset erforderlich.
+GitHub Pages nach Aktualisierung neu laden (Strg+F5).
+
+ÄNDERUNGEN
+- PC: zwei feste, prozedurale Symbole, Play und Dokument BERICHT.
+  Gleiches Play-Symbol beim Hammer/Feder-Video. Keine Pflicht-/Bonusetiketten
+  auf den PC-Bildschirmen. Freischaltung und Lesen des Berichts, Videos,
+  Status des Solar-Monitors, Fallversuch und sämtliche Aufgaben bleiben gleich.
+- Vier Renderzonen: Kabine, Luftschleuse, Mondoberfläche, Transfer-/Quizgang.
+  Im Quizgang bleiben sämtliche Aussenobjekte sichtbar, einschliesslich des
+  winkenden Astronauten nach seiner ursprünglichen Freigabe beim zweiten Quiz.
+  Originale Winkanimation, Trigger und Entfernungsprüfung unangetastet.
+- LEM, Rakete, SWC, grosse Exponate, Terrain und Himmel bleiben im Habitat
+  sichtbar. Kleingestein, Probenhatch-Details und am Boden befindliche Proben
+  werden nur für die Kabinen-Renderpasses maskiert. Fussspuren sind keine
+  separaten Instanzen, sondern Terrain-Heightfields: nur ihr Darstellungsuniform
+  wird in der Kabine vorübergehend deaktiviert; die Felddaten bleiben erhalten.
+- Echte Startbarriere: beide GLB-Warteschlangen (inkl. Hammer und Feder),
+  Level4-eigener LoadingManager für Texturen, Terrain-Atlas, vorhandene
+  Erdbild-Vorladung, Sonnenoptik und dekodierte Apollo-Funkaufnahmen.
+  0–12 % Aufbaustufen, 12–84 % abgeschlossene Ladeaufträge, 85–98 % GPU-Phasen,
+  100 % erst nach allen abgeschlossenen Aufträgen und Warmup-Renderpasses.
+  Fehlende erforderliche Assets verhindern falsche 100%-Freigabe.
+- WebAudio während Aufbau gesperrt; Freigabe erst nach 100% und
+  ausgeblendetem, gerendertem Ladeoverlay. Optionale Videos bleiben Klick-Medien.
+- GPU-Warmup mit den drei Beleuchtungsvarianten (Kabine, Mischlicht,
+  Aussenwelt). Texturen explizit initialisiert; tatsächliche Renderpasses
+  inklusive Schatten, abschliessend echte Spielerperspektive. Keine erneute
+  GPU-Kompilierung durch Schwellendurchtritt/Luftschleuseneintritt.
+  Bestehende 4096er Aussenschatten werden im Spiel wie bisher aktualisiert.
+
+PRÜFUNGEN
+- Syntax sämtlicher JS-Module und index.html-Modulskripts: erfolgreich.
+- Vollständiger Modulimport von level4.js an vorhandener lokaler Basis: erfolgreich.
+- Automatisierte Three.js-Szenentests (Renderer-Testdouble): drei Warmup-
+  Varianten, Laden/Fehler/Audio-Freigabe, Sichtbarkeit Kabine/Schleuse/Aussen/
+  Quizgang, Schatten-Freigabe, keine Laufzeit-Kompilierung, Zustandswiederherstellung.
+- Originale Quizfreischaltung und Winkanimation anhand eines Testmodells
+  mit Original-Animationssteuerung geprüft.
+- Beide Fallversuchs-Reihenfolgen und beide Maustasten, alle Gloveboxes,
+  Schleusenmechanik, unveränderte fünf Bodengeometrien/Textur-Hashes,
+  Durchgänge/ECLSS und Kollisionsweg unter dem Hochgang: erfolgreich.
+- Icon-Canvas-Texturen und unveränderte Solar-Telemetrie: erfolgreich.
+- Kein vollständiger Live-Browser-Lauf mit sämtlichen Original-GLBs und der
+  Zielgrafikkarte; FPS und absolute Ruckelfreiheit sind daher nicht gemessen.
+
+Keine Änderung an anderen Hauptlevels oder Raketen-Zwischenlevels.

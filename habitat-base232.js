@@ -1,4 +1,4 @@
-import {freezeLocal} from './render-budget232.js';
+import {freezeLocal} from './render-budget232.js?v=2.36';
 // Floor material and guide geometry are imported unchanged from V2.26.
 import {stationBatch as floorBatch,stationFloor,floorGuides} from './station-interior226.js';
 import {issBatch as stationBatch,issWall as rackWall,issLiner as stationLiner,issCeiling as cabinCeiling} from './iss-interior232.js';
@@ -12,7 +12,7 @@ import {panel} from './astro-room.js?v=1.68';
 import {roundWindowWall} from './moon-base.js?v=1.68';
 import {lunarAirlockState} from './moon-airlock.js?v=1.48';
 import {buildDoorButton,buildPressureLever} from './moon-airlock-hardware.js?v=1.99';
-import {createMoonPCScreen} from './moon-pc-screen.js?v=1.33';
+import {createMoonPCScreen} from './moon-pc-screen236.js';
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),PI=Math.PI;
 export const BASE=Object.freeze({front:20,back:34,airlock:16,floor:.36,half:9.45,mid:3.15,exit:35.7});
 const mat=(color,extra={})=>new THREE.MeshStandardMaterial({color,roughness:.72,...extra});
@@ -47,7 +47,7 @@ export function airlockState(){
  if(pending>=0&&doors[1-pending].open<.001){doors[pending].target=1;pending=-1;}},
  get pending(){return pending;}};
 }
-export function buildHabitat(engine,world,{kind,notice,deposit,exitTask,moonMission=null}){
+export function buildHabitat(engine,world,{kind,notice,deposit,exitTask,moonMission=null,textureManager}){
  const mars=kind==='mars',root=new THREE.Group();root.name=mars?'Marsbasis':'Mondbasis';world.root.add(root);
  const B=BASE,F=B.floor,steel=mat(0x7c8b95,{metalness:.65,roughness:.43}),dark=mat(0x26333c,{metalness:.35}),foam=mat(0xe1e5e3,{roughness:.92}),shell=mat(0xffffff,{map:coatedTexture(mars),metalness:.12,roughness:.8}),gold=mat(0xc6a055,{metalness:.73,roughness:.37}),floorMap=floorTexture(),floor=mat(0xffffff,{map:floorMap,roughness:.85}),blue=mat(0x6c92ab,{metalness:.35}),glass=new THREE.MeshStandardMaterial({color:0x83b3ca,metalness:.05,roughness:.1,transparent:true,opacity:.075,side:THREE.DoubleSide,depthWrite:false}),em=mat(0xeefaff,{emissive:0xc9e8ff,emissiveIntensity:2.3}),warm=mat(0xf3d5a0,{emissive:0xffb76a,emissiveIntensity:1.6});
  floorMap.wrapS=floorMap.wrapT=THREE.RepeatWrapping;floorMap.repeat.set(3,7);const newFloor=moonMission?stationFloor():null;
@@ -268,12 +268,12 @@ export function buildHabitat(engine,world,{kind,notice,deposit,exitTask,moonMiss
  const moonMonitors=[];
  if(mars){for(const [x,yaw] of [[-.77,.20],[0,0],[.77,-.20]]){const m=addMonitor(pc,'MARS / SOL',['OBERFLÄCHENKARTE','DATENMODELL'],x,1.25,-.29,yaw,.72,.46);engine.register(m,{solid:false,interactive:true,hoverHint:'PC-Lernstation',onClick(){notice('PC-Lernstation','Der Mars hat eine dünne CO₂-Atmosphäre. Der bläuliche Sonnenuntergang entsteht durch die Streuung an feinem Staub.');}});}}
  else{for(const [i,title] of ['MONDBERICHT','LERNVIDEO','SOLARPANELE'].entries()){
-  const status=createMoonPCScreen(.80,.56,[title,i===2?'0/3 REPARIERT':'WARTET AUF 3 ANALYSEN']);
+  const status=createMoonPCScreen(.80,.56,i===2?[title,'0/3 REPARIERT']:[],{mode:i===0?'report':i===1?'play':'text'});
   const m=addMonitor(pc,title,[],(i-1)*.85,1.28,-.27,0,.80,.56,status);
   moonMonitors.push(status);engine.register(m,{solid:false,interactive:true,allowAfterComplete:true,hoverHint:title,onClick(){moonMission.openPC(i);}});
  }}
  const kb=box(.76,.045,.28,dark,0,.86,.18);pc.add(kb);for(let i=0;i<12;i++)for(let j=0;j<4;j++)pc.add(box(.045,.015,.045,foam,(i-5.5)*.057,.89,.07+j*.055));
- if(!moonMission)chair(7.55,23.1,0);const holo=new THREE.Group();holo.position.set(4.9,F,22.25);root.add(holo);holo.add(cylinder(.23,.78,steel,0,.40,0),cylinder(.32,.09,dark,0,.79,0));const orb=new THREE.Mesh(new THREE.SphereGeometry(.32,40,24),new THREE.MeshBasicMaterial({map:new THREE.TextureLoader().load(mars?'./assets/mars.webp':'./assets/level1/lroc_color_poles_2k.webp'),transparent:true,opacity:.8}));orb.material.map.colorSpace=THREE.SRGBColorSpace;orb.position.y=1.27;holo.add(orb);const projection=new THREE.Mesh(new THREE.CylinderGeometry(.31,.13,.43,32,1,true),new THREE.MeshBasicMaterial({color:0x72c6df,transparent:true,opacity:.11,depthWrite:false,side:THREE.DoubleSide}));projection.position.y=1.04;projection.raycast=()=>{};holo.add(projection);const halo=torus(holo,.39,.012,blue,0,1.05,0);halo.rotation.x=PI/2;
+ if(!moonMission)chair(7.55,23.1,0);const holo=new THREE.Group();holo.position.set(4.9,F,22.25);root.add(holo);holo.add(cylinder(.23,.78,steel,0,.40,0),cylinder(.32,.09,dark,0,.79,0));const orb=new THREE.Mesh(new THREE.SphereGeometry(.32,40,24),new THREE.MeshBasicMaterial({map:new THREE.TextureLoader(textureManager).load(mars?'./assets/mars.webp':'./assets/level1/lroc_color_poles_2k.webp'),transparent:true,opacity:.8}));orb.material.map.colorSpace=THREE.SRGBColorSpace;orb.position.y=1.27;holo.add(orb);const projection=new THREE.Mesh(new THREE.CylinderGeometry(.31,.13,.43,32,1,true),new THREE.MeshBasicMaterial({color:0x72c6df,transparent:true,opacity:.11,depthWrite:false,side:THREE.DoubleSide}));projection.position.y=1.04;projection.raycast=()=>{};holo.add(projection);const halo=torus(holo,.39,.012,blue,0,1.05,0);halo.rotation.x=PI/2;
  // Left module: rock science, glovebox, microscope, illuminated sample tray.
  let analyzer=null,glove=null;
  if(mars){
@@ -286,7 +286,7 @@ export function buildHabitat(engine,world,{kind,notice,deposit,exitTask,moonMiss
  engine.register(aScreen,{solid:false,interactive:true,hoverHint:'Analysegerät',onClick:()=>deposit()});
  const vitrine=new THREE.Group();vitrine.position.set(-4.9,F,31.9);vitrine.add(box(1.5,.85,1.0,dark,0,.425,0),box(1.51,.08,1.01,foam,0,.88,0),box(1.50,.52,.035,glass,0,1.15,.5),box(1.5,.52,.035,glass,0,1.15,-.5),box(.035,.52,1.,glass,.75,1.15,0),box(.035,.52,1.,glass,-.75,1.15,0),box(1.5,.035,1.,glass,0,1.42,0),box(1.35,.05,.14,em,0,1.38,-.25));furniture(engine,root,vitrine);
  if(mars){const core=mat(0xbecaca,{roughness:.38});for(const x of [-.38,0,.38])vitrine.add(cylinder(.078,.43,core,x,1.14,-.09));}
- } else{const samplePic=new THREE.Mesh(new THREE.PlaneGeometry(.75,.75),new THREE.MeshBasicMaterial({map:new THREE.TextureLoader().load('./assets/samples/apollo11-bootprint.webp'),toneMapped:false}));samplePic.material.map.colorSpace=THREE.SRGBColorSpace;samplePic.position.set(-9.30,F+1.65,31.55);samplePic.rotation.y=PI/2;root.add(samplePic);}
+ } else{const samplePic=new THREE.Mesh(new THREE.PlaneGeometry(.75,.75),new THREE.MeshBasicMaterial({map:new THREE.TextureLoader(textureManager).load('./assets/samples/apollo11-bootprint.webp'),toneMapped:false}));samplePic.material.map.colorSpace=THREE.SRGBColorSpace;samplePic.position.set(-9.30,F+1.65,31.55);samplePic.rotation.y=PI/2;root.add(samplePic);}
 
  if(!mars)plaque(root,2.25,.29,'Gesteinslabor · Mond',-9.31,F+2.14,25,PI/2);
  const displaySites=moonMission?[[7.85,22.0,-PI/2],[-8.0,25.9,PI/2],[4.85,24.0,-PI/2],[4.85,24.0,-PI/2],[7.9,26.0,-PI/2],[7.9,28.6,-PI/2],[7.9,31.5,-PI/2]]:[[-4.9,22.0,PI/2],[-8.0,mars?32.4:25.9,PI/2],[-5.0,24.1,PI/2],[4.85,24.0,-PI/2],[7.9,26.0,-PI/2],[7.9,28.6,-PI/2],[7.9,31.5,-PI/2]];
