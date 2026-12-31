@@ -1,4 +1,4 @@
-import {installRenderBudget,auditInterior,restoreLunarExteriorShadows,createMoonZones,createThrottledMoonShadows} from './render-budget232.js?v=2.37';
+import {installRenderBudget,auditInterior,restoreLunarExteriorShadows,createMoonZones,createThrottledMoonShadows} from './render-budget240.js';
 import {installWallVideo222} from './wall-video222.js';
 import {APOLLO_EXHIBITS} from './exhibits.js?v=1.09';
 import {buildHabitatLevel} from './habitat-level232.js?v=2.37';
