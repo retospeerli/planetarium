@@ -1,0 +1,67 @@
+PLANETARIUM — V2.38 · LEVEL 6 (DER MARS)
+Update auf Grundlage von Version 2.37
+
+INSTALLATION
+1. ZIP entpacken.
+2. Alle .js-Dateien und index.html ins bestehende GitHub-Pages-Hauptverzeichnis
+   kopieren. Die zwei vorhandenen Dateien index.html und level6.js ersetzen.
+   Die übrigen neuen Module dürfen neben ihren älteren Versionen liegen.
+3. Bestehendes assets/- und vendor/-Verzeichnis unverändert behalten.
+4. GitHub Pages aktualisieren und Browser mit Strg+F5 neu laden.
+   Level 6 ist im Import-Aufruf auf v2.38 gesetzt.
+
+VOLLSTÄNDIGE DATEIEN (keine Codefragmente):
+index.html (nur Level-6-Ladepfad ergänzt)
+level6.js
+mars-preload238.js
+mars-plants238.js
+mars-field238.js
+mars-greenhouse238.js
+mars-physics238.js
+mars-surface238.js
+mars-terrain238.js
+mars-regolith238.js
+
+UMSETZUNG
+- Echte Promise.all-Barriere für alle ursprünglich vorgesehenen Mars-GLBs;
+  begrenzte Draco-Dekodierkonkurrenz, Ladefortschritt pro abgeschlossenem
+  Modell, GPU-Texturupload/Shader-Kompilierung und Render-Warmup.
+  Fehlende/defekte Dateien werden als Ladefehler gemeldet.
+- Rover weiterhin erst zur bisherigen Missionsphase sichtbar und solide.
+- Geometrische Instanz-Batches für GLB-Pflanzen nach Variante, tatsächlichem
+  Material und Attributformat. Beibehaltung der Varianten, Masse, Positionen,
+  bestehenden Rotations-/Grössenvariationen, UVs, Normalen und Textur-Maps.
+  Einzelpass-Kuppelglas; Pflanzen ohne Schattenwurf oder Schattenempfang.
+- Beide Druckglaskuppeln durchgängig körper-/radiusbasiert gesperrt.
+  Nur der bestehende Schleusengang mit den unveränderten Tür-, Druck- und
+  Raumanzugbedingungen bleibt passierbar.
+- 256 × 256 zusammenhängende Höhenfeld-Quads im gesamten Missionsbereich,
+  verschweisste Fortsetzung zum bisherigen Horizont, glatte Normalen;
+  Geländeabfrage interpoliert dieselben Dreiecke wie die Geometrie.
+  Keine doppelt sichtbaren Gelände-Dreiecke an den Regolith-Sektorrändern.
+  Steile gestufte Kliffs, definierte Talsohlen und Zufahrten. Bestehendes
+  Solarfeld-/Funkplateau bleibt bei 5.2 m; 25-m-Auffahrt schützt Zugang.
+  Maximal 18 Grad Steigung natürlicher Laufbereiche, Höhenlimit 5.55 m;
+  technische Böden, Treppen und Lift behalten ihre ursprüngliche Prüfung.
+- Dieselben vorhandenen Regolith-Atlas-Dateien, Texturen, Wetter-, Atmosphären-,
+  Beleuchtungs-, Sonnen-, Himmels-/Nebel- und Schattenparameter. Nur die
+  geometrieabhängige Hangfärbung auf Terrain nutzt interpolierte Normalen.
+  Level 4 und alle anderen Level verwenden weiterhin ihre bisherigen Module.
+
+PRÜFUNGEN MIT THREE.JS
+- Syntax und Importgraph von Level 6 erfolgreich.
+- Numerisches Höhenfeld: 90'625 Vertices und 180'224 Dreiecke insgesamt
+  (256 × 256 Hauptgitter plus angeschlossene Horizontstreifen).
+- Boden-Konnektivität auf 0.5-m-Raster: sämtliche sechs Rover, drei
+  Gesteinsproben, drei Solarmodule, beide Treibhaus-Zugänge, Landemodul,
+  Sojourner-Rückgabe, Funkstations-Treppe und Startrampenzugang erreichbar.
+  8'028 hohe Kliff-Stichproben werden abgewiesen.
+- Beide Kuppeln: Test in 2-Grad-Schritten an sechs Höhen, Öffnungszustände
+  beider Türen und Raumanzug-Freigabe; Prüfung der tatsächlichen Glasmaterialien.
+- Plant-Batching mit Test-Geometrien: vier Mesh-Primitiven zweier Materialien
+  zu zwei Instanz-Batches; Skalierung und Geometrie geprüft.
+- Fehlerpfad des echten GLB-Loaders: vollständige Auflösung aller Aufgaben.
+- Noch nicht möglich: Live-GitHub-Pages-Grafiktest mit den originalen
+  Mars-GLBs sowie Messung der FPS auf dem Zielgerät, da Originalassets
+  hier nicht als lokale Dateien verfügbar sind. Batch-Zahl bei den echten
+  Pflanzen hängt von ihren tatsächlichen Varianten und Materialien ab.
