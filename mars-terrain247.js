@@ -73,14 +73,19 @@ export function createMarsTerrainGrid(height){
  const N=320,half=128,step=2*half/N,stride=N+1;
  const plane=new THREE.PlaneGeometry(2*half,2*half,N,N).rotateX(-Math.PI/2);
  const p=[],uv=[],colors=[],indices=Array.from(plane.index.array);
+ // Only the diffuse vertex tint changes. The regular sand texture, normal
+ // and roughness maps are retained byte for byte. Three.js colors are linear.
+ const previousSand=new THREE.Color(0x9c7e68);
+ const desiredSand=new THREE.Color(0xc4ae98);
+ const sandTint=new THREE.Color().setRGB(desiredSand.r/previousSand.r,desiredSand.g/previousSand.g,desiredSand.b/previousSand.b);
  function vertex(x,z){
   const i=p.length/3,h=height(x,z);p.push(x,h,z);uv.push((x+half)/(2*half),(z+half)/(2*half));
   // Subtle broad-scale sand/bedrock variation in linear colour space;
-  // neutral vertex tint preserves the actual sand texture hues. The main
-  // routes have slightly compressed, darker dust, never dark painted bands.
+  // retain exactly the same relative variation, including the subtle
+  // darker dust on the main routes.
   const q=perlin(x*.037+7,z*.042-3),s=perlin(x*.09-13,z*.077+5),road=marsRoadDistance(x,z);
   const track=(1-smooth(.65,2.0,road))*.10,bed=smooth(.12,.58,q+.35*s),v=.91+.10*q+.12*bed-track;
-  colors.push(v*(1+.012*bed),v,v*(1+.025*bed));return i;
+  colors.push(v*(1+.012*bed)*sandTint.r,v*sandTint.g,v*(1+.025*bed)*sandTint.b);return i;
  }
  // Explicit metre coordinates avoid accumulated float errors at the cell edges.
  for(let j=0;j<=N;j++)for(let i=0;i<=N;i++)vertex(-half+i*step,-half+j*step);

@@ -1,6 +1,6 @@
 // Level 6 only. Real geometry, texture and bedding normal from Betty's Rock
 // (Perseverance, Sol 498). The GLB contains the cropped exhibit plus two
-// offline-decimated, UV-preserving versions; no synthesized cliff geometry.
+// offline-decimated, UV-preserving versions for the unchanged near rocks.
 import {THREE as T} from './engine.js?v=5.25';
 import {SCAN_LODS} from './mars-scan-data247.js';
 import {marsRoadDistance} from './mars-terrain247.js';
@@ -64,24 +64,145 @@ export function createMarsCliffLayout(half,zones){
   if(f.above<.18||!permitted(x,z,f.radius)||marsRoadDistance(x,z)>f.radius+15)continue;
   near.push(f);
  }
- // Two staggered, irregular, overlapping canyon chains. Wider than tall,
- // with broken angled ridges and valleys instead of identical towers.
- function chain(count,range,phase,low,high){
-  for(let i=0;i<count;i++){
-   const a=TAU*(i+phase+(random()-.5)*.67)/count,r=range[0]+random()*(range[1]-range[0]);
-   const x=Math.cos(a)*r,z=Math.sin(a)*r,angle=-a-Math.PI/2+(random()-.5)*1.5;
-   const dip=15+random()*50,w=36+random()*27,thick=12+random()*14,d=19+random()*16,tint=.83+random()*.17;
-   let f=makeFormation('far',x,z,w,thick,d,angle,dip,tint,false);
-   const target=low+random()*(high-low),s=clamp(target/Math.max(f.above,1),.45,1.55);
-   f=makeFormation('far',x,z,w*s,thick*s,d*s,angle,dip,tint,false);
-   if(f.radius>47){const k=47/f.radius;f=makeFormation('far',x,z,f.w*k,f.thick*k,f.d*k,angle,dip,tint,false);}
-   // No hidden outside ridge may cross the playable circle.
-   if(r-f.radius<half+2){const rr=half+2+f.radius;f=makeFormation('far',Math.cos(a)*rr,Math.sin(a)*rr,f.w,f.thick,f.d,angle,dip,tint,false);}
-   far.push(f);
+ // Near formations are unchanged, including their seeded positions.
+ // Large mountains are defined separately; no enlarged tilted scan meshes.
+ far.push(
+  {radius:148,base:6,relief:21,phase:.72,width:5.5},
+  {radius:200,base:13,relief:23,phase:2.8,width:8.0}
+ );
+ return {near,far,formations:near};
+}
+
+// Heightfield cross-section: gently rounded crown, two rock scarps,
+// a sediment bench and a long talus apron. No overhang is possible.
+function ridgeSection(distance,h,width,scarp,talus){
+ let d=Math.abs(distance),y=h;
+ const segments=[
+  [width,.045*h],
+  [.255*h/Math.tan(scarp),.255*h],
+  [2.3+.055*h,.055*h],
+  [.235*h/Math.tan(scarp-.07),.235*h],
+  [.41*h/Math.tan(talus),.41*h]
+ ];
+ for(const [run,drop] of segments){
+  if(d<=run)return Math.max(0,y-drop*d/run);
+  d-=run;y-=drop;
+ }
+ return 0;
+}
+function ridgeRelief(r,a,chain){
+ const p=chain.phase;
+ // Broad uneven plateaux separated by saddles; asymmetric eroded ends.
+ const broad=.50+.28*Math.sin(5*a+p)+.16*Math.sin(9*a-1.6*p)+.08*Math.cos(13*a+p);
+ const plateau=smooth(.18,.79,broad);
+ const h=chain.base+chain.relief*plateau+
+   1.35*Math.sin(17*a+2*p)+.65*Math.cos(29*a-p);
+ const center=chain.radius+6*Math.sin(4*a+p)+3.4*Math.cos(7*a-p)+1.8*Math.sin(13*a+p);
+ const width=chain.width*(.76+.30*plateau)+1.25*Math.sin(8*a+p);
+ const scarp=(67+4*Math.sin(11*a+p))*rad;
+ const talus=(34+5*Math.sin(6*a-p))*rad;
+ const distance=(r-center)*(r<center?.93:1.12);
+ return ridgeSection(distance,Math.max(2,h),Math.max(2,width),scarp,talus);
+}
+export function createMarsHorizonGeometry(half,height,ridges){
+ // One welded annular heightfield instead of dozens of giant scan meshes.
+ // 480 × 64 × 2 = 61,440 triangles, less than the previous distant scans.
+ const A=480,R=64,stride=A+1,inner=half+8,outer=239;
+ const positions=[],uv=[],colors=[],indices=[],base=[],relief=[];
+ for(let j=0;j<=R;j++){
+  const r=inner+(outer-inner)*j/R;
+  for(let i=0;i<=A;i++){
+   const a=i===A?0:TAU*i/A,x=r*Math.cos(a),z=r*Math.sin(a);
+   const h0=height(x,z)-.22;
+   const h1=ridgeRelief(r,a,ridges[0]),h2=ridgeRelief(r,a,ridges[1]);
+   // Smoothly merge intersecting foothills, never overlay separate surfaces.
+   const m=Math.max(h1,h2),q=Math.min(h1,h2);
+   const blend=q>0?.45*smooth(0,1,q)*(1-smooth(0,1.8,m-q)):0;
+   const edge=smooth(inner,inner+9,r)*(1-smooth(outer-12,outer,r));
+   const h=(m+blend)*edge;
+   positions.push(x,h0+h,z);base.push(h0);relief.push(h);
+   // Horizontal layers use world height; no stretched scan atlas UV.
+   uv.push(i/A*24,(h0+h)/7.5);
+   const v=.965+.025*Math.sin(19*a+r*.087)+.018*Math.cos(31*a-r*.04);
+   colors.push(v,v,v);
   }
  }
- chain(22,[125,145],0,9,31);chain(15,[171,194],.44,17,39);
- return {near,far,formations:[...near,...far]};
+ for(let j=0;j<R;j++)for(let i=0;i<A;i++){
+  const a=j*stride+i,b=a+1,c=a+stride,d=c+1;
+  indices.push(a,b,c,b,d,c);
+ }
+ // Exact triangle gradients, not smoothed vertex normals. If sampling the
+ // curved ridges creates an overly steep facet, lower only horizon relief.
+ const maxSlope=Math.tan(75*rad);
+ function gradient(a,b,c){
+  const x1=positions[b*3]-positions[a*3],z1=positions[b*3+2]-positions[a*3+2],
+        x2=positions[c*3]-positions[a*3],z2=positions[c*3+2]-positions[a*3+2],
+        d=x1*z2-x2*z1;
+  const y1=positions[b*3+1]-positions[a*3+1],y2=positions[c*3+1]-positions[a*3+1];
+  return Math.hypot((y1*z2-y2*z1)/d,(x1*y2-x2*y1)/d);
+ }
+ // A small margin accounts for converting positions to Float32 afterwards.
+ for(let pass=0;pass<12;pass++){
+  let worst=0;
+  for(let i=0;i<indices.length;i+=3)worst=Math.max(worst,gradient(indices[i],indices[i+1],indices[i+2]));
+  if(worst<=maxSlope*.995)break;
+  const f=maxSlope*.985/worst;
+  for(let i=0;i<relief.length;i++){
+   relief[i]*=f;positions[i*3+1]=base[i]+relief[i];uv[i*2+1]=positions[i*3+1]/7.5;
+  }
+ }
+ const g=new T.BufferGeometry();
+ g.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+ g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+ g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+ g.setIndex(indices);g.computeVertexNormals();
+ // Match normals across the duplicate UV seam at 0/360 degrees.
+ const n=g.attributes.normal,v=new T.Vector3();
+ for(let j=0;j<=R;j++){
+  const a=j*stride,b=a+A;
+  v.set(n.getX(a)+n.getX(b),n.getY(a)+n.getY(b),n.getZ(a)+n.getZ(b)).normalize();
+  n.setXYZ(a,v.x,v.y,v.z);n.setXYZ(b,v.x,v.y,v.z);
+ }
+ n.needsUpdate=true;g.computeBoundingSphere();return g;
+}
+function createHorizonSedimentMap(renderer){
+ // A separate, periodic diffuse map affects only the far mountains.
+ // Pale sediment with subdued, dark horizontal seams, not black stripes.
+ const size=512,canvas=document.createElement('canvas');canvas.width=canvas.height=size;
+ const ctx=canvas.getContext('2d'),img=ctx.createImageData(size,size),data=img.data;
+ const light=[184,166,148],dark=[77,67,59],random=rng(24842);
+ for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+  const u=TAU*x/size,v=TAU*y/size;
+  const wave=.34*Math.sin(2*u)+.12*Math.sin(7*u+2*v);
+  const layer=18*y/size+wave*.20+.13*Math.sin(4*v);
+  const s=layer-Math.floor(layer);
+  const fine=1-smooth(.025,.14,Math.min(s,1-s));
+  const broad=.5+.5*Math.sin(v*5+.12*Math.cos(3*u));
+  const seam=fine*(.17+.32*broad);
+  const shade=3*Math.sin(u*13+v*27)+2.8*(random()-.5);
+  const i=(y*size+x)*4;
+  for(let c=0;c<3;c++)data[i+c]=light[c]*(1-seam)+dark[c]*seam+shade;
+  data[i+3]=255;
+ }
+ ctx.putImageData(img,0,0);
+ const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;
+ map.wrapS=map.wrapT=T.RepeatWrapping;map.anisotropy=renderer.capabilities.getMaxAnisotropy();
+ map.minFilter=T.LinearMipmapLinearFilter;map.magFilter=T.LinearFilter;map.generateMipmaps=true;
+ return map;
+}
+function addMarsHorizon(root,height,half,ridges,renderer,scanMaterial){
+ const g=createMarsHorizonGeometry(half,height,ridges);
+ const material=new T.MeshStandardMaterial({
+  color:0xffffff,map:createHorizonSedimentMap(renderer),vertexColors:true,
+  roughness:scanMaterial.roughness,metalness:scanMaterial.metalness,
+  envMapIntensity:scanMaterial.envMapIntensity,flatShading:false
+ });
+ const mesh=new T.Mesh(g,material);mesh.name='Mars · gestufte Sediment-Bergrücken';
+ // Distant scenery must not introduce long new shadows into the playable
+ // valley under the existing low Mars sun. Near rocks retain their shadows.
+ mesh.castShadow=false;mesh.receiveShadow=true;mesh.frustumCulled=true;
+ mesh.raycast=()=>{};mesh.updateMatrix();mesh.matrixAutoUpdate=false;
+ root.add(mesh);return mesh;
 }
 
 // A low sand apron at the reference scan, and at the foot of the new
@@ -115,7 +236,7 @@ function polygonContains(f,x,z,radius){
  return inside;
 }
 export function addMarsCliffs(root,height,half,zones,renderer,layout=createMarsCliffLayout(half,zones)){
- const {near,far,formations}=layout,batches=[];let active=false;
+ const {near,far,formations}=layout,batches=[];let active=false,horizon=null;
  // Commit the placement using the measured base seam. All cut surfaces
  // are buried in the local sloping floor; no visible scan pedestal.
  for(const f of formations){
@@ -164,7 +285,8 @@ export function addMarsCliffs(root,height,half,zones,renderer,layout=createMarsC
    mesh.instanceMatrix.needsUpdate=true;mesh.instanceColor.needsUpdate=true;mesh.computeBoundingBox();mesh.computeBoundingSphere();mesh.updateMatrix();mesh.matrixAutoUpdate=false;
    root.add(mesh);batches.push(mesh);
   }
+  horizon=addMarsHorizon(root,height,half,far,renderer,mat);
   active=true;
  }
- return {near,far,formations,batches,attach,occupied,distance,contains:(x,z,r=0)=>active&&occupied(x,z,r),get ready(){return active;}};
+ return {near,far,formations,batches,attach,occupied,distance,contains:(x,z,r=0)=>active&&occupied(x,z,r),get horizon(){return horizon;},get ready(){return active;}};
 }
