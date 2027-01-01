@@ -556,9 +556,9 @@
         const revision=++fadeRevision;transferActive=true;blackout.classList.add('black');
         engine.audio.unlock();engine.stop();engine.clearLevel();engine.resetRoom();
         try{
-          const {buildSaturnTransfer,buildStarshipTransfer,buildShuttleTransfer,buildFalconTransfer}=await import('./launch-experience244.js?v=2.44');
+          const {buildSaturnTransfer,buildStarshipTransfer,buildShuttleTransfer,buildMarsSlsTransfer}=await import(level===5&&!transferToFinale?'./launch-experience249.js?v=2.49':'./launch-experience244.js?v=2.44');
           if(revision!==fadeRevision||!transferActive)return;
-          engine.setLevelNumber(level);chapterDoor.setRoute(level,transferToFinale?FINAL_REWARD:level+1,true);if(transferToFinale)buildStarshipTransfer(engine,finishTransfer,{destination:'finale'});else if(level===5)buildFalconTransfer(engine,finishTransfer);else if(level===6)buildShuttleTransfer(engine,finishTransfer);else buildSaturnTransfer(engine,finishTransfer);
+          engine.setLevelNumber(level);chapterDoor.setRoute(level,transferToFinale?FINAL_REWARD:level+1,true);if(transferToFinale)buildStarshipTransfer(engine,finishTransfer,{destination:'finale'});else if(level===5)buildMarsSlsTransfer(engine,finishTransfer);else if(level===6)buildShuttleTransfer(engine,finishTransfer);else buildSaturnTransfer(engine,finishTransfer);
           show(null);engine.start();engine.canvas.focus({preventScroll:true});
           requestAnimationFrame(()=>requestAnimationFrame(()=>{if(revision===fadeRevision)blackout.classList.remove('black');}));
         }catch(err){if(revision!==fadeRevision)return;transferActive=false;clearFade();engine.stop();show('fatal');$('fatalText').textContent=err.message;$('fatalHome').hidden=false;console.error(err);}
