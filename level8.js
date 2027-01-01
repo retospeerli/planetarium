@@ -11,20 +11,28 @@ import {startModelLoading} from './model-loader.js?v=1.54';
 import {buildCinematic,FLIGHT_SECONDS,GALAXY_REVEAL,GALAXY_OFFSET,preloadLevel,cinematicPose,cinematicOrientation} from './finale-flight177.js?v=2.03';
 import {finalePresentation,COUNTER_SECONDS} from './finale-presentation177.js?v=2.07';
 export {preloadLevel};
-export const INSTRUCTIONS='Schau dir zuerst die einminütige Reise aus dem Sonnensystem an. Fliege dann frei ins Zentrum der Galaxie und zum Ereignishorizont des Schwarzen Lochs. Nach dem Zeitsprung beobachtest du die Galaxienkollision. W/S vor und zurück, A/D seitlich, R/F auf und ab, Q/E rollen, Shift beschleunigen.';
+export const INSTRUCTIONS='Schau dir zuerst die einminütige Reise aus dem Sonnensystem an. Suche dann im freien Flug durch die Galaxie das Schwarze Loch und nähere dich seinem Ereignishorizont. Nach dem Zeitsprung beobachtest du die Galaxienkollision. W/S vor und zurück, A/D seitlich, R/F auf und ab, Q/E rollen, Shift beschleunigen.';
 export const PLACEHOLDER=false;
 export const FINALE_STAGES=Object.freeze([
  {title:'Milchstrasse · frei befliegbare Galaxie',file:'./assets/models/finale/need_some_space.glb',size:1800},
  {title:'Galaxienkollision · Milchstrasse und Andromeda',file:'./assets/models/finale/galaxy_collision_1-_milky_way_x_andromeda.glb',size:2400}
 ]);
 const CENTER=new THREE.Vector3();
-export const BLACK_HOLE_RADIUS=520;
+export const BLACK_HOLE_RADIUS=130;
 export const HORIZON_RADIUS=BLACK_HOLE_RADIUS*.105;
 // The flight in the transfer scene keeps its established apparent view.
 // At the handoff, the galaxy AND camera offsets are scaled together once.
 // From then on the galaxy and black hole genuinely share one coordinate system.
 export const GALAXY_SCALE=128;
 export const GALAXY_DIAMETER=FINALE_STAGES[0].size*GALAXY_SCALE;
+// No marked target during the cinematic or on entering free flight. The
+// small embedded black hole becomes visible only after approaching the
+// inner galaxy, without moving it or changing its scale with distance.
+export const BLACK_HOLE_REVEAL_FAR=GALAXY_DIAMETER*.25;
+export const BLACK_HOLE_REVEAL_NEAR=GALAXY_DIAMETER*.15;
+export function blackHoleVisibility(distance){
+ return 1-THREE.MathUtils.smoothstep(distance,BLACK_HOLE_REVEAL_NEAR,BLACK_HOLE_REVEAL_FAR);
+}
 export const FADE_START=.20,FADE_END=.56;
 const OUTER_ACCRETION=.83;
 export function blackHoleScreenFraction(distance,fov=75,zoom=1){
@@ -144,10 +152,12 @@ export function buildLevel(engine,{loadModels=startModelLoading,createCinematic=
  function resetInput(){engine.keys.clear();}
  function updateGalaxyLook(){
   const ex=stageModels.get(0);
-  const fade=galaxyVisibility(camera.position.length(),camera.fov,camera.zoom);
+  const distance=camera.position.length(),fade=galaxyVisibility(distance,camera.fov,camera.zoom),visibility=blackHoleVisibility(distance);
   galaxyOpacity=fade;
   setGalaxyAppearance(ex,GALAXY_SCALE,fade);
-  reward.mesh.position.copy(CENTER);reward.setAppearance({galaxy:fade,visibility:1});reward.reveal();reward.update(blackHoleClock);
+  reward.mesh.position.copy(CENTER);reward.setAppearance({galaxy:fade,visibility});
+  reward.mesh.visible=visibility>.0001;
+  if(reward.mesh.visible)reward.update(blackHoleClock);
   return fade;
  }
  function show(next,{continuous=false}={}){
@@ -169,7 +179,7 @@ export function buildLevel(engine,{loadModels=startModelLoading,createCinematic=
    camera.quaternion.copy(continuous&&previous==='transfer'?previousHeading:cinematicOrientation(FLIGHT_SECONDS));
    stageModels.get(0).pivot.rotation.y=rot;
    dome.material.uniforms.uBrightness.value=1;updateGalaxyLook();
-   setTask('Fliege ins Zentrum der Galaxie · '+controls);
+   setTask('Suche das Schwarze Loch · '+controls);
   }
   if(phase==='blackhole'){
    // No teleport, no rescale and no restart of the animated accretion disk.
@@ -231,8 +241,9 @@ export function buildLevel(engine,{loadModels=startModelLoading,createCinematic=
     const fade=THREE.MathUtils.smoothstep(t,GALAXY_REVEAL,GALAXY_REVEAL+2.4);
     ex.pivot.position.set(0,0,GALAXY_OFFSET);ex.pivot.rotation.y=t*.018;
     setGalaxyAppearance(ex,1,fade);
-    reward.mesh.position.copy(ex.pivot.position);reward.setAppearance({scale:1/GALAXY_SCALE,galaxy:1,visibility:fade});
-    reward.reveal();blackHoleClock+=Math.min(step,.25);reward.update(blackHoleClock);
+    // Keep the galaxy reveal and its motion unchanged; do not give away
+    // the tiny black hole before the pupil can fly and search for it.
+    reward.mesh.visible=false;blackHoleClock+=Math.min(step,.25);
    }
    const ready=ex.loaded;
    setTask(label+' · '+Math.floor(t)+' / '+FLIGHT_SECONDS+' s'+(t===FLIGHT_SECONDS&&!ready?(ex.failed?' · Galaxie konnte nicht geladen werden · N: weiter':' · Galaxie wird geladen …'):''));
